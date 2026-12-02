@@ -1,0 +1,37 @@
+{
+ "schema": 2,
+ "student": "Q36141105",
+ "email": "dges5202@gmail.com",
+ "head": "8fcf232e49a4e9cfc0cbc9617287e91844520a3a",
+ "base": "ddd3c480ef7bfac6c2c27e16811d5a9ae24f64bd",
+ "upstream": "ddd3c480ef7bfac6c2c27e16811d5a9ae24f64bd",
+ "files": [
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/CPU.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/DataBus.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionFetch.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/WriteBack.scala"
+ ],
+ "change_sha256": "42a22cc7ab90de4332722f153c464940c7db4be666a6f98f32f4fb3c219d56e3",
+ "questions": [
+  {
+   "file": "1-single-cycle/src/main/scala/mycpu/singlecycle/CPU.scala",
+   "line": 149,
+   "exercise": "1.9",
+   "quote": "    stage_cause(0) := Mux(fetch.io.fetch_fault, HaltCause.BadAddress, HaltCause.Running)",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "FE false, when PC don't have the code line. it will report HaltCause.BadAddress , if not it will run the code. if fetch.io.fetch_fault === 1.U it will return HaltCause.BadAddress. if fetch.io.fetch.fetch_fault === 0.U it will report HaltCause.Running. If this wright wrongthe test of fetch whether it get the right code will wrong."
+  },
+  {
+   "file": "1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala",
+   "line": 70,
+   "exercise": "1.4",
+   "quote": "  transfers := d.jal || d.jalr || (d.branch && branch_unit.io.taken)",
+   "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
+   "answer": "it give the bool to decide whether it should jump. jal have to jump. jalr have to jump. the branch might jump until the branch pass. it will decide io.target_misalligned because if it have to jump, it have to decide whether it's not aligned. and redirect_valid will be decided because it will decide whether it is legel."
+  }
+ ],
+ "answered_at": "2026-12-03T04:09:34+0800"
+}
