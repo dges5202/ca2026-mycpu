@@ -19,7 +19,7 @@
    "exercise": "2.4",
    "quote": "    x  := Mux(is_signed, Mux(x(31)  , ~x + 1.U, x)  , x)",
    "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
-   "answer": "In the Setup state this assignment turns a signed dividend into its magnitude: if is_signed and bit 31 of x is set, x becomes two-complement negation, otherwise it stays. That new magnitude is what the restoring loop consumes starting the next cycle after Setup. The Iterate block reads x each step when it builds partial_remainder from x(31) and when it shifts x for the next quotient bit; unsigned_result also selects x as the quotient."
+   "answer": "This line lets the dividend become absolute value, because after this the unsigned division uses an unsigned input. The next cycle this value is used. For example unsigned_result reads it since the quotient is unsigned."
   },
   {
    "file": "2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala",
@@ -27,8 +27,8 @@
    "exercise": "2.2",
    "quote": "      MulOp.Mulhu -> (0.U(1.W) ## io.a),",
    "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
-   "answer": "Mulhu must treat both operands as unsigned, so a_33 prepends a zero bit instead of sign-extending with a(31). If we used the Mulh form a(31)##a here, a large unsigned value with the high bit set would look negative to the shared signed multiplier, and product(63,32) would be wrong for mulhu. The matching zero-extend on b_33 for Mulhu keeps both sides unsigned before a_33.asSInt * b_33.asSInt."
+   "answer": "1.the mulhu is unsigned a mul unsigned b, because of this, both input must unsigned. it can't add a(31), because it's a's signed bit. 2.it will be seemed as negative number, the whole multi answer will become negative"
   }
  ],
- "answered_at": "2026-12-05T04:40:31+0800"
+ "answered_at": "2026-12-05T04:49:26+0800"
 }
