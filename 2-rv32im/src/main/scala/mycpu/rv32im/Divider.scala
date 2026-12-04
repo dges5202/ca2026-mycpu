@@ -103,8 +103,8 @@ class Divider(val latency: Int = Divider.DIV_LATENCY, mutant: Option[String] = N
   // `quotient` and `divisor` hold the operands as given from the request to the setup cycle, and
   // their magnitudes afterwards. While iterating, `quotient` is also the shift register that
   // gives up the dividend's bits at the top and takes in the quotient's bits at the bottom.
-  val quotient  = Reg(UInt(32.W))
-  val divisor   = Reg(UInt(32.W))
+  val x  = Reg(UInt(32.W))
+  val y   = Reg(UInt(32.W))
   val remainder = Reg(UInt(32.W))
   val count     = Reg(UInt(5.W)) // the number of iterations done, modulo 32
   // the two-cycle option only (with the other option they are unused, and firtool removes them):
@@ -120,21 +120,21 @@ class Divider(val latency: Int = Divider.DIV_LATENCY, mutant: Option[String] = N
 
   when(io.req.fire) {
     op       := io.req.bits.op
-    quotient := io.req.bits.dividend
-    divisor  := io.req.bits.divisor
+    x := io.req.bits.dividend
+    y  := io.req.bits.divisor
   }
 
-  val divide_by_zero = divisor === 0.U
+  val divide_by_zero = y === 0.U
   // [CA26: Exercise 2.4] Special cases and signs
   // Contract: in the setup cycle `quotient` and `divisor` still hold the operands as given.
   // `is_special` is true for the two operand pairs to which the specification gives a result
   // without a division, and `special_quotient` and `special_remainder` are the results it gives
   // (Unprivileged spec, "M" extension, division operations and the table of their special
   // cases; handout §T2.3).
-  val overflow          = ?
+  val overflow          = is_signed && (x === "h80000000".U && y === "hFFFFFFFF".U)
   val is_special        = divide_by_zero || overflow
-  val special_quotient  = ?
-  val special_remainder = ?
+  val special_quotient  = Mux(overflow, x, "hFFFFFFFF".U)
+  val special_remainder = Mux(overflow, 0.U(32.W), x)
   val special_result    = Mux(wants_remainder, special_remainder, special_quotient)
 
   when(state === DivState.Setup) {
@@ -149,7 +149,11 @@ class Divider(val latency: Int = Divider.DIV_LATENCY, mutant: Option[String] = N
   // the operation returns (the quotient or the remainder) must be negated afterwards. Signed
   // division rounds toward zero, and dividend = divisor x quotient + remainder holds
   // (Unprivileged spec, "M" extension; bootcamp 2.4 and 2.7 for two's complement).
-  ?
+  when (state === DivState.Setup) {
+    x  := Mux(is_signed, Mux(x(31)  , ~x + 1.U, x)  , x)
+    y   := Mux(is_signed, Mux(y(31)   , ~y + 1.U, y)    , y)
+    negate_result := is_signed && Mux(wants_remainder, x(31), x(31) ^ y(31))
+  }
 
   // The iterations. Invariant, before and after each one: `remainder` and the top bits of
   // `quotient` are what is left of the dividend, the low `count` bits of `quotient` are the
@@ -163,13 +167,69 @@ class Divider(val latency: Int = Divider.DIV_LATENCY, mutant: Option[String] = N
   // finds the next quotient bit and keeps the invariant above. `last_step` is high in the cycle
   // that completes the 32nd iteration (bootcamp 2.4 for widths, 2.7 for a datapath under a state
   // machine; handout §T2.3).
-  ?
+  // when(state === DivState.Iterate) {
+  //   val partial_remainder = Cat(remainder, quotient(31))
+  //   when(partial_remainder >= divisor) {
+  //     remainder := remainder - divisor
+  //     quotient := quotient << 1.U ## 1.U(1.W)
+  //   } .otherwise {
+  //     quotient := quotient << 1.U ## 0.U(1.W)
+  //   }
+  //   count := count + 1.U
+  //   last_step := count === 31.U
+  // }
+  if (twoCycle) {
+  when(state === DivState.Iterate ) {
+    when(!commit_phase) {
+    val partial_remainder = Wire(UInt(33.W))
+    val shifted_remainder = Wire(UInt(33.W))
+    shifted_remainder := remainder
+    partial_remainder := (shifted_remainder << 1.U) + x(31)
+    when(partial_remainder >= y) {
+      trial_fits := true.B
+      trial_difference := partial_remainder - y
+    } .otherwise {
+      trial_fits := false.B
+      trial_difference := partial_remainder
+    }
+    commit_phase := true.B
+    }.otherwise {
+    when(trial_fits) {
+      remainder := trial_difference
+      x := x << 1.U | 1.U(1.W)
+    } .otherwise {
+      remainder := trial_difference
+      x := x << 1.U | 0.U(1.W)
+    }
+    commit_phase := false.B
+    count := count + 1.U
+    last_step := count === 31.U
+    }
+  }
+  } else {
+    when(state === DivState.Iterate) {
+    val partial_remainder = Wire(UInt(33.W))
+    val shifted_remainder = Wire(UInt(33.W))
+    shifted_remainder := remainder
+    partial_remainder := (shifted_remainder << 1.U) + x(31)
+    when(partial_remainder >= y) {
+      remainder := partial_remainder - y
+      x := x << 1.U | 1.U(1.W)
+    } .otherwise {
+      remainder := partial_remainder
+      x := x << 1.U | 0.U(1.W)
+    }
+    count := count + 1.U
+    last_step := count === 31.U
+  }
+  }
 
-  val unsigned_result = Mux(wants_remainder, remainder, quotient)
+
+  val unsigned_result = Mux(wants_remainder, remainder, x)
   // [CA26: Exercise 2.4] Special cases and signs
   // Contract: the result of the operation, from the unsigned result of the iterations and the
   // sign decided in the setup cycle.
-  val signed_result = ?
+  val signed_result = Mux(negate_result, ~unsigned_result + 1.U, unsigned_result)
   val result        = if (mutant.contains("no-sign-fix")) unsigned_result else signed_result
   io.resp.bits := Mux(state === DivState.Setup, special_result, result)
 
@@ -180,7 +240,31 @@ class Divider(val latency: Int = Divider.DIV_LATENCY, mutant: Option[String] = N
   // one cycle and presents `result`. In a cycle with `kill` nothing is accepted, nothing is
   // answered, and the next state is `Idle` (bootcamp 2.6 for `Decoupled` and `Valid`, 2.7 for
   // state machines; handout §T2.4).
-  ?
+  io.req.ready := (state === DivState.Idle && !io.kill)
+  io.busy := (state =/= DivState.Idle)
+  io.resp.valid := !io.kill && ((state === DivState.Setup && is_special) || (state === DivState.Finish))
+
+  when(state === DivState.Idle && !io.kill) {
+    when(io.req.fire) {
+      state := DivState.Setup
+    }
+  } .elsewhen(state === DivState.Setup && !io.kill) {
+    when(is_special) {
+      state := DivState.Idle
+    }.elsewhen(!is_special){
+      state := DivState.Iterate
+    }
+  } .elsewhen(state === DivState.Iterate && !io.kill) {
+    when(last_step) {
+      state := DivState.Finish
+    }
+  } .elsewhen(state === DivState.Finish && !io.kill) {
+    state := DivState.Idle
+
+  } .elsewhen(io.kill) {
+    state := DivState.Idle
+  }
+
 }
 
 object Divider {
