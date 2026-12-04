@@ -1,0 +1,34 @@
+{
+ "schema": 2,
+ "student": "Q36141105",
+ "email": "dges5202@gmail.com",
+ "head": "b7edf5f6133385ec17d7c4d70e4337e1fb1b8898",
+ "base": "8fcf232e49a4e9cfc0cbc9617287e91844520a3a",
+ "upstream": "ddd3c480ef7bfac6c2c27e16811d5a9ae24f64bd",
+ "files": [
+  "2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Execute.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala"
+ ],
+ "change_sha256": "b177249f6a4728d10698316abcbd4218f4a2d27a211044993f819f008faf5d9a",
+ "questions": [
+  {
+   "file": "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+   "line": 153,
+   "exercise": "2.4",
+   "quote": "    x  := Mux(is_signed, Mux(x(31)  , ~x + 1.U, x)  , x)",
+   "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
+   "answer": "In the Setup state this assignment turns a signed dividend into its magnitude: if is_signed and bit 31 of x is set, x becomes two-complement negation, otherwise it stays. That new magnitude is what the restoring loop consumes starting the next cycle after Setup. The Iterate block reads x each step when it builds partial_remainder from x(31) and when it shifts x for the next quotient bit; unsigned_result also selects x as the quotient."
+  },
+  {
+   "file": "2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala",
+   "line": 46,
+   "exercise": "2.2",
+   "quote": "      MulOp.Mulhu -> (0.U(1.W) ## io.a),",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "Mulhu must treat both operands as unsigned, so a_33 prepends a zero bit instead of sign-extending with a(31). If we used the Mulh form a(31)##a here, a large unsigned value with the high bit set would look negative to the shared signed multiplier, and product(63,32) would be wrong for mulhu. The matching zero-extend on b_33 for Mulhu keeps both sides unsigned before a_33.asSInt * b_33.asSInt."
+  }
+ ],
+ "answered_at": "2026-12-05T04:40:31+0800"
+}
