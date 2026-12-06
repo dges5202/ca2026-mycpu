@@ -1,0 +1,33 @@
+{
+ "schema": 2,
+ "student": "Q36141105",
+ "email": "dges5202@gmail.com",
+ "head": "30cd110eaca58a8cf44579b2bbe0feb3694b17cb",
+ "base": "b7edf5f6133385ec17d7c4d70e4337e1fb1b8898",
+ "upstream": "ddd3c480ef7bfac6c2c27e16811d5a9ae24f64bd",
+ "files": [
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/Clint.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala"
+ ],
+ "change_sha256": "64f44359717a8635a3ea4b33f180d2d60db6c50359aa27daa70db628bc61cfc8",
+ "questions": [
+  {
+   "file": "3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala",
+   "line": 328,
+   "exercise": "3.8",
+   "quote": "      c.target_misaligned -> RaisedException(Trap.InstMisaligned.U(5.W), c.target),",
+   "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
+   "answer": "This Line decide the exception and mtval code when they met special case such as fetch fault or ebreak and so on. when normal case, it doesn;t matter. But when it goes to trap, it will write CSR and change PC. csr.io.trap.interrupt will use this."
+  },
+  {
+   "file": "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala",
+   "line": 423,
+   "exercise": "3.2",
+   "quote": "    mstatus_mpie := mstatus_mie",
+   "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
+   "answer": "This Line decide the exception and mtval code when they met special case such as fetch fault or ebreak and so on. when normal case, it doesn;t matter. But when it goes to trap, it will write CSR and change PC. csr.io.trap.interrupt will use this.."
+  }
+ ],
+ "answered_at": "2026-12-07T07:21:58+0800"
+}
