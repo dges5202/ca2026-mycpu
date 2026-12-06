@@ -18,7 +18,7 @@
    "exercise": "3.8",
    "quote": "      c.target_misaligned -> RaisedException(Trap.InstMisaligned.U(5.W), c.target),",
    "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
-   "answer": "This Line decide the exception and mtval code when they met special case such as fetch fault or ebreak and so on. when normal case, it doesn;t matter. But when it goes to trap, it will write CSR and change PC. csr.io.trap.interrupt will use this."
+   "answer": "This Line decide the  cause(InstMisaligned) and target(mtval) when they met jump or branch line memory address aren't aligned.  when normal case, it doesn;t matter. But when it goes to trap, it will write CSR and change PC. csr.io.trap.cause  will use this."
   },
   {
    "file": "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala",
@@ -26,8 +26,8 @@
    "exercise": "3.2",
    "quote": "    mstatus_mpie := mstatus_mie",
    "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
-   "answer": "This Line decide the exception and mtval code when they met special case such as fetch fault or ebreak and so on. when normal case, it doesn;t matter. But when it goes to trap, it will write CSR and change PC. csr.io.trap.interrupt will use this.."
+   "answer": "when the code meet trap, it will store the MIE right now to MPIE. Because if the interrupt is over, CPU can use mret restart the code. The next cycle it will change. because this is a register write. the change will show at next cycle. when it runs restart, mstatus_mie will read mstatus_mpie."
   }
  ],
- "answered_at": "2026-12-07T07:21:58+0800"
+ "answered_at": "2026-12-07T07:37:55+0800"
 }
