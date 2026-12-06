@@ -3,7 +3,7 @@
 - Student ID: `Q36141105`
 - Profile: `T3.Q2.TICK_DIVISOR=5` (from `make my-params`; **not** measured here yet)
 - Fork: https://github.com/dges5202/ca2026-mycpu
-- Worksheets (predictions — **leave blank until you write them**): `notes/t3-q1.md`, `t3-q2.md`, `t3-q3.md`
+- Worksheets: `notes/t3-q1.md`, `t3-q2.md`, `t3-q3.md` (scaffolds; **Prediction** sections blank for you)
 - HackMD: _(create when you paste this note)_
 
 ---
