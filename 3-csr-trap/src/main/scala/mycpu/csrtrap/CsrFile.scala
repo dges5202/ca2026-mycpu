@@ -147,7 +147,7 @@ class InterruptRequest extends Bundle {
   *   - `mcycle[h]`, `minstret[h]` and the programmable counters of `Counters`
   *     (`mhpmcounter3..10[h]`): 64-bit counters, each half writable;
   *     `mhpmevent3..10`: 4 bits, an event ID (0 and the IDs 9 to 15, which no event has, select
-  *     no event); `mhpmcounte       r11..31[h]` and `mhpmevent11..31`: 0, writes ignored;
+  *     no event); `mhpmcounter11..31[h]` and `mhpmevent11..31`: 0, writes ignored;
   *   - `cycle[h]`, `time[h]`, `instret[h]`, `hpmcounter3..31[h]`: the read-only user shadows of
   *     the counters, and `time` from the CLINT.
   * Every writable CSR resets to 0, except `mtvec`.
