@@ -5,6 +5,7 @@
 - Fork: https://github.com/dges5202/ca2026-mycpu
 - Worksheets: [`notes/t3-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q1.md), [`t3-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q2.md), [`t3-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q3.md)
 - HackMD: https://hackmd.io/@dges5202/arch2026-lab3-t3
+- Module 5 video: https://youtu.be/gmfDVWAw470
 
 ---
 
@@ -13,6 +14,7 @@
 1. Exercises **3.1–3.6**: `CsrFile` (Zicsr / counters / inhibit) + `Clint` (mtime / mtimecmp / MTIP).
 2. Exercises **3.7–3.10**: trap commit path, exception `MuxCase`, `take_interrupt` with `execute.io.valid` + `kill`, WFI (`wfi_waiting` / wake on mip).
 3. Report programs: `irqtrap-div` (Q1), stock `irqtrap` / `perf` (Q2), `q3work` (Q3).
+4. Public logs + ACT4 + bench captured under `build/t3-logs/` (2026-12-07).
 
 ---
 
@@ -27,7 +29,7 @@ Tests: succeeded 141, failed 0, canceled 0, ignored 0, pending 0
 All tests passed.
 ```
 
-riscv-tests excerpt from that run:
+### `make test-riscv-tests`
 
 ```text
 + rv32ui: 40 of 40 passed
@@ -35,10 +37,43 @@ riscv-tests excerpt from that run:
 + t3mi: 9 of 9 passed
 ```
 
-### Phase splits (earlier)
+### MUTANT (`make test-riscv-tests MUTANT=…` — must fail)
 
-- CSR / CLINT / ISS lockstep: **82** passed
-- Core trap / WFI / precise: **24** passed
+| MUTANT | Result (must fail) |
+|--------|--------------------|
+| `sra` | rv32ui **37**/40, rv32um 8/8, t3mi 9/9 — FAIL |
+| `no-sign-fix` | rv32ui 40/40, rv32um **6**/8, t3mi 9/9 — FAIL |
+| `mtip-bit5` | rv32ui 40/40, rv32um 8/8, t3mi **7**/9 — FAIL |
+| `mret-no-mpie` | rv32ui 40/40, rv32um 8/8, t3mi **7**/9 — FAIL |
+| `no-illegal-csr` | rv32ui 40/40, rv32um 8/8, t3mi **8**/9 — FAIL |
+| `csr-always-writes` | rv32ui **0**/40, rv32um **0**/8, t3mi **0**/9 — FAIL |
+| `mtval-zero` | rv32ui 40/40, rv32um 8/8, t3mi **6**/9 — FAIL |
+
+### `make test-programs`
+
+PASS: add, lw, beq, fibonacci, quicksort, sb, strings, muldiv, jit, qrcode, dhrystone, duremark, ecall, irqtrap, irqtrap-div, perf, q3work.
+
+FAIL (expected until quiz `routines.S` filled): quiz-arith, quiz-sine, quiz-nn, quiz-enc.
+
+### `make check-rv32emu`
+
+```text
+check-model (rv32emu): PASS (16 programs, T3, rv32im_zicsr)
+```
+
+(Same user programs PASS vs rv32emu; quiz-* exit nonzero / unfinished stubs.)
+
+### `make check-uart`
+
+```text
+PASS uart (console on the UART): 62 bytes echoed in order, cycles=16734 instret=16598
+PASS uart (console on PUTC): 62 bytes echoed in order, cycles=11771 instret=11635
+check-model (uart): PASS
+```
+
+### `make cosim-programs` (`TICK_DIVISOR=1`)
+
+All listed programs PASS vs golden model (incl. irqtrap 31558 rec / 35528 cyc; quiz-* agree with model but exit nonzero).
 
 ### Cosim at `TICK_DIVISOR=5` (Q2)
 
@@ -47,24 +82,75 @@ PASS irqtrap / perf / ecall / user programs / quiz-* vs golden model
 (irqtrap: 48269 records in 64233 cycles)
 ```
 
-### Still optional for a fuller course note
+### ACT4 (`make act4` → `build/act4/run/mycpu-t3/summary.log`)
 
-- [ ] `make test-riscv-tests` + four `MUTANT` runs (must fail)
-- [ ] `make test-programs` / `make check-rv32emu` / `make check-uart` / default `make cosim-programs`
-- [ ] `make act4` → `build/act4/run/mycpu-t3/summary.log`
-- [ ] `make bench` → `build/bench/t3.csv`
-- [ ] `make bootcamp-patch`
-- [ ] Extra waveform screenshots beyond retire-log excerpts in Q1
+```text
+  RESULT: All 101 tests passed.
+  suite            expected      ran   passed
+  ExceptionsSm            4        4        4
+  I                      39       39       39
+  InterruptsSm            7        7        7
+  M                       8        8        8
+  Sm                     28       28       28
+  Zicntr                  2        2        2
+  Zicsr                   6        6        6
+  Zifencei                1        1        1
+  Zihpm                   2        2        2
+  Zmmul                   4        4        4
+  PASS: 101 tests in 10 suites
+```
+
+### Benchmark CSV (`make bench` → `build/bench/t3.csv`)
+
+Three configs: `div34-rv32i_zicsr`, `div34-rv32im_zicsr`, `div66-rv32im_zicsr`. Headline rv32im scores: Dhrystone **1170** DMIPS/MHz×1000; DureMark **21714**.
+
+```csv
+task,variant,arch,benchmark,cycles,instret,cpi,score,score_unit,run_cycles,run_instret,run_cpi,exit,hpm_cycles,hpm_instret,hpm1,hpm2,hpm3,hpm4,hpm5,hpm6,hpm7,hpm8
+T3,div34,rv32i_zicsr,dhrystone,244521,244520,1.000,1163,DMIPS/MHz*1000,282004,282004,1.000,0,244541,244541,0,43509,0,0,0,0,0,0
+T3,div34,rv32i_zicsr,duremark,1909733,1909832,1.000,10472,DureMark/MHz*1000,1946880,1946880,1.000,0,1909846,1909846,0,396716,0,0,0,0,0,0
+T3,div34,rv32i_zicsr,qrcode-table-L,1071313,1071305,1.000,-,-,5594280,5594280,1.000,0,1071321,1071321,0,194121,0,0,0,0,0,0
+T3,div34,rv32i_zicsr,qrcode-table-M,1061132,1061124,1.000,-,-,5594280,5594280,1.000,0,1061140,1061140,0,189879,0,0,0,0,0,0
+T3,div34,rv32i_zicsr,qrcode-table-Q,1455950,1455942,1.000,-,-,5594280,5594280,1.000,0,1455958,1455958,0,266083,0,0,0,0,0,0
+T3,div34,rv32i_zicsr,qrcode-table-H,1881637,1881629,1.000,-,-,5594280,5594280,1.000,0,1881645,1881645,0,348306,0,0,0,0,0,0
+T3,div34,rv32i_zicsr,qrcode-bitwise-L,1136203,1136195,1.000,-,-,5976211,5976211,1.000,0,1136211,1136211,0,204077,0,0,0,0,0,0
+T3,div34,rv32i_zicsr,qrcode-bitwise-M,1170103,1170095,1.000,-,-,5976211,5976211,1.000,0,1170111,1170111,0,206324,0,0,0,0,0,0
+T3,div34,rv32i_zicsr,qrcode-bitwise-Q,1576482,1576474,1.000,-,-,5976211,5976211,1.000,0,1576490,1576490,0,284323,0,0,0,0,0,0
+T3,div34,rv32i_zicsr,qrcode-bitwise-H,1972510,1972502,1.000,-,-,5976211,5976211,1.000,0,1972518,1972518,0,361340,0,0,0,0,0,0
+T3,div34,rv32im_zicsr,dhrystone,243021,243020,1.000,1170,DMIPS/MHz*1000,276147,272951,1.012,0,243041,243041,0,43509,0,0,0,0,0,0
+T3,div34,rv32im_zicsr,duremark,921034,921133,1.000,21714,DureMark/MHz*1000,945691,940863,1.005,0,921147,921147,0,142033,0,0,0,0,0,0
+T3,div34,rv32im_zicsr,qrcode-table-L,722304,630122,1.146,-,-,3722192,3215286,1.158,0,722312,630138,92174,83410,0,0,0,0,0,0
+T3,div34,rv32im_zicsr,qrcode-table-M,730272,637716,1.145,-,-,3722192,3215286,1.158,0,730280,637732,92548,83770,0,0,0,0,0,0
+T3,div34,rv32im_zicsr,qrcode-table-Q,959318,825486,1.162,-,-,3722192,3215286,1.158,0,959326,825502,133824,108706,0,0,0,0,0,0
+T3,div34,rv32im_zicsr,qrcode-table-H,1200142,1023198,1.173,-,-,3722192,3215286,1.158,0,1200150,1023214,176936,134044,0,0,0,0,0,0
+T3,div34,rv32im_zicsr,qrcode-bitwise-L,787185,695003,1.133,-,-,4104258,3597148,1.141,0,787193,695019,92174,93366,0,0,0,0,0,0
+T3,div34,rv32im_zicsr,qrcode-bitwise-M,839234,746678,1.124,-,-,4104258,3597148,1.141,0,839242,746694,92548,100215,0,0,0,0,0,0
+T3,div34,rv32im_zicsr,qrcode-bitwise-Q,1079845,946013,1.141,-,-,4104258,3597148,1.141,0,1079853,946029,133824,126946,0,0,0,0,0,0
+T3,div34,rv32im_zicsr,qrcode-bitwise-H,1291019,1114075,1.159,-,-,4104258,3597148,1.141,0,1291027,1114091,176936,147078,0,0,0,0,0,0
+T3,div66,rv32im_zicsr,dhrystone,243021,243020,1.000,1170,DMIPS/MHz*1000,279155,272951,1.023,0,243041,243041,0,43509,0,0,0,0,0,0
+T3,div66,rv32im_zicsr,duremark,921034,921133,1.000,21714,DureMark/MHz*1000,950235,940863,1.010,0,921147,921147,0,142033,0,0,0,0,0,0
+T3,div66,rv32im_zicsr,qrcode-table-L,809056,630122,1.284,-,-,4199896,3215374,1.306,0,809064,630138,178926,83410,0,0,0,0,0,0
+T3,div66,rv32im_zicsr,qrcode-table-M,817376,637716,1.282,-,-,4199896,3215374,1.306,0,817384,637732,179652,83770,0,0,0,0,0,0
+T3,div66,rv32im_zicsr,qrcode-table-Q,1085270,825486,1.315,-,-,4199896,3215374,1.306,0,1085278,825502,259776,108706,0,0,0,0,0,0
+T3,div66,rv32im_zicsr,qrcode-table-H,1366670,1023198,1.336,-,-,4199896,3215374,1.306,0,1366678,1023214,343464,134044,0,0,0,0,0,0
+T3,div66,rv32im_zicsr,qrcode-bitwise-L,873937,695003,1.257,-,-,4581846,3597192,1.274,0,873945,695019,178926,93366,0,0,0,0,0,0
+T3,div66,rv32im_zicsr,qrcode-bitwise-M,926338,746678,1.241,-,-,4581846,3597192,1.274,0,926346,746694,179652,100215,0,0,0,0,0,0
+T3,div66,rv32im_zicsr,qrcode-bitwise-Q,1205797,946013,1.275,-,-,4581846,3597192,1.274,0,1205805,946029,259776,126946,0,0,0,0,0,0
+T3,div66,rv32im_zicsr,qrcode-bitwise-H,1457547,1114075,1.308,-,-,4581846,3597192,1.274,0,1457555,1114091,343464,147078,0,0,0,0,0,0
+```
+
+### Bootcamp patch
+
+`make bootcamp-patch` → `build/bootcamp.patch` (7 files vs pin `1fdc4d1b0071`). Submit with Module 5 video on the course form.
 
 ---
 
 ## 3. Questions
 
-| Q | Pred → measure | Headline |
-|---|----------------|----------|
+| Q | Pred → measure (git) | Headline |
+|---|----------------------|----------|
 | Q1 | `30cd110` → `259a9f6` | `irqtrap-div` PERIOD=800; mid-div lost **30**, restart **34**; `cycles−instret=104778` |
 | Q2 | `e7a022c` → `7491c62` | pred ~51528; measured irqtrap **64233**; perf unchanged; cosim PASS |
-| Q3 | this note | event2 pred **59** / meas **62**; partition OK; freeze+nop → mcycle/minstret **+1** |
+| Q3 | `0017477` | event2 pred **59** / meas **62**; partition OK; freeze+nop → mcycle/minstret **+1** |
 
 ### Q1 — Where does the timer land?
 
@@ -137,5 +223,7 @@ Lost = prior `idle` length (30 or 34). Restart = full `DIV_LATENCY` again. Whole
 ## 5. Status
 
 - [x] Exercises 3.1–3.10 + `make test` (141)
+- [x] Public logs: riscv-tests, 7×MUTANT, programs, rv32emu, uart, cosim
+- [x] ACT4 101/101 + `t3.csv`
 - [x] Q1–Q3 worksheets (prediction then measurement)
-- [ ] Remaining optional logs above / Google form
+- [ ] Quiz ASM (deferred) / Google form / CodeTrial / T4–T5
