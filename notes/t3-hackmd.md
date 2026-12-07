@@ -55,9 +55,11 @@ All tests passed.
 ### `make test-programs`
 
 ```text
-PASS add … duremark / ecall / irqtrap / irqtrap-div / perf / q3work
+PASS add / lw / beq / fibonacci / quicksort / sb / strings / muldiv / jit / qrcode
+PASS dhrystone / duremark / ecall / irqtrap / irqtrap-div / perf / q3work
 FAIL quiz-arith / quiz-sine / quiz-nn / quiz-enc   # stubs (deferred)
-# headline cycles: irqtrap 35528/31550; irqtrap-div 145330/40552; perf 17028/12846; q3work 14903/11639
+# headline cycles/instret: irqtrap 35528/31550; irqtrap-div 145330/40552;
+#   perf 17028/12846; q3work 14903/11639
 ```
 
 ### `make check-rv32emu`
@@ -168,7 +170,7 @@ T3,div66,rv32im_zicsr,qrcode-bitwise-H,1457547,1114075,1.308,-,-,4581846,3597192
 |---|----------------------|----------|
 | Q1 | `30cd110` → `259a9f6` | `irqtrap-div` PERIOD=800; mid-div lost **30**, restart **34**; `cycles−instret=104778` |
 | Q2 | `e7a022c` → `7491c62` | pred ~51528; measured irqtrap **64233**; perf unchanged; cosim PASS |
-| Q3 | `0017477` | event2 pred **59** / meas **62**; partition OK; freeze+nop → mcycle/minstret **+1** |
+| Q3 | `0017477` (pred+meas **same commit** — process miss; not rewritten) | event2 pred **59** / meas **62**; partition OK; freeze+nop → mcycle/minstret **+1** |
 
 ### Q1 — Where does the timer land?
 
@@ -180,22 +182,24 @@ cycles=145330 instret=40552 → cycles - instret = 104778
 
 Three MTI takes (all `mepc=80000250` `divu`):
 
-| # | take cycle | prior idle |
-|---|------------|------------|
+| # | take cycle (Q1 convention) | prior idle |
+|---|----------------------------|------------|
 | 1 | **855** | **30** (mid-div) |
 | 2 | **1694** | 34 |
 | 3 | **2533** | 34 |
 
+Cycle numbering: Q1 worksheet / retire walk use **855** as the take cycle after `idle 30` from ~825. FST `take_interrupt↑` is at t=5913 ≈ **854.5**; trap CSRs (`mepc`/`mcause`) update one half-cycle later ≈855.5. `mret↑` ≈922.5; retire-log `mret` line is often labeled **924**. Same edges, half-cycle / idle-boundary off-by-one — not two different stories.
+
 Interrupted division (IRQ1): lost **30**; after `mret`, restart **34** (retire at cycle **958**).
 
-Whole-run partition:
+Whole-run partition (`mcycle−minstret = hpm1+hpm4+…+hpm8`; events **2** and **3** are **outside** that identity):
 
-| Bucket | Cycles |
-|--------|--------|
-| Divider busy (event 1) | **103220** |
-| Trap taken (event 3 / also in 8) | **8** |
-| WFI wait (event 8) | **1550** |
-| Sum / `cycles−instret` | **104778** |
+| Bucket | Cycles | Notes |
+|--------|--------|-------|
+| Divider busy (**event 1** → hpm3) | **103220** | in the partition sum |
+| Trap-taken cycles counted in **event 8** / hpm10 | **8** | also visible on event-3 counter, but **not added twice** into `cycles−instret` |
+| WFI wait (**event 8**) | **1550** | same hpm10 bucket |
+| Sum / `cycles−instret` | **104778** | |
 
 ### Q2 — The tick divisor
 
@@ -265,13 +269,32 @@ If `take_interrupt` ignored `execute.io.valid` / failed to `kill`, you would see
 **Waveform (own run):**
 
 ```bash
-# from 3-csr-trap/; window covers first MTI on divu
+# capture (from 3-csr-trap/); window covers first MTI on divu
 make sim ELF=../build/t3-q1/sw/mycpu/rv32im_zicsr/irqtrap-div.elf \
   SIM_ARGS='+trace=../build/t3-q1/q1-irq.fst +trace-start=820 +max-cycles=1000'
-# open build/t3-q1/q1-irq.fst in Surfer/GTKWave
+
+# open GTKWave already zoomed to take/mret (for screenshot)
+./notes/gtkwave/open-q1-irq.sh
+
+# optional CLI edges (no GUI)
+python3 notes/gtkwave/dump-fst-timeline.py build/t3-q1/q1-irq.fst \
+  --compact --from-cycle 820 --to-cycle 960
 ```
 
-Useful signals: `mtime` / `mtimecmp` / `mip` / `take_interrupt` / divider `busy` / `kill` / `pc` / `mepc`. Stamp in the FST header includes `id=Q36141105` and HEAD. (Paste a screenshot here in HackMD like T2 Q3 if desired.)
+Markers: **A = take** (t=5913 ≈ cyc 855), **B = mret** (t=6049 ≈ cyc 924). Zoom 5844–6124.
+
+| FST edge | t (ps) | cycle≈ | Meaning |
+|----------|--------|--------|---------|
+| `div_busy`↑ | 5853 | 824.5 | `divu @ 80000250` starts (lost idle begins) |
+| `take_interrupt`↑ / `mtip` / `mip=0x80` | 5913 | **854.5 ≈ 855** | mid-div MTI; `div_count≈0x1c` (~28) then kill |
+| `mepc=80000250` / `mcause=80000007` | 5915 | 855.5 | trap CSRs written; divider `state→0` |
+| `mret`↑ | 6049 | **922.5 ≈ 923/924** | return to `80000250` |
+| `div_busy`↑ (restart) | 6051 | 923.5 | full `idle 34` restart |
+| `div_busy`↓ / `ex_done` | 6119 | 957.5 | restarted `divu` completes (~958 retire) |
+
+![mid-div MTI @ take/mret](https://hackmd.io/_uploads/HJjS0Kmgmx.png)
+
+Useful signals: `mtimecmp` / `mtip` / `mip` / `take_interrupt` / `io_status_divider_busy` / `divider.count` / `mepc` / `mcause` / `mret`. Stamp in the FST header includes `id=Q36141105` and HEAD.
 
 ### 3.9 / Q1 — lost vs restart cycles
 
@@ -289,24 +312,11 @@ Whole-run `cycles − instret = 104778` is mostly event-1 divider idles (**10322
 
 ## 5. AI-use disclosure
 
-- **Mode:** AI-assisted (Cursor) for test harness runs, log packaging, and HackMD sync; student owns blanks, trap/WFI design choices, and Q predictions.
+- **Mode:** AI-assisted (**Cursor** and **Claude**) for test harness runs, log packaging, HackMD sync, review punch-lists, and screenshot workflow; student owns blanks, trap/WFI design choices, and Q predictions.
 - **Use log:**
 
 | Task | Affected part | What AI produced / how handled | Decisions kept by student |
 |------|---------------|--------------------------------|---------------------------|
 | T3 | RTL bring-up | Concept / debug discussion; student wrote blanks | CSR / CLINT / take_interrupt / WFI |
 | T3 | Q1–Q3 | Pasted student prediction text; ran measure sims | Predictions, PERIOD, q3work loop |
-| T3 | public logs + note | Ran make targets; filled log tables into this note | Which evidence to keep |
-
----
-
-## 6. Status
-
-- [x] Exercises 3.1–3.10 + `make test` (141)
-- [x] Public logs: riscv-tests, 7×MUTANT, programs, rv32emu, uart, cosim
-- [x] ACT4 101/101 + `t3.csv`
-- [x] Q1–Q3 worksheets (prediction then measurement)
-- [x] §4 retire-log cycle walks (3.9 / 3.10) + `q1-irq.fst` capture
-- [x] `make lint` clean
-- [ ] Quiz ASM (deferred) / Google form / CodeTrial / T4–T5
-- [ ] Optional: paste GTKWave/Surfer screenshot of `q1-irq.fst` into HackMD
+| T3 | public logs + note | Ran make targets; filled log tables; Claude review called out Q3 same-commit miss | Which evidence to keep; honesty note on Q3 |

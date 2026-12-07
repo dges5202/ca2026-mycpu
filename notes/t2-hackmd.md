@@ -28,6 +28,8 @@ Tests: succeeded 70, failed 0, canceled 0, ignored 0, pending 0
 All tests passed.
 ```
 
+(README still prints an older **67**-test example; this tree’s `make test` is **70** across 14 suites — same gate, count drifted with added decode/table specs.)
+
 ### `make test-riscv-tests`
 
 ```text
@@ -108,171 +110,8 @@ T2,div66,rv32im,qrcode-bitwise-H,1457549,1114076,1.308,-,-,4555662,3587112,1.270
 
 ### Bootcamp patch (`make bootcamp-patch` → `build/bootcamp.patch`)
 
-Against pinned bootcamp `1fdc4d1b0071` (7 exercise files). Same file goes on the course form; copy below for the note.
-
-<details>
-<summary>build/bootcamp.patch</summary>
-
-```diff
-diff --git a/riscv/src/main/scala/riscv/Alu.scala b/riscv/src/main/scala/riscv/Alu.scala
-index a0768e5..cf522f0 100644
---- a/riscv/src/main/scala/riscv/Alu.scala
-+++ b/riscv/src/main/scala/riscv/Alu.scala
-@@ -13,6 +13,19 @@ class Alu(width: Int = 32) extends Module {
-     val b   = Input(UInt(width.W))
-     val out = Output(UInt(width.W))
-   })
--
--  io.out := ??? // Exercise: compute `a op b` for every AluOp
-+  val shamt = io.b(log2Ceil(width) - 1, 0)
-+  io.out := MuxLookup(io.op, 0.U(width.W))(
-+      Seq(
-+          AluOp.Add  -> (io.a + io.b),
-+          AluOp.Sub  -> (io.a - io.b),
-+          AluOp.Sll  -> (io.a << shamt),
-+          AluOp.Slt  -> Mux(io.a.asSInt < io.b.asSInt, 1.U(width.W), 0.U(width.W)),
-+          AluOp.Sltu -> Mux(io.a < io.b, 1.U(width.W), 0.U(width.W)),
-+          AluOp.Xor  -> (io.a ^ io.b),
-+          AluOp.Srl  -> (io.a >> shamt),
-+          AluOp.Sra  -> (io.a.asSInt >> shamt).asUInt,
-+          AluOp.Or   -> (io.a | io.b),
-+          AluOp.And  -> (io.a & io.b)
-+      )
-+  ) // Exercise: compute `a op b` for every AluOp
- }
-diff --git a/riscv/src/main/scala/riscv/BranchUnit.scala b/riscv/src/main/scala/riscv/BranchUnit.scala
-index 63f9972..40a6966 100644
---- a/riscv/src/main/scala/riscv/BranchUnit.scala
-+++ b/riscv/src/main/scala/riscv/BranchUnit.scala
-@@ -15,5 +15,14 @@ class BranchUnit extends Module {
-     val taken  = Output(Bool())
-   })
-
--  io.taken := ??? // Exercise: compare a and b as funct3 says
-+  io.taken := MuxLookup(io.funct3, false.B)(
-+      Seq(
-+          0.U -> (io.a === io.b),
-+          1.U -> (io.a =/= io.b),
-+          4.U -> (io.a.asSInt < io.b.asSInt),
-+          5.U -> (io.a.asSInt >= io.b.asSInt),
-+          6.U -> (io.a < io.b),
-+          7.U -> (io.a >= io.b)
-+      )
-+  ) // Exercise: compare a and b as funct3 says
- }
-diff --git a/riscv/src/main/scala/riscv/DecodeRows.scala b/riscv/src/main/scala/riscv/DecodeRows.scala
-index ba5d732..e602bcc 100644
---- a/riscv/src/main/scala/riscv/DecodeRows.scala
-+++ b/riscv/src/main/scala/riscv/DecodeRows.scala
-@@ -28,7 +28,7 @@ object DecodeRows {
-     "BLT"   -> branch,
-     "BGE"   -> branch,
-     "BLTU"  -> branch,
--    "BGEU"  -> ??? /* Exercise */,
-+    "BGEU"  -> branch, /* Exercise */
-     "LB"    -> load,
-     "LH"    -> load,
-     "LW"    -> load,
-@@ -39,7 +39,7 @@ object DecodeRows {
-     "SW"    -> store,
-     "ADDI"  -> imm(Add),
-     "SLTI"  -> imm(Slt),
--    "SLTIU" -> ??? /* Exercise */,
-+    "SLTIU" -> imm(Sltu), /* Exercise */
-     "XORI"  -> imm(Xor),
-     "ORI"   -> imm(Or),
-     "ANDI"  -> imm(And),
-@@ -54,7 +54,7 @@ object DecodeRows {
-     "SLTU"   -> reg(Sltu),
-     "XOR"    -> reg(Xor),
-     "SRL"    -> reg(Srl),
--    "SRA"    -> ??? /* Exercise */,
-+    "SRA"    -> reg(Sra), /* Exercise */
-     "OR"     -> reg(Or),
-     "AND"    -> reg(And),
-     "FENCE"  -> Row(Kind.Fence), // a no-op here: nothing else matters
-diff --git a/riscv/src/main/scala/riscv/Forward.scala b/riscv/src/main/scala/riscv/Forward.scala
-index 70f5c12..1496423 100644
---- a/riscv/src/main/scala/riscv/Forward.scala
-+++ b/riscv/src/main/scala/riscv/Forward.scala
-@@ -21,6 +21,14 @@ class Forward extends Module {
-     val memWb    = Input(Valid(new Result)) // the instruction two ahead
-     val value    = Output(UInt(32.W))
-   })
--
--  io.value := ??? // Exercise
-+    val hitExMem = io.exMem.valid && io.exMem.bits.rd =/= 0.U && io.exMem.bits.rd === io.rs
-+    val hitMemWb = io.memWb.valid && io.memWb.bits.rd =/= 0.U && io.memWb.bits.rd === io.rs
-+    when(hitExMem){
-+        io.value := io.exMem.bits.value
-+    }.elsewhen(hitMemWb){
-+        io.value := io.memWb.bits.value
-+    }.otherwise{
-+        io.value := io.regValue
-+    }
-+  // Exercise
- }
-diff --git a/riscv/src/main/scala/riscv/LoadExtend.scala b/riscv/src/main/scala/riscv/LoadExtend.scala
-index b4cc65f..0b6c431 100644
---- a/riscv/src/main/scala/riscv/LoadExtend.scala
-+++ b/riscv/src/main/scala/riscv/LoadExtend.scala
-@@ -16,6 +16,17 @@ class LoadExtend extends Module {
-     val rdata  = Input(UInt(32.W))
-     val value  = Output(UInt(32.W))
-   })
--
--  io.value := ??? // Exercise: shift the bytes down, then extend them as funct3 says
-+    val shifted = io.rdata >> (io.offset ## 0.U(3.W))
-+    val byte = shifted(7, 0)
-+    val half = shifted(15, 0)
-+
-+  io.value := MuxLookup(io.funct3, 0.U(32.W))(
-+      Seq(
-+          0.U -> Cat(Fill(24, byte(7)), byte),
-+          1.U -> Cat(Fill(16, half(15)), half),
-+          2.U -> io.rdata,
-+          4.U -> Cat(0.U(24.W), byte),
-+          5.U -> Cat(0.U(16.W), half)
-+      )
-+  ) // Exercise: shift the bytes down, then extend them as funct3 says
- }
-diff --git a/riscv/src/main/scala/riscv/PipelineFlush.scala b/riscv/src/main/scala/riscv/PipelineFlush.scala
-index 52549ec..ceda8ae 100644
---- a/riscv/src/main/scala/riscv/PipelineFlush.scala
-+++ b/riscv/src/main/scala/riscv/PipelineFlush.scala
-@@ -19,7 +19,7 @@ class PipelineFlush extends Module {
-     val flushExMem = Output(Bool()) // the instruction in EX does not enter MEM
-   })
-
--  io.flushIfId  := ??? // Exercise
--  io.flushIdEx  := ??? // Exercise
--  io.flushExMem := ??? // Exercise
-+  io.flushIfId  := io.redirect || io.halt// Exercise
-+  io.flushIdEx  := io.redirect || io.halt// Exercise
-+  io.flushExMem := io.halt // Exercise
- }
-diff --git a/riscv/src/main/scala/riscv/UartTx.scala b/riscv/src/main/scala/riscv/UartTx.scala
-index ebf18c8..f40c47a 100644
---- a/riscv/src/main/scala/riscv/UartTx.scala
-+++ b/riscv/src/main/scala/riscv/UartTx.scala
-@@ -22,12 +22,12 @@ class UartTx(divider: Int) extends Module {
-   io.txd  := Mux(io.busy, frame(0), true.B)
-
-   when(!io.busy && io.send.valid) {
--    frame := ??? // Exercise: the stop bit, the data, and the start bit (sent first)
-+    frame := 1.U(1.W) ## io.send.bits ## 0.U(1.W) // Exercise: the stop bit, the data, and the start bit (sent first)
-     left  := 10.U
-     count := (divider - 1).U
-   }.elsewhen(io.busy) {
-     when(count === 0.U) {
--      frame := ??? // Exercise: the next bit to bit 0
-+      frame := frame >> 1 // Exercise: the next bit to bit 0
-       left  := left - 1.U
-       count := (divider - 1).U
-     }.otherwise(count := count - 1.U)
-```
-
-</details>
+Against pinned bootcamp `1fdc4d1b0071` (7 Module 5 exercise files: Alu, BranchUnit, DecodeRows, Forward, LoadExtend, PipelineFlush, UartTx).
+Handout item 7 asks for the **file** on the Google form with the Module 5 video — this note keeps only that pointer, not a full paste of the patch (answers belong in the form upload / bootcamp tree, not duplicated as a second source of truth here).
 
 ---
 
@@ -293,12 +132,12 @@ pc=80000da4 inst=031dcdb3 next=80000da8 rd=27 val=00000022
 | Phase | About | `req.valid` | `req.ready` | `busy` | `resp.valid` | `state` |
 |-------|-------|-------------|-------------|--------|--------------|---------|
 | Before fire | Idle | 0 | 1 | 0 | 0 | Idle |
-| Fire (~25483) | accept once | 1 | 1→0 | 0→1 | 0 | →Setup |
-| Setup | load `x/y`, clear `R` | 0 | 0 | 1 | 0 | Setup |
-| Iterate | 32 restoring steps | 0 | 0 | 1 | 0 | Iterate |
+| Fire (~25483) | capture `x/y` on `req.fire`; leave Idle | 1 | 1→0 | 0→1 | 0 | →Setup |
+| Setup | clear `remainder`/`count`; signed magnitude / specials | 0 | 0 | 1 | 0 (or 1 if special) | Setup |
+| Iterate | 32 restoring steps on `x`/`y`/`remainder` | 0 | 0 | 1 | 0 | Iterate |
 | Finish / resp (~25551) | one-cycle answer | 0 | 0 | 1→0 | **1** | Finish→Idle |
 
-Moore outputs follow **current** `state`: `ready` only in Idle∧¬kill; `resp.valid` on special Setup or Finish. Kill forces Idle and drops accept/answer.
+Outputs are **Mealy** w.r.t. `kill` / specials: `ready = (state==Idle) ∧ ¬kill`; `resp.valid` also depends on `!kill` and `is_special` in Setup; `busy` tracks non-Idle. Kill forces Idle and drops accept/answer.
 
 ### 2.6 Stall — `done` must track `resp.valid`
 
@@ -317,9 +156,7 @@ io.done := !io.m.div || divider.io.resp.valid
 
 If `completes` ignored `done`, the wave would retire in the issue cycle (no `idle 34`), PC would leave early, and **`T2ExecuteSpec` / cosim would fail first**.
 
-GTKWave for this same division (also used in Q3):
-
-![image](https://hackmd.io/_uploads/HJrBfixxme.png)
+GTKWave for this same division appears once under Q3 below (same upload).
 
 ---
 
@@ -369,20 +206,10 @@ If `completes` did not wait for execute `done`: early retire / wrong cycle → c
 
 ## 5. AI-use disclosure
 
-- **Mode:** AI-assisted (Cursor) for measurement packaging and note sync; student owns mul/div blanks, 2.6 fix, and Q write-ups.
+- **Mode:** AI-assisted (**Cursor** and **Claude**) for measurement packaging, note sync, and wording polish; student owns mul/div blanks, 2.6 fix, and Q write-ups.
 - **Use log:**
 
 | Task | Affected part | What AI produced / how handled | Decisions kept by student |
 |------|---------------|--------------------------------|---------------------------|
-| T2 | RTL / 2.6 | Debug discussion around `done` vs `resp.valid` | Fix line and explanation |
-| T2 | Q1–Q3 + wave | Helped format tables / HackMD upload | Predictions, hand-check iters, screenshot |
-
----
-
-## 6. Status
-
-- [x] Tests / all 4 mutants / uart logs
-- [x] `t2.csv` + `bootcamp.patch` in this note
-- [x] 2.5 / 2.6 cycle walk + Q3 wave + hand table
-- [ ] Course Google form (fork, five notes, M5 video, patch file, defense) — whole assignment
-- Quiz `routines.S` is separate from T2 core credit
+| T2 | RTL / 2.6 | Cursor debug discussion around `done` vs `resp.valid` | Fix line and explanation |
+| T2 | Q1–Q3 + wave | Cursor/Claude helped format tables / HackMD upload | Predictions, hand-check iters, screenshot |
