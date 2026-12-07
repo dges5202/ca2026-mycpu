@@ -6,6 +6,7 @@
 - Worksheets: [`notes/t3-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q1.md), [`t3-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q2.md), [`t3-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q3.md)
 - HackMD: https://hackmd.io/@dges5202/arch2026-lab3-t3
 - Module 5 video: https://youtu.be/gmfDVWAw470
+- RTL: [`2c2e49e`](https://github.com/dges5202/ca2026-mycpu/commit/2c2e49e); Q3: [`0017477`](https://github.com/dges5202/ca2026-mycpu/commit/0017477); this note: refresh after public logs
 
 ---
 
@@ -14,7 +15,7 @@
 1. Exercises **3.1–3.6**: `CsrFile` (Zicsr / counters / inhibit) + `Clint` (mtime / mtimecmp / MTIP).
 2. Exercises **3.7–3.10**: trap commit path, exception `MuxCase`, `take_interrupt` with `execute.io.valid` + `kill`, WFI (`wfi_waiting` / wake on mip).
 3. Report programs: `irqtrap-div` (Q1), stock `irqtrap` / `perf` (Q2), `q3work` (Q3).
-4. Public logs + ACT4 + bench captured under `build/t3-logs/` (2026-12-07).
+4. Public logs + ACT4 + bench captured under `build/t3-logs/` (2026-12-07). Mid-div IRQ wave: `build/t3-q1/q1-irq.fst`.
 
 ---
 
@@ -28,6 +29,8 @@ Suites: completed 20, aborted 0
 Tests: succeeded 141, failed 0, canceled 0, ignored 0, pending 0
 All tests passed.
 ```
+
+(Measured **141**; task README still says “140” — use the run above.)
 
 ### `make test-riscv-tests`
 
@@ -51,9 +54,11 @@ All tests passed.
 
 ### `make test-programs`
 
-PASS: add, lw, beq, fibonacci, quicksort, sb, strings, muldiv, jit, qrcode, dhrystone, duremark, ecall, irqtrap, irqtrap-div, perf, q3work.
-
-FAIL (expected until quiz `routines.S` filled): quiz-arith, quiz-sine, quiz-nn, quiz-enc.
+```text
+PASS add … duremark / ecall / irqtrap / irqtrap-div / perf / q3work
+FAIL quiz-arith / quiz-sine / quiz-nn / quiz-enc   # stubs (deferred)
+# headline cycles: irqtrap 35528/31550; irqtrap-div 145330/40552; perf 17028/12846; q3work 14903/11639
+```
 
 ### `make check-rv32emu`
 
@@ -61,7 +66,7 @@ FAIL (expected until quiz `routines.S` filled): quiz-arith, quiz-sine, quiz-nn, 
 check-model (rv32emu): PASS (16 programs, T3, rv32im_zicsr)
 ```
 
-(Same user programs PASS vs rv32emu; quiz-* exit nonzero / unfinished stubs.)
+(User programs match emu; quiz-* nonzero exits while stubs.)
 
 ### `make check-uart`
 
@@ -73,7 +78,20 @@ check-model (uart): PASS
 
 ### `make cosim-programs` (`TICK_DIVISOR=1`)
 
-All listed programs PASS vs golden model (incl. irqtrap 31558 rec / 35528 cyc; quiz-* agree with model but exit nonzero).
+```text
+PASS quicksort / sb / strings / muldiv / qrcode / dhrystone / duremark
+PASS ecall: 4753 records in 4889 cycles
+PASS perf: 12846 records in 17028 cycles
+PASS irqtrap: 31558 records in 35528 cycles
+PASS fibonacci / jit
+PASS quiz-* (retire agree; nonzero exits while stubs)
+```
+
+### `make lint`
+
+```text
+LINT SimTop.sv: no warnings
+```
 
 ### Cosim at `TICK_DIVISOR=5` (Q2)
 
@@ -244,6 +262,17 @@ pc=80000250  inst=02e7d6b3  rd=13 val=0d8ea73e            # divu finally retires
 
 If `take_interrupt` ignored `execute.io.valid` / failed to `kill`, you would see a completed `divu` retire before the trap, a wrong `mepc`, or a missing restart stall — `PreciseTrapSpec` / cosim would fail first.
 
+**Waveform (own run):**
+
+```bash
+# from 3-csr-trap/; window covers first MTI on divu
+make sim ELF=../build/t3-q1/sw/mycpu/rv32im_zicsr/irqtrap-div.elf \
+  SIM_ARGS='+trace=../build/t3-q1/q1-irq.fst +trace-start=820 +max-cycles=1000'
+# open build/t3-q1/q1-irq.fst in Surfer/GTKWave
+```
+
+Useful signals: `mtime` / `mtimecmp` / `mip` / `take_interrupt` / divider `busy` / `kill` / `pc` / `mepc`. Stamp in the FST header includes `id=Q36141105` and HEAD. (Paste a screenshot here in HackMD like T2 Q3 if desired.)
+
 ### 3.9 / Q1 — lost vs restart cycles
 
 **Contract (own words):** killing a division drops the cycles already spent (`lost`); after `mret` the same instruction pays the full divider latency again (`restart`).
@@ -277,5 +306,7 @@ Whole-run `cycles − instret = 104778` is mostly event-1 divider idles (**10322
 - [x] Public logs: riscv-tests, 7×MUTANT, programs, rv32emu, uart, cosim
 - [x] ACT4 101/101 + `t3.csv`
 - [x] Q1–Q3 worksheets (prediction then measurement)
-- [x] §4 retire-log cycle walks (3.9 / 3.10)
+- [x] §4 retire-log cycle walks (3.9 / 3.10) + `q1-irq.fst` capture
+- [x] `make lint` clean
 - [ ] Quiz ASM (deferred) / Google form / CodeTrial / T4–T5
+- [ ] Optional: paste GTKWave/Surfer screenshot of `q1-irq.fst` into HackMD
