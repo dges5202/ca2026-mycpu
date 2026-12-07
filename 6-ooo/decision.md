@@ -1,0 +1,264 @@
+# Decision log
+
+Every decision the student (吳東岳) makes on this project, in date order. This is the record for
+the development log and the defense: what was chosen, what the alternatives were, and why.
+
+Rules (see [`AGENTS.md`](AGENTS.md)):
+
+- One entry per decision, appended at the bottom; never rewrite an old entry. If a decision
+  changes, add a new entry that says which one it supersedes, and mark the old one `Superseded by D-NNN`.
+- Record only what the student decided, in their words where possible. Options an AI proposed are
+  listed as options; the reason is the student's. If the student gave no reason, write "not stated".
+- Microarchitecture decisions also get an ADR in [`docs/decisions/`](docs/decisions/); link it here.
+
+## Entry template
+
+```markdown
+## D-NNN: Short title
+
+- Date: YYYY-MM-DD
+- Status: Decided | Superseded by D-NNN
+- Area: tooling | RTL | verification | comparison | synthesis | process
+- Options considered: ...
+- Decision: ...
+- Reason: ...
+- Proposed by / decided by: (e.g. options listed by Claude Code; decided by student)
+- Affects: files, milestones, ADRs
+```
+
+---
+
+## D-001: Keep Chisel for the core (no switch to Verilog)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) write the OoO core in Chisel 7 as the spec says; (b) switch to Verilog.
+- Decision: (a) Chisel 7. Learning Verilog is left for later, outside this project.
+- Reason: the spec requires "MyCPU in Chisel 7", and changing a requirement needs the instructor's
+  approval. Student: 「這個我到時候自己學Verilog再弄好了」.
+- Proposed by / decided by: spec constraint pointed out by Claude Code; decided by student.
+- Affects: all RTL; `AGENTS.md` Chisel pin.
+
+## D-002: One compiler for both cores, xPack GCC 15.2.0
+
+- Date: 2026-12-08
+- Status: Superseded by D-005
+- Area: comparison
+- Options considered: (a) RSD's default Ubuntu `riscv64-unknown-elf-gcc` for RSD and xPack for
+  MyCPU; (b) xPack `riscv-none-elf-gcc` 15.2.0 for both; (c) Ubuntu GCC for both.
+- Decision: (b) xPack `riscv-none-elf-gcc` 15.2.0 (`~/riscv/toolchain`, multilib `rv32im/ilp32`)
+  for MyCPU and RSD. RSD is pointed at it with `RSD_GCC_PATH` / `RSD_GCC_PREFIX`.
+- Reason: the spec requires one GCC version and one flag set for both cores; xPack is already the
+  Lab 3 compiler.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: `docs/05-toolchain.md` §2, `third_party/rsd` setup (`MySetEnv.sh`), M0, M6.
+
+## D-003: Set RSD up directly in WSL, not in its dev container
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: tooling
+- Options considered: (a) RSD's Docker dev container (`./RunContainer.sh`); (b) manual setup in
+  WSL Ubuntu-24.04 with `Processor/Tools/SetEnv/MySetEnv.sh`.
+- Decision: (b) manual setup in WSL, sharing Verilator 5.054, Python and xPack GCC with MyCPU.
+- Reason: everything in one place is more convenient (student: 「直接裝WSL」).
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: `docs/05-toolchain.md` §2, M0.
+
+## D-004: Install Vivado in WSL
+
+- Date: 2026-12-08
+- Status: Decided (version still open)
+- Area: synthesis
+- Options considered: (a) Vivado on Windows; (b) Vivado in WSL Ubuntu-24.04.
+- Decision: (b) Vivado in WSL, so all tools live in WSL. The version is not chosen yet; all three
+  designs (RSD default, MyCPU RSD-matched, best MyCPU) must use the same version and flow.
+- Reason: keep everything in WSL for convenience (student: 「都扔在WSL 這樣方便」).
+- Proposed by / decided by: options listed by Claude Code; decided by student. Setup to be done
+  with Cursor.
+- Affects: `docs/05-toolchain.md` §5, M9.
+
+## D-005: Same Ubuntu RISC-V GCC + picolibc for MyCPU and RSD (supersedes D-002)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: comparison
+- Options considered: (a) patch RSD Makefiles off `picolibc.specs` and keep xPack newlib;
+  (b) Ubuntu `riscv64-unknown-elf-gcc` + picolibc for RSD harness only, xPack for MyCPU comparison
+  software; (c) Ubuntu `riscv64-unknown-elf-gcc` + picolibc for **both** cores' comparison builds.
+- Decision: (c). Term-project comparison software for MyCPU OoO and RSD uses the same Ubuntu
+  packages: `gcc-riscv64-unknown-elf` (+ binutils) and `picolibc-riscv64-unknown-elf`. RSD
+  `MySetEnv.sh` uses `RSD_GCC_PATH=/usr/bin`, `RSD_GCC_PREFIX=riscv64-unknown-elf-`. Lab 3
+  MyCPU may keep xPack for course labs; it is outside this comparison freeze.
+- Reason: student wants the DUT and the control group on the same environment
+  (「讓我的東西與對照組採用相同的環境 所以可能要選3」).
+- Proposed by / decided by: options listed by Cursor after the picolibc blocker; decided by student.
+- Affects: supersedes D-002; `MySetEnv.sh`, `scripts/ooo-env.sh`, `docs/05-toolchain.md`,
+  `third_party/README.md`, M6 software freeze.
+
+## D-006: Vivado ML 2024.2 (Linux) for all three designs
+
+- Date: 2026-12-08
+- Status: Decided (installer download pending AMD export-control clearance)
+- Area: synthesis
+- Options considered: (a) Vivado 2019.2 as in old RSD templates; (b) Vivado ML **2024.2** on
+  Ubuntu 24.04; (c) Vivado ML 2025.1.
+- Decision: (b) **Vivado ML Standard 2024.2**, Linux Unified Installer
+  `FPGAs_AdaptiveSoCs_Unified_2024.2_1113_1122_Lin64.bin`. Install **Vivado only** (not full
+  Vitis), devices **Zynq-7000** only, under `~/.local/opt/Xilinx` (so
+  `RSD_VIVADO_ROOT=$HOME/.local/opt/Xilinx/Vivado/2024.2`). Use this **same** version/flow for
+  RSD default, MyCPU RSD-matched, and best MyCPU. Continues D-004 (WSL install).
+- Reason: official Ubuntu 24.04 support; enough for `xc7z020` post-impl; student confirmed the
+  2024.2 download page and the `..._Lin64.bin` installer name.
+- Proposed by / decided by: version recommended by Cursor; page/installer confirmed by student
+  (「這個嗎?」). Download currently blocked by AMD export regulations; student emailed AMD and
+  will resume install when cleared.
+- Affects: `docs/05-toolchain.md` §5 / §7.3, `docs/06-vivado-install.md`, `scripts/ooo-env.sh`,
+  RSD `MySetEnv.sh`, M9.
+
+## D-007: Finish Lab 3 T4 pipeline before ADR-0001 / M1; vendor T1–T3 now
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: process
+- Options considered: (a) choose ADR-0001 and start M1 sbt now; (b) wait until Lab 3 **T4
+  pipeline** is written, meanwhile `git init`, RSD freeze patch, and copy completed T1–T3
+  reusable modules into `vendor/mycpu-lab3/`.
+- Decision: (b). Do not finalize ADR-0001 or start the OoO Chisel skeleton until the student
+  finishes the Lab 3 pipeline. Proceed with git + RSD patch + vendor snapshot of done pieces
+  (UART, CLINT, HPM, mul/div, CSR file, co-sim helpers, lint.vlt, hpm-events doc).
+- Reason: student: Lab 3 pipeline not started yet, will finish in the next days; 「應該要先等我
+  把我的pipeline寫完」; 「可以留的就搬過來」.
+- Proposed by / decided by: plan aligned with Claude’s next-step note; decided by student.
+- Affects: `vendor/mycpu-lab3/`, `notes/learning/baseline-mycpu.md`, defers ADR-0001 and M1;
+  recovery/replay ADRs still deferred to M2/M4.
+
+## D-007: Unified physical register file (item A)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) unified physical register file (R10000 / RSD style); (b) results kept in the ROB and copied to the architectural file at commit (P6 style).
+- Decision: (a) unified PRF.
+- Reason: not stated (student: 「A統一」). Option list and the note that RSD-matched needs 64 physical registers came from Claude Code's draft `docs/01-architecture.md` §4.2.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: rename, PRF, `docs/01-architecture.md` §4.2, M2.
+
+## D-008: Recover from mispredictions with a ROB walk first (item B)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) ROB walk (RSD default, `RECOVERY_FROM_RRMT = FALSE`); (b) copy the commit map once the branch reaches the ROB head; (c) rename-map checkpoints per branch.
+- Decision: (a) ROB walk first (student: 「B先走ROB」). "First" leaves room for checkpoints later; that would be a new entry.
+- Reason: not stated.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: rename, ROB, recovery; ADR to be written (M2); misprediction-penalty measurement.
+
+## D-009: Issue-queue wakeup by CAM tag compare (item C)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) CAM tag compare on broadcast physical-register tags; (b) dependency matrix (RSD `ProducerMatrix`).
+- Decision: (a) CAM (student: 「C CAM」). The issue queue itself stays unified, 16 entries, as in RSD.
+- Reason: not stated.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: `IssueQueue`, M4. Differs from RSD; list under "cannot match / differs" in `docs/02-rsd-matched-params.md` if it changes timing.
+
+## D-010: Oldest-first select (item D)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) oldest first (age-based); (b) position-based priority.
+- Decision: (a) oldest first (student: 「D 最舊的」).
+- Reason: not stated.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: `IssueQueue` select logic, M4.
+
+## D-011: Load-miss replay squashes everything issued after the load (item E)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) selective replay of dependents (and their dependents); (b) replay everything issued after the load, as RSD does.
+- Decision: (b) (student: 「E 全部」). Replays counted by cause (spec).
+- Reason: not stated.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: scheduler, replay queue, M4; ADR to be written (spec asks to state the replay scheme).
+
+## D-012: Full RAS snapshot for recovery (item F)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) save the top pointer (and top entry) per branch; (b) save a snapshot of the whole RAS per branch.
+- Decision: (b) whole-RAS snapshot (student: 「F 我是想要整個快照欸」). Claude Code had suggested (a); the student chose (b).
+- Reason: not stated.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: RAS, branch metadata carried down the pipeline, M2. Snapshot size grows with RAS depth (4 entries × 32 bit + pointer for RSD-matched).
+
+## D-013: 3-cycle pipelined multiplier (item G, multiplier)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: 2-stage or 3-stage pipelined multiplier.
+- Decision: 3 stages (student: 「G 3cycle」). RSD v1.2.0 also uses 3 (`MULDIV_STAGE_DEPTH = 3` in `BasicTypes.sv`), so RSD-matched matches.
+- Reason: not stated.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: complex pipe, M4.
+
+## D-014: Divider with early termination instead of a fixed 32 iterations (item G, divider)
+
+- Date: 2026-12-08
+- Status: Superseded by D-017
+- Area: RTL
+- Options considered: (a) T2's iterative divider as is: fixed 32 iterations, 34 cycles with the steps before and after; (b) an "aligned" divider that skips the leading zero bits so small operands finish sooner, at the cost of a variable latency.
+- Decision: (b) (student: 「我們如果採用對齊除法 不用固定32次 應該可以降低除法的cycle數 但是缺點就是指令cycle數不固定 看大小」).
+- Reason: fewer cycles per divide on typical operands; the student accepts the variable latency.
+- Proposed by / decided by: idea and decision by the student.
+- Notes from Claude Code (not part of the decision):
+  - RSD v1.2.0 already does this: its `QuickDivider` (`Primitives/Divider.sv`) counts the significant bits of the operands, so a variable-latency divider is closer to RSD than a fixed 34-cycle one.
+  - The spec says "T2's iterative divider behind a handshake". Building (b) from T2's divider and keeping the valid/ready handshake looks consistent with that, but it is a reading of the spec; ask the TA if unsure.
+  - The scheduler must not assume a fixed divide latency: the result wakes dependents only when the divider raises done.
+- Affects: complex pipe, M4.
+
+## D-015: Ordering violation recovers from the violating load (item H)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) re-execute from the violating load; (b) flush everything after the store.
+- Decision: (a) from the load (student: 「H 從load重來」).
+- Reason: not stated.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: LSQ, recovery, M5.
+
+## D-016: Front-end and pipeline depth as in RSD (item I)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) RSD's stage split (NextPC, Fetch, Decode, Rename, Dispatch, Schedule, Issue/RegRead, Execute, Writeback, Commit); (b) a shallower pipeline.
+- Decision: (a) as RSD (student: 「I 照RSD」). Depth stays a Scala parameter.
+- Reason: not stated.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: all stages, `docs/01-architecture.md` §3, M1.
+
+## D-017: Divider choice deferred to M4 (revises D-014)
+
+- Date: 2026-12-08
+- Status: Open, revisit at M4
+- Area: RTL
+- Options considered: (a) keep T2's iterative divider as is (fixed 32 iterations, 34 cycles);
+  (b) early-termination ("aligned") divider with variable latency, built from T2's divider (D-014).
+- Decision: not final yet. The student still prefers (b) for its lower cycle count, but the term
+  project starts from MyCPU, whose divider today is the fixed (a), and the spec names "T2's iterative
+  divider". Decide when the complex pipe is built (M4). Until then, design the scheduler so divide
+  latency is not assumed fixed (wake dependents on the divider's done signal), which works for both.
+- Reason: student: 「我們如果是要從myCPU改 那邊目前不是這樣 所以就不好說 到時候再看看」.
+- Proposed by / decided by: deferral by the student; the "design for both" note is Claude Code's.
+- Affects: supersedes D-014's status; complex pipe, M4.

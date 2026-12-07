@@ -1,0 +1,56 @@
+diff --git a/Processor/Config/MicroArch.toml b/Processor/Config/MicroArch.toml
+index 7e23d39..e0f2c1f 100644
+--- a/Processor/Config/MicroArch.toml
++++ b/Processor/Config/MicroArch.toml
+@@ -28,7 +28,8 @@ replay_queue_entry_num = 20
+ int_issue_width = 2
+ 
+ # Enable the floating-point pipeline (one FP instruction issued per cycle).
+-enable_fp_pipe = true
++# CA2026 comparison freeze (HackMD method): false — same as MyCPU (no FP).
++enable_fp_pipe = false
+ 
+ # Integrate integer multiplication/division into a memory pipeline.
+ enable_unified_muldiv_mem_pipe = false
+@@ -74,13 +75,16 @@ icache_index_bit_width_base = 9
+ icache_line_byte_num = 8
+ 
+ # Enable the Zba address-generation instructions.
+-enable_zba = true
++# CA2026 comparison freeze: false.
++enable_zba = false
+ 
+ # Enable the Zicond integer conditional operations.
+-enable_zicond = true
++# CA2026 comparison freeze: false.
++enable_zicond = false
+ 
+ # Enable Zicfilp landing-pad protection for indirect control transfers.
+-enable_zicfilp = true
++# CA2026 comparison freeze: false (Ubuntu GCC 13 also lacks `lpad` / zicfilp asm).
++enable_zicfilp = false
+ 
+ # Enable cache/branch event counters for analysis. Cycle and retired-instruction
+ # counters are always present.
+diff --git a/Processor/Src/Config/MicroArchMacros.svh b/Processor/Src/Config/MicroArchMacros.svh
+index 9a815d1..700586b 100644
+--- a/Processor/Src/Config/MicroArchMacros.svh
++++ b/Processor/Src/Config/MicroArchMacros.svh
+@@ -1,7 +1,3 @@
+ // Generated from Config/MicroArch.toml by Tools/ConfigGenerator/ConfigGenerator.py. Do not edit.
+ `define RSD_MARCH_INT_ISSUE_WIDTH 2
+-`define RSD_MARCH_FP_PIPE
+-`define RSD_ENABLE_ZBA
+-`define RSD_ENABLE_ZICOND
+-`define RSD_ENABLE_ZICFILP
+ `define RSD_DISABLE_PERFORMANCE_COUNTER
+diff --git a/Processor/Src/Makefiles/MicroArch.inc.mk b/Processor/Src/Makefiles/MicroArch.inc.mk
+index 559fe27..05eafb5 100644
+--- a/Processor/Src/Makefiles/MicroArch.inc.mk
++++ b/Processor/Src/Makefiles/MicroArch.inc.mk
+@@ -1,3 +1,3 @@
+ # Generated from Config/MicroArch.toml by Tools/ConfigGenerator/ConfigGenerator.py. Do not edit.
+-RSD_SRC_CFG = +define+RSD_MARCH_INT_ISSUE_WIDTH=2 +define+RSD_MARCH_FP_PIPE +define+RSD_ENABLE_ZBA +define+RSD_ENABLE_ZICOND +define+RSD_ENABLE_ZICFILP
+-RSD_SYNTHESIS_SRC_CFG = +define+RSD_MARCH_INT_ISSUE_WIDTH=2 +define+RSD_MARCH_FP_PIPE +define+RSD_ENABLE_ZBA +define+RSD_ENABLE_ZICOND +define+RSD_ENABLE_ZICFILP +define+RSD_DISABLE_PERFORMANCE_COUNTER
++RSD_SRC_CFG = +define+RSD_MARCH_INT_ISSUE_WIDTH=2
++RSD_SYNTHESIS_SRC_CFG = +define+RSD_MARCH_INT_ISSUE_WIDTH=2 +define+RSD_DISABLE_PERFORMANCE_COUNTER

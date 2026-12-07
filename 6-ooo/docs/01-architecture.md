@@ -1,0 +1,313 @@
+# 架構草案（討論用）
+
+> 狀態：**討論稿；第 6 節 A–I 已由學生於 2026-12-08 決定（D-007 至 D-016）**。2026-12-08 由 Claude Code 依 spec 與 RSD v1.2.0 原始碼整理。
+> 每個「待決定」項目由學生選定後，寫成 `decision.md` 的新 `D-NNN`（微架構項目另開 ADR）。
+> 本文的「建議」是 Claude 的提案，不是學生的決定。最後交出的 HackMD 紀錄要用英文重寫。
+
+## 0. 先回答：要不要做分支預測？
+
+**要，而且是 spec 規定的。** 要做：
+
+- **gshare**（照 RSD `Gshare.sv` 的索引方式，2048 個 2-bit counter、10 bit global history）
+- **TAGE**（bimodal 基底表 + 數個 tagged 表，history 長度呈幾何級數），用參數和 gshare 切換
+- **BTB**（1024 entries，partial tag）和 **RAS**（4 entries）
+- 猜錯時要還原所有推測狀態：rename map、free list、global history、RAS
+
+RSD-matched 只需要 gshare；TAGE 是之後「贏過 RSD」的歸因實驗之一。所以順序是先 gshare，TAGE 晚點做。
+
+## 1. 名詞對照（課本 ↔ RSD ↔ 本專案）
+
+| 你說的 | 課本常見名稱 | RSD 原始碼裡的名字 | 本專案建議名稱 |
+|--------|--------------|--------------------|----------------|
+| RAT | Register Alias Table / rename map | `RMT`（Register Map Table）+ `RetirementRMT` | `RenameMap` + `CommitMap` |
+| ROB | Reorder Buffer | `ActiveList` | `Rob` |
+| RS | Reservation Station / Issue Queue | `IssueQueue` + `Scheduler`（`WakeupLogic`、`SelectLogic`、`ProducerMatrix`） | `IssueQueue` |
+| LSQ | Load/Store Queue | `LoadQueue` + `StoreQueue` + `StoreCommitter` | `LoadQueue` / `StoreQueue` |
+| Free list | Free list | `RenameLogic` 內部 | `FreeList` |
+| PRF | Physical Register File | `RegisterFile`（64 個） | `Prf` |
+
+**RS 和 IQ 的差別要先講清楚**，因為它決定資料怎麼走：
+
+- **Tomasulo 式 RS**：指令進 RS 時把運算元的「值」一起抄進來，等別人廣播結果再補。RS 裡存資料。
+- **現代 IQ（RSD 用的）**：IQ 只存「我等哪幾個實體暫存器編號」，被選中發射後才去 PRF 讀值。IQ 裡不存資料，比較省面積，也是 spec 要求的 PRF 架構比較自然的搭配。
+
+用組合語言比喻：rename 就像你寫 HW2 時把 `t0` 換成「這一輪用的那一個暫存器」，避免後面的指令誤用舊值；PRF 就是一個比 32 個更大的暫存器池。
+
+## 2. 整體架構圖
+
+```mermaid
+flowchart LR
+  subgraph FE["前端 (in-order)"]
+    NPC["NextPC<br/>BTB + gshare/TAGE + RAS"] --> F["Fetch<br/>I$ 4KiB 2-way"]
+    F --> D["Decode"]
+    D --> R["Rename<br/>RenameMap + FreeList"]
+    R --> DS["Dispatch"]
+  end
+
+  subgraph BE["後端 (out-of-order)"]
+    DS --> IQ["IssueQueue 16<br/>wakeup + select"]
+    IQ --> RR["RegRead<br/>PRF 64"]
+    RR --> ALU0["ALU 0"]
+    RR --> ALU1["ALU 1"]
+    RR --> CX["Complex<br/>MUL 管線 / DIV 迭代"]
+    RR --> LD["Load pipe"]
+    RR --> ST["Store pipe"]
+    ALU0 --> WB["Writeback<br/>寫 PRF + 喚醒"]
+    ALU1 --> WB
+    CX --> WB
+    LD --> WB
+    WB -. "tag 廣播" .-> IQ
+  end
+
+  subgraph MEM["記憶體"]
+    LD <--> LQ["LoadQueue 16"]
+    ST <--> SQ["StoreQueue 16"]
+    SQ -- "forwarding" --> LD
+    LD <--> DC["D$ 4KiB 2-way WB<br/>2 MSHR, non-blocking"]
+    SQ -- "commit 後寫入" --> DC
+    MDP["記憶體相依預測表 1024"] -.-> IQ
+  end
+
+  DS --> ROB["ROB 64"]
+  DS --> LQ
+  DS --> SQ
+  WB --> ROB
+  ROB --> CM["Commit 2-wide<br/>精確例外 / CSR / 裝置"]
+  CM --> CMAP["CommitMap"]
+  CM -. "分支猜錯 / 例外 → flush" .-> NPC
+  DC <--> BUS["64-bit 匯流排 + 固定延遲記憶體"]
+  F <--> BUS
+  CM --> DEV["UART / CLINT / SimCtrl<br/>只在 ROB head 存取"]
+```
+
+純文字版（HackMD 或不支援 mermaid 時用）：
+
+```text
+ [NextPC: BTB, gshare/TAGE, RAS]
+        |
+     [Fetch] <-- I$ (4KiB, 2-way, 8B line)
+        |
+     [Decode]
+        |
+     [Rename] -- RenameMap / FreeList
+        |
+    [Dispatch] -----------------> ROB (64) ---------> [Commit x2] -> CommitMap, CSR, devices
+        |          \                ^                      |
+        v           +-> LQ(16)/SQ(16)                       +-- mispredict / trap -> flush, redirect NextPC
+   IssueQueue (16)  <--- wakeup tags ---+
+        | select                         |
+     [RegRead] <- PRF (64)               |
+        |                                |
+  +-----+------+-------+--------+------+ |
+  ALU0  ALU1  Complex  Load     Store    |
+  |     |     MUL/DIV  |  ^      |       |
+  +-----+-----+--------+  |      |       |
+        [Writeback] ------+------+-------+
+                          D$ (4KiB, 2-way, WB, 2 MSHR) <-> 64-bit memory
+```
+
+## 3. 管線階段（照 RSD 切，深度之後是參數）
+
+| # | 階段 | 做什麼 | RSD 對應 |
+|---|------|--------|----------|
+| 1 | NextPC | 用 BTB / 預測器 / RAS 算下一個 PC | `NextPCStage` |
+| 2 | Fetch | 讀 I$；RSD-matched 不跨 line（8B line 從第二個 word 開始只拿到 1 條） | `FetchStage` |
+| 3 | Decode | 解碼；CSR、`fence.i`、`mret`、`wfi` 標成「要在 ROB head 才做」 | `PreDecode` + `Decode` |
+| 4 | Rename | 查 RenameMap、從 FreeList 拿新實體暫存器，處理同一組內的相依 | `RenameStage` |
+| 5 | Dispatch | 放進 ROB、IQ、LQ/SQ；任一個滿了就停 | `DispatchStage` |
+| 6 | Schedule | IQ wakeup + select | `ScheduleStage` |
+| 7 | Issue / RegRead | 讀 PRF，加 bypass | `*IssueStage` + `*RegisterReadStage` |
+| 8 | Execute | ALU / MUL / DIV / AGU + D$ | `*ExecutionStage`、`MemoryAccessStage` |
+| 9 | Writeback | 寫 PRF、標 ROB 完成、分支在這裡判斷有沒有猜錯 | `*RegisterWriteStage` |
+| 10 | Commit | 依序退休，處理例外、CSR、裝置、store 放行 | `CommitStage` |
+
+跟 T4 五級管線比：T4 的 ID 拆成 Decode + Rename + Dispatch，EX 前面多了 Schedule 和 RegRead，WB 之後多了 Commit。
+
+## 4. 各子系統：演算法選項與建議
+
+每項的格式：**做什麼 → 選項 → RSD 怎麼做 → 建議 → 待決定**。
+
+### 4.1 分支預測（NextPC）
+
+- 做什麼：在 Fetch 之前就猜下一個 PC，不用等分支算完。
+- 選項：方向預測 gshare / TAGE（spec 規定兩個都要）；BTB 用 partial tag；RAS 遇 `jal ra` push、`jalr` 回傳 pop。
+- RSD：gshare `PC xor history` 索引，history 在 Fetch 時就推測更新，猜錯時從管線裡帶著的 history 還原。
+- 建議：先做 gshare + BTB + RAS，完全照 RSD 的索引；TAGE 等 M7。
+- 待決定：無（spec 已定）。只需要決定 RAS 猜錯時的還原方法（存 top pointer 還是整個 RAS 的 checkpoint）。
+
+### 4.2 Rename：RenameMap + FreeList + PRF
+
+- 做什麼：把 32 個架構暫存器對應到 64 個實體暫存器，消掉 WAR / WAW 假相依。
+- 選項：(a) **統一 PRF**（MIPS R10000、RSD）；(b) **ROB 存結果**（Intel P6），commit 時再抄回架構暫存器。
+- RSD：(a)，`pscalar_num = 64`。
+- 建議：**(a)**。RSD-matched 的參數表就是「64 個實體暫存器」，選 (b) 這格會對不上。
+- 待決定：**PRF vs ROB-data**（D-？）。
+
+### 4.3 猜錯 / 例外的恢復
+
+- 做什麼：分支猜錯時，把 RenameMap、FreeList、history、RAS 回到那條分支當下的樣子。
+- 選項：
+  - (a) **ROB walk**：從 ROB 尾巴往回走到分支，逐條把 RenameMap 改回去、把實體暫存器還給 FreeList。每週期走幾條，猜錯越晚發現越慢。
+  - (b) **從 CommitMap 複製**：等猜錯的分支走到 ROB head，再把 commit 版本的 map 整個抄回來。簡單，但要等。
+  - (c) **Checkpoint**：每條分支在 rename 時拍一張 RenameMap 快照，猜錯一個週期就還原；快照用完時就要停 rename，或退回 (a)。
+- RSD：預設 (a) walk（`RECOVERY_FROM_RRMT = FALSE`），另一個選項是 (b)。
+- 建議：**先做 (a)**，跟 RSD 一樣，RSD-matched 才公平；之後若懲罰太大，把 (c) 當成「贏 RSD」的改進項目之一，並量出懲罰週期數（spec 要求）。
+- 待決定：**恢復方式**（D-？＋ADR）。
+
+### 4.4 ROB（Active List）
+
+- 做什麼：記住程式順序，讓指令亂序執行、依序退休。
+- 內容：每條指令一格，存 PC、目的地的新舊實體暫存器、是否完成、例外資訊、是不是分支 / store / CSR / 裝置存取。
+- 規則（spec）：同一週期兩個 commit slot 中第二條出例外，只退休第一條；`ecall` / `ebreak` / 出錯的指令不退休；CSR、`mret`、`wfi` 等到 ROB head 才執行，後面的都不能先做。
+- 建議：環形佇列，64 格，commit 寬度參數化。
+- 待決定：無大選項。
+
+### 4.5 Issue Queue（你說的 RS）：wakeup + select
+
+- 做什麼：存還在等運算元的指令；運算元好了就「醒來」，每週期選出可以發射的。
+- 選項：
+  - wakeup：(a) **CAM tag 比對**（每格比對廣播的實體暫存器編號，課本做法）；(b) **相依矩陣**（RSD 的 `ProducerMatrix`，每格記「我等哪幾格」，用 bit 運算）。
+  - IQ 組織：(a) **統一 IQ**，所有種類的指令放同一個 16 格的 IQ；(b) 每種執行單元各一個 IQ。
+  - select：最舊優先（age-based）或位置優先。
+- RSD：統一 16 格 IQ，相依矩陣 wakeup。
+- 建議：**統一 IQ（照 RSD，參數表才對得上）＋ CAM tag 比對**。CAM 比較好懂、Chisel 寫起來直觀；之後若時序不好再換矩陣。select 用最舊優先。
+- 待決定：**wakeup 方式**、**select 策略**（D-？）。
+
+### 4.6 Load 推測喚醒與 replay
+
+- 做什麼：load 發射時先假設 D$ 會 hit，提早叫醒用它結果的指令；若 miss，這些指令已經被發出去了，要「重來」。
+- 選項：(a) **selective replay**：只重放真正依賴這個 load 的指令（含依賴的依賴）；(b) **squash 全部**：把 load 之後發射的指令都重放（RSD 的做法，spec 有點名）。
+- RSD：(b)，加一個 20 格的 replay queue。
+- 建議：**(b)**，簡單且和 RSD 一致；replay 次數按原因計數（spec 要求）。
+- 待決定：**replay 方式**（D-？＋ADR）。
+
+### 4.7 執行單元
+
+- RSD-matched：2 個整數 ALU、1 個 complex（乘除）、1 個 load、1 個 store。
+- 乘法：管線化乘法器（spec）。除法：沿用 T2 的迭代除法器，加 valid/ready handshake。
+- 分支在 ALU 算出結果，猜錯就通知恢復。
+- 待決定：乘法器管線深度（幾級）。
+
+### 4.8 LSQ 與記憶體相依
+
+- 做什麼：
+  - Store 不能在 commit 前寫進 D$（可能是錯的路徑），先放 SQ。
+  - Load 要先看 SQ 裡有沒有比它舊、位址重疊的 store，有就直接拿資料（**forwarding**，要逐 byte，包含部分重疊）。
+  - Load 可以比「位址還不知道的舊 store」先跑；之後 store 算出位址，發現撞到已經跑掉的新 load，就是**順序違規**，要從那個 load 重來。
+  - 為了少撞，用**記憶體相依預測表**記住「哪個 load PC 曾經撞過」，下次讓它等。
+- 選項：預測表用 RSD 式（1024 格，以 load PC 索引，細節待讀 `MemoryDependencyPredictor.sv`）或 store sets（spec 列為選做）。
+- RSD：前者；store commit 後由 `StoreCommitter` 每週期寫一個進 D$。
+- 建議：照 RSD。
+- 待決定：違規時恢復粒度（從該 load 重來 vs 從 store 之後全部重來）。
+
+### 4.9 Cache 與記憶體
+
+- I$：4 KiB、2-way、8 B line、NRU、一次只處理一個 miss。
+- D$：4 KiB、2-way、write-back、tree-LRU、2 個 MSHR、non-blocking。
+- 匯流排：每次 64 bit，固定延遲（和 RSD 設一樣）。
+- 裝置（UART、CLINT、SimCtrl）：不經 cache，只在 ROB head 依序做，永不推測。
+- 待決定：固定延遲是幾個週期（要和 RSD 一起定）。
+
+### 4.10 `fence.i`
+
+- 做法：D$ 的髒資料寫回（或讓 I$ 看得到），I$ 全部無效，後面的指令重新抓。
+- 在 ROB head 才執行，和 CSR 同一類處理。
+
+### 4.11 分析用的硬體
+
+- Kanata log（和 RSD 同格式，用 Konata 看）。
+- 週期分類：沒有 commit 的週期剛好歸到一類（I$ miss、D$ miss、ROB 滿、IQ 滿……），依固定優先順序。
+- 事件計數器：replay、各種猜錯、cache miss、forwarding 次數等。
+
+## 5. 設定（Scala 參數）
+
+| 名稱 | 用途 |
+|------|------|
+| `RsdMatched` | 和 RSD 預設對比的基準（上面列的數字） |
+| `BestIpc` | 掃參數後最好的組合 |
+| 單一變因 | TAGE、跨 line fetch、加寬、加大視窗，各自相對 `RsdMatched` |
+
+## 6. 待決定清單（請學生選，選完寫進 `decision.md`）
+
+| # | 題目 | 選項 | Claude 建議 | **學生決定** |
+|---|------|------|-------------|--------------|
+| A | 暫存器架構 | 統一 PRF / ROB 存結果 | 統一 PRF | 統一 PRF（D-007） |
+| B | 猜錯恢復 | ROB walk / CommitMap 複製 / checkpoint | ROB walk，之後加 checkpoint 當改進 | 先 ROB walk（D-008） |
+| C | IQ wakeup | CAM tag / 相依矩陣 | CAM tag | CAM（D-009） |
+| D | IQ select | 最舊優先 / 位置優先 | 最舊優先 | 最舊優先（D-010） |
+| E | Load replay | selective / squash 全部 | squash 全部 | 全部重放（D-011） |
+| F | RAS 還原 | 存 top pointer / 整個快照 | 存 top pointer + 頂端一格 | **整個快照**（D-012） |
+| G | 乘法器 / 除法器 | 乘法 2 / 3 級；除法固定 32 次 / 提早結束 | 乘法 3 級 | 乘法 3 級（D-013，RSD 也是 3）；除法傾向對齊、提早結束（D-014），但 MyCPU 現在是固定 32 次，延到 M4 再定（D-017）；RSD 的 `QuickDivider` 是提早結束 |
+| H | 違規恢復粒度 | 從 load 重來 / 從 store 後全部重來 | 從 load 重來 | 從 load 重來（D-015） |
+| I | 前端深度 | 照上表 10 級 / 更淺 | 照 RSD | 照 RSD（D-016） |
+
+## 6.1 要特別注意的架構大問題
+
+(1)–(3) 由學生 2026-12-08 提出；(4)–(6) 由 Claude Code 補充、學生同意加入。每個都列出：問題是什麼、spec 怎麼要求、目前決定涵蓋了哪些、還沒解決的部分。
+
+### (1) 打斷與 flush（中斷、例外、分支猜錯）
+
+- 問題：亂序執行時，很多「年輕」指令已經跑到一半，甚至已經寫進 PRF。出事時要決定哪些留、哪些丟，丟的要把所有推測狀態清乾淨，而且每個地方的「丟到哪裡為止」要一致。
+- 來源分三種，處理時機不同：
+  - **分支猜錯**：在 Writeback 就知道，要馬上 flush 比它年輕的指令、重新導向 NextPC（不等 commit）。
+  - **例外**（非法指令、對齊錯、`ecall`、`ebreak`）：先記在 ROB，等到 ROB head 才處理，確保比它老的都已退休（精確例外）。
+  - **中斷**（timer、外部）：在 commit 邊界插入，同一週期兩個 slot 之間也可以（spec：較老的退休、較年輕的不退休）。
+- 要清掉的狀態：前端各級、IQ、執行中的指令（含除法器）、LQ/SQ 未 commit 的部分、ROB 尾端、RenameMap / FreeList（D-008 walk 還原）、global history、RAS（D-012 整個快照）、MSHR 裡錯誤路徑的 load。
+- 已決定：D-008（ROB walk）、D-012（RAS 快照）。
+- 還要定：
+  - 所有模組用同一種「flush 範圍」表示法（例如 ROB index + 年齡比較），RSD 用 ActiveList 指標配 `SelectiveFlushDetector`。
+  - walk 進行中又來一個更老的猜錯怎麼辦（巢狀猜錯，spec 有指定測試）。
+  - 已送出的 D$ miss 被 flush 後，MSHR 回來的資料要丟掉。
+  - `mepc` / `mcause` / `mtval` 和 `minstret` 規則照 T3。
+
+### (2) 記憶體位址相依（memory disambiguation）
+
+- 問題：暫存器相依在 rename 時就看得出來，記憶體相依要等位址算出來才知道。load 若等所有較老 store 的位址都知道才跑，會很慢；先跑又可能讀到舊資料。
+- spec 要求：load 可以比位址未知的較老 store 先跑；store 算出位址後要檢查已經跑掉的較年輕 load，撞到就是順序違規、要恢復；要有 RSD 式相依預測表；forwarding 要逐 byte，含部分重疊和多個較老 store。
+- 已決定：D-015（違規從 load 重來）。
+- 還要定：
+  - 部分重疊時，資料一部分在 SQ、一部分在 D$ 怎麼組合（逐 byte 選最年輕的較老 store，沒有的 byte 從 D$ 拿）。
+  - 預測表什麼時候清除（RSD 的做法要讀 `MemoryDependencyPredictor.sv`）。
+  - 已 commit 但還沒寫進 D$ 的 store，load 也要能 forward（spec 有寫）。
+  - 裝置位址的 load/store 不能推測，見 (3)。
+
+### (3) ROB head blocking
+
+- 問題：ROB 依序退休，head 那條沒完成，後面全部完成也不能退休。head 卡住久了，ROB 滿 → dispatch 停 → 整條管線停。
+- 會卡住 head 的情況：
+  - D$ miss 的 load（最常見）
+  - 除法（固定 34 週期，或 D-017 之後的變動延遲）
+  - **刻意**卡在 head 的指令：CSR、`mret`、`wfi`、`fence.i`、裝置存取（spec 規定只能在 head 執行），這些是序列化點
+- spec 的要求：週期分類裡要分出「head 等 D$ miss」「head 等裝置」「head 在執行（除法或相依鏈）」「序列化或 trap」「ROB 滿」等，所以 head 為什麼卡住要能量出來。
+- 減輕方法（多數屬於「贏 RSD」的改進，要先量過再決定）：加大 ROB（視窗實驗）、non-blocking D$ 讓多個 miss 重疊（已在 spec，2 個 MSHR）、除法提早結束（D-017）、序列化指令盡量少。
+- 還要定：週期分類的優先順序（spec 要求寫明）。
+
+### (4) 實體暫存器不夠用（PRF 壓力）
+
+- 問題：RSD-matched 有 64 個實體暫存器，其中 32 個永遠被架構狀態佔住，所以同時在飛、會寫暫存器的指令最多 32 條，但 ROB 有 64 格。大多數指令都會寫暫存器，所以 FreeList 常常比 ROB 先用完，rename 就停了。
+- 影響：視窗名義上 64，實際可能只有約 32；「加大視窗」的歸因實驗要把 PRF 和 ROB 一起放大（spec 的 window 項目本來就是一起放大）。
+- 要做的：週期分類或事件計數器要能分出「FreeList 空」和「ROB 滿」，否則會誤判瓶頸。RSD 也有同樣的限制，所以 RSD-matched 對比是公平的。
+- 還要定：FreeList 空時算在哪個分類（spec 的分類裡沒有獨立一項，可能歸 "other"，要寫明）。
+
+### (5) PRF / RAT 的讀寫埠數量
+
+- 問題：RSD-matched 有 5 條執行管線（2 ALU、1 complex、1 load、1 store），每條讀 2 個來源，PRF 約需 10 個讀埠；會寫回的管線約 4 條，要 4 個寫埠。RAT 在 2-wide rename 下要 4 個讀埠（來源）+ 2 個讀埠（舊目的地）+ 2 個寫埠。FPGA 的 BRAM 只有 2 個埠。
+- RSD 的做法：`RegisterFile.sv` 用 `DistributedMultiPortRAM`，以 LUT RAM 加 **Live Value Table（LVT）** 組出多讀多寫的 RAM（`Primitives/RAM.sv`）。
+- 影響：PRF 的面積和頻率直接進 M9 的 Vivado 比較；寬度越大，埠數越多、成長越快。
+- 還要定：Chisel 這邊 PRF 怎麼實作（暫存器陣列 `Reg(Vec)`、LVT 複製 RSD 的作法，或 XOR 型多埠 RAM），要等 M1/M2 量過 elaboration 和 Vivado 結果再決定。
+
+### (6) wakeup + select 的關鍵迴圈
+
+- 問題：一條指令被選中發射後，要在**下一個週期**就讓依賴它的指令可以被選中，相依的指令才能背靠背執行（例如連續的 `add`）。所以「廣播 tag → IQ 每格比對（CAM，D-009）→ 標記 ready → select 選最舊的（D-010）」要在一個週期內完成。這是 OoO 時序最緊的迴圈（Palacharla et al., ISCA 1997）。
+- 影響：IQ 越大、廣播來源越多（發射寬度），CAM 比對和最舊優先選擇的電路越深，頻率越低。最舊優先比位置優先更貴。
+- 選項（之後量過再定）：維持單週期迴圈（IPC 最好，頻率較低）；或拆成兩週期（頻率高，但相依指令之間多一個空泡）。RSD 有 `WakeupPipelineRegister`，要讀它怎麼處理。
+- 還要定：M4 先做單週期版本，M9 前用 Vivado 看這條路徑是不是全晶片最慢的。
+
+## 7. 建議實作順序（對應 MILESTONES）
+
+1. M1：`CoreConfig` 參數 + 所有模組空殼 + 一個 elaboration 測試
+2. M2：前端（fetch、decode、rename、gshare/BTB/RAS、恢復）
+3. M3：ROB、commit、精確例外、CSR
+4. M4：IQ、執行單元、乘除、load 推測喚醒與 replay
+5. M5：LSQ、cache、裝置、`fence.i`
+6. M6 之後：和 RSD 對比、TAGE 與其他改進

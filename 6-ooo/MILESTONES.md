@@ -1,0 +1,171 @@
+# Milestones
+
+Exit a milestone only when its **exit criteria** are checked.  
+Do not start sweeps (M7) before RSD-matched comparison (M6).
+
+Legend: **P0** must ship · **P1** strongly expected · **P2** optional extension in spec
+
+---
+
+## M0 — Scaffolding & baseline inventory · P0
+
+**Goal:** Worktree, agent rules, and know what we reuse from Lab MyCPU / RSD.
+
+**Exit criteria**
+
+- [x] This repo documented (`README`, `AGENTS`, `PROGRESS`, docs stubs)
+- [ ] Note Lab MyCPU task status (T1–T5)
+- [x] Toolchain / test-environment plan: [`docs/05-toolchain.md`](docs/05-toolchain.md)
+- [ ] RSD v1.2.0 cloned; build/sim commands written in `third_party/README.md`
+- [ ] ADR-0001: how RTL project is laid out (sbt root, package names)
+
+**Deliverables:** docs + third_party smoke notes (no OoO RTL required)
+
+---
+
+## M1 — Parameterized skeleton · P0
+
+**Goal:** `CoreConfig` / RSD-matched named config; module hierarchy stubs; harness hooks.
+
+**Exit criteria**
+
+- [ ] All structure sizes are Scala parameters (widths, ROB/IQ/LQ/SQ, PRF, caches, predictors)
+- [ ] Named config `RsdMatched` exists and lists known unmatched params
+- [ ] Empty or stub modules compile under Chisel 7.16.0
+- [ ] Single smoke elaboration test
+
+**Deliverables:** `rtl/` sbt (or agreed layout) + `docs/02-rsd-matched-params.md` filled
+
+---
+
+## M2 — Front end + branch prediction · P0
+
+**Goal:** Fetch / decode / rename / dispatch at configured width; gshare+BTB+RAS; TAGE selectable later.
+
+**Exit criteria**
+
+- [ ] Parameterized fetch (including “no cross line” mode for RSD-matched)
+- [ ] Rename map + free list; checkpoint or ROB-walk recovery **stated in ADR**
+- [ ] gshare with documented indexing vs RSD; BTB; RAS
+- [ ] Mispredict recovers speculative state; penalty measurement hook defined
+- [ ] Directed tests: nested mispredict, wrong-path call/return
+
+---
+
+## M3 — ROB, commit, precise traps, CSRs · P0
+
+**Goal:** In-order commit; T3-compatible trap/CSR/`minstret` behavior; serialization at ROB head.
+
+**Exit criteria**
+
+- [ ] Commit width parameterized; exception between slots commits older only
+- [ ] `ecall`/`ebreak`/faults do not retire; `minstret` rules match T3
+- [ ] CSR / `mret` / `wfi` only at ROB head; no younger past them
+- [ ] Co-sim commit records (PC, insn, rf write, store, trap) for width≥1
+
+---
+
+## M4 — Issue, execute, mul/div, wakeup/replay · P0
+
+**Goal:** IQ wakeup/select; integer + complex + load/store issue classes; speculative load wakeup + replay scheme.
+
+**Exit criteria**
+
+- [ ] Issue classes documented (RSD-matched: 2 int, 1 complex, 1 load, 1 store; no FP)
+- [ ] Speculative wakeup of load dependents; **replay scheme stated**; replays counted by cause
+- [ ] Pipelined mul + iterative div (T2-style) with handshake
+- [ ] ChiselSim: load miss + dependent chain + replay
+
+---
+
+## M5 — LSQ, caches, devices, fence.i · P0
+
+**Goal:** Non-blocking caches; LSQ forwarding & ordering; MMIO at ROB head only; `fence.i`.
+
+**Exit criteria**
+
+- [ ] LQ/SQ sizes parameterized; byte-wise STL forwarding + partial overlap
+- [ ] Younger loads vs unknown older stores; violation detect + recover
+- [ ] Dependence predictor table (RSD-like) parameterized
+- [ ] I$ / D$ params; RSD-matched policies; MSHRs
+- [ ] UART/CLINT/SimCtrl uncached, non-speculative, ROB-head only
+- [ ] `fence.i` + `jit` / ACT4 Zifencei path identified
+- [ ] Tests: forwarding, ordering violation, store miss, non-spec device, fence.i
+
+---
+
+## M6 — RSD-matched bring-up & fair comparison harness · P0
+
+**Goal:** Same software, flags, memory timing; IPC via `mcycle`/`minstret`; Kanata both sides.
+
+**Exit criteria**
+
+- [ ] RSD built with FP/Zba/Zicond/Zicfilp disabled as spec
+- [ ] Fixed memory delay (RSD fluctuation range 1); MyCPU same; miss latency stated
+- [ ] Timed regions: committed PC streams match (Kanata)
+- [ ] CoreMark (IPC only), Dhrystone, Embench subset running on both
+- [ ] Tables checked into `comparison/` (even if MyCPU loses)
+
+**Success gate for later claims:** harness trusted, not “we beat RSD yet”
+
+---
+
+## M7 — Beat RSD + attribution · P0
+
+**Goal:** Best config geo-mean IPC > RSD default; attribution from RSD-matched.
+
+**Exit criteria**
+
+- [ ] Sweeps: TAGE @ same storage; fetch across lines; width; window; combination
+- [ ] Per-workload IPC + geo-mean per suite
+- [ ] Explanations for RSD-matched wins/losses
+- [ ] Partition accounting identity holds; event counters reported
+- [ ] Kanata samples for key workloads
+
+---
+
+## M8 — Verification freeze · P0
+
+**Goal:** Every sweep config passes the full verification list.
+
+**Exit criteria**
+
+- [ ] `rv32ui` / `rv32um` + ACT4 (`mycpu-t3` expected count)
+- [ ] Co-sim up to commit width
+- [ ] All listed OoO ChiselSim cases
+- [ ] Workloads + `jit` match rv32emu
+- [ ] `verilator --lint-only -Wall` clean under agreed waivers
+
+---
+
+## M9 — Vivado cost · P0
+
+**Goal:** Zynq-7020 post-impl for RSD default, MyCPU RSD-matched, best MyCPU.
+
+**Exit criteria**
+
+- [ ] LUT / FF / BRAM / timing reported; caches in BRAM; HPM off for both
+- [ ] Estimated throughput = IPC × frequency discussed honestly
+
+---
+
+## M10 — Deliverables package · P0
+
+**Goal:** Public English artifacts + demo materials required by course.
+
+**Exit criteria**
+
+- [ ] HackMD development log complete
+- [ ] Full reproducible source
+- [ ] Illustrated video (course length rules)
+- [ ] AI defense recording if required that year
+- [ ] AI usage disclosed per course guidelines
+
+---
+
+## Optional (spec) · P2
+
+- Widen RSD toward best MyCPU config (only if RSD tests pass)
+- TAGE vs gshare at 4 / 16 / 64 Kbit
+- Store sets instead of RSD-style dependence table
+- Synth more MyCPU width points

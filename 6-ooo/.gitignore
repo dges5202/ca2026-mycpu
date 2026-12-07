@@ -1,0 +1,43 @@
+# Build
+target/
+project/project/
+project/target/
+*.class
+*.jar
+.bsp/
+.metals/
+.bloop/
+.scala-build/
+
+# Sim / EDA
+*.fst
+*.vcd
+*.fsdb
+*.daidir/
+obj_dir/
+*.jou
+*.log
+*.str
+*.pb
+.Xil/
+# Vivado run junk (do not ignore project scripts named vivado-*.tcl/sh)
+vivado*.jou
+vivado*.log
+vivado*.str
+vivado*.pb
+*.xpr
+*.xsa
+*.bit
+
+# Huge comparison artifacts (keep summaries)
+comparison/raw/
+comparison/kanata/*.kanata
+!comparison/kanata/.gitkeep
+
+# Third-party clones (use submodule or local clone)
+third_party/rsd/
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/

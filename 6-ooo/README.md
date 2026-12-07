@@ -1,0 +1,62 @@
+# CA2026 Term Project: OoO Superscalar MyCPU vs RSD
+
+> **Student:** 吳東岳  
+> **Spec (source of truth):** [HackMD — CA2026: Rearchitecting MyCPU as an Out-of-Order Superscalar Core That Surpasses RSD in IPC](https://hackmd.io/@sysprog/HJUp6qVx7l)  
+> **Do not change requirements without instructor approval.** Append the development log on that HackMD.
+
+## Goal (one line)
+
+Rearchitect MyCPU (Chisel 7) into a **parameterized out-of-order superscalar** RV32IM(+Zicsr/…) core, match RSD v1.2.0 for a fair baseline, then **beat RSD’s IPC** (geo-mean per suite) under the same ISA, compiler, caches, and memory timing — and report area/timing on Zynq-7020.
+
+## Repo map
+
+| Path | Role |
+|------|------|
+| [`AGENTS.md`](AGENTS.md) | Rules for AI collaborators (unlike Lab 3) |
+| [`decision.md`](decision.md) | Log of every decision the student makes (for the dev log and defense) |
+| [`PROGRESS.md`](PROGRESS.md) | Living status — update every work session |
+| [`MILESTONES.md`](MILESTONES.md) | Phased plan with exit criteria |
+| [`docs/`](docs/) | Requirements, architecture, verification, comparison, [toolchain](docs/05-toolchain.md), [Vivado install](docs/06-vivado-install.md) |
+| [`docs/decisions/`](docs/decisions/) | Architecture Decision Records (ADRs) |
+| [`notes/weekly/`](notes/weekly/) | Weekly log drafts → paste to HackMD |
+| [`notes/learning/`](notes/learning/) | OoO / paper study notes |
+| [`notes/papers/`](notes/papers/) | Reading checklist |
+| [`rtl/`](rtl/) | Chisel sources (grow later; may start as sbt project) |
+| [`verif/`](verif/) | Tests, co-sim, lint notes |
+| [`comparison/`](comparison/) | RSD harness, IPC tables, Kanata traces |
+| [`bench/`](bench/) | CoreMark / Dhrystone / Embench ports |
+| [`third_party/`](third_party/) | Vendored/cloned deps (RSD, etc.) — see its README |
+| [`scripts/`](scripts/) | Automation for sim, counters, tables |
+| [`vendor/mycpu-lab3/`](vendor/mycpu-lab3/) | Copied finished Lab 3 T1–T3 modules (not sbt yet) |
+| [`comparison/rsd-patches/`](comparison/rsd-patches/) | RSD comparison-freeze patch |
+| [`.cursor/rules/`](.cursor/rules/) | Cursor project rules |
+
+## Related trees (do not mix Lab blanks into this project)
+
+| Path | Role |
+|------|------|
+| [`../ca2026-mycpu/`](../ca2026-mycpu/) | Lab 3 MyCPU (T1–T5). **Baseline reference** — keep graded blanks intact |
+| Bootcamp Module 5 | Building blocks already used by MyCPU |
+
+Term-project RTL lives **here** (or in a dedicated git remote). Lab repo stays for course tasks and as a behavioral / peripheral reference (UART, CLINT, HPM partition ideas, ACT4, linker scripts).
+
+## Success criteria (from spec)
+
+1. Every configuration in the sweep passes the verification list (riscv-tests, ACT4, co-sim, OoO ChiselSim cases, workloads vs rv32emu, verilator lint).
+2. Best MyCPU config has **higher IPC than RSD default** on geo-mean of each suite.
+3. Report RSD-matched vs RSD per workload (win or lose) with explanation.
+4. Attribution: TAGE / fetch-across-lines / width / window (and combination).
+5. Vivado Zynq-7020 area + post-impl timing for RSD default, MyCPU RSD-matched, best MyCPU; throughput ≈ IPC × Fmax.
+
+## How to work day-to-day
+
+1. Open this directory as the Cursor workspace root when coding the term project (or keep multi-root, but prefer agents reading **this** `AGENTS.md`).
+2. Start from [`PROGRESS.md`](PROGRESS.md) — what’s current, blocked, next.
+3. Log every student choice in [`decision.md`](decision.md); microarch ADRs under `docs/decisions/`.
+4. End session: update `PROGRESS.md` + a line in `notes/weekly/YYYY-MM-DD.md`.
+5. Periodically append the polished log to the HackMD page.
+6. For tools: `source scripts/ooo-env.sh` (Lab 3 + RSD `MySetEnv`).
+
+## Status
+
+Scaffolding only — see [`PROGRESS.md`](PROGRESS.md).

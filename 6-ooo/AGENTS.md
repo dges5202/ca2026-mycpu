@@ -1,0 +1,81 @@
+# Notes for AI Coding Assistants — Term Project (OoO MyCPU)
+
+This directory is the **CA2026 term project**, not Lab 3.  
+Spec: https://hackmd.io/@sysprog/HJUp6qVx7l  
+Student owns the design, trade-offs, defense, and HackMD development log.
+
+## How this differs from `ca2026-mycpu` Lab 3
+
+| Lab 3 | This project |
+|-------|----------------|
+| Do **not** fill `?` blanks / find-the-bug | You **may** help implement RTL, tests, harnesses |
+| Recording / defense: no AI | AI collaboration allowed as **support** |
+| Small scoped exercises | Large parameterized OoO core + RSD comparison |
+
+Course AI policy: https://hackmd.io/@sysprog/arch2026-ai-guidelines  
+AI may assist; the student’s contribution must remain central; disclose tool use.
+
+## Decision log (required)
+
+Every decision the student makes goes into [`decision.md`](decision.md), in the same turn it is made.
+
+- A decision is any choice between options that the student states: tools and versions, layout,
+  microarchitecture, parameters, verification scope, comparison method, what to drop or defer.
+  When unsure whether something counts, record it.
+- Append a new `D-NNN` entry using the template in `decision.md`. Never edit or delete an old
+  entry; a changed decision gets a new entry, and the old one is marked `Superseded by D-NNN`.
+- Write what the student decided and their reason, quoting their words where possible. List the
+  options you proposed as options; do not present your recommendation as the student's reason.
+  If no reason was given, write "not stated". Never invent a decision the student did not make.
+- If a task needs a choice that `decision.md` does not cover, stop and ask the student; do not
+  pick one silently.
+- Microarchitecture decisions also get an ADR in `docs/decisions/`, linked from the entry.
+- Read `decision.md` before large changes, together with `PROGRESS.md`.
+
+## Please do
+
+- Read [`PROGRESS.md`](PROGRESS.md), [`MILESTONES.md`](MILESTONES.md) and [`decision.md`](decision.md) before large changes.
+- Prefer **incremental, reviewable commits**: one subsystem or one failing test at a time.
+- Keep every structure size a **Scala parameter**; name the **RSD-matched** config explicitly.
+- Preserve fair comparison rules: same ISA flags, same cache/memory timing story, same workloads.
+- When changing microarchitecture, add or update an ADR under [`docs/decisions/`](docs/decisions/).
+- Help with debugging: co-sim mismatches, Kanata/Konata traces, partition/event counters, Verilator lint.
+- Propose verification before claiming a milestone done (exit criteria in `MILESTONES.md`).
+- Prefer extending MyCPU ideas (precise traps, HPM partition, devices) over inventing incompatible SoC semantics.
+- When using AI-generated code, leave a short note in the weekly log: tool + what it was used for.
+
+## Please do not
+
+- Do **not** edit Lab 3 graded blanks in `../ca2026-mycpu/` to “finish” this project. Fork or copy what you need into **this** tree.
+- Do **not** change the HackMD **requirements** text; only append the development log (instructor approval required for requirement changes).
+- Do **not** weaken checks to make green: no skipped tests, no silent lint waivers beyond an agreed `lint.vlt`, no cooked IPC.
+- Do **not** claim “beats RSD” without the method in the spec (same sources/flags/timing, `mcycle`/`minstret` protocol, geo-mean).
+- Do **not** start width/window/TAGE sweeps before **RSD-matched** boots and compares.
+- Do **not** dump a full OoO + dual-issue + deep pipe rewrite in one shot; follow milestones.
+- Do **not** invent ISA extensions beyond the allowed set for the comparison builds.
+- Do **not** commit huge binary traces or Vivado runs into git without `.gitignore` discipline; keep scripts + tables + small samples.
+
+## Suggested agent workflow
+
+1. Confirm current milestone id from `PROGRESS.md`.
+2. State the smallest change and the test that will prove it.
+3. Implement; run the relevant sim/tests.
+4. Update `PROGRESS.md` (done / blocked / next), append any student decision to `decision.md`, and, if needed, an ADR.
+5. Remind the student to paste a weekly note into HackMD.
+
+## Hard technical invariants (from spec)
+
+- Chisel 7 line compatible with course MyCPU (pin **7.16.0**, same as `../ca2026-mycpu/build.sbt` and the spec, unless instructor agrees otherwise).
+- ISA for comparison: RV32IM + Zicsr / Zicntr / Zihpm / Zifencei as in MyCPU T-series; RSD build disables FP and listed extensions.
+- Commit in program order; precise exceptions between commit slots; devices **not** speculative; `fence.i` semantics as specified.
+- Speculative load wakeup needs a **stated** replay scheme; LSQ forwarding byte-wise including partial overlap.
+- Partition events: every non-commit cycle exactly one event; identity with `mcycle` must hold.
+- Emit **Kanata** logs viewable in Konata for both cores.
+
+## Where code should go (until sbt layout is finalized)
+
+- RTL / Chisel: `rtl/` (later may become a standard `src/main/scala` sbt project — record the move in an ADR).
+- Tests: `verif/`
+- RSD + comparison glue: `comparison/` + `third_party/rsd` (clone, do not rewrite RSD history).
+- Benchmarks: `bench/`
+- Automation: `scripts/`
