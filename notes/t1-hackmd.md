@@ -3,8 +3,9 @@
 - Student ID: `Q36141105`
 - Fork: https://github.com/dges5202/ca2026-mycpu
 - HackMD: https://hackmd.io/@dges5202/arch2026-lab3-t1
-- Note HEAD (core + Q done): [`5f1f127`](https://github.com/dges5202/ca2026-mycpu/commit/5f1f127); this note text: [`e454c6e`](https://github.com/dges5202/ca2026-mycpu/commit/e454c6e)+
+- Note HEAD (core + Q done): [`5f1f127`](https://github.com/dges5202/ca2026-mycpu/commit/5f1f127); this note text: [`e454c6e`](https://github.com/dges5202/ca2026-mycpu/commit/e454c6e)
 - Module 5 video: https://youtu.be/gmfDVWAw470
+- Live status matrix (local only): `notes/00-progress.md` — not duplicated here.
 
 This note records how T1 was brought up, the public checks, two exercise walk-throughs with retire-log evidence, the three report questions, and the bench CSV. (`make test` measured **60** tests here; the task README’s older “54” count is stale.)
 
@@ -177,6 +178,9 @@ pc=80000194 ... mem=- ... halt=5
 3. Non-RTL demo fix: `LENGTH=64K` + smaller stack → `cycles=31237` quicksort OK.
 
 This is **1.6/1.7 integration evidence** for unmapped addresses; the planted line itself was the busy-hit mux above.
+
+**Retire-log walk (own words):** after the `addi` that sets `sp`, the next retired line is the faulting `sw` at `pc=80000194` with `halt=5` and `mem=-` — no store record — so the core never completed a device handshake on that address. The prior line’s `rd=2 val=803fffe0` is the stack pointer that made `__stack_top`-relative stores land past 64 KiB RAM.
+
 ---
 
 ## 4. Report questions Q1–Q3
@@ -245,24 +249,13 @@ Why `perf: cycles` and `perf: instret` differ by 1: retire-log on LOOPS=800 show
 
 ## 5. AI-use disclosure
 
-- **Mode:** AI-assisted (Cursor) for tooling, debug, note packaging; blanks / find-the-bug / predictions / review answers were student-owned.
+- **Mode:** AI-assisted (**Cursor** and **Claude**) for tooling, debug, translation, and drafting English note prose from measured logs / screenshots; blanks / find-the-bug / predictions / `make review` answers were student-owned.
 - **Use log:**
 
 | Task | Affected part | What AI produced / how handled | Decisions kept by student |
 |------|---------------|--------------------------------|---------------------------|
-| T1 | public-log capture, HackMD packaging | Ran tests; drafted note sections from measured logs | RTL blanks, 1.3/1.7 fixes, Q predictions |
-| T1 | §3 evidence | Helped structure retire-log / decode-spec citations | Which exercises to highlight |
-
----
-
-## 6. Status
-
-- [x] Exercises + `make test` (60)
-- [x] Public logs: riscv-tests, 5×MUTANT, programs, uart, cosim, bench
-- [x] Q1–Q3 worksheets (prediction then measurement)
-- [x] Find-the-bug 1.3 / 1.7 written up (1.7 = busy-hit `resp.valid`; unmapped in §3.3)
-- [ ] Quiz ASM (deferred) / Google form / CodeTrial / T4–T5
-- [ ] `check-rv32emu` fully green after quiz (quiz-nn vs emu while stubs)
+| T1 | public-log capture, HackMD packaging | Cursor ran tests and packaged CSV/log tables; Claude helped draft/translate some explanation paragraphs — student checked numbers against own runs | RTL blanks, 1.3/1.7 fixes, Q predictions |
+| T1 | §3 evidence | Cursor helped structure retire-log / decode-spec citations | Which exercises to highlight |
 
 ---
 
