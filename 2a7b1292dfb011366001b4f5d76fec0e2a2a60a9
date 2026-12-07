@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "student": "Q36141105",
+ "email": "dges5202@gmail.com",
+ "head": "2a7b1292dfb011366001b4f5d76fec0e2a2a60a9",
+ "base": "30cd110eaca58a8cf44579b2bbe0feb3694b17cb",
+ "upstream": "ddd3c480ef7bfac6c2c27e16811d5a9ae24f64bd",
+ "files": [
+  "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala"
+ ],
+ "change_sha256": "8ace63ad2cc51f6f6e9276ce838b9680949c40c15044ff40fcb2aede3e78242e",
+ "questions": [
+  {
+   "file": "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+   "line": 153,
+   "exercise": "2.4",
+   "quote": "    x := Mux(is_signed, Mux(x(31), ~x + 1.U, x), x)",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "This line lets the dividend become absolute value, because after this the unsigned division uses an unsigned input. The next cycle this value is used. For example unsigned_result reads it since the quotient is unsigned."
+  },
+  {
+   "file": "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+   "line": 206,
+   "exercise": "2.3",
+   "quote": "        x         := x << 1.U | 1.U(1.W)",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "When partial_remainder >= y the trial fits, so this line shifts x left and puts a 1 in the new LSB as the next quotient bit. remainder and y decided the fit; count and last_step advance after. If we only did x << 1 without | 1, that bit would stay 0 and the quotient in x would be wrong even though we subtracted y."
+  }
+ ],
+ "answered_at": "2026-12-07T14:46:59+0800"
+}
