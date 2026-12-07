@@ -368,7 +368,19 @@ If `completes` did not wait for execute `done`: early retire / wrong cycle → c
 
 ---
 
-## 5. Status
+## 5. AI-use disclosure
+
+- **Mode:** AI-assisted (Cursor) for measurement packaging and note sync; student owns mul/div blanks, 2.6 fix, and Q write-ups.
+- **Use log:**
+
+| Task | Affected part | What AI produced / how handled | Decisions kept by student |
+|------|---------------|--------------------------------|---------------------------|
+| T2 | RTL / 2.6 | Debug discussion around `done` vs `resp.valid` | Fix line and explanation |
+| T2 | Q1–Q3 + wave | Helped format tables / HackMD upload | Predictions, hand-check iters, screenshot |
+
+---
+
+## 6. Status
 
 - [x] Tests / mutants / uart logs
 - [x] `t2.csv` + `bootcamp.patch` in this note

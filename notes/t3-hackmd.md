@@ -210,20 +210,72 @@ Partition: `1863 − 503 = 1360 = event1`. Moving freeze one instruction later: 
 
 ## 4. Two exercises (retire-log walk)
 
-### 3.10 / Q1 — interrupt on `divu`
+Evidence: `build/t3-q1/q1.retire` from `irqtrap-div` (`DIV_LATENCY=34`, `TICK_DIVISOR=1`). Cycle numbers below match [`notes/t3-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q1.md) (first MTI take **855**).
 
-While `divu` stalls (`idle`), MTIP rises; take at instruction boundary with `mepc=divu`, `kill` abandons the divider; record shows `trap=80000007`. `mret` restarts the same `divu` for a full `idle 34`.
+### 3.10 / Q1 — interrupt on `divu` (precise take + kill)
 
-### 3.9 / Q1 — lost vs restart
+**Contract (own words):** a timer interrupt is taken only at an instruction boundary; `mepc` points at the interrupted instruction; in-flight multi-cycle work is abandoned (`kill`) so it is not half-committed.
 
-Lost = prior `idle` length (30 or 34). Restart = full `DIV_LATENCY` again. Whole-run gap dominated by event-1 idles + WFI waits + 8 trap cycles.
+**Retire-log excerpt (IRQ #1, mid-`divu`):**
+
+```text
+# just before: last retired ALU ahead of the stalled divu
+pc=8000024c  ...  next=80000250
+idle 30
+# take: trap record on the divu PC (inst field cleared in this log line)
+pc=80000250  trap=80000007  mip=00000080  next=80000044   # cycle ~855
+# handler entry (mtvec) …
+pc=80000044  …
+…
+pc=800000d0  inst=30200073  next=80000250                 # mret → mepc
+idle 34
+pc=80000250  inst=02e7d6b3  rd=13 val=0d8ea73e            # divu finally retires (~958)
+```
+
+**Cycle walk:**
+
+| Cycle (approx) | What happens | Signals / log fields |
+|----------------|--------------|----------------------|
+| 825→854 | `divu @ 80000250` in execute stall | `idle 30` (not yet full 34) |
+| **855** | MTIP taken | `trap=80000007`, `mip=0x80`, `mepc`=`80000250`, jump to handler |
+| 856… | handler runs | stores / CSR ops; divider **not** completing the abandoned op |
+| **924** | `mret` | `next=80000250` restores PC |
+| 925→958 | same `divu` restarts | `idle 34` then retire with result |
+
+If `take_interrupt` ignored `execute.io.valid` / failed to `kill`, you would see a completed `divu` retire before the trap, a wrong `mepc`, or a missing restart stall — `PreciseTrapSpec` / cosim would fail first.
+
+### 3.9 / Q1 — lost vs restart cycles
+
+**Contract (own words):** killing a division drops the cycles already spent (`lost`); after `mret` the same instruction pays the full divider latency again (`restart`).
+
+| Quantity | Value in this run | How read from the log |
+|----------|-------------------|------------------------|
+| Lost | **30** | length of `idle` immediately before the trap on `divu` |
+| Restart | **34** | `idle 34` after `mret` before `divu` retires (`DIV_LATENCY`) |
+| Full complete (no IRQ) | 34 | same as restart |
+
+Whole-run `cycles − instret = 104778` is mostly event-1 divider idles (**103220**), plus WFI waits (**1550**) and 8 trap-record cycles — see Q1 table.
 
 ---
 
-## 5. Status
+## 5. AI-use disclosure
+
+- **Mode:** AI-assisted (Cursor) for test harness runs, log packaging, and HackMD sync; student owns blanks, trap/WFI design choices, and Q predictions.
+- **Use log:**
+
+| Task | Affected part | What AI produced / how handled | Decisions kept by student |
+|------|---------------|--------------------------------|---------------------------|
+| T3 | RTL bring-up | Concept / debug discussion; student wrote blanks | CSR / CLINT / take_interrupt / WFI |
+| T3 | Q1–Q3 | Pasted student prediction text; ran measure sims | Predictions, PERIOD, q3work loop |
+| T3 | public logs + note | Ran make targets; filled log tables into this note | Which evidence to keep |
+
+---
+
+## 6. Status
 
 - [x] Exercises 3.1–3.10 + `make test` (141)
 - [x] Public logs: riscv-tests, 7×MUTANT, programs, rv32emu, uart, cosim
 - [x] ACT4 101/101 + `t3.csv`
 - [x] Q1–Q3 worksheets (prediction then measurement)
+- [x] §4 retire-log cycle walks (3.9 / 3.10)
 - [ ] Quiz ASM (deferred) / Google form / CodeTrial / T4–T5
