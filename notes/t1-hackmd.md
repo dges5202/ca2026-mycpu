@@ -1,0 +1,244 @@
+# Task 1 (single-cycle) — development note
+
+- Student ID: `Q36141105`
+- Fork: https://github.com/dges5202/ca2026-mycpu
+- HackMD: https://hackmd.io/@dges5202/arch2026-lab3-t1
+- Note HEAD (core + Q done): [`5f1f127`](https://github.com/dges5202/ca2026-mycpu/commit/5f1f127)
+- Module 5 video: https://youtu.be/gmfDVWAw470
+
+This note records how T1 was brought up, the public checks, two exercise walk-throughs with retire-log evidence, the three report questions, and the bench CSV.
+
+---
+
+## 1. Process (what happened, in order)
+
+1. Bootcamp Module 5 pieces (`Alu`, `DecodeRows`, `BranchUnit`, `LoadExtend`, …) were finished enough for `check-bootcamp` / T1 emit.
+2. T1 blanks were filled in the single-cycle stages: fetch next-PC, decode (`fence.i` / legality / kinds), execute redirects, memory lanes + request/`done`, write-back, halt causes, retire record; find-the-bug items in decode / DataBus were fixed while running specs.
+3. `make -C 1-single-cycle test` was run to green: **60 tests, 0 failed**.
+4. Report questions Q1–Q3: predictions committed and pushed first where required, then measurements in later commits (see §5 and `git log` below).
+5. Public logs + mutants + bench refreshed **2026-12-07** (`build/t1-logs/`).
+
+Pinned sources (examples):
+
+- Execute redirects: [`Execute.scala` @ `5f1f127`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala)
+- Memory access: [`MemoryAccess.scala` @ `5f1f127`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala)
+- DataBus: [`DataBus.scala` @ `5f1f127`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/1-single-cycle/src/main/scala/mycpu/singlecycle/DataBus.scala)
+
+---
+
+## 2. Test logs
+
+### `make test` (from `1-single-cycle/`)
+
+```text
+Total number of tests run: 60
+Suites: completed 14, aborted 0
+Tests: succeeded 60, failed 0, canceled 0, ignored 0, pending 0
+All tests passed.
+```
+
+### `make test-riscv-tests`
+
+```text
++ rv32ui: 40 of 40 passed
+```
+
+### MUTANT (`make test-riscv-tests MUTANT=…` — must fail)
+
+| MUTANT | Result (must fail) |
+|--------|--------------------|
+| `sra` | rv32ui **37**/40 — FAIL |
+| `unsigned-cmp` | rv32ui **36**/40 — FAIL |
+| `lui-bit31` | rv32ui **10**/40 — FAIL |
+| `load-unsigned` | rv32ui **34**/40 — FAIL |
+| `store-word` | rv32ui **36**/40 — FAIL |
+
+### `make test-programs`
+
+PASS: add, lw, beq, fibonacci, quicksort, sb, strings, muldiv, jit, qrcode, dhrystone, duremark.
+
+FAIL (expected until quiz `routines.S` filled): quiz-arith, quiz-sine, quiz-nn, quiz-enc.
+
+### `make check-rv32emu`
+
+User programs PASS vs rv32emu. Quiz stubs: arith/sine/enc match nonzero exits; **quiz-nn** console differs from rv32emu while stubs remain (`EXIT:2` overall). Cosim still agrees on quiz-nn retire path (below).
+
+### `make check-uart`
+
+```text
+PASS uart (console on the UART): 62 bytes echoed in order, cycles=16734 instret=16734
+PASS uart (console on PUTC): 62 bytes echoed in order, cycles=11791 instret=11791
+check-model (uart): PASS
+```
+
+### `make cosim-programs`
+
+```text
+PASS fibonacci / quicksort / sb / strings / jit
+PASS quiz-* (retire agree; nonzero exits while stubs)
+```
+
+### Benchmark CSV (`make bench` → `build/bench/t1.csv`)
+
+Headline: Dhrystone **1163** DMIPS/MHz×1000; DureMark **10472**. Timed CPI ≈ 1.000.
+
+```csv
+task,variant,arch,benchmark,cycles,instret,cpi,score,score_unit,run_cycles,run_instret,run_cpi,exit
+T1,single-cycle,rv32i,dhrystone,244583,244582,1.000,1163,DMIPS/MHz*1000,276699,276699,1.000,0
+T1,single-cycle,rv32i,duremark,1909742,1909844,1.000,10472,DureMark/MHz*1000,1940413,1940413,1.000,0
+T1,single-cycle,rv32i,qrcode-table-L,1071315,1071306,1.000,-,-,5569372,5569372,1.000,0
+T1,single-cycle,rv32i,qrcode-table-M,1061134,1061125,1.000,-,-,5569372,5569372,1.000,0
+T1,single-cycle,rv32i,qrcode-table-Q,1455952,1455943,1.000,-,-,5569372,5569372,1.000,0
+T1,single-cycle,rv32i,qrcode-table-H,1881639,1881630,1.000,-,-,5569372,5569372,1.000,0
+T1,single-cycle,rv32i,qrcode-bitwise-L,1136205,1136196,1.000,-,-,5951223,5951223,1.000,0
+T1,single-cycle,rv32i,qrcode-bitwise-M,1170105,1170096,1.000,-,-,5951223,5951223,1.000,0
+T1,single-cycle,rv32i,qrcode-bitwise-Q,1576484,1576475,1.000,-,-,5951223,5951223,1.000,0
+T1,single-cycle,rv32i,qrcode-bitwise-H,1972512,1972503,1.000,-,-,5951223,5951223,1.000,0
+```
+
+---
+
+## 3. Two exercises explained (with evidence)
+
+### 3.1 Exercise 1.4 — control transfer / redirect (contract)
+
+**Contract (own words):** `redirect.valid` is high only when the instruction at `pc` really passes control to `redirect.bits`. JAL/JALR always transfer; a branch transfers only if taken. A misaligned target raises instruction-address-misaligned (`target_misaligned`) and must **not** redirect.
+
+**Design decision in code** ([`Execute.scala`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala)):
+
+```scala
+transfers := d.jal || d.jalr || (d.branch && branch_unit.io.taken)
+io.redirect.bits := Mux(d.jalr, (io.alu_result >> 1) << 1, io.alu_result)
+io.target_misaligned := transfers && (io.redirect.bits(1, 0) =/= 0.U)
+io.redirect.valid    := transfers && !io.target_misaligned
+```
+
+- `transfers` = ISA wants a control transfer this cycle.
+- JALR clears bit 0 of the target.
+- Misaligned target → exception path, `redirect.valid` stays low.
+
+**Evidence:** `HaltSpec` / execute suites require misaligned jump/branch to halt with Misaligned without linking; taken branches update PC only through a valid redirect when the instruction commits. Public `make test` included those suites and passed.
+
+### 3.2 Exercises 1.6 / 1.7 path — store that leaves RAM (BadAddress)
+
+**Contract (own words):**
+
+- **1.6:** issue a data request only for a real aligned access; wait until `resp` comes back (`done`); report what moved.
+- **1.7:** route the request to the device window that contains the address; an address in **no** window must answer immediately with `error` and touch nothing.
+
+**Evidence from Q2 run** (`RAM_BYTES=65536`, default-linked `quicksort.elf`, `+retire-log=q2.log`):
+
+Harness:
+
+```text
+sim: halted: cause=5 (bad-address) pc=0x80000194 cycles=820 instret=819
+```
+
+Last retire records:
+
+```text
+pc=80000190 inst=fe010113 ... rd=2 val=803fffe0 ...
+pc=80000194 inst=00912a23 ... mem=- ... halt=5
+```
+
+Cycle-by-cycle reading of that evidence:
+
+1. At `pc=0x80000190`, `addi` writes `sp` (`rd=2`) to **`0x803fffe0`**. That value sits near the linker’s `__stack_top = ORIGIN+4M = 0x80400000` from `software/runtime/link.ld`, not inside a 64 KiB RAM.
+2. At `pc=0x80000194`, `sw` (offset 20) targets **`0x803fffe0 + 20 = 0x803ffff4`**.
+3. Hardware RAM window is only `0x80000000` .. `0x8000ffff`. `0x803ffff4` matches **no** DataBus region → error response → CPU halt cause **BadAddress (5)**. The retire line shows `mem=-` (no successful store) and `halt=5`.
+
+So the path is: **MemoryAccess raises a store request → DataBus unmapped → error → CPU BadAddress**, which is exactly the 1.6/1.7 contract on a too-small RAM.
+
+Fix outside RTL (showed runnable): rebuild with `LENGTH=64K` and a smaller stack reserve (8K); then
+
+```text
+sorted=1 checksum=0xbbb77bac
+cycles=31237 instret=31237
+```
+
+---
+
+## 4. Report questions Q1–Q3
+
+Prediction / measurement files in the fork:
+
+| file | role | commits (date) |
+|------|------|----------------|
+| [`notes/t1-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/notes/t1-q1.md) | Q1 | pred `8fcf232` 2026-12-03; measure+divider16 pred `a30c7f4`; finish `cbe9d40` |
+| [`notes/t1-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/notes/t1-q2.md) | Q2 | pred `6c04b56` 2026-12-03; measure `1da3725` |
+| [`notes/t1-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/notes/t1-q3.md) | Q3 | measure `5f1f127` 2026-12-03 |
+
+```text
+git log --format='%h %ad %s' --date=short -- notes/
+```
+
+### Q1 — UART as console (`UART_DIVIDER=43`)
+
+**Prediction (student text, before measure; do not edit):** wait yes via `uart_putc` busy-wait on `UART_STATUS_TX_READY`; estimate ~10×43 cycles per character. Second divider chosen later: 16 → predict total **62424**.
+
+**Measurement:**
+
+| build | cycles | instret |
+|-------|-------:|--------:|
+| SimCtrl baseline (`strings`) | 33624 | 33624 |
+| UART console, divider **43** | **110699** | **110699** |
+| UART console, divider **16** | **56421** | **56421** |
+
+Commands (43):
+
+```text
+make verilator UART_DIVIDER=43
+make -C ../software strings CONSOLE_UART=1 BUILD=../build/uart
+make sim UART_DIVIDER=43 ELF=../build/uart/sw/mycpu/rv32i/strings.elf
+```
+
+- Extra vs baseline at 43: **+77075** cycles and instret.
+- `cycles == instret` → core does **not** multi-cycle-stall for UART; software spin still retires. Prediction “will wait” matches busy-wait; the equality shows wait is not a pipeline stall.
+- Divider 16 prediction 62424 vs measured 56421 (over by 6003); still `cycles == instret`.
+- No-STATUS TXDATA: hardware hold when FIFO full → cycles can grow while instret grows less (stall-like).
+- Every character printed depends on store lanes / wait-for-resp / DataBus (1.5–1.7).
+
+### Q2 — smaller RAM (`RAM_BYTES=65536`)
+
+**Prediction (student text):** fault; address written as `0x80000000+4MB=0x410000`; reason stack top from `link.ld` outside `0x80000000+65536`.
+
+**Measurement:** fault confirmed, but faulting store address observed as **`0x803ffff4`** (see §3.2), harness exit **69**, cause **5**. Smallest non-RTL fix: 64K linker script + smaller stack reserve → quicksort runs (`31237` cycles).
+
+### Q3 — counting loops (`LOOPS=800,1800`)
+
+| LOOPS | harness cycles/instret | perf cycles | perf instret | perf cycles/loop |
+|------:|------------------------:|------------:|-------------:|-----------------:|
+| 800 | 423535 / 423535 | 391283 | 391282 | 489 |
+| 1800 | 913023 / 913023 | 880283 | 880282 | 489 |
+
+From the two `perf: cycles` alone:
+
+- cycles/loop = (880283−391283)/(1800−800) = **489**
+- outside = 391283 − 800×489 = **83**
+
+Matches `perf: cycles/loop 489`.
+
+Why `perf: cycles` and `perf: instret` differ by 1: retire-log on LOOPS=800 shows SimCtrl `CYCLE_LO` (`0x10001008`) then `INSTRET_LO` (`0x10001010`) at both ends of the window; 39 retire records between the start pair, 38 between the end pair → deltas 391283 vs 391282.
+
+---
+
+## 5. Status
+
+- [x] Exercises + `make test` (60)
+- [x] Public logs: riscv-tests, 5×MUTANT, programs, uart, cosim, bench
+- [x] Q1–Q3 worksheets (prediction then measurement)
+- [ ] Quiz ASM (deferred) / Google form / CodeTrial / T4–T5
+- [ ] `check-rv32emu` fully green after quiz (quiz-nn vs emu while stubs)
+
+---
+
+## Appendix — commit timeline for predictions
+
+```text
+8fcf232 2026-12-03 Predict T1 Q1 before UART_DIVIDER=43 measurement
+a30c7f4 2026-12-03 Record Q1 UART=43 and predict divider 16
+cbe9d40 2026-12-03 Complete T1 Q1 measurement and answers
+6c04b56 2026-12-03 Predict T1 Q2 before RAM_BYTES=65536 run
+1da3725 2026-12-03 Record T1 Q2 RAM_BYTES=65536 measurement
+5f1f127 2026-12-03 Record T1 Q3 loop timing measurements
+```
