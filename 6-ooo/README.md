@@ -16,7 +16,7 @@ Rearchitect MyCPU (Chisel 7) into a **parameterized out-of-order superscalar** R
 | [`decision.md`](decision.md) | Log of every decision the student makes (for the dev log and defense) |
 | [`PROGRESS.md`](PROGRESS.md) | Living status — update every work session |
 | [`MILESTONES.md`](MILESTONES.md) | Phased plan with exit criteria |
-| [`docs/`](docs/) | Requirements, architecture, verification, comparison, [toolchain](docs/05-toolchain.md), [Vivado install](docs/06-vivado-install.md) |
+| [`docs/`](docs/) | Requirements, architecture, verification, comparison, [toolchain](docs/05-toolchain.md), [Vivado](docs/06-vivado-install.md), [Lab3→M1–M6 map](docs/07-lab3-reuse-by-milestone.md) |
 | [`docs/decisions/`](docs/decisions/) | Architecture Decision Records (ADRs) |
 | [`notes/weekly/`](notes/weekly/) | Weekly log drafts → paste to HackMD |
 | [`notes/learning/`](notes/learning/) | OoO / paper study notes |

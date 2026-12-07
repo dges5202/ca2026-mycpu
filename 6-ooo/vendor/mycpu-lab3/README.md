@@ -9,6 +9,19 @@ See [`PROVENANCE.txt`](PROVENANCE.txt) (Lab 3 git commit at copy time).
 
 Upstream tree: `../ca2026-mycpu` (sibling). Do **not** edit Lab 3 blanks from here.
 
+## Milestone assignment (M1–M6)
+
+Full map: [`docs/07-lab3-reuse-by-milestone.md`](../../docs/07-lab3-reuse-by-milestone.md). Short form:
+
+| Milestone | Vendor seeds |
+|-----------|----------------|
+| M1 | `sim/lint.vlt`, `docs/hpm-events.md` |
+| M2 | (none drop-in; wait T4 refresh) |
+| M3 | `CsrFile`, `HpmEvents`, `Iss`, `CoSim2`, `RetireLog` |
+| M4 | `Multiplier`, `Divider` |
+| M5 | `Uart`, `Clint`, `ClintModel`, `SimCtrl` |
+| M6 | HPM docs/events + co-sim helpers |
+
 ## Included (reuse candidates)
 
 | Path | Role for OoO |

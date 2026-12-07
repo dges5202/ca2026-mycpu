@@ -5,6 +5,10 @@ Do not start sweeps (M7) before RSD-matched comparison (M6).
 
 Legend: **P0** must ship · **P1** strongly expected · **P2** optional extension in spec
 
+**Lab 3 seeds:** finished T1–T3 copies live in [`vendor/mycpu-lab3/`](vendor/mycpu-lab3/).  
+Which file feeds which milestone: [`docs/07-lab3-reuse-by-milestone.md`](docs/07-lab3-reuse-by-milestone.md).  
+Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-0001.
+
 ---
 
 ## M0 — Scaffolding & baseline inventory · P0
@@ -35,6 +39,8 @@ Legend: **P0** must ship · **P1** strongly expected · **P2** optional extensio
 - [ ] Empty or stub modules compile under Chisel 7.16.0
 - [ ] Single smoke elaboration test
 
+**Lab3 seeds:** `vendor/.../sim/lint.vlt`, `docs/hpm-events.md` (doc only)
+
 **Deliverables:** `rtl/` sbt (or agreed layout) + `docs/02-rsd-matched-params.md` filled
 
 ---
@@ -51,6 +57,8 @@ Legend: **P0** must ship · **P1** strongly expected · **P2** optional extensio
 - [ ] Mispredict recovers speculative state; penalty measurement hook defined
 - [ ] Directed tests: nested mispredict, wrong-path call/return
 
+**Lab3 seeds:** none as drop-in (new FE). Optional: refresh from T4 after student finishes pipeline.
+
 ---
 
 ## M3 — ROB, commit, precise traps, CSRs · P0
@@ -64,6 +72,8 @@ Legend: **P0** must ship · **P1** strongly expected · **P2** optional extensio
 - [ ] CSR / `mret` / `wfi` only at ROB head; no younger past them
 - [ ] Co-sim commit records (PC, insn, rf write, store, trap) for width≥1
 
+**Lab3 seeds:** `CsrFile.scala`, `HpmEvents.scala`; harness `Iss.scala`, `CoSim2.scala`, `RetireLog.scala`
+
 ---
 
 ## M4 — Issue, execute, mul/div, wakeup/replay · P0
@@ -76,6 +86,8 @@ Legend: **P0** must ship · **P1** strongly expected · **P2** optional extensio
 - [ ] Speculative wakeup of load dependents; **replay scheme stated**; replays counted by cause
 - [ ] Pipelined mul + iterative div (T2-style) with handshake
 - [ ] ChiselSim: load miss + dependent chain + replay
+
+**Lab3 seeds:** `Multiplier.scala` ([D-013](decision.md) 3-stage), `Divider.scala` ([D-017](decision.md) at M4)
 
 ---
 
@@ -93,6 +105,8 @@ Legend: **P0** must ship · **P1** strongly expected · **P2** optional extensio
 - [ ] `fence.i` + `jit` / ACT4 Zifencei path identified
 - [ ] Tests: forwarding, ordering violation, store miss, non-spec device, fence.i
 
+**Lab3 seeds:** `Uart.scala`, `Clint.scala`, `ClintModel.scala`, `SimCtrl.scala` (caches/LSQ are new)
+
 ---
 
 ## M6 — RSD-matched bring-up & fair comparison harness · P0
@@ -106,6 +120,8 @@ Legend: **P0** must ship · **P1** strongly expected · **P2** optional extensio
 - [ ] Timed regions: committed PC streams match (Kanata)
 - [ ] CoreMark (IPC only), Dhrystone, Embench subset running on both
 - [ ] Tables checked into `comparison/` (even if MyCPU loses)
+
+**Lab3 seeds:** `hpm-events.md` / `HpmEvents` (extend); co-sim helpers from M3
 
 **Success gate for later claims:** harness trusted, not “we beat RSD yet”
 
