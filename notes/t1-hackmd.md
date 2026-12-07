@@ -100,6 +100,23 @@ T1,single-cycle,rv32i,qrcode-bitwise-H,1972512,1972503,1.000,-,-,5951223,5951223
 
 ## 3. Two exercises explained (with evidence)
 
+### 3.0 Exercise 1.3 — find the bug: what an instruction does with `rd`
+
+**Contract (own words):** `rd_write` is true only for instructions that write `rd`; `rd_source` then says whether the value is ALU, load data, or the link address. Encodings with no `rd` must not write.
+
+**Bug (planted code):** `rd_source` treated only `jal` as `RdSource.Link`. A `jalr` still set `rd_write`, but `rd_source` fell through to **`RdSource.Alu`**, so write-back would take the ALU result instead of `pc+4`.
+
+**How it showed up:** `T1DecodeSpec` (`JALR` expects `rd_source = Link`) fails first while the planted line remains. Cosim / programs that use `jalr` to save a return address then disagree on `rd` (e.g. `ra`) against the golden model. Commit `b9a337d` records the fix with the two planted bugs.
+
+**Fix** ([`InstructionDecode.scala` @ `5f1f127`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala)):
+
+```scala
+d.rd_write  := is_kind(Kind.Alu) || d.load || d.jal || d.jalr
+d.rd_source := Mux(d.load, RdSource.Load, Mux(d.jal || d.jalr, RdSource.Link, RdSource.Alu))
+```
+
+**Why right:** both `jal` and `jalr` write the link; `rd_source` must name `Link` whenever `rd_write` comes from a jump. After the fix, `T1DecodeSpec` / full `make test` (60) pass.
+
 ### 3.1 Exercise 1.4 — control transfer / redirect (contract)
 
 **Contract (own words):** `redirect.valid` is high only when the instruction at `pc` really passes control to `redirect.bits`. JAL/JALR always transfer; a branch transfers only if taken. A misaligned target raises instruction-address-misaligned (`target_misaligned`) and must **not** redirect.
@@ -222,11 +239,24 @@ Why `perf: cycles` and `perf: instret` differ by 1: retire-log on LOOPS=800 show
 
 ---
 
-## 5. Status
+## 5. AI-use disclosure
+
+- **Mode:** AI-assisted (Cursor) for tooling, debug, note packaging; blanks / find-the-bug / predictions / review answers were student-owned.
+- **Use log:**
+
+| Task | Affected part | What AI produced / how handled | Decisions kept by student |
+|------|---------------|--------------------------------|---------------------------|
+| T1 | public-log capture, HackMD packaging | Ran tests; drafted note sections from measured logs | RTL blanks, 1.3/1.7 fixes, Q predictions |
+| T1 | §3 evidence | Helped structure retire-log / decode-spec citations | Which exercises to highlight |
+
+---
+
+## 6. Status
 
 - [x] Exercises + `make test` (60)
 - [x] Public logs: riscv-tests, 5×MUTANT, programs, uart, cosim, bench
 - [x] Q1–Q3 worksheets (prediction then measurement)
+- [x] Find-the-bug 1.3 / 1.7 written up in this note
 - [ ] Quiz ASM (deferred) / Google form / CodeTrial / T4–T5
 - [ ] `check-rv32emu` fully green after quiz (quiz-nn vs emu while stubs)
 
