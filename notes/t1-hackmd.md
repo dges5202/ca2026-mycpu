@@ -3,10 +3,10 @@
 - Student ID: `Q36141105`
 - Fork: https://github.com/dges5202/ca2026-mycpu
 - HackMD: https://hackmd.io/@dges5202/arch2026-lab3-t1
-- Note HEAD (core + Q done): [`5f1f127`](https://github.com/dges5202/ca2026-mycpu/commit/5f1f127)
+- Note HEAD (core + Q done): [`5f1f127`](https://github.com/dges5202/ca2026-mycpu/commit/5f1f127); this note text: [`e454c6e`](https://github.com/dges5202/ca2026-mycpu/commit/e454c6e)+
 - Module 5 video: https://youtu.be/gmfDVWAw470
 
-This note records how T1 was brought up, the public checks, two exercise walk-throughs with retire-log evidence, the three report questions, and the bench CSV.
+This note records how T1 was brought up, the public checks, two exercise walk-throughs with retire-log evidence, the three report questions, and the bench CSV. (`make test` measured **60** tests here; the task README’s older “54” count is stale.)
 
 ---
 
@@ -74,8 +74,12 @@ check-model (uart): PASS
 ### `make cosim-programs`
 
 ```text
-PASS fibonacci / quicksort / sb / strings / jit
-PASS quiz-* (retire agree; nonzero exits while stubs)
+PASS fibonacci: 2554443 records in 2554443 cycles, exit 0
+PASS quicksort: 31237 records in 31237 cycles, exit 0
+PASS sb: 22097 records in 22097 cycles, exit 0
+PASS strings: 33624 records in 33624 cycles, exit 0
+PASS jit: 932 records in 932 cycles, exit 42
+PASS quiz-arith / quiz-sine / quiz-nn / quiz-enc (retire agree; nonzero exits while stubs)
 ```
 
 ### Benchmark CSV (`make bench` → `build/bench/t1.csv`)
@@ -136,43 +140,43 @@ io.redirect.valid    := transfers && !io.target_misaligned
 
 **Evidence:** `HaltSpec` / execute suites require misaligned jump/branch to halt with Misaligned without linking; taken branches update PC only through a valid redirect when the instruction commits. Public `make test` included those suites and passed.
 
-### 3.2 Exercises 1.6 / 1.7 path — store that leaves RAM (BadAddress)
+### 3.2 Exercise 1.7 — find the bug: DataBus when a device is busy
 
-**Contract (own words):**
+**Contract (own words):** a hit routes `req`/`resp` to exactly that device; an unmapped address answers at once with `error` and touches no device. While a mapped device holds (`resp.valid=0`), the core must see **that** hold — not a fake completion.
 
-- **1.6:** issue a data request only for a real aligned access; wait until `resp` comes back (`done`); report what moved.
-- **1.7:** route the request to the device window that contains the address; an address in **no** window must answer immediately with `error` and touch nothing.
+**Planted bug** (pre-fix in `DataBus.scala`, hit path):
 
-**Evidence from Q2 run** (`RAM_BYTES=65536`, default-linked `quicksort.elf`, `+retire-log=q2.log`):
+```scala
+io.core.resp.valid := io.core.req.valid   // WRONG: ignores the device
+```
 
-Harness:
+So any cycle with `req.valid` looked answered even if UART/RAM still had `resp.valid=0` (FIFO full / multi-cycle). Commit `b9a337d` describes this as “the answer that the data bus passes to the processor while a device is busy.”
+
+**How it showed up:** `DecodeMapSpec` — *“pass on a device that makes the core wait”* — pokes UART `resp.valid=false` while the request hits UART; with the bug, `core.resp.valid` stays **true** and the wait test fails. Cosim then disagrees on programs that stall on `TXDATA`.
+
+**Fix:**
+
+```scala
+io.core.resp.valid := Mux1H(select, io.devices.map(_.resp.valid))
+```
+
+**Why right:** on a hit, ready/valid/rdata/error all come from the selected device in the same cycle.
+
+### 3.3 Unmapped path + Q2 BadAddress (same DataBus, `.otherwise`)
+
+Unmapped still uses the `.otherwise` arm (`error=true`, no device `req.valid`). Q2 (`RAM_BYTES=65536`, `quicksort.elf`, `+retire-log`) exercises that arm end-to-end:
 
 ```text
 sim: halted: cause=5 (bad-address) pc=0x80000194 cycles=820 instret=819
+pc=80000190 ... rd=2 val=803fffe0
+pc=80000194 ... mem=- ... halt=5
 ```
 
-Last retire records:
+1. `addi` sets `sp` to **`0x803fffe0`** (near linker `__stack_top=0x80400000`), outside 64 KiB RAM.
+2. `sw` targets **`0x803ffff4`** — no DataBus window → immediate error → halt **BadAddress (5)**, `mem=-`.
+3. Non-RTL demo fix: `LENGTH=64K` + smaller stack → `cycles=31237` quicksort OK.
 
-```text
-pc=80000190 inst=fe010113 ... rd=2 val=803fffe0 ...
-pc=80000194 inst=00912a23 ... mem=- ... halt=5
-```
-
-Cycle-by-cycle reading of that evidence:
-
-1. At `pc=0x80000190`, `addi` writes `sp` (`rd=2`) to **`0x803fffe0`**. That value sits near the linker’s `__stack_top = ORIGIN+4M = 0x80400000` from `software/runtime/link.ld`, not inside a 64 KiB RAM.
-2. At `pc=0x80000194`, `sw` (offset 20) targets **`0x803fffe0 + 20 = 0x803ffff4`**.
-3. Hardware RAM window is only `0x80000000` .. `0x8000ffff`. `0x803ffff4` matches **no** DataBus region → error response → CPU halt cause **BadAddress (5)**. The retire line shows `mem=-` (no successful store) and `halt=5`.
-
-So the path is: **MemoryAccess raises a store request → DataBus unmapped → error → CPU BadAddress**, which is exactly the 1.6/1.7 contract on a too-small RAM.
-
-Fix outside RTL (showed runnable): rebuild with `LENGTH=64K` and a smaller stack reserve (8K); then
-
-```text
-sorted=1 checksum=0xbbb77bac
-cycles=31237 instret=31237
-```
-
+This is **1.6/1.7 integration evidence** for unmapped addresses; the planted line itself was the busy-hit mux above.
 ---
 
 ## 4. Report questions Q1–Q3
@@ -256,7 +260,7 @@ Why `perf: cycles` and `perf: instret` differ by 1: retire-log on LOOPS=800 show
 - [x] Exercises + `make test` (60)
 - [x] Public logs: riscv-tests, 5×MUTANT, programs, uart, cosim, bench
 - [x] Q1–Q3 worksheets (prediction then measurement)
-- [x] Find-the-bug 1.3 / 1.7 written up in this note
+- [x] Find-the-bug 1.3 / 1.7 written up (1.7 = busy-hit `resp.valid`; unmapped in §3.3)
 - [ ] Quiz ASM (deferred) / Google form / CodeTrial / T4–T5
 - [ ] `check-rv32emu` fully green after quiz (quiz-nn vs emu while stubs)
 

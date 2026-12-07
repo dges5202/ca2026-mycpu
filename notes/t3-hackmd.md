@@ -210,7 +210,7 @@ Partition: `1863 − 503 = 1360 = event1`. Moving freeze one instruction later: 
 
 ## 4. Two exercises (retire-log walk)
 
-Evidence: `build/t3-q1/q1.retire` from `irqtrap-div` (`DIV_LATENCY=34`, `TICK_DIVISOR=1`). Cycle numbers below match [`notes/t3-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q1.md) (first MTI take **855**).
+Evidence: `build/t3-q1/q1.retire` from `irqtrap-div` (`DIV_LATENCY=34`, `TICK_DIVISOR=1`). Cycle numbers below match [`notes/t3-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q1.md) (first MTI take **855**). Rebuilding cycles from the same log by summing `idle` then +1 per record can land on **856** for that trap line — off-by-one from when the idle bucket is attributed; the worksheet uses the take-at-boundary numbering (**855**).
 
 ### 3.10 / Q1 — interrupt on `divu` (precise take + kill)
 
