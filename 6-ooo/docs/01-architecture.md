@@ -1,8 +1,9 @@
 # 架構草案（討論用）
 
-> 狀態：**討論稿；第 6 節 A–I 已由學生於 2026-12-08 決定（D-007 至 D-016）**。2026-12-08 由 Claude Code 依 spec 與 RSD v1.2.0 原始碼整理。
-> 每個「待決定」項目由學生選定後，寫成 `decision.md` 的新 `D-NNN`（微架構項目另開 ADR）。
-> 本文的「建議」是 Claude 的提案，不是學生的決定。最後交出的 HackMD 紀錄要用英文重寫。
+> 狀態：**討論稿；第 6 節 A–I 已由學生於 2026-12-08 決定（D-007 至 D-016；除法細節見 D-017）**。  
+> 流程「等 Lab T4 再 M1」為 **[D-018](../decision.md)**（曾誤用 D-007 號，已改）。  
+> 2026-12-08 由 Claude Code 依 spec 與 RSD v1.2.0 整理；Cursor 同步 §4「已決定」與 decision 編號。  
+> 本文的「建議」是 AI 提案；學生決定以 `decision.md` 為準。HackMD 開發日誌最後用英文。
 
 ## 0. 先回答：要不要做分支預測？
 
@@ -133,7 +134,7 @@ flowchart LR
 - 選項：方向預測 gshare / TAGE（spec 規定兩個都要）；BTB 用 partial tag；RAS 遇 `jal ra` push、`jalr` 回傳 pop。
 - RSD：gshare `PC xor history` 索引，history 在 Fetch 時就推測更新，猜錯時從管線裡帶著的 history 還原。
 - 建議：先做 gshare + BTB + RAS，完全照 RSD 的索引；TAGE 等 M7。
-- 待決定：無（spec 已定）。只需要決定 RAS 猜錯時的還原方法（存 top pointer 還是整個 RAS 的 checkpoint）。
+- 方向／BTB 等：spec 已定。**RAS 還原已決定：整個快照（[D-012](../decision.md)）。**
 
 ### 4.2 Rename：RenameMap + FreeList + PRF
 
@@ -141,7 +142,7 @@ flowchart LR
 - 選項：(a) **統一 PRF**（MIPS R10000、RSD）；(b) **ROB 存結果**（Intel P6），commit 時再抄回架構暫存器。
 - RSD：(a)，`pscalar_num = 64`。
 - 建議：**(a)**。RSD-matched 的參數表就是「64 個實體暫存器」，選 (b) 這格會對不上。
-- 待決定：**PRF vs ROB-data**（D-？）。
+- **已決定：統一 PRF（[D-007](../decision.md)）。**
 
 ### 4.3 猜錯 / 例外的恢復
 
@@ -152,7 +153,7 @@ flowchart LR
   - (c) **Checkpoint**：每條分支在 rename 時拍一張 RenameMap 快照，猜錯一個週期就還原；快照用完時就要停 rename，或退回 (a)。
 - RSD：預設 (a) walk（`RECOVERY_FROM_RRMT = FALSE`），另一個選項是 (b)。
 - 建議：**先做 (a)**，跟 RSD 一樣，RSD-matched 才公平；之後若懲罰太大，把 (c) 當成「贏 RSD」的改進項目之一，並量出懲罰週期數（spec 要求）。
-- 待決定：**恢復方式**（D-？＋ADR）。
+- **已決定：先 ROB walk（[D-008](../decision.md)）。** M2 前補 ADR；細節見 §6.1 (1)。
 
 ### 4.4 ROB（Active List）
 
@@ -171,7 +172,7 @@ flowchart LR
   - select：最舊優先（age-based）或位置優先。
 - RSD：統一 16 格 IQ，相依矩陣 wakeup。
 - 建議：**統一 IQ（照 RSD，參數表才對得上）＋ CAM tag 比對**。CAM 比較好懂、Chisel 寫起來直觀；之後若時序不好再換矩陣。select 用最舊優先。
-- 待決定：**wakeup 方式**、**select 策略**（D-？）。
+- **已決定：CAM wakeup（[D-009](../decision.md)）、最舊優先 select（[D-010](../decision.md)）。** 與 RSD 矩陣 wakeup 的差異記入 `docs/02-rsd-matched-params.md`。
 
 ### 4.6 Load 推測喚醒與 replay
 
@@ -179,14 +180,14 @@ flowchart LR
 - 選項：(a) **selective replay**：只重放真正依賴這個 load 的指令（含依賴的依賴）；(b) **squash 全部**：把 load 之後發射的指令都重放（RSD 的做法，spec 有點名）。
 - RSD：(b)，加一個 20 格的 replay queue。
 - 建議：**(b)**，簡單且和 RSD 一致；replay 次數按原因計數（spec 要求）。
-- 待決定：**replay 方式**（D-？＋ADR）。
+- **已決定：全部重放（[D-011](../decision.md)）。** M4 前補 ADR。
 
 ### 4.7 執行單元
 
 - RSD-matched：2 個整數 ALU、1 個 complex（乘除）、1 個 load、1 個 store。
 - 乘法：管線化乘法器（spec）。除法：沿用 T2 的迭代除法器，加 valid/ready handshake。
 - 分支在 ALU 算出結果，猜錯就通知恢復。
-- 待決定：乘法器管線深度（幾級）。
+- **已決定：乘法 3 級（[D-013](../decision.md)）。** 除法固定 32 vs 提早結束 → **[D-017](../decision.md) Open，M4 再定**；排程不假設固定除法延遲。
 
 ### 4.8 LSQ 與記憶體相依
 
@@ -198,7 +199,7 @@ flowchart LR
 - 選項：預測表用 RSD 式（1024 格，以 load PC 索引，細節待讀 `MemoryDependencyPredictor.sv`）或 store sets（spec 列為選做）。
 - RSD：前者；store commit 後由 `StoreCommitter` 每週期寫一個進 D$。
 - 建議：照 RSD。
-- 待決定：違規時恢復粒度（從該 load 重來 vs 從 store 之後全部重來）。
+- **已決定：違規從 load 重來（[D-015](../decision.md)）。** 其餘細項見 §6.1 (2)。
 
 ### 4.9 Cache 與記憶體
 
@@ -206,7 +207,7 @@ flowchart LR
 - D$：4 KiB、2-way、write-back、tree-LRU、2 個 MSHR、non-blocking。
 - 匯流排：每次 64 bit，固定延遲（和 RSD 設一樣）。
 - 裝置（UART、CLINT、SimCtrl）：不經 cache，只在 ROB head 依序做，永不推測。
-- 待決定：固定延遲是幾個週期（要和 RSD 一起定）。
+- **還要定（M6）：** 固定延遲是幾個週期（與 RSD 一起定）。前端深度已定照 RSD（[D-016](../decision.md)）。
 
 ### 4.10 `fence.i`
 

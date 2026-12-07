@@ -29,11 +29,14 @@ MyCPU column: fill when `CoreConfig` exists.
 | RAS | 4 | | | |
 | Mem dep table | 1024 by load PC | | | |
 
-## Cannot match (list explicitly)
+## Cannot match / intentional differs (list explicitly)
 
 | Item | Why |
 |------|-----|
-| (TBD) | |
+| IQ wakeup | RSD uses dependency matrix (`ProducerMatrix`); we use **CAM tag** ([D-009](../decision.md)) |
+| RAS recovery | Whole-RAS snapshot ([D-012](../decision.md)) may differ from RSD’s lighter restore — confirm when reading RSD RAS |
+| FP / Zba / Zicond / Zicfilp | Disabled for comparison freeze (both cores) |
+| (more) | Fill as implementation proceeds |
 
 ## Measurement alignment checklist
 

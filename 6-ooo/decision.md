@@ -120,7 +120,7 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 ## D-007: Finish Lab 3 T4 pipeline before ADR-0001 / M1; vendor T1–T3 now
 
 - Date: 2026-12-08
-- Status: Decided
+- Status: Superseded by D-018 (number collision: this process entry and item A both used D-007)
 - Area: process
 - Options considered: (a) choose ADR-0001 and start M1 sbt now; (b) wait until Lab 3 **T4
   pipeline** is written, meanwhile `git init`, RSD freeze patch, and copy completed T1–T3
@@ -132,7 +132,8 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
   把我的pipeline寫完」; 「可以留的就搬過來」.
 - Proposed by / decided by: plan aligned with Claude’s next-step note; decided by student.
 - Affects: `vendor/mycpu-lab3/`, `notes/learning/baseline-mycpu.md`, defers ADR-0001 and M1;
-  recovery/replay ADRs still deferred to M2/M4.
+  recovery/replay ADRs still deferred to M2/M4. **Renumbered to D-018** so item A keeps D-007
+  (aligned with `docs/01-architecture.md` §6).
 
 ## D-007: Unified physical register file (item A)
 
@@ -262,3 +263,17 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: student: 「我們如果是要從myCPU改 那邊目前不是這樣 所以就不好說 到時候再看看」.
 - Proposed by / decided by: deferral by the student; the "design for both" note is Claude Code's.
 - Affects: supersedes D-014's status; complex pipe, M4.
+
+## D-018: Finish Lab 3 T4 before ADR-0001 / M1; vendor T1–T3 (renumbers process D-007)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: process
+- Options considered: same as the process entry formerly numbered D-007.
+- Decision: Wait until Lab 3 **T4 pipeline** is done before finalizing ADR-0001 or starting M1;
+  meanwhile keep git hygiene, RSD freeze patch, and `vendor/mycpu-lab3/` from completed T1–T3.
+- Reason: same as superseded process D-007; renumber agreed by student (「OK 我同意 3」) so
+  architecture item A retains D-007 and this process decision is D-018.
+- Proposed by / decided by: collision fix proposed by Cursor; approved by student.
+- Affects: supersedes the *number* of the process D-007 entry; `PROGRESS.md`,
+  `notes/learning/baseline-mycpu.md`, M1 hold.

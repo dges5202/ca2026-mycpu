@@ -14,12 +14,13 @@ Legend: **P0** must ship · **P1** strongly expected · **P2** optional extensio
 **Exit criteria**
 
 - [x] This repo documented (`README`, `AGENTS`, `PROGRESS`, docs stubs)
-- [ ] Note Lab MyCPU task status (T1–T5)
+- [x] Note Lab MyCPU task status (T1–T3 done; T4/T5 todo) — [`notes/learning/baseline-mycpu.md`](notes/learning/baseline-mycpu.md)
 - [x] Toolchain / test-environment plan: [`docs/05-toolchain.md`](docs/05-toolchain.md)
-- [ ] RSD v1.2.0 cloned; build/sim commands written in `third_party/README.md`
-- [ ] ADR-0001: how RTL project is laid out (sbt root, package names)
+- [x] RSD v1.2.0 cloned; smoke + patch in `third_party/README.md` / `comparison/rsd-patches/`
+- [x] Microarch A–I decisions in `decision.md` (D-007..D-016) + architecture draft §6
+- [ ] ADR-0001: RTL/sbt layout — **deferred until Lab T4 done** ([D-018](decision.md))
 
-**Deliverables:** docs + third_party smoke notes (no OoO RTL required)
+**Deliverables:** docs + third_party smoke notes (no OoO RTL required until M1)
 
 ---
 
