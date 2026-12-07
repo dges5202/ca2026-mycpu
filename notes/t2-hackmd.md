@@ -35,17 +35,16 @@ rv32ui: 40 of 40 passed
 rv32um: 8 of 8 passed
 ```
 
-### MUTANT (must fail)
+### MUTANT (`make test-riscv-tests MUTANT=…` — must fail)
 
-```text
-MUTANT=no-sign-fix:
-  rv32ui: 40 of 40 passed
-  rv32um: 6 of 8 passed   # div/rem wrong signs — FAIL as required
+All four mutants from `make list-mutants` fail as required (`EXIT:2`):
 
-MUTANT=sra:
-  rv32ui: 37 of 40 passed # lui/sra/srai — FAIL as required
-  rv32um: 8 of 8 passed
-```
+| MUTANT | rv32ui | rv32um |
+|--------|--------|--------|
+| `sra` | **37**/40 | 8/8 |
+| `no-sign-fix` | 40/40 | **6**/8 |
+| `mulh-unsigned` | 40/40 | **7**/8 |
+| `no-div-stall` | 40/40 | **4**/8 |
 
 ### `make test-programs`
 
@@ -382,7 +381,7 @@ If `completes` did not wait for execute `done`: early retire / wrong cycle → c
 
 ## 6. Status
 
-- [x] Tests / mutants / uart logs
+- [x] Tests / all 4 mutants / uart logs
 - [x] `t2.csv` + `bootcamp.patch` in this note
 - [x] 2.5 / 2.6 cycle walk + Q3 wave + hand table
 - [ ] Course Google form (fork, five notes, M5 video, patch file, defense) — whole assignment
