@@ -1,0 +1,15 @@
+diff --git a/Processor/Src/FetchUnit/FetchUnitTypes.sv b/Processor/Src/FetchUnit/FetchUnitTypes.sv
+index 253625b..704e95a 100644
+--- a/Processor/Src/FetchUnit/FetchUnitTypes.sv
++++ b/Processor/Src/FetchUnit/FetchUnitTypes.sv
+@@ -22,7 +22,9 @@ localparam BTB_ENTRY_NUM = CONF_BTB_ENTRY_NUM;
+ // The width of a block ram is 18bits, thus the sum of these parameters is set to 18 bits.
+ 
+ // Tag width, only lower bits are checked and the results of the BTB may incorrect.
+-localparam BTB_TAG_WIDTH = 4;                
++// CA2026 experiment BPW-3: widened 4 → 8 to reduce partial-tag alias flushes at decode.
++// Baseline RSD default remains 4; see comparison/rsd-patches/experiments/.
++localparam BTB_TAG_WIDTH = 8;                
+ 
+ // BTB have bits with BTB_CONTENTS_ADDR_WIDTH. The remaining address bits are made from the PC.
+ localparam BTB_CONTENTS_ADDR_WIDTH = 13;     

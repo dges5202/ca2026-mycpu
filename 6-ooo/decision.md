@@ -171,7 +171,7 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 ## D-010: Oldest-first select (item D)
 
 - Date: 2026-12-08
-- Status: Decided
+- Status: Superseded by D-023
 - Area: RTL
 - Options considered: (a) oldest first (age-based); (b) position-based priority.
 - Decision: (a) oldest first (student: 「D 最舊的」).
@@ -277,3 +277,232 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: collision fix proposed by Cursor; approved by student.
 - Affects: supersedes the *number* of the process D-007 entry; `PROGRESS.md`,
   `notes/learning/baseline-mycpu.md`, M1 hold.
+
+## D-019: Back-to-back wakeup with bypass
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) back-to-back: broadcast the producer's tag when it is selected/issued,
+  timed by its known latency (ALU 1, MUL 3), and feed the consumer through the bypass network;
+  (b) broadcast only after Writeback has written the PRF, consumer reads the PRF next cycle
+  (2 to 3 extra cycles per dependence).
+- Decision: (a) back-to-back (student: 「好 我同意背靠背」).
+- Reason: not stated beyond agreeing. The question came from an external review (Gemini) the student
+  relayed; the options and the recommendation came from Claude Code (`docs/01-architecture.md` 6.1(7)).
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Consequences noted by Claude Code: wakeup point is select/issue, not Writeback; consistent with
+  D-011 (speculative load wakeup); needs a bypass network into RegRead/Execute; the divider (D-017)
+  cannot use a fixed latency and wakes dependents on its done signal; the wakeup-select loop is the
+  timing risk in 6.1(6).
+- Affects: scheduler, bypass network, M4.
+
+## D-020: Bypass scope as in RSD; full bypass as an optional comparison
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) as RSD: bypass sources integer EX, integer WB, memory MA, memory WB
+  (`RegisterFile/BypassController.sv`), no bypass from the complex (mul/div) pipe; (b) full bypass:
+  (a) plus complex-pipe results; (c) fewer sources (integer EX only).
+- Decision: (a) for the design and for RSD-matched. (b) is kept as an optional parameter, to be
+  compared against (a) if time allows (student: 「我感覺是a b可以如果有時間 用來做對照」).
+- Reason: (a) matches RSD; (b) is a candidate improvement to measure, not a default.
+- Proposed by / decided by: options listed by Claude Code from RSD source; decided by student.
+- Affects: bypass network, scheduler wakeup latencies (complex-pipe consumers wait for the PRF write
+  under (a)), M4; optional attribution experiment after M6.
+
+## D-021: Age tags with a wrap bit for circular queues
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) index plus one wrap bit that flips on every wrap-around (compare two tags
+  without the head pointer); (b) RSD style: range check of an index against the head and tail
+  pointers (`RenameLogic/ActiveListIndexTypes.sv`, `SelectiveFlushDetector`).
+- Decision: (a) wrap bit (student: 「我的選擇就是折返位元」).
+- Reason: not stated.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Details (Claude Code's proposal, adopted with the choice): every instruction carries a ROB age tag
+  (6-bit index + wrap bit for 64 entries) from dispatch; all flush checks use one compare function.
+  LQ/SQ use the same scheme: a load records the SQ tail at dispatch (older stores for forwarding),
+  a store records the LQ tail (younger loads for violation checks).
+- Affects: ROB, LQ, SQ, IQ, recovery (6.1(1) "one flush-range representation"), M2-M5.
+
+## D-022: Age matrix for issue-queue age order
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (a) age matrix (N x N bits, row i col j = "i is older than j", set at
+  dispatch); (b) comparator tree over the entries' age tags; (c) collapsing (compacting) queue.
+- Decision: (a) age matrix (student: 「年齡矩陣」).
+- Reason: not stated.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Notes: 16 x 16 = 256 flip-flops for RSD-matched; picking two oldest per cycle for two ALUs needs
+  deeper logic than picking one.
+- Affects: `IssueQueue` select, M4. Used by the oldest-first policy of D-023.
+
+## D-023: Select policy is a parameter: RSD's picker for RSD-matched, oldest-first as an improvement (revises D-010)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL / comparison
+- Context: RSD's select is not oldest-first. It picks by position and interleaves the queue between
+  the two integer pipes (`Scheduler/SelectLogic.sv`, `InterleavedPicker`; its comment says this
+  trades a little performance for less complexity). D-010 (oldest-first) would make RSD-matched
+  differ from RSD.
+- Options considered: (a) make the select policy a parameter: RSD-matched uses RSD's position-based
+  interleaved picker, other configurations may use oldest-first; (b) keep D-010 for every
+  configuration and list the difference under "cannot match".
+- Decision: (a) now; oldest-first select (via the D-022 age matrix) is recorded as an improvement
+  to evaluate against RSD-matched (student: 「可以 先A 然後把B這個 寫說是可以改進的部分」).
+  Claude Code's reading of "B" here is "oldest-first as an improvement item"; correct this entry
+  with a new one if that reading is wrong.
+- Reason: keep RSD-matched faithful to RSD; oldest-first becomes a measurable improvement.
+- Proposed by / decided by: mismatch found and options listed by Claude Code; decided by student.
+- Affects: supersedes D-010; `IssueQueue` select; `docs/02-rsd-matched-params.md`; attribution list
+  (extra item beyond the spec's four); M4, M7.
+
+## D-024: Hybrid flow control: global stall/clear in the core pipeline, ready/valid at variable-latency boundaries
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: (1) global stall/clear from a central controller (T4 hazard unit style; RSD
+  `Controller`); (2) ready/valid back-pressure (`Decoupled`) between every pair of stages;
+  (3) hybrid: (1) inside the core pipeline from Fetch to Commit, (2) at variable-latency
+  boundaries (I$, D$, bus, memory, divider, devices).
+- Decision: (3) hybrid (student: 「好 我選混合型」).
+- Reason: not stated beyond the choice. Claude Code's explanation listed: matches D-016 (pipeline as
+  RSD) and the T4 hazard-unit model; stall causes stay in one place, which helps the cycle-accounting
+  partition; variable-latency units and the spec's divider handshake fit ready/valid.
+- Proposed by / decided by: options and recommendation by Claude Code; decided by student.
+- Affects: every module interface (`docs/07-implementation-outline.md` section 4), a central
+  controller module, Hpm partition, M1.
+
+## D-025: sbt project at the repository root (ADR-0001)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: process / RTL
+- Options considered: (a) the term-project root is the sbt project, sources in `src/main/scala/ooo/...`;
+  (b) a separate sbt project under `rtl/`; (c) inside the Lab 3 tree `ca2026-mycpu` (rejected in
+  ADR-0001: mixes graded lab gates with the term project).
+- Decision: (a) root sbt project (student: 「1a」). Lab 3 code is copied in with provenance (already
+  under `vendor/mycpu-lab3`, done by Cursor); T4 is copied in after the student finishes it.
+  D-018's order stands: building M1 waits for T4; only the layout is fixed now.
+- Reason: not stated beyond the choice; Claude Code's note was that sbt, Verilator and tests all run
+  from one root.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: ADR-0001 (now Accepted), `rtl/` placeholder (to be retired or kept for notes), M1.
+
+## D-026: Physical register file as a flip-flop array first; evaluate with Vivado later
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL / synthesis
+- Options considered: (a) register array (`Reg(Vec(physRegs, UInt(32.W)))`), any number of ports;
+  (b) Live Value Table multiport RAM, as RSD (`Primitives/RAM.sv`, `DistributedMultiPortRAM`);
+  (c) XOR-based multiport RAM.
+- Decision: (a) first, kept behind a parameter; evaluate area/timing with Vivado before deciding on
+  (b) or (c) (student: 「可以 先A 然後再用vivado做評估」).
+- Reason: get the function right first; judge the cost with real Vivado numbers.
+- Proposed by / decided by: options and recommendation by Claude Code; decided by student.
+- Affects: `exec/Prf`, `docs/01-architecture.md` 6.1(5), M4, M9.
+
+## D-027: RSD-matched copies RSD's branch prediction exactly, except RAS recovery (BP-1)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL / comparison
+- Options considered: (a) copy RSD's prediction behavior exactly: 1024-entry BTB with a 4-bit
+  partial tag and a 13-bit target field, BTB written only on taken branches, gshare 2048 x 2-bit
+  with RSD's index (10-bit history XORed into the high index bits), history advanced only on BTB-hit
+  conditional branches, weakly-taken reset, RAS used at decode; (b) copy with partial improvements.
+- Decision: (a) copy exactly (student: 「1.照抄」). The only intended difference is that our RAS is
+  restored on misprediction (spec requirement; D-012 full snapshot).
+- Reason: not stated; Claude Code's note was that an exact copy makes the "tie" baseline measurable.
+- Proposed by / decided by: options listed by Claude Code from RSD source (`docs/08-branch-prediction.md` 2); decided by student.
+- Affects: `frontend/` (Btb, Gshare, Ras placement), RSD-matched config, M2.
+
+## D-028: Order branch-prediction improvements only after measuring RSD (BP-2)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: comparison / process
+- Options considered: (a) fix an order now (Claude Code's tentative: return prediction at fetch,
+  TAGE, checkpoint recovery, decode-stage prediction for BTB misses); (b) measure RSD's conditional,
+  BTB and RAS mispredictions first (M6), then order the improvements.
+- Decision: (b) measure first (student: 「2.先量好了」).
+- Reason: not stated beyond the choice.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: `docs/08-branch-prediction.md` 4, M6, M7.
+
+## D-029: PHT update timing as RSD for now (BP-3)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL
+- Options considered: update the PHT from executed branches (RSD) or at commit.
+- Decision: same as RSD for now; revisit later (student: 「3.OK 先跟RSD相同 之後再說」).
+- Reason: not stated.
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: `frontend/Gshare`, M2. Whether RSD also updates from wrong-path branches is still to be
+  checked in its source.
+
+## D-030: TAGE table layout decided later (BP-4)
+
+- Date: 2026-12-08
+- Status: Decided (deferral)
+- Area: RTL
+- Options considered: choose TAGE table count, sizes and history lengths now, or after BP-1/BP-2.
+- Decision: later, as Claude Code suggested (student: 「4.OK」). Constraint already known: the
+  spec's attribution compares TAGE to gshare at the same storage, 2048 x 2 bit = 4 Kbit.
+- Reason: not stated.
+- Proposed by / decided by: suggestion by Claude Code; agreed by student.
+- Affects: `frontend/Tage`, M7.
+
+## D-031: Indirect-jump predictor listed as a stretch goal only (BP-5)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: RTL / scope
+- Options considered: build an indirect-jump predictor (ITTAGE or history-indexed) or not.
+- Decision: not planned; listed in the plan as a stretch goal that is not expected to be reached
+  (student: 「5.這個難度應該太高 我感覺做不到 可以寫在預計 但是應該達不到」).
+- Reason: too difficult for the time available (student's judgment).
+- Proposed by / decided by: options listed by Claude Code; decided by student.
+- Affects: `docs/08-branch-prediction.md` 4 item 8; MILESTONES optional list.
+
+## D-032: While waiting on Lab T4, probe BP fixes by patching RSD (not MyCPU)
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: process / comparison
+- Options considered: (a) only docs until T4; (b) use stock RSD benches + optional one-at-a-time
+  SystemVerilog experiment patches under `comparison/rsd-patches/experiments/` to rank BPW items
+  before MyCPU M1; (c) start MyCPU Chisel BP without T4.
+- Decision: (b). MyCPU M1 / OoO pipeline still waits on T4 ([D-018](decision.md)). RSD remains
+  the experiment vehicle; freeze patch stays the control; experiments never redefine RSD-matched.
+- Reason: student: 「先做非RTL的事情…先把東西插在RSD上面看效果? 分支預測之類的可以先走?」then
+  「都可以 你決定」.
+- Proposed by / decided by: options framed by Cursor; decided by student (delegate first pick).
+- Affects: `comparison/rsd-patches/experiments/`, `scripts/rsd-*.sh|py`, `comparison/results/`,
+  advances the spirit of D-028 without waiting for M6 on MyCPU.
+
+## D-033: First RSD BP experiment is BPW-3 (BTB tag 4→8); full RAS restore later
+
+- Date: 2026-12-08
+- Status: Decided
+- Area: comparison
+- Options considered: (a) BPW-7 full RAS snapshot restore first; (b) BPW-3 widen BTB tag first;
+  (c) BPW-6 fetch-time RAS first.
+- Decision: (b) first. BPW-7 needs recovery plumbing into `DecodedBranchResolver` (no RAS
+  snapshot on `BranchPred` today) — defer as the next experiment once the harness exists.
+  BPW-3 is a one-parameter change (`BTB_TAG_WIDTH`), rebuild, and A/B on CoreMark/Dhrystone;
+  baseline already shows large `br@decode` MPKI on those suites.
+- Reason: student delegated the first pick (「都可以 你決定」); Cursor chose lowest-risk
+  measurable experiment that matches the baseline pain (decode-detected misses).
+- Proposed by / decided by: Cursor; authority from student's delegation under D-032.
+- Affects: `comparison/rsd-patches/experiments/BPW-3-btb-tag8.patch`, results tables.

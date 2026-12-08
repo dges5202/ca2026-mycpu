@@ -1,4 +1,12 @@
 # Scripts
 
 Automation for elaborate/sim, IPC extraction, partition checks, result tables.  
-Add scripts only when a milestone needs them; keep CLI documented in this file.
+Keep CLI documented in this file.
+
+| Script | Purpose |
+|--------|---------|
+| `ooo-env.sh` | Source toolchain / RSD env |
+| `check-env.sh` | Smoke-check tools |
+| `rsd-extract-counters.py` | Parse `TestMain` counters (+ optional MPKI) from verilator/make logs |
+| `rsd-run-benches.sh <label>` | Run CoreMark + Dhrystone benches; save under `comparison/raw/<label>/` |
+| `vivado-smoke.tcl` / `install-vivado-host-deps.sh` | Vivado install helpers (D-006) |
