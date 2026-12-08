@@ -28,10 +28,18 @@ Full BPW suite not yet re-run under `0002`; keep the mcycle table above until th
 
 ## MyCPU takeaway (fixed-latency)
 
-1. After RSD-matched: ship **fetch-time RAS + RAS restore** together.
+1. After RSD-matched: ship **fetch-time RAS + RAS restore** together (**direction** still best).
 2. Optional solo **BPW-1**; do **not** default-stack on fetch-RAS.
-3. Skip BPW-2 / tag8 / alloc-NT / 4 Kbit TAGE as IPC wins.
+3. Skip BPW-2 / tag8 / alloc-NT as IPC wins; TAGE still required for **attribution** (D-045) —
+   CM×10 confirms real regress (**−15.3%**, worse than 1-iter −7.5%); retune later, don’t ship as win.
 4. RAS restore alone is near-flat here (spec still requires it on MyCPU).
+
+## Layout noise floor (D-044) — read % with this first
+
+Pad probe under freeze: CoreMark / Dhrystone score & fair IPC swing **~±2.1%** just by
+shifting `.text` (`comparison/results/rsd-pad-noise.md`).  
+**BPW-6+7 CM +0.74% is inside that floor**; Dhry +2.10% is at the edge. Prefer CM×10,
+Embench, or pad-stable deltas before calling a win.
 
 ## Random latency (superseded)
 

@@ -154,3 +154,7 @@
 | **低優先 / 選做** | BPW-5 完整目標、BPW-9 間接預測、BPW-10 checkpoint 恢復 | 先量 MPKI 再動 |
 
 **一句話：** matched 打平 → 開 fetch RAS+restore → 可選 solo BPW-1 → TAGE 只為歸因 / 再調參，不當預設贏分路徑。
+
+> **D-045：** CM×10 後 TinyTAGE 仍 **−15.3%**（比 1-iter 更差）→ 不當 IPC 贏分，但 **spec 歸因仍要做** / 可再調參。  
+> **D-044：** 宣稱 IPC 贏分前，差異須大於 layout pad-noise floor（~±2%）。  
+> **D-046：** 比較面至少要有 Embench，不能只靠 CoreMark+Dhrystone。

@@ -56,6 +56,22 @@ Embench 1.0 targets ≤64 KiB text and ≤64 KiB RAM — **borderline** for RSD�
 ## Status
 
 - [x] Clone + pin documented  
-- [ ] Link / size probe on RSD  
+- [x] In-scope for comparison breadth ([D-046](../decision.md)) — CoreMark+Dhrystone alone are not enough  
+- [ ] Link / size probe on RSD (next harness step)  
 - [ ] Timed IPC geo-mean on RSD freeze  
 - [ ] Same on MyCPU after M6  
+
+## Near-term harness steps
+
+1. Pick 3–5 integer “try first” benches (crc32, matmult-int, aha-mont64, edn, nettle-aes).  
+2. Wrap with RSD crt/loader + `mcycle`/`minstret` triggers (same as D-043).  
+3. Record text/data sizes vs 64 KiB ROM; drop any that do not link.  
+4. Only then expand toward full geo-mean / soft-float group.
+
+## Upstream size reference (Embench doc, `.text` bytes)
+
+From Embench user guide baseline (not our GCC/RSD link yet): crc32 284, matmult-int 492, aha-mont64 1072, edn 1324, nettle-aes 2148; largest nsichneu ~12 KiB, picojpeg ~7 KiB — all should fit RSD’s 64 KiB ROM **in isolation**; combined support/crt overhead still needs a real link probe.
+
+## D-044 interaction
+
+Layout noise on CoreMark/Dhrystone is ~±2%. Embench geo-mean across many kernels is the right way to average out pad/I$ conflict noise for BP claims.

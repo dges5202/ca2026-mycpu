@@ -657,3 +657,47 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Counters remain 32-bit on RSD; MyCPU uses 64-bit high/low/high per spec.
 - Proposed by / decided by: Cursor (ordered pre-T4 work); student 「照順序開始執行」.
 - Affects: bench ports, RunTest.py, extract/run scripts, comparison results.
+
+## D-044: Code-layout noise floor via .text padding (freeze)
+
+- Date: 2026-12-08
+- Status: Decided (measured)
+- Area: comparison methodology
+- Decision: Under freeze (no RTL change), insert `.skip N` after `_end` in `rsd-crt.s` for
+  **N ∈ {0,4,8,16,32,64}** (PC_GOAL stays @ 0x1004) and re-run CoreMark + Dhrystone. Observed
+  score/IPC spread is the **layout noise floor** (~**±2.1%** on both suites). Later BP /
+  µarch deltas **smaller than ~2%** on a single 1-iter run are **not** claimed as wins.
+- Result: see [`comparison/results/rsd-pad-noise.md`](comparison/results/rsd-pad-noise.md).
+  Notable: D-042 BPW-6+7 CM **+0.74%** is **inside** this floor; Dhry **+2.10%** is at the edge.
+  BPW-4 / BPW-8 large regresses remain outside the floor.
+- Tool: `scripts/rsd-run-pad-noise.sh`.
+- Proposed by: Claude Code review; student forwarded; Cursor executed.
+- Affects: leaderboard interpretation; M6 fair comparison checklist; raise bar for “IPC win”.
+
+## D-045: Longer CoreMark for BP / TAGE; do not abandon TAGE on 1-iter data
+
+- Date: 2026-12-08
+- Status: Decided (CM×10 measured)
+- Area: comparison / BP
+- Decision: Prefer **≥10 CoreMark iterations** when ranking predictors (warm-up). Do **not**
+  drop TAGE from the plan — spec requires same-storage TAGE vs gshare attribution — but do
+  **not** expect 1-iter warm-up alone to flip TinyTAGE into a win.
+- Result (freeze vs BPW-8 @ CM×10, fixed lat): freeze **3.200** / IPC **0.960** → TAGE
+  **2.711** / IPC **0.813** → **−15.3%** (worse than 1-iter −7.55%). Same timed `instret`,
+  more cycles. See `comparison/results/rsd-bpw8-tage4k-cm10.md`. Outside D-044 ~2% floor.
+- Implication: TinyTAGE@4Kbit as implemented is a real regress on CoreMark; keep for
+  attribution / retune (16–64 Kbit or better tables), not as default IPC win. P1 remains
+  fetch-RAS (still subject to D-044 noise bar + Embench).
+- Proposed by: Claude Code; student forwarded; Cursor measured.
+- Affects: BPW-8 interpretation; `docs/08` §10; leaderboard footnotes.
+
+## D-046: Embench required for comparison breadth
+
+- Date: 2026-12-08
+- Status: Decided (pin done; port = M6 track, start harness ASAP)
+- Area: comparison
+- Decision: CoreMark + Dhrystone alone are **insufficient**. Embench-IoT (`embench-1.0` @
+  `0466a18`, see `bench/embench.md`) is in-scope for geo-mean reporting; soft-float benches
+  stay a separate group. Size/link probe on RSD next; full A/B after harness works.
+- Proposed by: Claude Code; student forwarded.
+- Affects: M6 schedule; `bench/`, `third_party/`.
