@@ -16,9 +16,9 @@ branch-prediction fixes are worth porting to MyCPU later ([D-028](../../../decis
 
 | ID | Patch | Idea | Status |
 |----|-------|------|--------|
-| BPW-3 | `BPW-3-btb-tag8.patch` | Widen BTB tag 4→8 | **done — no gain** on CoreMark/Dhrystone ([results](../../results/rsd-bpw3-btb-tag8.md)) |
-| BPW-7 | (later) | RAS snapshot restore on mispredict | next candidate; needs recovery plumbing through decode |
-| BPW-6 | (later) | Fetch-time RAS for returns | after BPW-7 or in parallel design note |
+| BPW-3 | `BPW-3-btb-tag8.patch` | Widen BTB tag 4→8 | **done — no gain** ([results](../../results/rsd-bpw3-btb-tag8.md)) |
+| BPW-7 | `BPW-7-ras-restore.patch` | Full RAS snapshot restore on mispredict | **done — mixed**: CoreMark +0.8%, Dhrystone −4% ([results](../../results/rsd-bpw7-ras-restore.md)) |
+| BPW-6 | (next) | Fetch-time RAS for returns | next probe; may need to combine with BPW-7 |
 
 ## Reproduce
 

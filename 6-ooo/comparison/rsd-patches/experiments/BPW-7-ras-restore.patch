@@ -1,0 +1,203 @@
+diff --git a/Processor/Src/Core.sv b/Processor/Src/Core.sv
+index c56fe66..8f99d8d 100644
+--- a/Processor/Src/Core.sv
++++ b/Processor/Src/Core.sv
+@@ -144,7 +144,7 @@ output
+         ICache iCache( npStageIF, ifStageIF, cacheSystemIF );
+     
+     PreDecodeStage pdStage( pdStageIF, ifStageIF, ctrlIF, debugIF, csrUnitIF );
+-    DecodeStage idStage( idStageIF, pdStageIF, ctrlIF, debugIF, perfCounterIF );
++    DecodeStage idStage( idStageIF, pdStageIF, ctrlIF, debugIF, perfCounterIF, npStageIF );
+ 
+     RenameStage rnStage( rnStageIF, idStageIF, renameLogicIF, activeListIF, schedulerIF, loadStoreUnitIF, recoveryManagerIF, ctrlIF, debugIF );
+         RenameLogic renameLogic( renameLogicIF, activeListIF, recoveryManagerIF );
+diff --git a/Processor/Src/Decoder/DecodedBranchResolver.sv b/Processor/Src/Decoder/DecodedBranchResolver.sv
+index 372f500..59c0e64 100644
+--- a/Processor/Src/Decoder/DecodedBranchResolver.sv
++++ b/Processor/Src/Decoder/DecodedBranchResolver.sv
+@@ -5,6 +5,7 @@
+ //
+ // Resolve branch misprediction on the decode stage.
+ // This unit includes a simple return address stack.
++// CA2026 BPW-7: snapshot RAS onto BranchPred and restore on execute mispredict.
+ //
+ 
+ import BasicTypes::*;
+@@ -23,6 +24,7 @@ input
+     BranchPred [DECODE_WIDTH-1 : 0] brPredIn,
+     PC_Path pc[DECODE_WIDTH],
+     InsnInfo [DECODE_WIDTH-1 : 0] insnInfo,
++    BranchResult brResult[INT_ISSUE_WIDTH],
+ output 
+     logic insnValidOut[DECODE_WIDTH],
+     logic insnFlushed[DECODE_WIDTH],
+@@ -31,9 +33,7 @@ output
+     BranchPred brPredOut[DECODE_WIDTH],
+     PC_Path recoveredPC
+ );
+-    // Return address stack.
+-    parameter RAS_ENTRY_NUM = 4;
+-    typedef logic [$clog2(RAS_ENTRY_NUM)-1 : 0] RAS_IndexPath;
++    // Return address stack (depth from FetchUnitTypes::RAS_ENTRY_NUM).
+     PC_Path ras[RAS_ENTRY_NUM];
+     PC_Path nextRAS;
+     logic pushRAS;
+@@ -41,6 +41,28 @@ output
+     RAS_IndexPath rasPtr;
+     RAS_IndexPath nextRAS_Ptr;
+ 
++    logic recoverRAS;
++    RAS_IndexPath recoveredRAS_Ptr;
++    PC_Path recoveredRAS[RAS_ENTRY_NUM];
++
++    always_comb begin
++        recoverRAS = FALSE;
++        recoveredRAS_Ptr = rasPtr;
++        for (int i = 0; i < RAS_ENTRY_NUM; i++) begin
++            recoveredRAS[i] = ras[i];
++        end
++        // Same priority style as Gshare: last valid mispredict in the bundle wins.
++        for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
++            if (brResult[i].valid && brResult[i].mispred) begin
++                recoverRAS = TRUE;
++                recoveredRAS_Ptr = brResult[i].rasPtr;
++                for (int j = 0; j < RAS_ENTRY_NUM; j++) begin
++                    recoveredRAS[j] = brResult[i].rasStack[j];
++                end
++            end
++        end
++    end
++
+     always_ff@(posedge clk) begin
+         if (rst) begin
+             for (int i = 0; i < RAS_ENTRY_NUM; i++) begin
+@@ -48,6 +70,13 @@ output
+             end
+             rasPtr <= '0;
+         end
++        else if (recoverRAS) begin
++            // Mispredict recovery beats a same-cycle decode RAS update.
++            for (int i = 0; i < RAS_ENTRY_NUM; i++) begin
++                ras[i] <= recoveredRAS[i];
++            end
++            rasPtr <= recoveredRAS_Ptr;
++        end
+         else if (!stall && decodeComplete) begin
+             // 全 micro op のデコード完了時にだけ RAS を更新するようにしないと，
+             // 次のステージに送り込んだ micro op のターゲットと，ここから
+@@ -58,15 +87,6 @@ output
+             end
+             rasPtr <= nextRAS_Ptr;
+         end
+-        // if (pushRAS) begin
+-        //     $display("Call(%d) flush @%x old:%p new:%p", nextRAS_Ptr, pc[addrCheckLane], brPredIn[addrCheckLane].predAddr, decodedPC[addrCheckLane]);
+-        // end 
+-        // else if (popRAS) begin
+-        //     $display("Ret(%d)  @%x old:%p new:%p", rasPtr, pc[addrCheckLane], brPredIn[addrCheckLane].predAddr, decodedPC[addrCheckLane]);
+-        // end
+-        // if (flushTriggered) begin
+-        //     $display("flushTriggered @%x old:%p new:%p", pc[addrCheckLane], brPredIn[addrCheckLane].predAddr, decodedPC[addrCheckLane]);
+-        // end
+     end
+ 
+     
+@@ -105,6 +125,12 @@ output
+             insnFlushed[i] = FALSE;
+             insnFlushTriggering[i] = FALSE;
+             brPredOut[i] = brPredIn[i];
++            // Snapshot RAS *before* this cycle's push/pop so a later mispredict
++            // of this op restores the stack as of decode.
++            brPredOut[i].rasPtr = rasPtr;
++            for (int j = 0; j < RAS_ENTRY_NUM; j++) begin
++                brPredOut[i].rasStack[j] = ras[j];
++            end
+             isfU[i] = isf[i];
+         end
+ 
+@@ -222,11 +248,9 @@ output
+         // Update the RAS.
+         nextRAS = nextPC[addrCheckLane];
+         if (pushRAS) begin
+-            // $display("Call(%d) flush @%x old:%p new:%p", nextRAS_Ptr, pc[addrCheckLane], brPredIn[addrCheckLane].predAddr, decodedPC[addrCheckLane]);
+             nextRAS_Ptr = rasPtr + 1;
+         end 
+         else if (popRAS) begin
+-            // $display("Ret(%d)  @%x old:%p new:%p", rasPtr, pc[addrCheckLane], brPredIn[addrCheckLane].predAddr, decodedPC[addrCheckLane]);
+             nextRAS_Ptr = rasPtr - 1;
+         end
+         else begin
+@@ -245,4 +269,3 @@ output
+     end // always_comb
+ 
+ endmodule
+-
+diff --git a/Processor/Src/FetchUnit/FetchUnitTypes.sv b/Processor/Src/FetchUnit/FetchUnitTypes.sv
+index 253625b..e29ce5d 100644
+--- a/Processor/Src/FetchUnit/FetchUnitTypes.sv
++++ b/Processor/Src/FetchUnit/FetchUnitTypes.sv
+@@ -119,6 +119,12 @@ typedef struct packed // struct PhtQueueEntry
+ // Result/prediction
+ //
+ 
++// Return-address stack (RAS) lives in DecodedBranchResolver; snapshots ride with
++// BranchPred/BranchResult so a mispredict can restore them (CA2026 BPW-7 experiment).
++localparam RAS_ENTRY_NUM = 4;
++localparam RAS_ENTRY_NUM_BIT_WIDTH = $clog2(RAS_ENTRY_NUM);
++typedef logic [RAS_ENTRY_NUM_BIT_WIDTH-1:0] RAS_IndexPath;
++
+ typedef struct packed // struct BranchResult
+ {
+     PC_Path brAddr;     // The address of a executed branch.
+@@ -131,6 +137,8 @@ typedef struct packed // struct BranchResult
+ 
+     BranchGlobalHistoryPath globalHistory;  // The global history of branches.
+     PHT_EntryPath phtPrevValue;             // PHT's counter value
++    RAS_IndexPath rasPtr;                   // RAS pointer at decode of this branch
++    PC_Path [RAS_ENTRY_NUM-1:0] rasStack;   // Full RAS snapshot (BPW-7; packed)
+ } BranchResult;
+ 
+ typedef struct packed // struct BranchPred
+@@ -140,6 +148,8 @@ typedef struct packed // struct BranchPred
+     
+     BranchGlobalHistoryPath globalHistory;  // The global history of branches.
+     PHT_EntryPath phtPrevValue;             // PHT's counter value
++    RAS_IndexPath rasPtr;
++    PC_Path [RAS_ENTRY_NUM-1:0] rasStack;
+ } BranchPred;
+ 
+ endpackage : FetchUnitTypes
+diff --git a/Processor/Src/Pipeline/DecodeStage.sv b/Processor/Src/Pipeline/DecodeStage.sv
+index b924804..a08fdc4 100644
+--- a/Processor/Src/Pipeline/DecodeStage.sv
++++ b/Processor/Src/Pipeline/DecodeStage.sv
+@@ -71,7 +71,8 @@ module DecodeStage(
+     PreDecodeStageIF.NextStage prev,
+     ControllerIF.DecodeStage ctrl,
+     DebugIF.DecodeStage debug,
+-    PerformanceCounterIF.DecodeStage perfCounter
++    PerformanceCounterIF.DecodeStage perfCounter,
++    NextPCStageIF.BranchPredictor np // brResult for RAS restore (CA2026 BPW-7)
+ );
+     // --- Pipeline registers
+     DecodeStageRegPath pipeReg[DECODE_WIDTH];
+@@ -190,6 +191,7 @@ module DecodeStage(
+         .brPredIn(brPredIn),
+         .pc(pcIn),
+         .insnInfo(insnInfo),
++        .brResult(np.brResult),
+         .insnValidOut(insnValidOut),
+         .insnFlushed(insnFlushed),
+         .insnFlushTriggering(insnFlushTriggering),
+diff --git a/Processor/Src/Pipeline/IntegerBackEnd/IntegerExecutionStage.sv b/Processor/Src/Pipeline/IntegerBackEnd/IntegerExecutionStage.sv
+index 4f66cb2..fd1c5cd 100644
+--- a/Processor/Src/Pipeline/IntegerBackEnd/IntegerExecutionStage.sv
++++ b/Processor/Src/Pipeline/IntegerBackEnd/IntegerExecutionStage.sv
+@@ -236,6 +236,8 @@ module IntegerExecutionStage(
+             brResult[i].valid = isBranch[i] && pipeReg[i].valid && regValid[i];
+             brResult[i].globalHistory = bPred[i].globalHistory;
+             brResult[i].phtPrevValue = bPred[i].phtPrevValue;
++            brResult[i].rasPtr = bPred[i].rasPtr;
++            brResult[i].rasStack = bPred[i].rasStack;
+                     
+             // 予測ミス判定
+             predMiss[i] =

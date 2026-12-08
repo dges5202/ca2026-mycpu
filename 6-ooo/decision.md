@@ -506,3 +506,21 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
   measurable experiment that matches the baseline pain (decode-detected misses).
 - Proposed by / decided by: Cursor; authority from student's delegation under D-032.
 - Affects: `comparison/rsd-patches/experiments/BPW-3-btb-tag8.patch`, results tables.
+- Follow-up: BPW-3 showed **no gain**; BPW-7 run as D-034.
+
+## D-034: Second RSD BP experiment — BPW-7 RAS snapshot restore (mixed IPC)
+
+- Date: 2026-12-08
+- Status: Decided (experiment completed)
+- Area: comparison
+- Options considered: after BPW-3 null result, (a) BPW-7 RAS restore; (b) BPW-6 fetch-time RAS;
+  (c) stop probing until T4.
+- Decision: (a). Implement full RAS snapshot on `BranchPred`/`BranchResult` and restore on
+  execute mispredict; measure CoreMark/Dhrystone; revert RSD afterward. Student asked to keep
+  going while T4 takes 1–2 days (「就繼續 我的T4還要大概一到兩天」).
+- Result: CoreMark/MHz **+0.8%**; Dhrystone DMIPS/MHz **−4.0%** with higher br / br@decode MPKI.
+  See `comparison/results/rsd-bpw7-ras-restore.md`.
+- Implication: MyCPU still must restore RAS (spec / D-012 / D-027); do not count on restore
+  alone to beat RSD geo-mean. Next probe: BPW-6 or restore+fetch-RAS.
+- Proposed by / decided by: Cursor under D-032 delegation.
+- Affects: `comparison/rsd-patches/experiments/BPW-7-ras-restore.patch`, results, BPW table.

@@ -132,7 +132,7 @@
 | BPW-4 | BTB 只在 taken 時寫入；不在 BTB 的條件分支一律猜不跳 | 第一次跳之前都會猜錯；被擠出 BTB 後又要重新學 | decode 階段對 BTB miss 的條件分支再查 PHT，猜 taken 就在 decode 重導 | 「BTB miss 且實際 taken」次數 | 待量（照抄） |
 | BPW-5 | BTB 只存目標低 13 bit，高位借用目前 PC | 跳超過 8 KiB 範圍會猜錯目標（小程式通常不會發生） | 存完整目標 | BTB 目標錯誤次數 | 待量（照抄），預期影響小 |
 | BPW-6 | return 在 fetch 只能用 BTB 的「上一次目標」，要到 **decode** 才用 RAS 修正 | 同一函式被多處呼叫時，每個 return 多幾個週期空泡 | BTB 標記「這是 return」，在 **fetch** 就用 RAS 預測 | RAS 相關的 decode 重導次數、return MPKI | 待量（照抄） |
-| BPW-7 | RAS 猜錯時**不還原** | 錯誤路徑的 call/return 永久弄亂 RAS | 快照還原 | return MPKI | **RSD-matched 就已修正**（spec 要求，D-012、D-027） |
+| BPW-7 | RAS 猜錯時**不還原** | 錯誤路徑的 call/return 永久弄亂 RAS | 快照還原 | return MPKI | **RSD-matched 仍要做**（spec，D-012、D-027）。已在 RSD 上實驗（D-034）：CoreMark **+0.8%**、Dhrystone **−4%** — 還原不是免費 IPC；見 `comparison/results/rsd-bpw7-ras-restore.md` |
 | BPW-8 | 只有 10 bit global history 的 gshare | 長距離相關的分支猜不準 | TAGE（相同 4 Kbit，再試更大） | 條件分支 MPKI | spec 歸因項目，配置待定（D-030） |
 | BPW-9 | 非 return 的 `jalr`（函式指標、switch）只靠 BTB 上一次目標 | 多目標的間接跳躍常猜錯，要等執行完才發現 | 間接預測器（ITTAGE 等） | 間接跳躍 MPKI（新增計數器） | 預計目標，預期做不到（D-031） |
 | BPW-10 | 猜錯恢復要做 ROB walk | 每次猜錯多等 walk 的週期 | rename map checkpoint | 猜錯懲罰週期（spec 要求量） | 改進項目（D-008 先 walk） |

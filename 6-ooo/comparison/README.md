@@ -13,4 +13,5 @@ Current tables:
 - RSD default benches: [`results/rsd-default-2026-12-08.md`](results/rsd-default-2026-12-08.md)
 - RSD default BP/cache MPKI: [`results/rsd-default-bp-baseline.md`](results/rsd-default-bp-baseline.md)
 - Experiment BPW-3 (BTB tag8): [`results/rsd-bpw3-btb-tag8.md`](results/rsd-bpw3-btb-tag8.md) — no gain
+- Experiment BPW-7 (RAS restore): [`results/rsd-bpw7-ras-restore.md`](results/rsd-bpw7-ras-restore.md) — CoreMark↑ Dhrystone↓
 - Experiment patches: [`rsd-patches/experiments/`](rsd-patches/experiments/)
