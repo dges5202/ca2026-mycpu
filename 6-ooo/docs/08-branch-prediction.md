@@ -126,10 +126,10 @@
 
 | 編號 | 弱點（RSD 現況） | 為什麼會掉效能 | 可能的改法 | 量測方式 | 狀態 |
 |------|-----------------|---------------|-----------|---------|------|
-| BPW-1 | PHT / BTB 在**執行完**就更新，錯誤路徑的分支也會更新 | 預測表被錯誤路徑教壞 | 改在 commit 時更新，或只接受正確路徑的結果 | 條件分支 MPKI：RSD-matched vs 改後 | 待量（RSD-matched 照抄） |
+| BPW-1 | PHT / BTB 在**執行完**就更新，錯誤路徑的分支也會更新 | 預測表被錯誤路徑教壞 | 改在 commit 時更新，或只接受正確路徑的結果 | 條件分支 MPKI：RSD-matched vs 改後 | **已試近似（D-037）**：猜錯當輪只讓 mispred 更新 + 丟佇列；CM **+1.1%**、Dhry ≈0。見 `comparison/results/rsd-bpw1-no-wrongpath-update.md` |
 | BPW-2 | PHT 寫回「fetch 時的舊值 ±1」，不重讀 | 同一格連續更新時互相覆蓋，計數器變化不正確 | 更新時重讀計數器（read-modify-write） | 條件分支 MPKI | 待量（照抄） |
 | BPW-3 | BTB tag 只有 4 bit | 誤判命中，把非分支當成分支，要在 decode flush | tag 加寬 | decode 階段 flush 次數（新增計數器） | **已在 RSD 上試 tag 4→8（D-033）**：CoreMark/Dhrystone **無增益**；MyCPU 低優先。見 `comparison/results/rsd-bpw3-btb-tag8.md` |
-| BPW-4 | BTB 只在 taken 時寫入；不在 BTB 的條件分支一律猜不跳 | 第一次跳之前都會猜錯；被擠出 BTB 後又要重新學 | decode 階段對 BTB miss 的條件分支再查 PHT，猜 taken 就在 decode 重導 | 「BTB miss 且實際 taken」次數 | 待量（照抄） |
+| BPW-4 | BTB 只在 taken 時寫入；不在 BTB 的條件分支一律猜不跳 | 第一次跳之前都會猜錯；被擠出 BTB 後又要重新學 | decode 再查 PHT／或 not-taken 也配置 BTB | 「BTB miss 且實際 taken」次數 | **已試 BTB alloc-on-NT（D-036）**：**CM −4.7%**（弱 taken 初值）；勿單獨用。見 `comparison/results/rsd-bpw4-btb-alloc-nt.md` |
 | BPW-5 | BTB 只存目標低 13 bit，高位借用目前 PC | 跳超過 8 KiB 範圍會猜錯目標（小程式通常不會發生） | 存完整目標 | BTB 目標錯誤次數 | 待量（照抄），預期影響小 |
 | BPW-6 | return 在 fetch 只能用 BTB 的「上一次目標」，要到 **decode** 才用 RAS 修正 | 同一函式被多處呼叫時，每個 return 多幾個週期空泡 | BTB 標記「這是 return」，在 **fetch** 就用 RAS 預測 | RAS 相關的 decode 重導次數、return MPKI | **已與 BPW-7 合測（D-035）**：CoreMark +1.2%、Dhrystone +1.9%、Dhry br@decode −38%；MyCPU 高優先改進。見 `comparison/results/rsd-bpw6-7-fetch-ras.md` |
 | BPW-7 | RAS 猜錯時**不還原** | 錯誤路徑的 call/return 永久弄亂 RAS | 快照還原 | return MPKI | **RSD-matched 仍要做**（spec，D-012、D-027）。已在 RSD 上實驗（D-034）：CoreMark **+0.8%**、Dhrystone **−4%** — 還原不是免費 IPC；見 `comparison/results/rsd-bpw7-ras-restore.md` |

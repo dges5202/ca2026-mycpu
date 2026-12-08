@@ -539,3 +539,27 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
   restore** as an early attribution win (ahead of BTB tag widen).
 - Proposed by / decided by: Cursor under D-032.
 - Affects: `comparison/rsd-patches/experiments/BPW-6-7-fetch-ras.patch`, BPW table, M7 ordering notes.
+
+## D-036: RSD BPW-4 BTB allocate-on-not-taken — regression (do not use alone)
+
+- Date: 2026-12-08
+- Status: Decided (experiment completed)
+- Area: comparison
+- Decision: Try allocating BTB on not-taken conditionals with stored taken-target (BPW-4 variant).
+- Result: CoreMark **−4.7%**, Dhrystone **−0.5%**. Weak-taken PHT init makes new BTB hits
+  predict Taken incorrectly. See `comparison/results/rsd-bpw4-btb-alloc-nt.md`.
+- Implication: skip for MyCPU unless PHT policy changes.
+- Proposed by / decided by: Cursor under D-032.
+- Affects: experiment patch + leaderboard.
+
+## D-037: RSD BPW-1 filter wrong-path PHT/BTB updates — CoreMark up
+
+- Date: 2026-12-08
+- Status: Decided (experiment completed)
+- Area: comparison
+- Decision: On mispredict bundles, only mispredicted ops update PHT/BTB; discard pending queues.
+- Result: CoreMark **+1.11%**, Dhrystone **−0.36%**. See
+  `comparison/results/rsd-bpw1-no-wrongpath-update.md`.
+- Implication: optional cheap knob after fetch-RAS; leaderboard #2 behind BPW-6+7.
+- Proposed by / decided by: Cursor under D-032.
+- Affects: experiment patch + leaderboard.

@@ -1,0 +1,72 @@
+diff --git a/Processor/Src/FetchUnit/BTB.sv b/Processor/Src/FetchUnit/BTB.sv
+index 279d880..8ecb93d 100644
+--- a/Processor/Src/FetchUnit/BTB.sv
++++ b/Processor/Src/FetchUnit/BTB.sv
+@@ -128,18 +128,22 @@ module BTB(
+ 
+         // Write to BTB.
+         for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
+-            // Make BTB entry when branch is Taken.
++            // Baseline RSD: allocate only on Taken.
++            // CA2026 BPW-4: also allocate conditional branches that fall through,
++            // storing the taken-target so a later fetch can BTB-hit and consult PHT.
+             if (updateBtb) begin
+-                pushBtbQueue = port.brResult[i].valid && port.brResult[i].execTaken;
++                pushBtbQueue = port.brResult[i].valid &&
++                    (port.brResult[i].execTaken || port.brResult[i].isCondBr);
+             end
+             else begin
+-                btbWE[i] = port.brResult[i].valid && port.brResult[i].execTaken;
++                btbWE[i] = port.brResult[i].valid &&
++                    (port.brResult[i].execTaken || port.brResult[i].isCondBr);
+                 updateBtb |= btbWE[i];
+             end
+ 
+             btbWA[i] = ToBTB_Index(port.brResult[i].brAddr);
+             btbWV[i].tag = ToBTB_Tag(port.brResult[i].brAddr);
+-            btbWV[i].data = ToBTB_Addr(port.brResult[i].nextAddr);
++            btbWV[i].data = ToBTB_Addr(port.brResult[i].takenAddr);
+             btbWV[i].valid = TRUE;
+             btbWV[i].isCondBr = port.brResult[i].isCondBr;
+         end
+diff --git a/Processor/Src/FetchUnit/FetchUnitTypes.sv b/Processor/Src/FetchUnit/FetchUnitTypes.sv
+index 253625b..306699a 100644
+--- a/Processor/Src/FetchUnit/FetchUnitTypes.sv
++++ b/Processor/Src/FetchUnit/FetchUnitTypes.sv
+@@ -123,6 +123,7 @@ typedef struct packed // struct BranchResult
+ {
+     PC_Path brAddr;     // The address of a executed branch.
+     PC_Path nextAddr;   // The next address of a executed branch.
++    PC_Path takenAddr;  // Taken-target (even if not taken); CA2026 BPW-4 BTB allocate
+     logic execTaken;    // The execution result of a branch's direction.
+     logic predTaken;    // The prediction result of a branch's direction.
+     logic isCondBr;     // Whether this branch is conditional one or not.
+diff --git a/Processor/Src/Pipeline/IntegerBackEnd/IntegerExecutionStage.sv b/Processor/Src/Pipeline/IntegerBackEnd/IntegerExecutionStage.sv
+index 4f66cb2..986fbf3 100644
+--- a/Processor/Src/Pipeline/IntegerBackEnd/IntegerExecutionStage.sv
++++ b/Processor/Src/Pipeline/IntegerBackEnd/IntegerExecutionStage.sv
+@@ -218,15 +218,17 @@ module IntegerExecutionStage(
+             // The address of a branch.
+             brResult[i].brAddr = ToPC_FromAddr(pc[i]);
+ 
++            // Taken-target always (needed for BTB allocate-on-not-taken, BPW-4).
++            brResult[i].takenAddr =
++                ToPC_FromAddr(
++                    (iqData[i].opType == INT_MOP_TYPE_BR) ?
++                        (pc[i] + ExtendBranchDisplacement(brSubInfo[i].brDisp)) :
++                        (AddJALR_TargetOffset(fuOpA[i].data, brSubInfo[i].brDisp))
++                );
++
+             // ターゲットアドレスの計算
+             if( brTaken[i] ) begin
+-                brResult[i].nextAddr =
+-                    ToPC_FromAddr(
+-                        (iqData[i].opType == INT_MOP_TYPE_BR) ?  
+-                            (pc[i] + ExtendBranchDisplacement(brSubInfo[i].brDisp) ) : // 方向分岐 
+-                            (AddJALR_TargetOffset(fuOpA[i].data, brSubInfo[i].brDisp) // レジスタ間接分岐 
+-                        ) 
+-                    );
++                brResult[i].nextAddr = brResult[i].takenAddr;
+             end
+             else begin
+                 brResult[i].nextAddr = ToPC_FromAddr(pc[i] + INSN_BYTE_WIDTH);

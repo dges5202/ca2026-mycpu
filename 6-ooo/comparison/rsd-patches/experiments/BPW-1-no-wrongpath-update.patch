@@ -1,0 +1,165 @@
+diff --git a/Processor/Src/FetchUnit/BTB.sv b/Processor/Src/FetchUnit/BTB.sv
+index 279d880..597b57c 100644
+--- a/Processor/Src/FetchUnit/BTB.sv
++++ b/Processor/Src/FetchUnit/BTB.sv
+@@ -39,6 +39,8 @@ module BTB(
+     BTBQueuePointerPath headPtr, tailPtr;
+ 
+     logic updateBtb;
++    logic anyMispred; // CA2026 BPW-1
++    logic discardBtbQueue, nextDiscardBtbQueue;
+ 
+     generate
+         BlockMultiBankRAM #(
+@@ -91,6 +93,13 @@ module BTB(
+     end
+ 
+     always_ff @(posedge port.clk) begin
++        if (port.rst) begin
++            discardBtbQueue <= FALSE;
++        end
++        else begin
++            discardBtbQueue <= nextDiscardBtbQueue;
++        end
++
+         // Push btb Queue
+         if (port.rst) begin
+             btbQueue[resetIndex % BTB_QUEUE_SIZE].btbWA <= '0;
+@@ -126,14 +135,31 @@ module BTB(
+         updateBtb = FALSE;
+         pushBtbQueue = FALSE;
+ 
++        anyMispred = FALSE;
++        for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
++            if (port.brResult[i].valid && port.brResult[i].mispred) begin
++                anyMispred = TRUE;
++            end
++        end
++        nextDiscardBtbQueue = discardBtbQueue;
++        if (anyMispred) begin
++            nextDiscardBtbQueue = TRUE;
++        end
++        else if (empty) begin
++            nextDiscardBtbQueue = FALSE;
++        end
++
+         // Write to BTB.
+         for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
+             // Make BTB entry when branch is Taken.
++            // BPW-1: on a mispredict bundle, only the mispredicted ops may update.
+             if (updateBtb) begin
+-                pushBtbQueue = port.brResult[i].valid && port.brResult[i].execTaken;
++                pushBtbQueue = port.brResult[i].valid && port.brResult[i].execTaken &&
++                    (!anyMispred || port.brResult[i].mispred);
+             end
+             else begin
+-                btbWE[i] = port.brResult[i].valid && port.brResult[i].execTaken;
++                btbWE[i] = port.brResult[i].valid && port.brResult[i].execTaken &&
++                    (!anyMispred || port.brResult[i].mispred);
+                 updateBtb |= btbWE[i];
+             end
+ 
+@@ -144,8 +170,11 @@ module BTB(
+             btbWV[i].isCondBr = port.brResult[i].isCondBr;
+         end
+ 
+-        // Pop btb Queue
+-        if (!empty && !updateBtb) begin
++        // Pop btb Queue: apply or discard after mispredict (BPW-1).
++        if ((discardBtbQueue || anyMispred) && !empty && !updateBtb) begin
++            popBtbQueue = TRUE;
++        end
++        else if (!empty && !updateBtb) begin
+             popBtbQueue = TRUE;
+             btbWE[0] = TRUE;
+             btbWA[0] = btbQueue[headPtr].btbWA;
+diff --git a/Processor/Src/FetchUnit/Gshare.sv b/Processor/Src/FetchUnit/Gshare.sv
+index 4fb2e72..18ee669 100644
+--- a/Processor/Src/FetchUnit/Gshare.sv
++++ b/Processor/Src/FetchUnit/Gshare.sv
+@@ -50,6 +50,8 @@ module Gshare(
+ 
+     // assert when misprediction occured.
+     logic mispred;
++    logic anyMispred; // CA2026 BPW-1
++    logic discardPhtQueue, nextDiscardPhtQueue;
+ 
+     logic pushPhtQueue, popPhtQueue;
+     logic full, empty;
+@@ -109,9 +111,11 @@ module Gshare(
+         // update Branch Global History.
+         if (port.rst) begin
+             regBrGlobalHistory <= '0;
++            discardPhtQueue <= FALSE;
+         end
+         else begin
+             regBrGlobalHistory <= nextBrGlobalHistory;
++            discardPhtQueue <= nextDiscardPhtQueue;
+         end
+ 
+         // Push Pht Queue
+@@ -183,16 +187,23 @@ module Gshare(
+         updatePht = FALSE;
+         pushPhtQueue = FALSE;
+ 
++        // CA2026 BPW-1: if any execute mispredict in this bundle, only let those
++        // mispredicted ops update the PHT (drop same-cycle likely-wrong-path updates).
++        anyMispred = FALSE;
+         for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
+-            // When branch instruction is executed, update PHT.
+-            if (updatePht) begin
+-                pushPhtQueue = port.brResult[i].valid;
+-            end
+-            else begin
+-                phtWE[i] = port.brResult[i].valid;
+-                updatePht |= phtWE[i];
++            if (port.brResult[i].valid && port.brResult[i].mispred) begin
++                anyMispred = TRUE;
+             end
++        end
++        nextDiscardPhtQueue = discardPhtQueue;
++        if (anyMispred) begin
++            nextDiscardPhtQueue = TRUE;
++        end
++        else if (empty) begin
++            nextDiscardPhtQueue = FALSE;
++        end
+ 
++        for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
+             mispred = port.brResult[i].mispred && port.brResult[i].valid;
+ 
+             // Update PHT's counter (saturated up/down counter).
+@@ -205,6 +216,19 @@ module Gshare(
+                     0 : phtPrevValue[i] - 1;
+             end
+ 
++            // When branch instruction is executed, update PHT.
++            if (updatePht) begin
++                pushPhtQueue = anyMispred ?
++                    (port.brResult[i].valid && port.brResult[i].mispred) :
++                    port.brResult[i].valid;
++            end
++            else begin
++                phtWE[i] = anyMispred ?
++                    (port.brResult[i].valid && port.brResult[i].mispred) :
++                    port.brResult[i].valid;
++                updatePht |= phtWE[i];
++            end
++
+             // When miss prediction is occured, recovory history.
+             if (mispred) begin
+                 if (port.brResult[i].isCondBr) begin
+@@ -225,8 +249,11 @@ module Gshare(
+             );
+         end
+ 
+-        // Pop PHT Queue
+-        if (!empty && !updatePht) begin
++        // Pop PHT Queue: apply normally, or discard after mispredict (BPW-1).
++        if ((discardPhtQueue || anyMispred) && !empty && !updatePht) begin
++            popPhtQueue = TRUE; // drop without writing PHT
++        end
++        else if (!empty && !updatePht) begin
+             popPhtQueue = TRUE;
+             phtWE[0] = TRUE;
+             phtWA[0] = phtQueue[headPtr].phtWA;
