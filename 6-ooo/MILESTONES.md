@@ -51,9 +51,9 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 
 **Exit criteria**
 
-- [ ] Parameterized fetch (including “no cross line” mode for RSD-matched) — sequential word fetch **in**; width-2 / no-cross-line **todo**
+- [x] Parameterized fetch (including “no cross line” mode for RSD-matched) — line fetch + width-2 pack
 - [x] Rename map + free list; ROB-walk recovery **stated** in [ADR-0002](docs/decisions/ADR-0002-rename-recovery.md) (walk RTL still todo)
-- [ ] gshare with documented indexing vs RSD; BTB; RAS
+- [x] gshare with documented indexing vs RSD; BTB; RAS (modules + unit tests; dual-slot BP lookup still thin)
 - [ ] Mispredict recovers speculative state; penalty measurement hook defined
 - [ ] Directed tests: nested mispredict, wrong-path call/return
 

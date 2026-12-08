@@ -2,12 +2,13 @@
 package ooo
 
 import chisel3._
+import chisel3.util._
 import ooo.common.Redirect
 import ooo.config.CoreConfig
-import ooo.frontend.{Frontend, IdealIMem}
+import ooo.frontend.{Frontend, IdealICache}
 import ooo.stubs._
 
-/** Top-level OoO core: M2 FE + rename live; IQ/ROB/LSQ/exec still stubs. */
+/** Top-level OoO core: M2 FE + BP + rename; IQ/ROB/LSQ/exec still stubs. */
 class Core(
     val conf: CoreConfig = CoreConfig.RsdMatched,
     val imemWords: Option[Seq[BigInt]] = None
@@ -30,19 +31,30 @@ class Core(
 
   imemWords match {
     case Some(words) =>
-      val imem = Module(new IdealIMem(words, conf.resetPc))
+      val imem = Module(new IdealICache(words, conf.resetPc))
       frontend.io.imem <> imem.io
     case None =>
-      // Tie off: no memory attached (elaborate-only / SoC later)
       frontend.io.imem.req.ready      := false.B
       frontend.io.imem.resp.valid     := false.B
-      frontend.io.imem.resp.bits.rdata := 0.U
+      frontend.io.imem.resp.bits.data := 0.U
       frontend.io.imem.resp.bits.fault := false.B
   }
 
   frontend.io.active   := io.active
   frontend.io.redirect := io.redirect
   frontend.io.stall    := io.stall
+  frontend.io.bpUpdValid   := false.B
+  frontend.io.bpUpdPc      := 0.U
+  frontend.io.bpUpdTarget  := 0.U
+  frontend.io.bpUpdTaken   := false.B
+  frontend.io.bpUpdIsCond  := false.B
+  frontend.io.bpUpdPhtIdx  := 0.U
+  frontend.io.bpUpdPhtPrev := 0.U
+  frontend.io.ghRestore.valid := false.B
+  frontend.io.ghRestore.bits  := 0.U
+  frontend.io.rasRestore.valid := false.B
+  frontend.io.rasRestore.bits.stack.foreach(_ := 0.U)
+  frontend.io.rasRestore.bits.sp := 0.U
 
   val anyRenamed = frontend.io.out.map(_.valid).reduce(_ || _)
   iq.io.dispatchFire := anyRenamed

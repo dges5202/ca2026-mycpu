@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: MIT
+package ooo.frontend
+
+import chisel3._
+import chisel3.util._
+import chisel3.simulator.scalatest.ChiselSim
+import ooo.config.CoreConfig
+import org.scalatest.flatspec.AnyFlatSpec
+
+class BpSpec extends AnyFlatSpec with ChiselSim {
+  implicit val c: CoreConfig = CoreConfig.RsdMatched
+
+  behavior of "Gshare indexing"
+
+  it should "XOR GH into high 10 bits of PC[12:2]" in {
+    // Pure Scala check of the formula
+    def idx(pc: Long, gh: Int): Int = {
+      val pcIdx = ((pc >> 2) & 0x7ff).toInt // 11 bits
+      val high  = (pcIdx >> 1) & 0x3ff
+      val low   = pcIdx & 1
+      ((high ^ gh) << 1) | low
+    }
+    assert(idx(0x1000, 0) == ((0x1000 >> 2) & 0x7ff))
+    assert(idx(0x1000, 0x3ff) != idx(0x1000, 0))
+  }
+
+  it should "reset counters to weak taken and update ±1" in {
+    simulate(new Gshare) { dut =>
+      dut.io.lookupPc.poke(0x1000.U)
+      dut.io.ghRestore.valid.poke(false.B)
+      dut.io.ghRestore.bits.poke(0.U)
+      dut.io.ghSpecValid.poke(false.B)
+      dut.io.ghSpecTaken.poke(false.B)
+      dut.io.updateValid.poke(false.B)
+      dut.io.updateIdx.poke(0.U)
+      dut.io.updatePrev.poke(0.U)
+      dut.io.updateTaken.poke(false.B)
+
+      dut.io.predTaken.expect(true.B) // weak taken = 2
+      dut.io.phtPrev.expect(2.U)
+      val i = dut.io.phtIdx.peek().litValue
+
+      dut.io.updateValid.poke(true.B)
+      dut.io.updateIdx.poke(i.U)
+      dut.io.updatePrev.poke(2.U)
+      dut.io.updateTaken.poke(false.B) // toward not-taken
+      dut.clock.step(1)
+      dut.io.updateValid.poke(false.B)
+
+      dut.io.lookupPc.poke(0x1000.U)
+      dut.io.phtPrev.expect(1.U)
+      dut.io.predTaken.expect(false.B)
+    }
+  }
+
+  behavior of "BTB"
+
+  it should "hit after taken update and reconstruct target" in {
+    simulate(new Btb) { dut =>
+      dut.io.lookupPc.poke(0x1000.U)
+      dut.io.updateValid.poke(false.B)
+      dut.io.updatePc.poke(0.U)
+      dut.io.updateTarget.poke(0.U)
+      dut.io.updateIsCond.poke(false.B)
+      dut.io.hit.expect(false.B)
+
+      dut.io.updateValid.poke(true.B)
+      dut.io.updatePc.poke(0x1000.U)
+      dut.io.updateTarget.poke(0x20F0.U)
+      dut.io.updateIsCond.poke(true.B)
+      dut.clock.step(1)
+      dut.io.updateValid.poke(false.B)
+
+      dut.io.lookupPc.poke(0x1000.U)
+      dut.io.hit.expect(true.B)
+      dut.io.isCond.expect(true.B)
+      // high bits from lookup PC, low 13 from entry
+      val tgt = dut.io.target.peek().litValue
+      assert((tgt & 0x1fff) == (0x20F0 & 0x1fff))
+    }
+  }
+
+  behavior of "RAS"
+
+  it should "push/pop and restore a full snapshot" in {
+    simulate(new Ras) { dut =>
+      dut.io.push.valid.poke(false.B)
+      dut.io.push.bits.poke(0.U)
+      dut.io.pop.poke(false.B)
+      dut.io.restore.valid.poke(false.B)
+      dut.io.restore.bits.sp.poke(0.U)
+      dut.io.restore.bits.stack.foreach(_.poke(0.U))
+
+      dut.io.push.valid.poke(true.B)
+      dut.io.push.bits.poke(0x1004.U)
+      dut.clock.step(1)
+      dut.io.push.bits.poke(0x2004.U)
+      dut.clock.step(1)
+      dut.io.push.valid.poke(false.B)
+      dut.io.sp.expect(2.U)
+      dut.io.peek.expect(0x2004.U)
+
+      val snap0 = dut.io.snapshot(0).peek().litValue
+      val snap1 = dut.io.snapshot(1).peek().litValue
+      val sp    = dut.io.sp.peek().litValue
+
+      dut.io.pop.poke(true.B)
+      dut.clock.step(1)
+      dut.io.pop.poke(false.B)
+      dut.io.sp.expect(1.U)
+
+      dut.io.restore.valid.poke(true.B)
+      dut.io.restore.bits.sp.poke(sp.U)
+      dut.io.restore.bits.stack(0).poke(snap0.U)
+      dut.io.restore.bits.stack(1).poke(snap1.U)
+      for (i <- 2 until c.rasEntries) dut.io.restore.bits.stack(i).poke(0.U)
+      dut.clock.step(1)
+      dut.io.restore.valid.poke(false.B)
+      dut.io.sp.expect(2.U)
+      dut.io.peek.expect(0x2004.U)
+    }
+  }
+}

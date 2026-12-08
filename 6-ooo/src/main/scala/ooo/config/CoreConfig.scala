@@ -31,6 +31,8 @@ case class CoreConfig(
     phtEntries: Int = 2048,
     historyBits: Int = 10,
     btbEntries: Int = 1024,
+    btbTagBits: Int = 4,    // RSD partial tag
+    btbTargetBits: Int = 13, // low bits stored; high bits from lookup PC
     rasEntries: Int = 4,
     rasRestore: Boolean = true, // D-012 / D-027 intentional vs RSD
     // Schedule
@@ -64,6 +66,8 @@ case class CoreConfig(
   def prfIdxBits: Int = log2Ceil(physRegs)
   def phtIdxBits: Int = log2Ceil(phtEntries)
   def btbIdxBits: Int = log2Ceil(btbEntries)
+  def wordsPerLine: Int = icacheLineBytes / 4
+  def lineOffsetBits: Int = log2Ceil(icacheLineBytes)
 }
 
 object CoreConfig {
