@@ -3,13 +3,13 @@ package ooo
 
 import chisel3._
 import chisel3.util._
-import ooo.commit.RecoveryManager
+import ooo.commit.{RecoveryManager, Rob, RobComplete, RobEnq}
 import ooo.common.{RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.frontend.{Frontend, IdealICache}
 import ooo.stubs._
 
-/** Top-level OoO core: M2 FE/BP/rename + recovery manager; IQ/ROB/LSQ/exec stubs. */
+/** OoO core: M2 FE/BP/rename + M3 ROB; IQ/LSQ/exec still stubs (auto-complete into ROB). */
 class Core(
     val conf: CoreConfig = CoreConfig.RsdMatched,
     val imemWords: Option[Seq[BigInt]] = None
@@ -22,7 +22,7 @@ class Core(
     val redirect = Input(new Redirect)
     val stall    = Input(Bool())
     val commitOk = Output(Bool())
-    // Mispredict recovery hook (driven by EX later; tests can poke via recovery.start)
+    val commitPc = Output(Vec(c.commitWidth, Valid(UInt(32.W))))
     val recoveryStart = Input(Valid(new Bundle {
       val target       = UInt(32.W)
       val gh           = UInt(c.historyBits.W)
@@ -33,12 +33,13 @@ class Core(
     val recoveryBusy   = Output(Bool())
     val lastPenalty    = Output(UInt(16.W))
     val penaltyValid   = Output(Bool())
+    val trapValid      = Output(Bool())
   })
 
   val frontend = Module(new Frontend)
   val recovery = Module(new RecoveryManager)
+  val rob      = Module(new Rob)
   val iq       = Module(new IssueQueueStub)
-  val rob      = Module(new RobStub)
   val lsq      = Module(new LsqStub)
   val exec     = Module(new ExecStub)
 
@@ -60,9 +61,10 @@ class Core(
   feRedirect.valid  := io.redirect.valid || recovery.io.redirect.valid
   feRedirect.target := Mux(io.redirect.valid, io.redirect.target, recovery.io.redirect.target)
 
+  val robStall = !rob.io.enqReady
   frontend.io.active   := io.active && !recovery.io.busy
   frontend.io.redirect := feRedirect
-  frontend.io.stall    := io.stall || recovery.io.busy
+  frontend.io.stall    := io.stall || recovery.io.busy || robStall
   frontend.io.undo     := recovery.io.undoOut
   frontend.io.bpUpdValid   := false.B
   frontend.io.bpUpdPc      := 0.U
@@ -74,17 +76,52 @@ class Core(
   frontend.io.ghRestore    := recovery.io.ghRestore
   frontend.io.rasRestore   := recovery.io.rasRestore
 
-  io.recoveryBusy  := recovery.io.busy
-  io.lastPenalty   := recovery.io.lastPenalty
-  io.penaltyValid  := recovery.io.penaltyValid
+  // Dispatch renamed ops into ROB
+  for (i <- 0 until c.renameWidth) {
+    val u = frontend.io.out(i)
+    rob.io.enq(i).valid         := u.valid && !recovery.io.busy
+    rob.io.enq(i).bits.pc       := u.pc
+    rob.io.enq(i).bits.inst     := u.inst
+    rob.io.enq(i).bits.lrd      := u.lrd
+    rob.io.enq(i).bits.prd      := u.prd
+    rob.io.enq(i).bits.stalePrd := u.stalePrd
+    rob.io.enq(i).bits.hasRd    := u.hasRd
+    rob.io.enq(i).bits.serialize := u.serialize
+    rob.io.enq(i).bits.exception := u.fault
+    rob.io.enq(i).bits.cause    := 1.U // instruction access fault placeholder
+  }
 
-  val anyRenamed = frontend.io.out.map(_.valid).reduce(_ || _)
-  iq.io.dispatchFire := anyRenamed && !recovery.io.busy
-  rob.io.allocate    := iq.io.issueFire
+  // Stub path: mark complete next cycle via exec stub pulse
+  val anyDisp = frontend.io.out.map(_.valid).reduce(_ || _) && rob.io.enqReady
+  iq.io.dispatchFire := anyDisp
   lsq.io.enq         := iq.io.issueFire
   exec.io.issue      := iq.io.issueFire
 
-  io.commitOk := rob.io.commit && exec.io.done && lsq.io.deq
+  for (i <- 0 until rob.io.complete.length) {
+    rob.io.complete(i).valid := false.B
+    rob.io.complete(i).bits  := 0.U.asTypeOf(new RobComplete)
+  }
+  // Auto-complete allocated tags same cycle (M3 smoke until real EX)
+  for (i <- 0 until c.renameWidth) {
+    rob.io.complete(i).valid            := rob.io.enq(i).valid && rob.io.enqReady
+    rob.io.complete(i).bits.robTag      := rob.io.enqTags(i)
+    rob.io.complete(i).bits.exception   := rob.io.enq(i).bits.exception
+    rob.io.complete(i).bits.cause       := rob.io.enq(i).bits.cause
+  }
+
+  rob.io.flushTag.valid := recovery.io.redirect.valid
+  rob.io.flushTag.bits  := 0.U // full recovery supplies undo list separately for now
+
+  io.recoveryBusy := recovery.io.busy
+  io.lastPenalty  := recovery.io.lastPenalty
+  io.penaltyValid := recovery.io.penaltyValid
+  io.trapValid    := rob.io.trapValid
+
+  for (i <- 0 until c.commitWidth) {
+    io.commitPc(i).valid := rob.io.commit(i).valid
+    io.commitPc(i).bits  := rob.io.commit(i).bits.pc
+  }
+  io.commitOk := rob.io.commit.map(_.valid).reduce(_ || _)
 }
 
 class CoreTop(

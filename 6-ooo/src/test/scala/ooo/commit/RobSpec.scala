@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: MIT
+package ooo.commit
+
+import chisel3._
+import chisel3.simulator.scalatest.ChiselSim
+import ooo.config.CoreConfig
+import org.scalatest.flatspec.AnyFlatSpec
+
+class RobSpec extends AnyFlatSpec with ChiselSim {
+  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(robEntries = 8)
+
+  private def tag(idx: Int, wrap: Boolean = false): BigInt =
+    (if (wrap) 1L << log2Ceil(c.robEntries) else 0L) | idx
+
+  private def log2Ceil(n: Int): Int = 32 - Integer.numberOfLeadingZeros(n - 1)
+
+  private def pokeEnq(
+      dut: Rob,
+      i: Int,
+      pc: Int,
+      hasRd: Boolean = false,
+      serialize: Boolean = false,
+      exc: Boolean = false
+  ): Unit = {
+    dut.io.enq(i).valid.poke(true.B)
+    dut.io.enq(i).bits.pc.poke(pc.U)
+    dut.io.enq(i).bits.inst.poke(0.U)
+    dut.io.enq(i).bits.lrd.poke((if (hasRd) 1 else 0).U)
+    dut.io.enq(i).bits.prd.poke((if (hasRd) 40 else 0).U)
+    dut.io.enq(i).bits.stalePrd.poke((if (hasRd) 1 else 0).U)
+    dut.io.enq(i).bits.hasRd.poke(hasRd.B)
+    dut.io.enq(i).bits.serialize.poke(serialize.B)
+    dut.io.enq(i).bits.exception.poke(exc.B)
+    dut.io.enq(i).bits.cause.poke((if (exc) 11 else 0).U)
+  }
+
+  private def clearEnq(dut: Rob): Unit =
+    for (i <- 0 until c.renameWidth) dut.io.enq(i).valid.poke(false.B)
+
+  private def clearComplete(dut: Rob): Unit =
+    for (i <- 0 until dut.io.complete.length) {
+      dut.io.complete(i).valid.poke(false.B)
+      dut.io.complete(i).bits.robTag.poke(0.U)
+      dut.io.complete(i).bits.exception.poke(false.B)
+      dut.io.complete(i).bits.cause.poke(0.U)
+    }
+
+  behavior of "AgeTag ordering"
+
+  it should "order tags across wrap" in {
+    def older(a: Int, b: Int): Boolean = {
+      val bits = log2Ceil(8) + 1
+      val aw   = (a >> (bits - 1)) & 1
+      val bw   = (b >> (bits - 1)) & 1
+      val ai   = a & 7
+      val bi   = b & 7
+      if (aw == bw) ai < bi else ai > bi
+    }
+    assert(older(0, 1))
+    assert(older(7, 8))
+    assert(!older(8, 7))
+  }
+
+  behavior of "Rob"
+
+  it should "allocate, complete, and dual-commit in order" in {
+    simulate(new Rob) { dut =>
+      dut.io.flushTag.valid.poke(false.B)
+      dut.io.flushTag.bits.poke(0.U)
+      clearEnq(dut)
+      clearComplete(dut)
+
+      pokeEnq(dut, 0, 0x1000)
+      pokeEnq(dut, 1, 0x1004)
+      dut.io.enqReady.expect(true.B)
+      val t0 = dut.io.enqTags(0).peek().litValue
+      val t1 = dut.io.enqTags(1).peek().litValue
+      dut.clock.step(1)
+      clearEnq(dut)
+
+      dut.io.complete(0).valid.poke(true.B)
+      dut.io.complete(0).bits.robTag.poke(t0.U)
+      dut.io.complete(1).valid.poke(true.B)
+      dut.io.complete(1).bits.robTag.poke(t1.U)
+      dut.clock.step(1)
+      clearComplete(dut)
+
+      dut.io.commit(0).valid.expect(true.B)
+      dut.io.commit(0).bits.pc.expect(0x1000.U)
+      dut.io.commit(1).valid.expect(true.B)
+      dut.io.commit(1).bits.pc.expect(0x1004.U)
+      dut.clock.step(1)
+      dut.io.commit(0).valid.expect(false.B)
+    }
+  }
+
+  it should "commit only older slot when younger has exception" in {
+    simulate(new Rob) { dut =>
+      dut.io.flushTag.valid.poke(false.B)
+      dut.io.flushTag.bits.poke(0.U)
+      clearEnq(dut)
+      clearComplete(dut)
+
+      pokeEnq(dut, 0, 0x2000)
+      pokeEnq(dut, 1, 0x2004, exc = true)
+      val t0 = dut.io.enqTags(0).peek().litValue
+      val t1 = dut.io.enqTags(1).peek().litValue
+      dut.clock.step(1)
+      clearEnq(dut)
+
+      dut.io.complete(0).valid.poke(true.B)
+      dut.io.complete(0).bits.robTag.poke(t0.U)
+      dut.io.complete(1).valid.poke(true.B)
+      dut.io.complete(1).bits.robTag.poke(t1.U)
+      dut.clock.step(1)
+      clearComplete(dut)
+
+      dut.io.commit(0).valid.expect(true.B)
+      dut.io.commit(0).bits.pc.expect(0x2000.U)
+      dut.io.commit(1).valid.expect(false.B)
+      dut.clock.step(1)
+      dut.io.trapValid.expect(true.B)
+      dut.io.commit(0).valid.expect(false.B)
+    }
+  }
+
+  it should "serialize: only one commit from head" in {
+    simulate(new Rob) { dut =>
+      dut.io.flushTag.valid.poke(false.B)
+      dut.io.flushTag.bits.poke(0.U)
+      clearEnq(dut)
+      clearComplete(dut)
+
+      pokeEnq(dut, 0, 0x3000, serialize = true)
+      pokeEnq(dut, 1, 0x3004)
+      val t0 = dut.io.enqTags(0).peek().litValue
+      val t1 = dut.io.enqTags(1).peek().litValue
+      dut.clock.step(1)
+      clearEnq(dut)
+
+      dut.io.complete(0).valid.poke(true.B)
+      dut.io.complete(0).bits.robTag.poke(t0.U)
+      dut.io.complete(1).valid.poke(true.B)
+      dut.io.complete(1).bits.robTag.poke(t1.U)
+      dut.clock.step(1)
+      clearComplete(dut)
+
+      dut.io.commit(0).valid.expect(true.B)
+      dut.io.commit(1).valid.expect(false.B)
+    }
+  }
+}

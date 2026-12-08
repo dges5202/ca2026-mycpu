@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: MIT
+package ooo.commit
+
+import chisel3._
+import chisel3.util._
+import ooo.common.{AgeTag, CommitRecord}
+import ooo.config.CoreConfig
+
+class RobEnq(implicit c: CoreConfig) extends Bundle {
+  val pc        = UInt(32.W)
+  val inst      = UInt(32.W)
+  val lrd       = UInt(5.W)
+  val prd       = UInt(c.prfIdxBits.W)
+  val stalePrd  = UInt(c.prfIdxBits.W)
+  val hasRd     = Bool()
+  val serialize = Bool()
+  val exception = Bool()
+  val cause     = UInt(5.W)
+}
+
+class RobComplete(implicit c: CoreConfig) extends Bundle {
+  val robTag    = UInt(c.robTagBits.W)
+  val exception = Bool()
+  val cause     = UInt(5.W)
+}
+
+class RobEntry(implicit c: CoreConfig) extends Bundle {
+  val valid     = Bool()
+  val busy      = Bool()
+  val pc        = UInt(32.W)
+  val inst      = UInt(32.W)
+  val lrd       = UInt(5.W)
+  val prd       = UInt(c.prfIdxBits.W)
+  val stalePrd  = UInt(c.prfIdxBits.W)
+  val hasRd     = Bool()
+  val serialize = Bool()
+  val exception = Bool()
+  val cause     = UInt(5.W)
+  val wrap      = Bool()
+}
+
+/** In-order ROB with wrap-bit age tags (D-021). */
+class Rob(implicit c: CoreConfig) extends Module {
+  require(isPow2(c.robEntries))
+  val idxBits = log2Ceil(c.robEntries)
+  val nCmp    = c.intIssueWidth + c.complexIssueWidth + 2
+
+  val io = IO(new Bundle {
+    val enq       = Input(Vec(c.renameWidth, Valid(new RobEnq)))
+    val enqReady  = Output(Bool())
+    val enqTags   = Output(Vec(c.renameWidth, UInt(c.robTagBits.W)))
+    val complete  = Input(Vec(nCmp, Valid(new RobComplete)))
+    val flushTag  = Input(Valid(UInt(c.robTagBits.W))) // squash strictly younger
+    val commit    = Output(Vec(c.commitWidth, Valid(new CommitRecord)))
+    val trapValid = Output(Bool())
+    val trapPc    = Output(UInt(32.W))
+    val trapCause = Output(UInt(5.W))
+    val trapTag   = Output(UInt(c.robTagBits.W))
+    val count     = Output(UInt(log2Ceil(c.robEntries + 1).W))
+  })
+
+  val entries  = RegInit(VecInit(Seq.fill(c.robEntries)(0.U.asTypeOf(new RobEntry))))
+  val headIdx  = RegInit(0.U(idxBits.W))
+  val headWrap = RegInit(false.B)
+  val tailIdx  = RegInit(0.U(idxBits.W))
+  val tailWrap = RegInit(false.B)
+
+  def mkTag(w: Bool, i: UInt): UInt = AgeTag(w, i, idxBits)
+  def usedCount: UInt =
+    Mux(headWrap === tailWrap, tailIdx - headIdx, (c.robEntries.U - headIdx) + tailIdx)
+
+  io.count := usedCount
+
+  val nEnq = PopCount(VecInit(io.enq.map(_.valid)).asUInt)
+  // Ready ignores this-cycle nEnq (avoids FE stall ↔ enq.valid combinational loop).
+  io.enqReady :=
+    usedCount <= (c.robEntries - c.renameWidth).U && !io.flushTag.valid
+
+  // ---- Allocate (combinational tag preview; write when ready) ----
+  val allocIdxs  = Wire(Vec(c.renameWidth, UInt(idxBits.W)))
+  val allocWraps = Wire(Vec(c.renameWidth, Bool()))
+  var aIdx  = tailIdx
+  var aWrap = tailWrap
+  for (i <- 0 until c.renameWidth) {
+    allocIdxs(i)  := aIdx
+    allocWraps(i) := aWrap
+    io.enqTags(i) := mkTag(aWrap, aIdx)
+    when(io.enq(i).valid && io.enqReady) {
+      val e = Wire(new RobEntry)
+      e := 0.U.asTypeOf(new RobEntry)
+      e.valid     := true.B
+      e.busy      := true.B
+      e.pc        := io.enq(i).bits.pc
+      e.inst      := io.enq(i).bits.inst
+      e.lrd       := io.enq(i).bits.lrd
+      e.prd       := io.enq(i).bits.prd
+      e.stalePrd  := io.enq(i).bits.stalePrd
+      e.hasRd     := io.enq(i).bits.hasRd
+      e.serialize := io.enq(i).bits.serialize
+      e.exception := io.enq(i).bits.exception
+      e.cause     := io.enq(i).bits.cause
+      e.wrap      := aWrap
+      entries(aIdx) := e
+    }
+    val step = io.enq(i).valid && io.enqReady
+    val nI   = aIdx + 1.U
+    aWrap = Mux(step && nI === 0.U, !aWrap, aWrap)
+    aIdx  = Mux(step, nI, aIdx)
+  }
+  when(io.enqReady && nEnq =/= 0.U) {
+    tailIdx  := aIdx
+    tailWrap := aWrap
+  }
+
+  // ---- Complete ----
+  for (p <- 0 until nCmp) {
+    when(io.complete(p).valid) {
+      val idx = AgeTag.index(io.complete(p).bits.robTag, c.robTagBits)
+      when(entries(idx).valid) {
+        entries(idx).busy := false.B
+        when(io.complete(p).bits.exception) {
+          entries(idx).exception := true.B
+          entries(idx).cause     := io.complete(p).bits.cause
+        }
+      }
+    }
+  }
+
+  // ---- Flush strictly younger than flushTag; retarget tail to flush+1 ----
+  when(io.flushTag.valid) {
+    val fIdx  = AgeTag.index(io.flushTag.bits, c.robTagBits)
+    val fWrap = AgeTag.wrapBit(io.flushTag.bits, c.robTagBits)
+    for (i <- 0 until c.robEntries) {
+      val t = mkTag(entries(i).wrap, i.U)
+      when(entries(i).valid && AgeTag.isOlder(io.flushTag.bits, t, c.robTagBits)) {
+        entries(i).valid := false.B
+      }
+    }
+    val nTail = fIdx + 1.U
+    tailIdx  := nTail
+    tailWrap := Mux(nTail === 0.U, !fWrap, fWrap)
+  }
+
+  // ---- Commit ----
+  val headE     = entries(headIdx)
+  val headTag   = mkTag(headWrap, headIdx)
+  val headReady = headE.valid && !headE.busy
+
+  io.trapValid := headReady && headE.exception
+  io.trapPc    := headE.pc
+  io.trapCause := headE.cause
+  io.trapTag   := headTag
+
+  val commitV = Wire(Vec(c.commitWidth, Bool()))
+  val commitB = Wire(Vec(c.commitWidth, new CommitRecord))
+  for (i <- 0 until c.commitWidth) {
+    commitV(i) := false.B
+    commitB(i) := 0.U.asTypeOf(new CommitRecord)
+  }
+
+  def fillCommit(slot: Int, e: RobEntry, tag: UInt): Unit = {
+    commitV(slot)           := true.B
+    commitB(slot).valid     := true.B
+    commitB(slot).pc        := e.pc
+    commitB(slot).robTag    := tag
+    commitB(slot).prd       := e.prd
+    commitB(slot).freeStale := e.hasRd
+    commitB(slot).stalePrd  := e.stalePrd
+  }
+
+  val s0 = headReady && !headE.exception
+  when(s0) {
+    fillCommit(0, headE, headTag)
+  }
+
+  if (c.commitWidth >= 2) {
+    val i1 = headIdx + 1.U
+    val w1 = Mux(i1 === 0.U, !headWrap, headWrap)
+    val e1 = entries(i1)
+    val s1 = s0 && !headE.serialize && e1.valid && !e1.busy && !e1.exception
+    when(s1) {
+      fillCommit(1, e1, mkTag(w1, i1))
+    }
+  }
+
+  for (i <- 0 until c.commitWidth) {
+    io.commit(i).valid := commitV(i)
+    io.commit(i).bits  := commitB(i)
+  }
+
+  val nCommit = PopCount(commitV.asUInt)
+  when(nCommit =/= 0.U && !io.flushTag.valid) {
+    for (i <- 0 until c.commitWidth) {
+      when(commitV(i)) {
+        entries(AgeTag.index(commitB(i).robTag, c.robTagBits)).valid := false.B
+      }
+    }
+    val nh = headIdx + nCommit
+    headIdx  := nh
+    headWrap := Mux(nh < headIdx, !headWrap, headWrap)
+  }
+}
