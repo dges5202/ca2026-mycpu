@@ -54,3 +54,18 @@ index 559fe27..05eafb5 100644
 -RSD_SYNTHESIS_SRC_CFG = +define+RSD_MARCH_INT_ISSUE_WIDTH=2 +define+RSD_MARCH_FP_PIPE +define+RSD_ENABLE_ZBA +define+RSD_ENABLE_ZICOND +define+RSD_ENABLE_ZICFILP +define+RSD_DISABLE_PERFORMANCE_COUNTER
 +RSD_SRC_CFG = +define+RSD_MARCH_INT_ISSUE_WIDTH=2
 +RSD_SYNTHESIS_SRC_CFG = +define+RSD_MARCH_INT_ISSUE_WIDTH=2 +define+RSD_DISABLE_PERFORMANCE_COUNTER
+diff --git a/Processor/Src/Memory/MemoryTypes.sv b/Processor/Src/Memory/MemoryTypes.sv
+index 2d567f1..ed62f65 100644
+--- a/Processor/Src/Memory/MemoryTypes.sv
++++ b/Processor/Src/Memory/MemoryTypes.sv
+@@ -59,7 +59,9 @@ typedef struct packed {
+ 
+ // To simulate variable latency memory access
+ localparam MEM_LATENCY_SIM_QUEUE_SIZE = 128;
+-localparam MEM_LATENCY_SIM_LATENCY_FLUCTUATION_RANGE = 10;
++// CA2026 comparison freeze (D-042): range 1 → fixed extra delay (always 0).
++// Was 10 (random 0–9); predictor A/B must not reshuffle memory delays.
++localparam MEM_LATENCY_SIM_LATENCY_FLUCTUATION_RANGE = 1;
+ localparam MEM_LATENCY_SIM_RAND_BIT_WIDTH = 32;
+ localparam MEM_LATENCY_SIM_RAND_SEED = 1987534242;
+ typedef logic [$clog2(MEM_LATENCY_SIM_LATENCY_FLUCTUATION_RANGE):0] LatencyCountPath;

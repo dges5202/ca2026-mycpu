@@ -57,7 +57,8 @@ flowchart LR
     ALU1 --> WB
     CX --> WB
     LD --> WB
-    WB -. "tag 廣播" .-> IQ
+    IQ -. "select 時依延遲提早廣播 tag（D-019）" .-> IQ
+    WB -. "bypass 旁路" .-> RR
   end
 
   subgraph MEM["記憶體"]
@@ -67,15 +68,20 @@ flowchart LR
     LD <--> DC["D$ 4KiB 2-way WB<br/>2 MSHR, non-blocking"]
     SQ -- "commit 後寫入" --> DC
     MDP["記憶體相依預測表 1024"] -.-> IQ
+    ST -. "store 位址比對已執行的較新 load" .-> LQ
+    LQ -. "違規 → 更新預測表" .-> MDP
   end
 
   DS --> ROB["ROB 64"]
   DS --> LQ
   DS --> SQ
   WB --> ROB
+  ST -- "位址/資料就緒、無例外 → 完成" --> ROB
+  LQ -. "順序違規 → 從該 load flush（D-015）" .-> ROB
   ROB --> CM["Commit 2-wide<br/>精確例外 / CSR / 裝置"]
   CM --> CMAP["CommitMap"]
-  CM -. "分支猜錯 / 例外 → flush" .-> NPC
+  WB -. "分支猜錯 → flush + 重導 PC" .-> NPC
+  CM -. "例外 / 中斷 / 順序違規 → flush + 重導 PC" .-> NPC
   DC <--> BUS["64-bit 匯流排 + 固定延遲記憶體"]
   F <--> BUS
   CM --> DEV["UART / CLINT / SimCtrl<br/>只在 ROB head 存取"]
@@ -235,7 +241,7 @@ flowchart LR
 | A | 暫存器架構 | 統一 PRF / ROB 存結果 | 統一 PRF | 統一 PRF（D-007） |
 | B | 猜錯恢復 | ROB walk / CommitMap 複製 / checkpoint | ROB walk，之後加 checkpoint 當改進 | 先 ROB walk（D-008） |
 | C | IQ wakeup | CAM tag / 相依矩陣 | CAM tag | CAM（D-009） |
-| D | IQ select | 最舊優先 / 位置優先 | 最舊優先 | 最舊優先（D-010） |
+| D | IQ select | 最舊優先 / 位置優先 | 最舊優先 | 最舊優先（D-010）→ **改為參數（D-023）**：RSD-matched 用 RSD 的位置式交錯選擇（`InterleavedPicker`），最舊優先（年齡矩陣，D-022）列為改進項目 |
 | E | Load replay | selective / squash 全部 | squash 全部 | 全部重放（D-011） |
 | F | RAS 還原 | 存 top pointer / 整個快照 | 存 top pointer + 頂端一格 | **整個快照**（D-012） |
 | G | 乘法器 / 除法器 | 乘法 2 / 3 級；除法固定 32 次 / 提早結束 | 乘法 3 級 | 乘法 3 級（D-013，RSD 也是 3）；除法傾向對齊、提早結束（D-014），但 MyCPU 現在是固定 32 次，延到 M4 再定（D-017）；RSD 的 `QuickDivider` 是提早結束 |
@@ -303,6 +309,35 @@ flowchart LR
 - 影響：IQ 越大、廣播來源越多（發射寬度），CAM 比對和最舊優先選擇的電路越深，頻率越低。最舊優先比位置優先更貴。
 - 選項（之後量過再定）：維持單週期迴圈（IPC 最好，頻率較低）；或拆成兩週期（頻率高，但相依指令之間多一個空泡）。RSD 有 `WakeupPipelineRegister`，要讀它怎麼處理。
 - 還要定：M4 先做單週期版本，M9 前用 Vivado 看這條路徑是不是全晶片最慢的。
+
+### (7) 喚醒與 bypass 的時序（2026-12-08 補，來自學生轉述的外部建議）
+
+- 問題：相依指令要不要背靠背執行（`add x1,..` 下一週期馬上 `add x2,x1,..`）。
+  - (a) **背靠背**：producer 被 select 時，就依它的已知延遲（ALU 1 週期、MUL 3 週期）提早廣播 tag；consumer 下一週期被選中，在 RegRead / Execute 由 bypass 網路拿到剛算出的值，不必等寫進 PRF。
+  - (b) **等寫回**：Writeback 寫進 PRF 後才廣播，consumer 再去 RegRead。實作簡單，但每個相依都多 2 到 3 週期空泡。
+- 注意：若要 (a)，廣播點必須在 **select/issue**，不能在 Writeback（等到 Writeback 才廣播，就一定是 (b)）。D-011 的 load 推測喚醒本來就是「發射時假設 hit、提早廣播」，所以 (a) 和既有決定是一致的。
+- RSD：發射時依延遲提早喚醒（`WakeupPipelineRegister`，細節待讀）。
+- Claude 建議：(a)，否則 IPC 會明顯輸 RSD。
+- **學生決定：(a) 背靠背（D-019，2026-12-08）**。
+- Bypass 範圍（D-020）：照 RSD，來源為整數 EX、整數 WB、記憶體 MA、記憶體 WB（`RegisterFile/BypassController.sv`），乘除管線不 bypass，其相依指令等 PRF 寫入後再讀。「全接」（加上乘除結果）保留成參數，有時間再當對照實驗。
+  RSD 後端：整數 / 乘除 `IS RR EX WB`；記憶體 `IS RR EX MT MA WB`。
+
+### (8) 年齡順序（誰先誰後）
+
+- 環形佇列（ROB、LQ、SQ）：**index + 折返位元**（D-021）。每條指令從 dispatch 起帶 7 bit 的 ROB 年齡標籤（64 格 → 6 bit index + 1 bit wrap），所有 flush 判斷共用一個比較函式。比較規則：wrap 相同 → index 小者較老；wrap 不同 → index 大者較老。RSD 改用 head/tail 範圍比對（`SelectiveFlushDetector`）。
+- LSQ：load 在 dispatch 記下當時的 SQ tail（較老的 store = SQ head 到該位置，供 forwarding）；store 記下 LQ tail（較年輕的 load，供違規檢查）。
+- 兩種標籤，各管各的（D-021 的實作細節）：
+
+  | 標籤 | 長度（RSD-matched） | 用途 | 誰帶 |
+  |---|---|---|---|
+  | LQ / SQ 自己的位置 | 4 + 1 = 5 bit | LSQ 內部先後：forwarding 找較老的 store、違規檢查找較年輕的 load | LQ / SQ 格子、load / store 指令 |
+  | ROB 位置 | 6 + 1 = 7 bit | 全域先後：flush 時判斷「是否比猜錯的分支 / 違規的 load 年輕」 | 所有在飛的指令 |
+
+  - 每條指令本來就要帶 6 bit ROB index，才能在完成時回報 ROB（store 完成、load 違規通知也用它）；折返位元只是每條多 1 bit。
+  - 需要逐一用 7 bit 比較來決定是否 flush 的，是不照順序排的地方：IQ 格子、執行管線中間的暫存器、除法器、MSHR。
+  - LQ / SQ 的 flush 不必逐格比較：每條分支在 dispatch 時記下當時的 LQ / SQ tail（各 5 bit），猜錯時直接把 tail 拉回。
+  - 寬度都由參數推導（`log2(entries) + 1`），不寫死。
+- IQ：非 FIFO，用 **年齡矩陣**（D-022，16×16 bit）。是否用它做 select 由參數決定（D-023）：RSD-matched 用 RSD 的位置式交錯選擇；最舊優先是改進項目，要和 RSD-matched 比較。
 
 ## 7. 建議實作順序（對應 MILESTONES）
 

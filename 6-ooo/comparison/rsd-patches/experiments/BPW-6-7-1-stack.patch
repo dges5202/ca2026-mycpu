@@ -1,0 +1,558 @@
+diff --git a/Processor/Src/Core.sv b/Processor/Src/Core.sv
+index c56fe66..72131a1 100644
+--- a/Processor/Src/Core.sv
++++ b/Processor/Src/Core.sv
+@@ -144,7 +144,7 @@ output
+         ICache iCache( npStageIF, ifStageIF, cacheSystemIF );
+     
+     PreDecodeStage pdStage( pdStageIF, ifStageIF, ctrlIF, debugIF, csrUnitIF );
+-    DecodeStage idStage( idStageIF, pdStageIF, ctrlIF, debugIF, perfCounterIF );
++    DecodeStage idStage( idStageIF, pdStageIF, ctrlIF, debugIF, perfCounterIF, npStageIF, ifStageIF );
+ 
+     RenameStage rnStage( rnStageIF, idStageIF, renameLogicIF, activeListIF, schedulerIF, loadStoreUnitIF, recoveryManagerIF, ctrlIF, debugIF );
+         RenameLogic renameLogic( renameLogicIF, activeListIF, recoveryManagerIF );
+diff --git a/Processor/Src/Decoder/DecodedBranchResolver.sv b/Processor/Src/Decoder/DecodedBranchResolver.sv
+index 372f500..98932b9 100644
+--- a/Processor/Src/Decoder/DecodedBranchResolver.sv
++++ b/Processor/Src/Decoder/DecodedBranchResolver.sv
+@@ -5,6 +5,7 @@
+ //
+ // Resolve branch misprediction on the decode stage.
+ // This unit includes a simple return address stack.
++// CA2026 BPW-7: snapshot RAS onto BranchPred and restore on execute mispredict.
+ //
+ 
+ import BasicTypes::*;
+@@ -23,17 +24,17 @@ input
+     BranchPred [DECODE_WIDTH-1 : 0] brPredIn,
+     PC_Path pc[DECODE_WIDTH],
+     InsnInfo [DECODE_WIDTH-1 : 0] insnInfo,
++    BranchResult brResult[INT_ISSUE_WIDTH],
+ output 
+     logic insnValidOut[DECODE_WIDTH],
+     logic insnFlushed[DECODE_WIDTH],
+     logic insnFlushTriggering[DECODE_WIDTH],
+     logic flushTriggered,
+     BranchPred brPredOut[DECODE_WIDTH],
+-    PC_Path recoveredPC
++    PC_Path recoveredPC,
++    PC_Path rasTop // current RAS TOS for fetch (BPW-6)
+ );
+-    // Return address stack.
+-    parameter RAS_ENTRY_NUM = 4;
+-    typedef logic [$clog2(RAS_ENTRY_NUM)-1 : 0] RAS_IndexPath;
++    // Return address stack (depth from FetchUnitTypes::RAS_ENTRY_NUM).
+     PC_Path ras[RAS_ENTRY_NUM];
+     PC_Path nextRAS;
+     logic pushRAS;
+@@ -41,6 +42,28 @@ output
+     RAS_IndexPath rasPtr;
+     RAS_IndexPath nextRAS_Ptr;
+ 
++    logic recoverRAS;
++    RAS_IndexPath recoveredRAS_Ptr;
++    PC_Path recoveredRAS[RAS_ENTRY_NUM];
++
++    always_comb begin
++        recoverRAS = FALSE;
++        recoveredRAS_Ptr = rasPtr;
++        for (int i = 0; i < RAS_ENTRY_NUM; i++) begin
++            recoveredRAS[i] = ras[i];
++        end
++        // Same priority style as Gshare: last valid mispredict in the bundle wins.
++        for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
++            if (brResult[i].valid && brResult[i].mispred) begin
++                recoverRAS = TRUE;
++                recoveredRAS_Ptr = brResult[i].rasPtr;
++                for (int j = 0; j < RAS_ENTRY_NUM; j++) begin
++                    recoveredRAS[j] = brResult[i].rasStack[j];
++                end
++            end
++        end
++    end
++
+     always_ff@(posedge clk) begin
+         if (rst) begin
+             for (int i = 0; i < RAS_ENTRY_NUM; i++) begin
+@@ -48,6 +71,13 @@ output
+             end
+             rasPtr <= '0;
+         end
++        else if (recoverRAS) begin
++            // Mispredict recovery beats a same-cycle decode RAS update.
++            for (int i = 0; i < RAS_ENTRY_NUM; i++) begin
++                ras[i] <= recoveredRAS[i];
++            end
++            rasPtr <= recoveredRAS_Ptr;
++        end
+         else if (!stall && decodeComplete) begin
+             // 全 micro op のデコード完了時にだけ RAS を更新するようにしないと，
+             // 次のステージに送り込んだ micro op のターゲットと，ここから
+@@ -58,15 +88,6 @@ output
+             end
+             rasPtr <= nextRAS_Ptr;
+         end
+-        // if (pushRAS) begin
+-        //     $display("Call(%d) flush @%x old:%p new:%p", nextRAS_Ptr, pc[addrCheckLane], brPredIn[addrCheckLane].predAddr, decodedPC[addrCheckLane]);
+-        // end 
+-        // else if (popRAS) begin
+-        //     $display("Ret(%d)  @%x old:%p new:%p", rasPtr, pc[addrCheckLane], brPredIn[addrCheckLane].predAddr, decodedPC[addrCheckLane]);
+-        // end
+-        // if (flushTriggered) begin
+-        //     $display("flushTriggered @%x old:%p new:%p", pc[addrCheckLane], brPredIn[addrCheckLane].predAddr, decodedPC[addrCheckLane]);
+-        // end
+     end
+ 
+     
+@@ -100,11 +121,20 @@ output
+         nextRAS = 0;
+         nextRAS_Ptr = rasPtr;
+         
++        rasTop = ras[rasPtr];
++
+         for (int i = 0; i < DECODE_WIDTH; i++) begin
+             insnValidOut[i] = insnValidIn[i];
+             insnFlushed[i] = FALSE;
+             insnFlushTriggering[i] = FALSE;
+             brPredOut[i] = brPredIn[i];
++            // Snapshot RAS *before* this cycle's push/pop so a later mispredict
++            // of this op restores the stack as of decode.
++            brPredOut[i].rasPtr = rasPtr;
++            for (int j = 0; j < RAS_ENTRY_NUM; j++) begin
++                brPredOut[i].rasStack[j] = ras[j];
++            end
++            brPredOut[i].isReturn = insnInfo[i].isReturn;
+             isfU[i] = isf[i];
+         end
+ 
+@@ -222,11 +252,9 @@ output
+         // Update the RAS.
+         nextRAS = nextPC[addrCheckLane];
+         if (pushRAS) begin
+-            // $display("Call(%d) flush @%x old:%p new:%p", nextRAS_Ptr, pc[addrCheckLane], brPredIn[addrCheckLane].predAddr, decodedPC[addrCheckLane]);
+             nextRAS_Ptr = rasPtr + 1;
+         end 
+         else if (popRAS) begin
+-            // $display("Ret(%d)  @%x old:%p new:%p", rasPtr, pc[addrCheckLane], brPredIn[addrCheckLane].predAddr, decodedPC[addrCheckLane]);
+             nextRAS_Ptr = rasPtr - 1;
+         end
+         else begin
+@@ -245,4 +273,3 @@ output
+     end // always_comb
+ 
+ endmodule
+-
+diff --git a/Processor/Src/FetchUnit/BTB.sv b/Processor/Src/FetchUnit/BTB.sv
+index 279d880..edad127 100644
+--- a/Processor/Src/FetchUnit/BTB.sv
++++ b/Processor/Src/FetchUnit/BTB.sv
+@@ -26,6 +26,7 @@ module BTB(
+     PC_Path btbOut[FETCH_WIDTH];
+     logic btbHit[FETCH_WIDTH];
+     logic readIsCondBr[FETCH_WIDTH];
++    logic readIsReturn[FETCH_WIDTH];
+     
+     PC_Path pcIn;
+     
+@@ -39,6 +40,8 @@ module BTB(
+     BTBQueuePointerPath headPtr, tailPtr;
+ 
+     logic updateBtb;
++    logic anyMispred; // CA2026 BPW-1
++    logic discardBtbQueue, nextDiscardBtbQueue;
+ 
+     generate
+         BlockMultiBankRAM #(
+@@ -91,6 +94,13 @@ module BTB(
+     end
+ 
+     always_ff @(posedge port.clk) begin
++        if (port.rst) begin
++            discardBtbQueue <= FALSE;
++        end
++        else begin
++            discardBtbQueue <= nextDiscardBtbQueue;
++        end
++
+         // Push btb Queue
+         if (port.rst) begin
+             btbQueue[resetIndex % BTB_QUEUE_SIZE].btbWA <= '0;
+@@ -118,6 +128,7 @@ module BTB(
+             btbHit[i] = btbRV[i].valid && (btbRV[i].tag == ToBTB_Tag(tagReg[i]));
+             btbOut[i] = ToRawAddrFromBTB_Addr(btbRV[i].data, tagReg[i]);
+             readIsCondBr[i] = btbRV[i].isCondBr;
++            readIsReturn[i] = btbRV[i].isReturn;
+         end
+ 
+         for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
+@@ -126,14 +137,31 @@ module BTB(
+         updateBtb = FALSE;
+         pushBtbQueue = FALSE;
+ 
++        anyMispred = FALSE;
++        for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
++            if (port.brResult[i].valid && port.brResult[i].mispred) begin
++                anyMispred = TRUE;
++            end
++        end
++        nextDiscardBtbQueue = discardBtbQueue;
++        if (anyMispred) begin
++            nextDiscardBtbQueue = TRUE;
++        end
++        else if (empty) begin
++            nextDiscardBtbQueue = FALSE;
++        end
++
+         // Write to BTB.
+         for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
+             // Make BTB entry when branch is Taken.
++            // BPW-1: on a mispredict bundle, only the mispredicted ops may update.
+             if (updateBtb) begin
+-                pushBtbQueue = port.brResult[i].valid && port.brResult[i].execTaken;
++                pushBtbQueue = port.brResult[i].valid && port.brResult[i].execTaken &&
++                    (!anyMispred || port.brResult[i].mispred);
+             end
+             else begin
+-                btbWE[i] = port.brResult[i].valid && port.brResult[i].execTaken;
++                btbWE[i] = port.brResult[i].valid && port.brResult[i].execTaken &&
++                    (!anyMispred || port.brResult[i].mispred);
+                 updateBtb |= btbWE[i];
+             end
+ 
+@@ -142,10 +170,14 @@ module BTB(
+             btbWV[i].data = ToBTB_Addr(port.brResult[i].nextAddr);
+             btbWV[i].valid = TRUE;
+             btbWV[i].isCondBr = port.brResult[i].isCondBr;
++            btbWV[i].isReturn = port.brResult[i].isReturn;
+         end
+ 
+-        // Pop btb Queue
+-        if (!empty && !updateBtb) begin
++        // Pop btb Queue: apply or discard after mispredict (BPW-1).
++        if ((discardBtbQueue || anyMispred) && !empty && !updateBtb) begin
++            popBtbQueue = TRUE;
++        end
++        else if (!empty && !updateBtb) begin
+             popBtbQueue = TRUE;
+             btbWE[0] = TRUE;
+             btbWA[0] = btbQueue[headPtr].btbWA;
+@@ -165,6 +197,8 @@ module BTB(
+                 btbWV[i].tag = 0;
+                 btbWV[i].data = 0;
+                 btbWV[i].valid = FALSE;
++                btbWV[i].isCondBr = FALSE;
++                btbWV[i].isReturn = FALSE;
+             end
+ 
+             // To avoid writing to the same bank (avoid error message)
+@@ -177,6 +211,7 @@ module BTB(
+         end
+ 
+         next.readIsCondBr = readIsCondBr;
++        next.readIsReturn = readIsReturn;
+         next.btbOut = btbOut;
+         next.btbHit = btbHit;
+         
+diff --git a/Processor/Src/FetchUnit/FetchUnitTypes.sv b/Processor/Src/FetchUnit/FetchUnitTypes.sv
+index 253625b..fb8265f 100644
+--- a/Processor/Src/FetchUnit/FetchUnitTypes.sv
++++ b/Processor/Src/FetchUnit/FetchUnitTypes.sv
+@@ -44,6 +44,7 @@ typedef struct packed // struct BTB_Entry
+     logic [BTB_TAG_WIDTH-1:0] tag;
+     BTB_AddrPath data;
+     logic isCondBr;
++    logic isReturn; // CA2026 BPW-6: fetch may prefer RAS over BTB target
+ } BTB_Entry;
+ 
+ typedef struct packed // struct PhtQueueEntry
+@@ -119,6 +120,12 @@ typedef struct packed // struct PhtQueueEntry
+ // Result/prediction
+ //
+ 
++// Return-address stack (RAS) lives in DecodedBranchResolver; snapshots ride with
++// BranchPred/BranchResult so a mispredict can restore them (CA2026 BPW-7 experiment).
++localparam RAS_ENTRY_NUM = 4;
++localparam RAS_ENTRY_NUM_BIT_WIDTH = $clog2(RAS_ENTRY_NUM);
++typedef logic [RAS_ENTRY_NUM_BIT_WIDTH-1:0] RAS_IndexPath;
++
+ typedef struct packed // struct BranchResult
+ {
+     PC_Path brAddr;     // The address of a executed branch.
+@@ -126,20 +133,26 @@ typedef struct packed // struct BranchResult
+     logic execTaken;    // The execution result of a branch's direction.
+     logic predTaken;    // The prediction result of a branch's direction.
+     logic isCondBr;     // Whether this branch is conditional one or not.
++    logic isReturn;     // jalr return (for BTB / fetch RAS; BPW-6)
+     logic mispred;      // Whether the prediction result of this branch is incorrect.
+     logic valid;        // Whether this result is valid or not.
+ 
+     BranchGlobalHistoryPath globalHistory;  // The global history of branches.
+     PHT_EntryPath phtPrevValue;             // PHT's counter value
++    RAS_IndexPath rasPtr;                   // RAS pointer at decode of this branch
++    PC_Path [RAS_ENTRY_NUM-1:0] rasStack;   // Full RAS snapshot (BPW-7; packed)
+ } BranchResult;
+ 
+ typedef struct packed // struct BranchPred
+ {
+     PC_Path predAddr;            // Predicted address
+     logic predTaken;                        // result of bpred
++    logic isReturn;                         // filled at decode (BPW-6)
+     
+     BranchGlobalHistoryPath globalHistory;  // The global history of branches.
+     PHT_EntryPath phtPrevValue;             // PHT's counter value
++    RAS_IndexPath rasPtr;
++    PC_Path [RAS_ENTRY_NUM-1:0] rasStack;
+ } BranchPred;
+ 
+ endpackage : FetchUnitTypes
+diff --git a/Processor/Src/FetchUnit/Gshare.sv b/Processor/Src/FetchUnit/Gshare.sv
+index 4fb2e72..18ee669 100644
+--- a/Processor/Src/FetchUnit/Gshare.sv
++++ b/Processor/Src/FetchUnit/Gshare.sv
+@@ -50,6 +50,8 @@ module Gshare(
+ 
+     // assert when misprediction occured.
+     logic mispred;
++    logic anyMispred; // CA2026 BPW-1
++    logic discardPhtQueue, nextDiscardPhtQueue;
+ 
+     logic pushPhtQueue, popPhtQueue;
+     logic full, empty;
+@@ -109,9 +111,11 @@ module Gshare(
+         // update Branch Global History.
+         if (port.rst) begin
+             regBrGlobalHistory <= '0;
++            discardPhtQueue <= FALSE;
+         end
+         else begin
+             regBrGlobalHistory <= nextBrGlobalHistory;
++            discardPhtQueue <= nextDiscardPhtQueue;
+         end
+ 
+         // Push Pht Queue
+@@ -183,16 +187,23 @@ module Gshare(
+         updatePht = FALSE;
+         pushPhtQueue = FALSE;
+ 
++        // CA2026 BPW-1: if any execute mispredict in this bundle, only let those
++        // mispredicted ops update the PHT (drop same-cycle likely-wrong-path updates).
++        anyMispred = FALSE;
+         for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
+-            // When branch instruction is executed, update PHT.
+-            if (updatePht) begin
+-                pushPhtQueue = port.brResult[i].valid;
+-            end
+-            else begin
+-                phtWE[i] = port.brResult[i].valid;
+-                updatePht |= phtWE[i];
++            if (port.brResult[i].valid && port.brResult[i].mispred) begin
++                anyMispred = TRUE;
+             end
++        end
++        nextDiscardPhtQueue = discardPhtQueue;
++        if (anyMispred) begin
++            nextDiscardPhtQueue = TRUE;
++        end
++        else if (empty) begin
++            nextDiscardPhtQueue = FALSE;
++        end
+ 
++        for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
+             mispred = port.brResult[i].mispred && port.brResult[i].valid;
+ 
+             // Update PHT's counter (saturated up/down counter).
+@@ -205,6 +216,19 @@ module Gshare(
+                     0 : phtPrevValue[i] - 1;
+             end
+ 
++            // When branch instruction is executed, update PHT.
++            if (updatePht) begin
++                pushPhtQueue = anyMispred ?
++                    (port.brResult[i].valid && port.brResult[i].mispred) :
++                    port.brResult[i].valid;
++            end
++            else begin
++                phtWE[i] = anyMispred ?
++                    (port.brResult[i].valid && port.brResult[i].mispred) :
++                    port.brResult[i].valid;
++                updatePht |= phtWE[i];
++            end
++
+             // When miss prediction is occured, recovory history.
+             if (mispred) begin
+                 if (port.brResult[i].isCondBr) begin
+@@ -225,8 +249,11 @@ module Gshare(
+             );
+         end
+ 
+-        // Pop PHT Queue
+-        if (!empty && !updatePht) begin
++        // Pop PHT Queue: apply normally, or discard after mispredict (BPW-1).
++        if ((discardPhtQueue || anyMispred) && !empty && !updatePht) begin
++            popPhtQueue = TRUE; // drop without writing PHT
++        end
++        else if (!empty && !updatePht) begin
+             popPhtQueue = TRUE;
+             phtWE[0] = TRUE;
+             phtWA[0] = phtQueue[headPtr].phtWA;
+diff --git a/Processor/Src/Pipeline/DecodeStage.sv b/Processor/Src/Pipeline/DecodeStage.sv
+index b924804..4470ff7 100644
+--- a/Processor/Src/Pipeline/DecodeStage.sv
++++ b/Processor/Src/Pipeline/DecodeStage.sv
+@@ -71,7 +71,9 @@ module DecodeStage(
+     PreDecodeStageIF.NextStage prev,
+     ControllerIF.DecodeStage ctrl,
+     DebugIF.DecodeStage debug,
+-    PerformanceCounterIF.DecodeStage perfCounter
++    PerformanceCounterIF.DecodeStage perfCounter,
++    NextPCStageIF.BranchPredictor np, // brResult for RAS restore (CA2026 BPW-7)
++    FetchStageIF.RAS fetchRas          // rasTop for fetch-time return pred (BPW-6)
+ );
+     // --- Pipeline registers
+     DecodeStageRegPath pipeReg[DECODE_WIDTH];
+@@ -190,12 +192,14 @@ module DecodeStage(
+         .brPredIn(brPredIn),
+         .pc(pcIn),
+         .insnInfo(insnInfo),
++        .brResult(np.brResult),
+         .insnValidOut(insnValidOut),
+         .insnFlushed(insnFlushed),
+         .insnFlushTriggering(insnFlushTriggering),
+         .flushTriggered(flushTriggered),
+         .brPredOut(brPredOut),
+-        .recoveredPC(recoveredPC)
++        .recoveredPC(recoveredPC),
++        .rasTop(fetchRas.rasTop)
+     );
+     
+     always_comb begin
+diff --git a/Processor/Src/Pipeline/FetchStage/FetchStage.sv b/Processor/Src/Pipeline/FetchStage/FetchStage.sv
+index 4560e88..4a4b8c8 100644
+--- a/Processor/Src/Pipeline/FetchStage/FetchStage.sv
++++ b/Processor/Src/Pipeline/FetchStage/FetchStage.sv
+@@ -117,11 +117,16 @@ module FetchStage(
+ 
+         // The result of branch prediction
+         for (int i = 0; i < FETCH_WIDTH; i++) begin
++            // BPW-6: BTB-hit returns use RAS top instead of BTB target
+             brPred[i].predAddr = port.brPredTaken[i] ? 
+-                port.btbOut[i] : pipeReg[i].pc + INSN_BYTE_WIDTH;
++                (port.btbHit[i] && port.readIsReturn[i] ? port.rasTop : port.btbOut[i])
++                : pipeReg[i].pc + INSN_BYTE_WIDTH;
+             brPred[i].predTaken = port.brPredTaken[i];
+             brPred[i].globalHistory = port.brGlobalHistory[i];
+             brPred[i].phtPrevValue = port.phtPrevValue[i];
++            brPred[i].isReturn = FALSE; // filled at decode
++            brPred[i].rasPtr = '0;
++            brPred[i].rasStack = '0;
+         end
+ 
+         // Initialize every lane before the loop with break to avoid latch inference.
+diff --git a/Processor/Src/Pipeline/FetchStage/FetchStageIF.sv b/Processor/Src/Pipeline/FetchStage/FetchStageIF.sv
+index 15c5cb9..ed7dcd5 100644
+--- a/Processor/Src/Pipeline/FetchStage/FetchStageIF.sv
++++ b/Processor/Src/Pipeline/FetchStage/FetchStageIF.sv
+@@ -21,6 +21,7 @@ interface FetchStageIF( input logic clk, rst, rstStart );
+     PC_Path btbOut[FETCH_WIDTH];
+     logic btbHit[FETCH_WIDTH];
+     logic readIsCondBr[FETCH_WIDTH];
++    logic readIsReturn[FETCH_WIDTH];
+     
+     // BranchPredictor
+     logic updateBrHistory[FETCH_WIDTH];
+@@ -28,6 +29,9 @@ interface FetchStageIF( input logic clk, rst, rstStart );
+     BranchGlobalHistoryPath brGlobalHistory[FETCH_WIDTH];
+     PHT_EntryPath phtPrevValue[FETCH_WIDTH];
+ 
++    // RAS top-of-stack from decode (previous cycle's registered RAS; BPW-6)
++    PC_Path rasTop;
++
+     // I-Cache
+     logic     icReadHit [ FETCH_WIDTH ];
+     logic     icRE;
+@@ -44,9 +48,12 @@ interface FetchStageIF( input logic clk, rst, rstStart );
+         icReadHit,
+         icReadDataOut,
+         btbOut,
++        btbHit,
+         brPredTaken,
+         brGlobalHistory,
+         phtPrevValue,
++        readIsReturn,
++        rasTop,
+     output
+         fetchStageIsValid,
+         fetchStagePC,
+@@ -62,7 +69,9 @@ interface FetchStageIF( input logic clk, rst, rstStart );
+         fetchStagePC,
+         btbOut,
+         btbHit,
+-        brPredTaken
++        brPredTaken,
++        readIsReturn,
++        rasTop
+     );
+ 
+     modport NextStage(
+@@ -83,7 +92,8 @@ interface FetchStageIF( input logic clk, rst, rstStart );
+     output
+         btbOut,
+         btbHit,
+-        readIsCondBr
++        readIsCondBr,
++        readIsReturn
+     );
+ 
+     modport BranchPredictor(
+@@ -98,4 +108,9 @@ interface FetchStageIF( input logic clk, rst, rstStart );
+         phtPrevValue
+     );
+ 
++    modport RAS(
++    output
++        rasTop
++    );
++
+ endinterface : FetchStageIF
+diff --git a/Processor/Src/Pipeline/FetchStage/NextPCStage.sv b/Processor/Src/Pipeline/FetchStage/NextPCStage.sv
+index ffd637f..35c11eb 100644
+--- a/Processor/Src/Pipeline/FetchStage/NextPCStage.sv
++++ b/Processor/Src/Pipeline/FetchStage/NextPCStage.sv
+@@ -158,8 +158,8 @@ module NextPCStage(
+                 // the address read from BTB is used as next PC.
+                 if (!regStall && next.fetchStageIsValid[i] && 
+                         next.btbHit[i] && next.brPredTaken[i]) begin
+-                    // Use PC from BTB
+-                    predNextPC = next.btbOut[i];
++                    // BPW-6: returns prefer RAS TOS over BTB's last target
++                    predNextPC = next.readIsReturn[i] ? next.rasTop : next.btbOut[i];
+                     break;
+                 end
+             end
+diff --git a/Processor/Src/Pipeline/FetchStage/NextPCStageIF.sv b/Processor/Src/Pipeline/FetchStage/NextPCStageIF.sv
+index c33630e..8a8359d 100644
+--- a/Processor/Src/Pipeline/FetchStage/NextPCStageIF.sv
++++ b/Processor/Src/Pipeline/FetchStage/NextPCStageIF.sv
+@@ -86,6 +86,8 @@ interface NextPCStageIF( input logic clk, rst, rstStart );
+         brResult
+     );
+ 
++    // Decode drives nothing here for BPW-6 RAS; FetchStageIF.rasTop is used instead.
++
+     modport ICache(
+     input
+         clk,
+diff --git a/Processor/Src/Pipeline/IntegerBackEnd/IntegerExecutionStage.sv b/Processor/Src/Pipeline/IntegerBackEnd/IntegerExecutionStage.sv
+index 4f66cb2..41163aa 100644
+--- a/Processor/Src/Pipeline/IntegerBackEnd/IntegerExecutionStage.sv
++++ b/Processor/Src/Pipeline/IntegerBackEnd/IntegerExecutionStage.sv
+@@ -236,6 +236,9 @@ module IntegerExecutionStage(
+             brResult[i].valid = isBranch[i] && pipeReg[i].valid && regValid[i];
+             brResult[i].globalHistory = bPred[i].globalHistory;
+             brResult[i].phtPrevValue = bPred[i].phtPrevValue;
++            brResult[i].rasPtr = bPred[i].rasPtr;
++            brResult[i].rasStack = bPred[i].rasStack;
++            brResult[i].isReturn = bPred[i].isReturn;
+                     
+             // 予測ミス判定
+             predMiss[i] =

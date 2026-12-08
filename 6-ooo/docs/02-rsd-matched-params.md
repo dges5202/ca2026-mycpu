@@ -20,6 +20,8 @@ MyCPU column: fill when `CoreConfig` exists.
 | Store queue | 16 | | | |
 | Physical regs | 64 | | | |
 | Replay queue | 20 | | | |
+| IQ select policy | position-based, interleaved between the 2 int pipes (`InterleavedPicker`) | same (D-023) | | oldest-first (age matrix, D-022) is an improvement option |
+| Flush range check | head/tail range (`SelectiveFlushDetector`) | wrap-bit age tag (D-021) | equivalent | same result, different encoding |
 | Int issue pipes | 2 | | | |
 | Complex (mul/div) | 1 | | | |
 | Load / store pipes | 1 / 1 | | | |

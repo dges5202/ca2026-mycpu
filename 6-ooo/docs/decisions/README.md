@@ -24,4 +24,4 @@ Name files `ADR-NNNN-short-title.md`.
 
 | ID | Title | Status |
 |----|-------|--------|
-| [ADR-0001](ADR-0001-rtl-layout.md) | RTL / sbt layout | Proposed (decision pending) |
+| [ADR-0001](ADR-0001-rtl-layout.md) | RTL / sbt layout: root sbt project | Accepted (D-025) |

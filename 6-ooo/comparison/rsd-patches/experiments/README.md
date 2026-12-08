@@ -21,8 +21,13 @@ branch-prediction fixes are worth porting to MyCPU later ([D-028](../../../decis
 | BPW-1 | `BPW-1-no-wrongpath-update.patch` | Filter wrong-path PHT/BTB updates | **done — CM +1.1%**, Dhry ~flat ([results](../../results/rsd-bpw1-no-wrongpath-update.md)) |
 | BPW-7 | `BPW-7-ras-restore.patch` | Full RAS snapshot restore | **done — mixed**: CM +0.8%, Dhry −4% ([results](../../results/rsd-bpw7-ras-restore.md)) |
 | BPW-6+7 | `BPW-6-7-fetch-ras.patch` | Fetch-time RAS + restore | **done — both up**: CM +1.2%, Dhry +1.9% ([results](../../results/rsd-bpw6-7-fetch-ras.md)) |
+| BPW-6+7+1 | `BPW-6-7-1-stack.patch` | Stack best pair + BPW-1 | **done — not additive**: CM +0.4% (worse than 6+7), Dhry +2.0% ([results](../../results/rsd-bpw6-7-1-stack.md)) |
+| BPW-2 | `BPW-2-pht-rmw.patch` | PHT update live RMW | **done — modest**: CM +0.72%, Dhry −0.3% ([results](../../results/rsd-bpw2-pht-rmw.md)) |
+| BPW-8 | `BPW-8-tage4k.patch` (+ `Tage.sv`) | TinyTAGE @ 4 Kbit | **done — CM regress**: CM −14%, Dhry +2% ([results](../../results/rsd-bpw8-tage4k.md)) |
 
-Leaderboard: [`../../results/rsd-bp-experiments-leaderboard.md`](../../results/rsd-bp-experiments-leaderboard.md)
+Leaderboard (fixed latency, D-042): [`../../results/rsd-bp-experiments-leaderboard.md`](../../results/rsd-bp-experiments-leaderboard.md)
+
+Re-run helper: `scripts/rsd-rerun-bp-fixed-latency.sh` (applies freeze incl. `FLUCTUATION_RANGE=1`, level-1 gate, benches).
 
 ## Reproduce
 

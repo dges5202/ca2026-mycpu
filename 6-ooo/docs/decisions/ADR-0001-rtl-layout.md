@@ -1,6 +1,6 @@
 # ADR-0001: RTL / sbt layout
 
-- Status: Proposed
+- Status: Accepted (2026-12-08, [D-025](../../decision.md))
 - Date: 2026-12-08
 - Milestone: M0
 
@@ -16,7 +16,10 @@ Options:
 
 ## Decision
 
-**Pending student choice.** Recommendation: **(1) standalone sbt at repo root or `rtl/`**, selectively vendor only stable peripheral/test helpers from MyCPU with clear provenance comments — do not submodule the whole Lab repo.
+**Standalone sbt project at the term-project repository root** (student's choice, D-025). Sources go
+under `src/main/scala/ooo/...`; Lab 3 code is copied (vendored) with provenance, under
+`vendor/mycpu-lab3` first; T4 is copied in after the student finishes it. Pins match Lab 3:
+sbt 1.13.1, Scala 2.13.18, Chisel 7.16.0. Building M1 waits for T4 (D-018).
 
 ## Consequences
 

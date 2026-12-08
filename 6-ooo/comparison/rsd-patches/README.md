@@ -2,8 +2,10 @@
 
 ## `0001-ca2026-freeze.patch`
 
-Turns off FP / Zba / Zicond / Zicfilp in RSD v1.2.0 for the CA2026 comparison freeze
-(HackMD method + Ubuntu GCC 13 without `zicfilp` asm).
+CA2026 comparison freeze on RSD v1.2.0:
+
+1. Turn off FP / Zba / Zicond / Zicfilp (HackMD method + Ubuntu GCC 13 without `zicfilp` asm).
+2. **D-042:** `MEM_LATENCY_SIM_LATENCY_FLUCTUATION_RANGE = 1` (fixed mem delay; was 10).
 
 ### Apply after a fresh clone
 
@@ -25,5 +27,6 @@ cd third_party/rsd
 git diff -- Processor/Config/MicroArch.toml \
   Processor/Src/Config/MicroArchMacros.svh \
   Processor/Src/Makefiles/MicroArch.inc.mk \
+  Processor/Src/Memory/MemoryTypes.sv \
   > ../../comparison/rsd-patches/0001-ca2026-freeze.patch
 ```

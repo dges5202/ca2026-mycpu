@@ -1,0 +1,157 @@
+diff --git a/Processor/Src/FetchUnit/Gshare.sv b/Processor/Src/FetchUnit/Gshare.sv
+index 4fb2e72..3bad148 100644
+--- a/Processor/Src/FetchUnit/Gshare.sv
++++ b/Processor/Src/FetchUnit/Gshare.sv
+@@ -5,6 +5,12 @@
+ //
+ // Gshare Branch Predictor
+ //
++// CA2026 BPW-2: PHT updates re-read the live counter (RMW) instead of
++// saturating the fetch-time snapshot in brResult.phtPrevValue.
++// Uses RegisterMultiPortRAM (async read) so update ports see the current
++// value in the same cycle; prediction ports keep a 1-cycle registered view
++// to match the original BlockMultiBankRAM timing.
++//
+ 
+ import BasicTypes::*;
+ import MemoryMapTypes::*;
+@@ -27,6 +33,11 @@ module Gshare(
+     ControllerIF.BranchPredictor ctrl
+ );
+ 
++    // CA2026 BPW-2: extra read ports for update RMW
++    localparam PHT_PRED_READ_NUM = FETCH_WIDTH;
++    localparam PHT_UPD_READ_NUM = INT_ISSUE_WIDTH;
++    localparam PHT_READ_NUM = PHT_PRED_READ_NUM + PHT_UPD_READ_NUM;
++
+     logic stall, clear;
+     PC_Path pcIn;
+ 
+@@ -40,9 +51,11 @@ module Gshare(
+     PHT_EntryPath phtWV[INT_ISSUE_WIDTH];
+     PHT_EntryPath phtPrevValue[INT_ISSUE_WIDTH];
+ 
+-    // Read port need for branch predict and update counter.
+-    PHT_IndexPath phtRA[FETCH_WIDTH];
+-    PHT_EntryPath phtRV[FETCH_WIDTH];
++    // Read ports: [0, FETCH_WIDTH) predict; [FETCH_WIDTH, PHT_READ_NUM) update RMW
++    PHT_IndexPath phtRA[PHT_READ_NUM];
++    PHT_EntryPath phtRVasync[PHT_READ_NUM];
++    // Registered prediction view (matches original sync-RAM latency)
++    PHT_EntryPath phtRVpred[FETCH_WIDTH];
+ 
+     // Branch history for using predict.
+     BranchGlobalHistoryPath nextBrGlobalHistory, regBrGlobalHistory;
+@@ -61,12 +74,12 @@ module Gshare(
+     // Check for write number in 1cycle.
+     logic updatePht;
+ 
+-    // the body of PHT.
++    // the body of PHT (async multiport for BPW-2 RMW).
+     generate
+-        BlockMultiBankRAM #(
++        RegisterMultiPortRAM #(
+             .ENTRY_NUM( PHT_ENTRY_NUM ),
+             .ENTRY_BIT_SIZE( $bits( PHT_EntryPath ) ),
+-            .READ_NUM( FETCH_WIDTH ),
++            .READ_NUM( PHT_READ_NUM ),
+             .WRITE_NUM( INT_ISSUE_WIDTH )
+         )
+         pht( 
+@@ -75,7 +88,7 @@ module Gshare(
+             .wa(phtWA),
+             .wv(phtWV),
+             .ra(phtRA),
+-            .rv(phtRV)
++            .rv(phtRVasync)
+         );
+         
+         QueuePointer #(
+@@ -105,6 +118,20 @@ module Gshare(
+         end
+     end
+ 
++    // Hold a 1-cycle-delayed prediction read (original BlockRAM timing).
++    always_ff @(posedge port.clk) begin
++        if (port.rst) begin
++            for (int i = 0; i < FETCH_WIDTH; i++) begin
++                phtRVpred[i] <= PHT_ENTRY_MAX / 2 + 1;
++            end
++        end
++        else begin
++            for (int i = 0; i < FETCH_WIDTH; i++) begin
++                phtRVpred[i] <= phtRVasync[i];
++            end
++        end
++    end
++
+     always_ff @(posedge port.clk) begin
+         // update Branch Global History.
+         if (port.rst) begin
+@@ -145,7 +172,7 @@ module Gshare(
+         for (int i = 0; i < FETCH_WIDTH; i++) begin
+             // Predict directions (Check the MSB).
+             brPredTaken[i] =
+-                phtRV[i][PHT_ENTRY_WIDTH - 1] && next.btbHit[i];
++                phtRVpred[i][PHT_ENTRY_WIDTH - 1] && next.btbHit[i];
+ 
+             // Assert BTB is hit, ICache line is valid, and conditional branch.
+             updateHistory[i] = next.btbHit[i] && next.readIsCondBr[i] && 
+@@ -164,26 +191,34 @@ module Gshare(
+             end
+         end
+         
+-        next.phtPrevValue = phtRV;
++        next.phtPrevValue = phtRVpred;
+         next.brPredTaken = brPredTaken;
+         next.brGlobalHistory = brGlobalHistory;
+ 
+-        // Discard the result of previous cycle
++        // Default write controls / addresses
+         for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
+             phtWE[i] = FALSE;
+             phtWV[i] = '0;
+-            // Counter's value.
+-            phtPrevValue[i] = port.brResult[i].phtPrevValue; 
+             phtWA[i] = ToPHT_Index_Global(
+                 port.brResult[i].brAddr,
+                 port.brResult[i].globalHistory
+             );
++            // BPW-2: live counter via async update read ports (not fetch snapshot)
++            phtRA[PHT_PRED_READ_NUM + i] = phtWA[i];
++            phtPrevValue[i] = phtRVasync[PHT_PRED_READ_NUM + i];
+         end
+ 
+         updatePht = FALSE;
+         pushPhtQueue = FALSE;
+ 
+         for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
++            // Same-cycle forward if an earlier port already wrote this entry
++            for (int j = 0; j < i; j++) begin
++                if (phtWE[j] && (phtWA[j] == phtWA[i])) begin
++                    phtPrevValue[i] = phtWV[j];
++                end
++            end
++
+             // When branch instruction is executed, update PHT.
+             if (updatePht) begin
+                 pushPhtQueue = port.brResult[i].valid;
+@@ -195,7 +230,7 @@ module Gshare(
+ 
+             mispred = port.brResult[i].mispred && port.brResult[i].valid;
+ 
+-            // Update PHT's counter (saturated up/down counter).
++            // Update PHT's counter (saturated up/down) from live/forwarded base.
+             if (port.brResult[i].execTaken) begin
+                 phtWV[i] = (phtPrevValue[i] == PHT_ENTRY_MAX) ? 
+                     PHT_ENTRY_MAX : phtPrevValue[i] + 1;
+@@ -245,8 +280,7 @@ module Gshare(
+                 phtWV[i] = PHT_ENTRY_MAX / 2 + 1;
+             end
+ 
+-            // To avoid writing to the same bank (avoid error message)
+-            for (int i = 0; i < FETCH_WIDTH; i++) begin
++            for (int i = 0; i < PHT_READ_NUM; i++) begin
+                 phtRA[i] = i;
+             end
+ 

@@ -454,12 +454,11 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 ## D-030: TAGE table layout decided later (BP-4)
 
 - Date: 2026-12-08
-- Status: Decided (deferral)
+- Status: Superseded by [D-041](#d-041-tinytage-4-kbit-layout--first-rsd-probe-coremark-regresses) (4 Kbit layout + RSD probe)
 - Area: RTL
 - Options considered: choose TAGE table count, sizes and history lengths now, or after BP-1/BP-2.
-- Decision: later, as Claude Code suggested (student: 「4.OK」). Constraint already known: the
-  spec's attribution compares TAGE to gshare at the same storage, 2048 x 2 bit = 4 Kbit.
-- Reason: not stated.
+- Decision: deferred at the time (student: 「4.OK」). Constraint: same-storage vs gshare = 4 Kbit.
+- Follow-up: D-041 chose Base512+T1/T2/T3 and measured on RSD.
 - Proposed by / decided by: suggestion by Claude Code; agreed by student.
 - Affects: `frontend/Tage`, M7.
 
@@ -560,6 +559,86 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Decision: On mispredict bundles, only mispredicted ops update PHT/BTB; discard pending queues.
 - Result: CoreMark **+1.11%**, Dhrystone **−0.36%**. See
   `comparison/results/rsd-bpw1-no-wrongpath-update.md`.
-- Implication: optional cheap knob after fetch-RAS; leaderboard #2 behind BPW-6+7.
+- Implication: optional cheap knob **as an alternative**, not a default stack on fetch-RAS
+  (see D-038). Leaderboard #2 behind BPW-6+7 when measured alone.
 - Proposed by / decided by: Cursor under D-032.
 - Affects: experiment patch + leaderboard.
+
+## D-038: RSD BPW-6+7+1 stack is not additive (CoreMark regresses vs BPW-6+7)
+
+- Date: 2026-12-08
+- Status: Decided (experiment completed)
+- Area: comparison
+- Decision: Manually merge BPW-1 onto BPW-6+7 (`BTB.sv` conflict); measure stack.
+- Result: CoreMark **+0.40%** / Dhrystone **+1.97%** vs freeze — **worse CoreMark than
+  BPW-6+7 alone (+1.21%)**. See `comparison/results/rsd-bpw6-7-1-stack.md`.
+- Implication: MyCPU should not blindly compose BPW-1 with fetch-RAS; prefer BPW-6+7 first;
+  BPW-1 remains a solo/alternate lever (or redesign to commit-time update).
+- Proposed by / decided by: Cursor under D-032.
+- Affects: leaderboard + MyCPU BP priority; stacked patch kept for reproduction.
+
+## D-039: RSD BPW-2 PHT RMW — modest CoreMark only
+
+- Date: 2026-12-08
+- Status: Decided (experiment completed)
+- Area: comparison
+- Decision: Re-read live PHT counter on update (`RegisterMultiPortRAM` + extra read ports;
+  registered pred view for timing).
+- Result: CoreMark **+0.72%**, Dhrystone **−0.32%**. See
+  `comparison/results/rsd-bpw2-pht-rmw.md`.
+- Implication: behind fetch-RAS and solo BPW-1; low priority for MyCPU (and needs a
+  BRAM-friendly delayed-RMW if ported).
+- Proposed by / decided by: Cursor under D-032.
+- Affects: experiment patch + leaderboard.
+
+## D-040: Longer CoreMark (10 iters) confirms BPW-6+7 ranking
+
+- Date: 2026-12-08
+- Status: Decided (measurement completed)
+- Area: comparison
+- Decision: Re-run freeze vs BPW-6+7 at CoreMark `ITERATIONS=10` via
+  `scripts/rsd-run-coremark-iters.sh` (score from RSD mcycle line; serial.ref stays ITER=1).
+- Result: freeze 3.093 / BPW-6+7 **3.128** → **+1.14%** (1-iter was +1.21%); br@decode MPKI
+  −18%. See `comparison/results/rsd-bpw6-7-cm10.md`.
+- Implication: leaderboard #1 is not a 1-iter fluke; optional 10-iter when quoting steadier
+  numbers. Embench still open.
+- Proposed by / decided by: Cursor under D-032.
+- Affects: leaderboard note + script.
+
+## D-041: TinyTAGE 4 Kbit layout + first RSD probe (CoreMark regresses)
+
+- Date: 2026-12-08
+- Status: Decided (layout + first measurement; **scores provisional** — see D-042)
+- Area: comparison / BP-4 (closes D-030 deferral for the 4 Kbit point)
+- Decision: Base 512×2 + T1 128×12 (h=5) + T2/T3 64×12 (h=15/44) = **4096 bit**; GH=44;
+  replace gshare via `USE_TAGE` for the probe.
+- Result: CoreMark **−14.4%**, Dhrystone **+2.1%** vs freeze gshare. See
+  `comparison/results/rsd-bpw8-tage4k.md`.
+- Implication: same-storage TAGE is **not** an easy IPC win on RSD/CoreMark; keep for
+  attribution paper data; MyCPU priority stays fetch-RAS (BPW-6+7). Optional later: retune
+  base size / 16–64 Kbit.
+- Proposed by / decided by: Cursor under D-032 (student previously deferred layout to later).
+- Affects: experiment patch, leaderboard, `docs/08-branch-prediction.md` BPW-8 / BP-4.
+
+## D-042: Freeze RSD memory latency fluctuation to 1 (fixed delay)
+
+- Date: 2026-12-08
+- Status: Decided (re-run **complete**)
+- Area: comparison
+- Options considered: keep range 10 (RSD default); set to 1 (spec fixed delay); change base
+  `MEMORY_*_PROCESS_LATENCY` as well.
+- Decision: Set `MEM_LATENCY_SIM_LATENCY_FLUCTUATION_RANGE = 1` in
+  `Processor/Src/Memory/MemoryTypes.sv` and fold into
+  `comparison/rsd-patches/0001-ca2026-freeze.patch`. Leave base process latencies unchanged.
+  With range 1, the simulator always pops at count 0 → **0 extra** cycles (deterministic).
+- Re-run: every BPW + freeze under fixed latency; each passed `test/level-1/run`. New baseline
+  CM **3.177** / Dhry **2.476**. Leaderboard regenerated
+  ([`rsd-bp-experiments-leaderboard.md`](comparison/results/rsd-bp-experiments-leaderboard.md));
+  old random-latency numbers kept as “superseded”.
+- Key corrections vs random-latency table: BPW-7 Dhry −4% → **+0.25%** (noise);
+  BPW-2 +0.7% → **−0.93%** (noise); BPW-6+7 still #1 (**+0.74% / +2.10%**); BPW-8 still loses.
+- Still open from Next action 0d: fair timed-region IPC via Δ`minstret`/Δ`mcycle` (mcycle-only
+  scores used for this re-run).
+- Reason: Claude Code review; student approved (「動手」).
+- Proposed by: Claude Code; decided by student; applied by Cursor.
+- Affects: freeze patch; all BP re-runs; leaderboard.

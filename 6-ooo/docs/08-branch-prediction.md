@@ -84,7 +84,7 @@
 | BP-1 | RSD-matched 的預測行為是否完全照 RSD（包含 4 bit tag、只在 taken 寫 BTB、decode 階段 RAS） | 完全照抄 / 部分改良 | 完全照抄，只有 RAS 還原例外（spec 要求） | 照抄（D-027） |
 | BP-2 | 改進項目的優先順序 | 依上表 | 先量 RSD 的 MPKI（M6）再排 | 先量再排（D-028） |
 | BP-3 | PHT 更新時機 | 執行時 / commit 時 | RSD-matched 照 RSD；改進設定先試 commit 時 | 先跟 RSD 相同，之後再說（D-029） |
-| BP-4 | TAGE 的表數與 history 長度 | 4 Kbit 預算內配置 | 等 BP-1、BP-2 定了再細談 | 之後再定（D-030） |
+| BP-4 | TAGE 的表數與 history 長度 | 4 Kbit 預算內配置 | 等 BP-1、BP-2 定了再細談 | **已定 4 Kbit 配置並在 RSD 試過（D-041）**：CM −14% / Dhry +2%；見 leaderboard |
 | BP-5 | 間接跳躍預測 | 不做 / 做 | 先不做，選做 | 列為預計目標，但預期做不到（D-031） |
 
 ## 8. 已確認的 RSD 細節（2026-12-08 讀原始碼）
@@ -126,14 +126,14 @@
 
 | 編號 | 弱點（RSD 現況） | 為什麼會掉效能 | 可能的改法 | 量測方式 | 狀態 |
 |------|-----------------|---------------|-----------|---------|------|
-| BPW-1 | PHT / BTB 在**執行完**就更新，錯誤路徑的分支也會更新 | 預測表被錯誤路徑教壞 | 改在 commit 時更新，或只接受正確路徑的結果 | 條件分支 MPKI：RSD-matched vs 改後 | **已試近似（D-037）**：猜錯當輪只讓 mispred 更新 + 丟佇列；CM **+1.1%**、Dhry ≈0。見 `comparison/results/rsd-bpw1-no-wrongpath-update.md` |
-| BPW-2 | PHT 寫回「fetch 時的舊值 ±1」，不重讀 | 同一格連續更新時互相覆蓋，計數器變化不正確 | 更新時重讀計數器（read-modify-write） | 條件分支 MPKI | 待量（照抄） |
+| BPW-1 | PHT / BTB 在**執行完**就更新，錯誤路徑的分支也會更新 | 預測表被錯誤路徑教壞 | 改在 commit 時更新，或只接受正確路徑的結果 | 條件分支 MPKI：RSD-matched vs 改後 | **已試近似（D-037）**：猜錯當輪只讓 mispred 更新 + 丟佇列；CM **+1.1%**、Dhry ≈0。**勿預設疊在 BPW-6+7 上（D-038）**：疊加後 CM 掉到 +0.4%。見 `comparison/results/rsd-bpw1-no-wrongpath-update.md`、`rsd-bpw6-7-1-stack.md` |
+| BPW-2 | PHT 寫回「fetch 時的舊值 ±1」，不重讀 | 同一格連續更新時互相覆蓋，計數器變化不正確 | 更新時重讀計數器（read-modify-write） | 條件分支 MPKI | **已試（D-039）**：CM **+0.72%**、Dhry ≈0；次於 BPW-6+7 / BPW-1。見 `comparison/results/rsd-bpw2-pht-rmw.md` |
 | BPW-3 | BTB tag 只有 4 bit | 誤判命中，把非分支當成分支，要在 decode flush | tag 加寬 | decode 階段 flush 次數（新增計數器） | **已在 RSD 上試 tag 4→8（D-033）**：CoreMark/Dhrystone **無增益**；MyCPU 低優先。見 `comparison/results/rsd-bpw3-btb-tag8.md` |
 | BPW-4 | BTB 只在 taken 時寫入；不在 BTB 的條件分支一律猜不跳 | 第一次跳之前都會猜錯；被擠出 BTB 後又要重新學 | decode 再查 PHT／或 not-taken 也配置 BTB | 「BTB miss 且實際 taken」次數 | **已試 BTB alloc-on-NT（D-036）**：**CM −4.7%**（弱 taken 初值）；勿單獨用。見 `comparison/results/rsd-bpw4-btb-alloc-nt.md` |
 | BPW-5 | BTB 只存目標低 13 bit，高位借用目前 PC | 跳超過 8 KiB 範圍會猜錯目標（小程式通常不會發生） | 存完整目標 | BTB 目標錯誤次數 | 待量（照抄），預期影響小 |
 | BPW-6 | return 在 fetch 只能用 BTB 的「上一次目標」，要到 **decode** 才用 RAS 修正 | 同一函式被多處呼叫時，每個 return 多幾個週期空泡 | BTB 標記「這是 return」，在 **fetch** 就用 RAS 預測 | RAS 相關的 decode 重導次數、return MPKI | **已與 BPW-7 合測（D-035）**：CoreMark +1.2%、Dhrystone +1.9%、Dhry br@decode −38%；MyCPU 高優先改進。見 `comparison/results/rsd-bpw6-7-fetch-ras.md` |
 | BPW-7 | RAS 猜錯時**不還原** | 錯誤路徑的 call/return 永久弄亂 RAS | 快照還原 | return MPKI | **RSD-matched 仍要做**（spec，D-012、D-027）。已在 RSD 上實驗（D-034）：CoreMark **+0.8%**、Dhrystone **−4%** — 還原不是免費 IPC；見 `comparison/results/rsd-bpw7-ras-restore.md` |
-| BPW-8 | 只有 10 bit global history 的 gshare | 長距離相關的分支猜不準 | TAGE（相同 4 Kbit，再試更大） | 條件分支 MPKI | spec 歸因項目，配置待定（D-030） |
+| BPW-8 | 只有 10 bit global history 的 gshare | 長距離相關的分支猜不準 | TAGE（相同 4 Kbit，再試更大） | 條件分支 MPKI | **已試 4 Kbit TinyTAGE（D-041）**：CM **−14%**、Dhry +2%；同容量打不過 gshare。見 `comparison/results/rsd-bpw8-tage4k.md` |
 | BPW-9 | 非 return 的 `jalr`（函式指標、switch）只靠 BTB 上一次目標 | 多目標的間接跳躍常猜錯，要等執行完才發現 | 間接預測器（ITTAGE 等） | 間接跳躍 MPKI（新增計數器） | 預計目標，預期做不到（D-031） |
 | BPW-10 | 猜錯恢復要做 ROB walk | 每次猜錯多等 walk 的週期 | rename map checkpoint | 猜錯懲罰週期（spec 要求量） | 改進項目（D-008 先 walk） |
 

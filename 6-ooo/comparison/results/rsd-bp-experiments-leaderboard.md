@@ -1,20 +1,47 @@
 # RSD BP experiment leaderboard (freeze default = 0%)
 
-All on Verilator, Ubuntu GCC 13.2 + picolibc, CoreMark `ITERATIONS=1`, Dhrystone 2000 iters.
-Timed scores from RSD `RSD_BENCHMARK` (`mcycle` only).
+**Authoritative table:** fixed memory latency ([D-042](../../decision.md),
+`MEM_LATENCY_SIM_LATENCY_FLUCTUATION_RANGE = 1`).  
+All: Verilator, Ubuntu GCC 13.2 + picolibc, CoreMark `ITERATIONS=1`, Dhrystone 2000 iters.  
+Timed scores from RSD `RSD_BENCHMARK` (`mcycle` only). Every row: `test/level-1/run` **PASS**.  
+Raw: `comparison/raw/*-fixedlat/`. Batch script: `scripts/rsd-rerun-bp-fixed-latency.sh`.
+
+Freeze absolute scores: CoreMark **3.177175**/MHz, Dhrystone **2.475650** DMIPS/MHz.
 
 | Rank | Experiment | CoreMark Δ | Dhrystone Δ | Notes |
 |------|------------|------------|-------------|-------|
-| 1 | **BPW-6+7 fetch RAS + restore** | **+1.21%** | **+1.90%** | Best overall; Dhry br@decode −38% |
-| 2 | BPW-1 no wrong-path PHT/BTB update | +1.11% | −0.36% | Cheap; CM-only win |
-| 3 | BPW-7 RAS restore only | +0.80% | −4.03% | Spec-required on MyCPU; not solo IPC |
-| — | freeze default | 0 | 0 | 3.060 / 2.485 |
-| — | BPW-3 BTB tag 4→8 | 0% | 0% | No movement |
-| last | BPW-4 BTB alloc on not-taken | **−4.66%** | −0.50% | Conflicts with weak-taken PHT init |
+| 1 | **BPW-6+7 fetch RAS + restore** | **+0.74%** | **+2.10%** | Still #1; CM×10 also **+0.73%** |
+| 2 | BPW-6+7+1 stack | +0.24% | **+2.34%** | Dhry slightly above #1; CM worse than #1 |
+| 3 | BPW-1 no wrong-path update | +0.38% | +0.26% | Small; do not stack on #1 by default |
+| 4 | BPW-7 RAS restore only | −0.50% | +0.25% | Spec-required; was −4% Dhry under random latency |
+| — | freeze default | 0 | 0 | 3.177 / 2.476 |
+| — | BPW-3 BTB tag 4→8 | 0% | 0% | Still null |
+| — | BPW-2 PHT RMW | −0.93% | +0.02% | Was +0.7% under random latency — noise |
+| — | BPW-4 BTB alloc on not-taken | **−4.70%** | −0.00% | Still regress |
+| last | BPW-8 TinyTAGE @ 4 Kbit | **−7.55%** | **−5.14%** | Same-storage TAGE loses both |
 
-## MyCPU takeaway (while waiting on T4)
+**CM×10 check (D-040 re-done under D-042):** freeze 3.190981 → BPW-6+7 **3.214305** (**+0.73%**).
 
-1. After RSD-matched: ship **fetch-time RAS + RAS restore** together (D-035).
-2. Optional: **BPW-1-style** update filtering.
-3. Skip lone BTB tag widen / allocate-on-not-taken unless PHT policy changes.
-4. TAGE (BPW-8) still unmeasured on RSD — later / paper config under 4 Kbit.
+## MyCPU takeaway (fixed-latency)
+
+1. After RSD-matched: ship **fetch-time RAS + RAS restore** together.
+2. Optional solo **BPW-1**; do **not** default-stack on fetch-RAS.
+3. Skip BPW-2 / tag8 / alloc-NT / 4 Kbit TAGE as IPC wins.
+4. RAS restore alone is near-flat here (spec still requires it on MyCPU).
+
+## Random latency (superseded)
+
+Previous table under `FLUCTUATION_RANGE = 10` (Claude review: ±1–4% unreliable). Kept for history only:
+
+| Experiment | CM Δ (old) | Dhry Δ (old) |
+|------------|------------|--------------|
+| BPW-6+7 | +1.21% | +1.90% |
+| BPW-1 | +1.11% | −0.36% |
+| BPW-7 | +0.80% | **−4.03%** |
+| BPW-2 | +0.72% | −0.32% |
+| BPW-6+7+1 | +0.40% | +1.97% |
+| BPW-3 | 0% | 0% |
+| BPW-4 | −4.66% | −0.50% |
+| BPW-8 | −14.39% | +2.12% |
+
+Notable corrections after D-042: BPW-7 Dhrystone cliff was **noise**; BPW-2 “win” was **noise**; BPW-8 hurts both suites; BPW-6+7 remains #1 with smaller absolute %.
