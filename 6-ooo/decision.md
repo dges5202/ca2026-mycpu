@@ -702,9 +702,9 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Size probe: link 15 integer benches with RSD crt/loader/`rsd-ld.script` (32 KiB ROM region) —
   **all OK**; largest ROM load wikisort ~29.6 KiB. Soft-float (cubic/minver/nbody/st) still
   excluded. See `comparison/results/rsd-embench-size.md`.
-- Timed baseline: 9 integer benches on Verilator freeze — all verify OK; **geo-mean fair IPC
-  1.068** (`comparison/results/rsd-embench-run.md`). Harness: `bench/embench-rsd/`,
-  `scripts/rsd-run-embench.sh`.
-- Next: expand timed set; use as A/B surface for BP / MyCPU (alongside CoreMark/Dhrystone).
+- Timed baseline: **15/15** integer benches on Verilator freeze — all verify OK; **geo-mean fair
+  IPC 0.825** (`comparison/results/rsd-embench-run.md`). Lowest: nsichneu **0.149**. Harness:
+  `bench/embench-rsd/`, `scripts/rsd-run-embench.sh`.
+- Next: soft-float group optional; use as A/B surface for BP / MyCPU (with CoreMark/Dhrystone).
 - Proposed by: Claude Code; student forwarded; Cursor size-probed + timed.
 - Affects: M6 schedule; `bench/`, `third_party/`.
