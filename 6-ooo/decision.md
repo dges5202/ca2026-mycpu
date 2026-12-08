@@ -694,10 +694,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 ## D-046: Embench required for comparison breadth
 
 - Date: 2026-12-08
-- Status: Decided (pin done; port = M6 track, start harness ASAP)
+- Status: Decided (size/link probe done; timed runs pending)
 - Area: comparison
 - Decision: CoreMark + Dhrystone alone are **insufficient**. Embench-IoT (`embench-1.0` @
   `0466a18`, see `bench/embench.md`) is in-scope for geo-mean reporting; soft-float benches
-  stay a separate group. Size/link probe on RSD next; full A/B after harness works.
-- Proposed by: Claude Code; student forwarded.
+  stay a separate group.
+- Size probe: link 15 integer benches with RSD crt/loader/`rsd-ld.script` (32 KiB ROM region) —
+  **all OK**; largest ROM load wikisort ~29.6 KiB. Soft-float (cubic/minver/nbody/st) still
+  excluded. See `comparison/results/rsd-embench-size.md`; harness under `bench/embench-rsd/`,
+  script `scripts/rsd-embench-size-probe.sh`.
+- Next: Verilator timed runs + fair IPC geo-mean on freeze (then BP experiments).
+- Proposed by: Claude Code; student forwarded; Cursor size-probed.
 - Affects: M6 schedule; `bench/`, `third_party/`.

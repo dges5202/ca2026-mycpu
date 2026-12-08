@@ -41,6 +41,10 @@ shifting `.text` (`comparison/results/rsd-pad-noise.md`).
 **BPW-6+7 CM +0.74% is inside that floor**; Dhry +2.10% is at the edge. Prefer CM×10,
 Embench, or pad-stable deltas before calling a win.
 
+**CM×10 under freeze+0002:** BPW-6+7 Δ **0.00%** (same cycles/IPC as freeze) —
+see [`rsd-bpw6-7-cm10.md`](rsd-bpw6-7-cm10.md). Older +0.73% was on a different hex/layout;
+fetch-RAS remains directionally interesting but **not yet a layout-stable win**.
+
 ## Random latency (superseded)
 
 Previous table under `FLUCTUATION_RANGE = 10` (Claude review: ±1–4% unreliable). Kept for history only:

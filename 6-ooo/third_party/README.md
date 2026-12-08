@@ -75,7 +75,7 @@ scripts/fetch-embench.sh
 |-----|-----|---------|--------|
 | CoreMark | `d5fad6bd0948` | IPC workload | fetched; `bench/Coremark/run` OK → `comparison/results/` |
 | Dhrystone | RSD External pin | DMIPS/MHz + later IPC | fetched; `bench/Dhrystone/run` OK |
-| Embench-IoT | `embench-1.0` @ `0466a18` | suite | cloned locally; port TBD (M6) |
+| Embench-IoT | `embench-1.0` @ `0466a18` | suite | size probe OK (15 int); timed TBD |
 | Konata | release zip | Kanata viewer | later (M6) |
 
 Lab MyCPU stays at `../../ca2026-mycpu` (sibling), not under `third_party/`.

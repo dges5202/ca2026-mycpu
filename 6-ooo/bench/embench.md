@@ -57,8 +57,8 @@ Embench 1.0 targets ≤64 KiB text and ≤64 KiB RAM — **borderline** for RSD�
 
 - [x] Clone + pin documented  
 - [x] In-scope for comparison breadth ([D-046](../decision.md)) — CoreMark+Dhrystone alone are not enough  
-- [ ] Link / size probe on RSD (next harness step)  
-- [ ] Timed IPC geo-mean on RSD freeze  
+- [x] Link / size probe on RSD — **15/15 integer benches OK** under 32 KiB ROM ([results](../comparison/results/rsd-embench-size.md))  
+- [ ] Timed IPC geo-mean on RSD freeze (Verilator + boardsupport counters)  
 - [ ] Same on MyCPU after M6  
 
 ## Near-term harness steps
