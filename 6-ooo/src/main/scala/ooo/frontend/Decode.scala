@@ -14,10 +14,11 @@ class Decode(implicit c: CoreConfig) extends Module {
   })
 
   val inst = io.in.bits.inst
+  val pc   = io.in.bits.pc
   val opc  = inst(6, 0)
-  val rd  = inst(11, 7)
-  val rs1 = inst(19, 15)
-  val rs2 = inst(24, 20)
+  val rd   = inst(11, 7)
+  val rs1  = inst(19, 15)
+  val rs2  = inst(24, 20)
 
   val isLui    = opc === "b0110111".U
   val isAuipc  = opc === "b0010111".U
@@ -35,16 +36,24 @@ class Decode(implicit c: CoreConfig) extends Module {
   val hasRs1 = isJalr || isBranch || isLoad || isStore || isAluImm || isAluReg || isSystem
   val hasRs2 = isBranch || isStore || isAluReg
 
-  // Call/return heuristics (RSD-style): jal/jalr with rd=x1/x5 = call; jalr rs1=x1/x5 rd=0 = return
-  val linkRd  = rd === 1.U || rd === 5.U
-  val linkRs1 = rs1 === 1.U || rs1 === 5.U
-  val isCall  = (isJal || isJalr) && linkRd
+  val linkRd   = rd === 1.U || rd === 5.U
+  val linkRs1  = rs1 === 1.U || rs1 === 5.U
+  val isCall   = (isJal || isJalr) && linkRd
   val isReturn = isJalr && linkRs1 && rd === 0.U && !linkRd
+
+  // J-type immediate
+  val jalImm = Cat(
+    Fill(12, inst(31)),
+    inst(19, 12),
+    inst(20),
+    inst(30, 21),
+    0.U(1.W)
+  ).asSInt.asUInt
 
   val out = Wire(new MicroOp)
   out := 0.U.asTypeOf(new MicroOp)
   out.valid     := io.in.valid
-  out.pc        := io.in.bits.pc
+  out.pc        := pc
   out.inst      := inst
   out.fault     := io.in.bits.fault
   out.lrs1      := rs1
@@ -59,5 +68,6 @@ class Decode(implicit c: CoreConfig) extends Module {
   out.isJalr    := isJalr
   out.isCall    := isCall
   out.isReturn  := isReturn
+  out.jalTarget := Mux(isJal, pc + jalImm, 0.U)
   io.out := out
 }

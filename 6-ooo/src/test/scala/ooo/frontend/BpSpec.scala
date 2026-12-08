@@ -80,6 +80,50 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
+  behavior of "BranchPredictor dual-slot"
+
+  it should "look up two PCs with shared GH" in {
+    simulate(new BranchPredictor) { dut =>
+      dut.io.lookupEn.foreach(_.poke(false.B))
+      dut.io.lookupPc.foreach(_.poke(0.U))
+      dut.io.ghRestore.valid.poke(false.B)
+      dut.io.ghRestore.bits.poke(0.U)
+      dut.io.rasRestore.valid.poke(false.B)
+      dut.io.rasRestore.bits.poke(0.U.asTypeOf(new ooo.common.RasSnapshot))
+      dut.io.rasPush.valid.poke(false.B)
+      dut.io.rasPush.bits.poke(0.U)
+      dut.io.rasPop.poke(false.B)
+      dut.io.updValid.poke(false.B)
+      dut.io.updPc.poke(0.U)
+      dut.io.updTarget.poke(0.U)
+      dut.io.updTaken.poke(false.B)
+      dut.io.updIsCond.poke(false.B)
+      dut.io.updPhtIdx.poke(0.U)
+      dut.io.updPhtPrev.poke(0.U)
+
+      // Train BTB on two PCs
+      dut.io.updValid.poke(true.B)
+      dut.io.updTaken.poke(true.B)
+      dut.io.updIsCond.poke(true.B)
+      dut.io.updPc.poke(0x1000.U)
+      dut.io.updTarget.poke(0x1800.U)
+      dut.clock.step(1)
+      dut.io.updPc.poke(0x1004.U)
+      dut.io.updTarget.poke(0x1900.U)
+      dut.clock.step(1)
+      dut.io.updValid.poke(false.B)
+
+      dut.io.lookupEn(0).poke(true.B)
+      dut.io.lookupEn(1).poke(true.B)
+      dut.io.lookupPc(0).poke(0x1000.U)
+      dut.io.lookupPc(1).poke(0x1004.U)
+      dut.io.predValid(0).expect(true.B)
+      dut.io.predValid(1).expect(true.B)
+      assert((dut.io.predTarget(0).peek().litValue & 0x1fff) == (0x1800 & 0x1fff))
+      assert((dut.io.predTarget(1).peek().litValue & 0x1fff) == (0x1900 & 0x1fff))
+    }
+  }
+
   behavior of "RAS"
 
   it should "push/pop and restore a full snapshot" in {

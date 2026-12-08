@@ -3,29 +3,29 @@ package ooo.frontend
 
 import chisel3._
 import chisel3.util._
+import ooo.common.RasSnapshot
 import ooo.config.CoreConfig
 
-/** Fetch-time BTB + gshare. RAS peek for decode / future fetch-RAS (D-035). */
+/** Fetch-time BTB + gshare (`fetchWidth` lookups) + RAS. */
 class BranchPredictor(implicit c: CoreConfig) extends Module {
+  val n = c.fetchWidth
+
   val io = IO(new Bundle {
-    val lookupPc   = Input(UInt(32.W))
-    val predValid  = Output(Bool())
-    val predTaken  = Output(Bool())
-    val predTarget = Output(UInt(32.W))
-    val isCond     = Output(Bool())
+    val lookupPc   = Input(Vec(n, UInt(32.W)))
+    val lookupEn   = Input(Vec(n, Bool()))
+    val predValid  = Output(Vec(n, Bool()))
+    val predTaken  = Output(Vec(n, Bool()))
+    val predTarget = Output(Vec(n, UInt(32.W)))
+    val isCond     = Output(Vec(n, Bool()))
+    val phtPrev    = Output(Vec(n, UInt(2.W)))
+    val phtIdx     = Output(Vec(n, UInt(c.phtIdxBits.W)))
     val ghSnap     = Output(UInt(c.historyBits.W))
-    val phtPrev    = Output(UInt(2.W))
-    val phtIdx     = Output(UInt(c.phtIdxBits.W))
     val rasPeek    = Output(UInt(32.W))
-    val rasSnap    = Output(Vec(c.rasEntries, UInt(32.W)))
-    val rasSp      = Output(UInt(log2Ceil(c.rasEntries).W))
-    val ghRestore = Input(Valid(UInt(c.historyBits.W)))
-    val rasRestore = Input(Valid(new Bundle {
-      val stack = Vec(c.rasEntries, UInt(32.W))
-      val sp    = UInt(log2Ceil(c.rasEntries).W)
-    }))
-    val rasPush = Input(Valid(UInt(32.W)))
-    val rasPop  = Input(Bool())
+    val rasSnap    = Output(new RasSnapshot)
+    val ghRestore  = Input(Valid(UInt(c.historyBits.W)))
+    val rasRestore = Input(Valid(new RasSnapshot))
+    val rasPush    = Input(Valid(UInt(32.W)))
+    val rasPop     = Input(Bool())
     val updValid   = Input(Bool())
     val updPc      = Input(UInt(32.W))
     val updTarget  = Input(UInt(32.W))
@@ -35,40 +35,46 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
     val updPhtPrev = Input(UInt(2.W))
   })
 
-  val gshare = Module(new Gshare)
-  val btb    = Module(new Btb)
+  val tables = Module(new BpTables)
   val ras    = Module(new Ras)
 
-  btb.io.lookupPc    := io.lookupPc
-  gshare.io.lookupPc := io.lookupPc
+  tables.io.lookupPc := io.lookupPc
+  tables.io.lookupEn := io.lookupEn
 
-  val hit = btb.io.hit
-  io.predValid  := hit
-  io.isCond     := btb.io.isCond
-  io.predTaken  := hit && Mux(btb.io.isCond, gshare.io.predTaken, true.B)
-  io.predTarget := btb.io.target
-  io.ghSnap     := gshare.io.ghOut
-  io.phtPrev    := gshare.io.phtPrev
-  io.phtIdx     := gshare.io.phtIdx
-  io.rasPeek    := ras.io.peek
-  io.rasSnap    := ras.io.snapshot
-  io.rasSp      := ras.io.sp
+  for (i <- 0 until n) {
+    io.predValid(i)  := tables.io.hit(i)
+    io.isCond(i)     := tables.io.isCond(i)
+    io.predTarget(i) := tables.io.target(i)
+    io.predTaken(i)  := tables.io.hit(i) &&
+      Mux(tables.io.isCond(i), tables.io.predTaken(i), true.B)
+    io.phtPrev(i) := tables.io.phtPrev(i)
+    io.phtIdx(i)  := tables.io.phtIdx(i)
+  }
+  io.ghSnap        := tables.io.ghOut
+  io.rasPeek       := ras.io.peek
+  io.rasSnap.stack := ras.io.snapshot
+  io.rasSnap.sp    := ras.io.sp
 
-  // RSD: speculative GH only when BTB hits a conditional branch
-  gshare.io.ghSpecValid := hit && btb.io.isCond
-  gshare.io.ghSpecTaken := gshare.io.predTaken
-  gshare.io.ghRestore   := io.ghRestore
-  gshare.io.updateValid := io.updValid && io.updIsCond
-  gshare.io.updateIdx   := io.updPhtIdx
-  gshare.io.updatePrev  := io.updPhtPrev
-  gshare.io.updateTaken := io.updTaken
-
-  btb.io.updateValid   := io.updValid && io.updTaken
-  btb.io.updatePc      := io.updPc
-  btb.io.updateTarget  := io.updTarget
-  btb.io.updateIsCond  := io.updIsCond
+  val specOh = VecInit((0 until n).map { i =>
+    val olderCond = (0 until i)
+      .map(j => tables.io.hit(j) && tables.io.isCond(j))
+      .foldLeft(false.B)(_ || _)
+    tables.io.hit(i) && tables.io.isCond(i) && !olderCond
+  })
+  tables.io.ghSpecValid := specOh.asUInt.orR
+  tables.io.ghSpecTaken := Mux1H(specOh, tables.io.predTaken)
+  tables.io.ghRestore   := io.ghRestore
+  tables.io.updValid    := io.updValid
+  tables.io.updPc       := io.updPc
+  tables.io.updTarget   := io.updTarget
+  tables.io.updTaken    := io.updTaken
+  tables.io.updIsCond   := io.updIsCond
+  tables.io.updPhtIdx   := io.updPhtIdx
+  tables.io.updPhtPrev  := io.updPhtPrev
 
   ras.io.push    := io.rasPush
   ras.io.pop     := io.rasPop
-  ras.io.restore := io.rasRestore
+  ras.io.restore.valid := io.rasRestore.valid
+  ras.io.restore.bits.stack := io.rasRestore.bits.stack
+  ras.io.restore.bits.sp    := io.rasRestore.bits.sp
 }

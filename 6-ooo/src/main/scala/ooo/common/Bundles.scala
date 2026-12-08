@@ -30,6 +30,11 @@ class MicroOp(implicit c: CoreConfig) extends Bundle {
   val isJalr    = Bool()
   val isCall    = Bool()
   val isReturn  = Bool()
+  val jalTarget = UInt(32.W) // PC+imm for jal; 0 otherwise
+  val predTaken = Bool()
+  val predTarget = UInt(32.W)
+  val predValid = Bool() // BTB hit at fetch
+  val ghSnap    = UInt(c.historyBits.W)
   val robTag    = UInt(c.robTagBits.W)
   val prs1      = UInt(c.prfIdxBits.W)
   val prs2      = UInt(c.prfIdxBits.W)
@@ -42,11 +47,24 @@ class Redirect extends Bundle {
   val target = UInt(32.W)
 }
 
+/** One ROB-walk undo step (ADR-0002). */
+class UndoRecord(implicit c: CoreConfig) extends Bundle {
+  val valid    = Bool()
+  val lrd      = UInt(5.W)
+  val stalePrd = UInt(c.prfIdxBits.W) // restore map(lrd) ← stalePrd
+  val prd      = UInt(c.prfIdxBits.W) // return to free list
+}
+
 class CommitRecord(implicit c: CoreConfig) extends Bundle {
-  val valid  = Bool()
-  val pc     = UInt(32.W)
-  val robTag = UInt(c.robTagBits.W)
-  val prd    = UInt(c.prfIdxBits.W)
+  val valid     = Bool()
+  val pc        = UInt(32.W)
+  val robTag    = UInt(c.robTagBits.W)
+  val prd       = UInt(c.prfIdxBits.W)
   val freeStale = Bool()
   val stalePrd  = UInt(c.prfIdxBits.W)
+}
+
+class RasSnapshot(implicit c: CoreConfig) extends Bundle {
+  val stack = Vec(c.rasEntries, UInt(32.W))
+  val sp    = UInt(log2Ceil(c.rasEntries).W)
 }

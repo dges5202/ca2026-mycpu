@@ -52,6 +52,7 @@ class RenameSpec extends AnyFlatSpec with ChiselSim {
       val ren = Module(new RenameStage)
       ren.io.in    := io.in
       ren.io.stall := io.stall
+      ren.io.undo.foreach(_ := 0.U.asTypeOf(new ooo.common.UndoRecord))
       io.out   := ren.io.out
       io.ready := ren.io.ready
     }) { dut =>

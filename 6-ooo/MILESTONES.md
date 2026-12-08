@@ -53,9 +53,9 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 
 - [x] Parameterized fetch (including “no cross line” mode for RSD-matched) — line fetch + width-2 pack
 - [x] Rename map + free list; ROB-walk recovery **stated** in [ADR-0002](docs/decisions/ADR-0002-rename-recovery.md) (walk RTL still todo)
-- [x] gshare with documented indexing vs RSD; BTB; RAS (modules + unit tests; dual-slot BP lookup still thin)
-- [ ] Mispredict recovers speculative state; penalty measurement hook defined
-- [ ] Directed tests: nested mispredict, wrong-path call/return
+- [x] gshare with documented indexing vs RSD; BTB; RAS (dual-slot lookup via `BpTables`)
+- [x] Mispredict recovers speculative state; penalty measurement hook defined (`RecoveryManager`)
+- [ ] Directed tests: nested mispredict, wrong-path call/return (unit redirect/RAS/undo covered; full e2e deferred with ROB)
 
 **Lab3 seeds:** none as drop-in (new FE). T4 Fetch ideas adapted in `ooo.frontend.Fetch`.
 

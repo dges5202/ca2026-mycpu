@@ -3,7 +3,7 @@ package ooo.rename
 
 import chisel3._
 import chisel3.util._
-import ooo.common.MicroOp
+import ooo.common.{MicroOp, UndoRecord}
 import ooo.config.CoreConfig
 
 /** Rename width instructions: allocate PRF tags, update map, fill MicroOp phys fields. */
@@ -13,6 +13,7 @@ class RenameStage(implicit c: CoreConfig) extends Module {
     val out   = Output(Vec(c.renameWidth, new MicroOp))
     val ready = Output(Bool())
     val stall = Input(Bool())
+    val undo  = Input(Vec(c.renameWidth, new UndoRecord))
   })
 
   val freeList = Module(new FreeList)
@@ -22,9 +23,9 @@ class RenameStage(implicit c: CoreConfig) extends Module {
   freeList.io.allocReq := wantAlloc
   freeList.io.freeFire.foreach(_ := false.B)
   freeList.io.freePrd.foreach(_ := 0.U)
-  freeList.io.restorePush.foreach { p =>
-    p.valid := false.B
-    p.bits  := 0.U
+  for (i <- 0 until c.renameWidth) {
+    freeList.io.restorePush(i).valid := io.undo(i).valid && io.undo(i).prd =/= 0.U
+    freeList.io.restorePush(i).bits  := io.undo(i).prd
   }
 
   io.ready := freeList.io.allocOk || !wantAlloc.asUInt.orR
@@ -38,10 +39,10 @@ class RenameStage(implicit c: CoreConfig) extends Module {
     rat.io.prd(i)  := freeList.io.allocPrd(i)
     rat.io.lrs1(i) := io.in(i).lrs1
     rat.io.lrs2(i) := io.in(i).lrs2
+    rat.io.undoFire(i) := io.undo(i).valid
+    rat.io.undoLrd(i)  := io.undo(i).lrd
+    rat.io.undoPrd(i)  := io.undo(i).stalePrd
   }
-  rat.io.undoFire.foreach(_ := false.B)
-  rat.io.undoLrd.foreach(_ := 0.U)
-  rat.io.undoPrd.foreach(_ := 0.U)
 
   for (i <- 0 until c.renameWidth) {
     val o = Wire(new MicroOp)

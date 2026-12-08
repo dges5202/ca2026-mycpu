@@ -3,18 +3,20 @@ package ooo.frontend
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{LineMemPort, MicroOp, Redirect}
+import ooo.common.{LineMemPort, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.rename.RenameStage
 
-/** M2: line fetch → width decode → rename, with fetch-time BTB+gshare. */
+/** M2: line fetch → dual-slot BP → decode (+ RAS/jal redirect) → rename. */
 class Frontend(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val imem     = new LineMemPort(c.icacheLineBytes)
     val active   = Input(Bool())
-    val redirect = Input(new Redirect)
+    val redirect = Input(new Redirect) // external (EX mispredict / recovery)
     val stall    = Input(Bool())
     val out      = Output(Vec(c.renameWidth, new MicroOp))
+    val undo     = Input(Vec(c.renameWidth, new UndoRecord))
+    val decodeRedirect = Output(new Redirect)
     val bpUpdValid   = Input(Bool())
     val bpUpdPc      = Input(UInt(32.W))
     val bpUpdTarget  = Input(UInt(32.W))
@@ -22,37 +24,36 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val bpUpdIsCond  = Input(Bool())
     val bpUpdPhtIdx  = Input(UInt(c.phtIdxBits.W))
     val bpUpdPhtPrev = Input(UInt(2.W))
-    val ghRestore = Input(Valid(UInt(c.historyBits.W)))
-    val rasRestore = Input(Valid(new Bundle {
-      val stack = Vec(c.rasEntries, UInt(32.W))
-      val sp    = UInt(log2Ceil(c.rasEntries).W)
-    }))
+    val ghRestore  = Input(Valid(UInt(c.historyBits.W)))
+    val rasRestore = Input(Valid(new RasSnapshot))
   })
 
   val fetch    = Module(new Fetch)
   val bp       = Module(new BranchPredictor)
   val rename   = Module(new RenameStage)
   val decoders = Seq.fill(c.renameWidth)(Module(new Decode))
+  val decRedir = Module(new DecodeRedirect)
+
+  // Merge external redirect with decode redirect (external wins)
+  val fetchRedir = Wire(new Redirect)
+  fetchRedir.valid  := io.redirect.valid || decRedir.io.redirect.valid
+  fetchRedir.target := Mux(io.redirect.valid, io.redirect.target, decRedir.io.redirect.target)
+  io.decodeRedirect := decRedir.io.redirect
 
   fetch.io.imem     <> io.imem
   fetch.io.active   := io.active
-  fetch.io.redirect := io.redirect
+  fetch.io.redirect := fetchRedir
 
-  bp.io.lookupPc := Mux(fetch.io.deq.valid, fetch.io.deq.bits(0).bits.pc, 0.U)
-
-  val predTaken  = Wire(Vec(c.fetchWidth, Bool()))
-  val predTarget = Wire(Vec(c.fetchWidth, UInt(32.W)))
+  val lookupEn = Wire(Vec(c.fetchWidth, Bool()))
+  val lookupPc = Wire(Vec(c.fetchWidth, UInt(32.W)))
   for (i <- 0 until c.fetchWidth) {
-    if (i == 0) {
-      predTaken(i)  := bp.io.predTaken
-      predTarget(i) := bp.io.predTarget
-    } else {
-      predTaken(i)  := false.B
-      predTarget(i) := 0.U
-    }
+    lookupEn(i) := fetch.io.deq.valid && fetch.io.deq.bits(i).valid
+    lookupPc(i) := fetch.io.deq.bits(i).bits.pc
   }
-  fetch.io.predTaken  := predTaken
-  fetch.io.predTarget := predTarget
+  bp.io.lookupPc := lookupPc
+  bp.io.lookupEn := lookupEn
+  fetch.io.predTaken  := bp.io.predTaken
+  fetch.io.predTarget := bp.io.predTarget
 
   bp.io.ghRestore  := io.ghRestore
   bp.io.rasRestore := io.rasRestore
@@ -69,15 +70,34 @@ class Frontend(implicit c: CoreConfig) extends Module {
   rasPush.valid := false.B
   rasPush.bits  := 0.U
   rasPop        := false.B
+  bp.io.rasPush := rasPush
+  bp.io.rasPop  := rasPop
 
   val decoded = Wire(Vec(c.renameWidth, new MicroOp))
   for (i <- 0 until c.renameWidth) {
     decoders(i).io.in.valid := fetch.io.deq.valid && fetch.io.deq.bits(i).valid
     decoders(i).io.in.bits  := fetch.io.deq.bits(i).bits
-    decoded(i) := decoders(i).io.out
+    val d = Wire(new MicroOp)
+    d := decoders(i).io.out
+    d.predTaken  := bp.io.predTaken(i)
+    d.predTarget := bp.io.predTarget(i)
+    d.predValid  := bp.io.predValid(i)
+    d.ghSnap     := bp.io.ghSnap
+    decoded(i) := d
   }
 
-  val head = decoded(0)
+  decRedir.io.in      := decoded
+  decRedir.io.fire    := fetch.io.deq.fire
+  decRedir.io.rasPeek := bp.io.rasPeek
+
+  val afterKill = Wire(Vec(c.renameWidth, new MicroOp))
+  for (i <- 0 until c.renameWidth) {
+    afterKill(i)       := decoded(i)
+    afterKill(i).valid := decoded(i).valid && !decRedir.io.kill(i)
+  }
+
+  // RAS update for oldest surviving call/return in the group
+  val head = afterKill(0)
   when(fetch.io.deq.fire && head.valid && head.isCall) {
     rasPush.valid := true.B
     rasPush.bits  := head.pc + 4.U
@@ -85,11 +105,10 @@ class Frontend(implicit c: CoreConfig) extends Module {
   when(fetch.io.deq.fire && head.valid && head.isReturn) {
     rasPop := true.B
   }
-  bp.io.rasPush := rasPush
-  bp.io.rasPop  := rasPop
 
-  rename.io.in         := decoded
-  rename.io.stall      := io.stall
-  fetch.io.deq.ready   := rename.io.ready && !io.stall
-  io.out               := rename.io.out
+  rename.io.in       := afterKill
+  rename.io.stall    := io.stall
+  rename.io.undo     := io.undo
+  fetch.io.deq.ready := rename.io.ready && !io.stall
+  io.out             := rename.io.out
 }
