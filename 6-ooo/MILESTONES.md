@@ -68,9 +68,9 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 **Exit criteria**
 
 - [x] Commit width parameterized; exception between slots commits older only (`Rob` + RobSpec)
-- [ ] `ecall`/`ebreak`/faults do not retire; `minstret` rules match T3 — `RetireCounters` covers count-on-retire / skip-on-trap; full CsrFile still todo
-- [x] Serialize only at ROB head (alone); CSR/`mret`/`wfi` semantics still need CsrFile
-- [ ] Co-sim commit records (PC, insn, rf write, store, trap) for width≥1 — `CommitRecord` now carries pc/inst/lrd/prd
+- [x] `ecall`/`ebreak`/faults do not retire; `minstret` via adapted `CsrFile` (+ `retireCount` for width>1)
+- [x] Serialize only at ROB head (alone); CsrFile present — decode still must gate CSR/`mret`/`wfi` to head
+- [ ] Co-sim commit records (PC, insn, rf write, store, trap) for width≥1 — `CommitRecord` carries pc/inst/lrd/prd
 
 **Lab3 seeds:** `CsrFile.scala`, `HpmEvents.scala`; harness `Iss.scala`, `CoSim2.scala`, `RetireLog.scala`
 

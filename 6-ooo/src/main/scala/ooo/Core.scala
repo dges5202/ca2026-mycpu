@@ -6,11 +6,11 @@ import chisel3.util._
 import ooo.commit.{RecoveryManager, Rob, RobComplete}
 import ooo.common.{RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
-import ooo.csr.RetireCounters
+import ooo.csr.{CsrCommand, CsrFile, CsrOp, CycleStatus, HpmClassifier}
 import ooo.frontend.{Frontend, IdealICache}
 import ooo.stubs._
 
-/** OoO core: M2 FE/BP/rename + M3 ROB; IQ/LSQ/exec still stubs (auto-complete into ROB). */
+/** OoO core: M2 FE/BP/rename + M3 ROB + adapted Lab CsrFile. */
 class Core(
     val conf: CoreConfig = CoreConfig.RsdMatched,
     val imemWords: Option[Seq[BigInt]] = None
@@ -18,13 +18,13 @@ class Core(
   implicit val c: CoreConfig = conf
 
   val io = IO(new Bundle {
-    val hartId   = Input(UInt(32.W))
-    val active   = Input(Bool())
-    val redirect = Input(new Redirect)
-    val stall    = Input(Bool())
-    val commitOk = Output(Bool())
-    val commitPc = Output(Vec(c.commitWidth, Valid(UInt(32.W))))
-    val recoveryStart = Input(Valid(new Bundle {
+    val hartId         = Input(UInt(32.W))
+    val active         = Input(Bool())
+    val redirect       = Input(new Redirect)
+    val stall          = Input(Bool())
+    val commitOk       = Output(Bool())
+    val commitPc       = Output(Vec(c.commitWidth, Valid(UInt(32.W))))
+    val recoveryStart  = Input(Valid(new Bundle {
       val target       = UInt(32.W)
       val gh           = UInt(c.historyBits.W)
       val ras          = new RasSnapshot
@@ -37,12 +37,15 @@ class Core(
     val trapValid      = Output(Bool())
     val mcycle         = Output(UInt(64.W))
     val minstret       = Output(UInt(64.W))
+    val handlerPc      = Output(UInt(32.W))
+    val irqValid       = Output(Bool())
   })
 
   val frontend = Module(new Frontend)
   val recovery = Module(new RecoveryManager)
   val rob      = Module(new Rob)
-  val counters = Module(new RetireCounters)
+  val csr      = Module(new CsrFile(conf.resetPc.toLong))
+  val hpm      = Module(new HpmClassifier)
   val iq       = Module(new IssueQueueStub)
   val lsq      = Module(new LsqStub)
   val exec     = Module(new ExecStub)
@@ -81,22 +84,20 @@ class Core(
   frontend.io.ghRestore    := recovery.io.ghRestore
   frontend.io.rasRestore   := recovery.io.rasRestore
 
-  // Dispatch renamed ops into ROB
   for (i <- 0 until c.renameWidth) {
     val u = frontend.io.out(i)
-    rob.io.enq(i).valid         := u.valid && !recovery.io.busy
-    rob.io.enq(i).bits.pc       := u.pc
-    rob.io.enq(i).bits.inst     := u.inst
-    rob.io.enq(i).bits.lrd      := u.lrd
-    rob.io.enq(i).bits.prd      := u.prd
-    rob.io.enq(i).bits.stalePrd := u.stalePrd
-    rob.io.enq(i).bits.hasRd    := u.hasRd
+    rob.io.enq(i).valid          := u.valid && !recovery.io.busy
+    rob.io.enq(i).bits.pc        := u.pc
+    rob.io.enq(i).bits.inst      := u.inst
+    rob.io.enq(i).bits.lrd       := u.lrd
+    rob.io.enq(i).bits.prd       := u.prd
+    rob.io.enq(i).bits.stalePrd  := u.stalePrd
+    rob.io.enq(i).bits.hasRd     := u.hasRd
     rob.io.enq(i).bits.serialize := u.serialize
     rob.io.enq(i).bits.exception := u.fault
-    rob.io.enq(i).bits.cause    := 1.U // instruction access fault placeholder
+    rob.io.enq(i).bits.cause     := 1.U
   }
 
-  // Stub path: mark complete next cycle via exec stub pulse
   val anyDisp = frontend.io.out.map(_.valid).reduce(_ || _) && rob.io.enqReady
   iq.io.dispatchFire := anyDisp
   lsq.io.enq         := iq.io.issueFire
@@ -106,29 +107,52 @@ class Core(
     rob.io.complete(i).valid := false.B
     rob.io.complete(i).bits  := 0.U.asTypeOf(new RobComplete)
   }
-  // Auto-complete allocated tags same cycle (M3 smoke until real EX)
   for (i <- 0 until c.renameWidth) {
-    rob.io.complete(i).valid            := rob.io.enq(i).valid && rob.io.enqReady
-    rob.io.complete(i).bits.robTag      := rob.io.enqTags(i)
-    rob.io.complete(i).bits.exception   := rob.io.enq(i).bits.exception
-    rob.io.complete(i).bits.cause       := rob.io.enq(i).bits.cause
+    rob.io.complete(i).valid          := rob.io.enq(i).valid && rob.io.enqReady
+    rob.io.complete(i).bits.robTag    := rob.io.enqTags(i)
+    rob.io.complete(i).bits.exception := rob.io.enq(i).bits.exception
+    rob.io.complete(i).bits.cause     := rob.io.enq(i).bits.cause
   }
 
   rob.io.flushTag.valid := recovery.io.redirect.valid
-  rob.io.flushTag.bits  := 0.U // full recovery supplies undo list separately for now
+  rob.io.flushTag.bits  := 0.U
+
+  // ---- CsrFile at ROB head / retire ----
+  val nRetire = PopCount(VecInit(rob.io.commit.map(_.valid)).asUInt)
+  csr.io.csr.cmd.valid := false.B
+  csr.io.csr.cmd.bits.op       := CsrOp.Rw
+  csr.io.csr.cmd.bits.imm      := false.B
+  csr.io.csr.cmd.bits.addr     := 0.U
+  csr.io.csr.cmd.bits.rs1      := 0.U
+  csr.io.csr.cmd.bits.rs1_data := 0.U
+  csr.io.mret.valid    := false.B
+  csr.io.msip          := false.B
+  csr.io.mtip          := false.B
+  csr.io.meip          := false.B
+  csr.io.time          := 0.U
+  csr.io.retired       := nRetire =/= 0.U
+  csr.io.retireCount   := nRetire
+  csr.io.trap.exception := rob.io.trapValid
+  csr.io.trap.interrupt := false.B
+  csr.io.trap.cause     := rob.io.trapCause
+  csr.io.trap.epc       := rob.io.trapPc
+  csr.io.trap.tval      := 0.U
+
+  val st = Wire(new CycleStatus)
+  st := 0.U.asTypeOf(new CycleStatus)
+  st.retired   := nRetire =/= 0.U
+  st.trap_taken := rob.io.trapValid
+  hpm.io.status := st
+  csr.io.events := hpm.io.events
 
   io.recoveryBusy := recovery.io.busy
   io.lastPenalty  := recovery.io.lastPenalty
   io.penaltyValid := recovery.io.penaltyValid
   io.trapValid    := rob.io.trapValid
-
-  val nRetire = PopCount(VecInit(rob.io.commit.map(_.valid)).asUInt)
-  counters.io.retireCount    := nRetire
-  counters.io.trapTaken      := rob.io.trapValid
-  counters.io.inhibitCycle   := false.B
-  counters.io.inhibitInstret := false.B
-  io.mcycle   := counters.io.mcycle
-  io.minstret := counters.io.minstret
+  io.mcycle       := csr.io.mcycle_value
+  io.minstret     := csr.io.minstret_value
+  io.handlerPc    := csr.io.trap.handler_pc
+  io.irqValid     := csr.io.irq.valid
 
   for (i <- 0 until c.commitWidth) {
     io.commitPc(i).valid := rob.io.commit(i).valid
@@ -147,15 +171,15 @@ class CoreTop(
     val commitOk = Output(Bool())
   })
   val core = Module(new Core(conf, imemWords))
-  core.io.hartId          := 0.U
-  core.io.active          := io.active
-  core.io.redirect.valid  := false.B
-  core.io.redirect.target := 0.U
-  core.io.stall           := false.B
-  core.io.recoveryStart.valid := false.B
+  core.io.hartId                  := 0.U
+  core.io.active                  := io.active
+  core.io.redirect.valid          := false.B
+  core.io.redirect.target         := 0.U
+  core.io.stall                   := false.B
+  core.io.recoveryStart.valid     := false.B
   core.io.recoveryStart.bits.target := 0.U
-  core.io.recoveryStart.bits.gh := 0.U
-  core.io.recoveryStart.bits.ras := 0.U.asTypeOf(new RasSnapshot)
+  core.io.recoveryStart.bits.gh   := 0.U
+  core.io.recoveryStart.bits.ras  := 0.U.asTypeOf(new RasSnapshot)
   core.io.recoveryStart.bits.youngerCount := 0.U
   core.io.recoveryUndoIn.foreach(_ := 0.U.asTypeOf(new UndoRecord))
   io.commitOk := core.io.commitOk
