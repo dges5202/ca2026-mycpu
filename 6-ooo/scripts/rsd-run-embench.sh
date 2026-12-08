@@ -45,12 +45,21 @@ CFLAGS=(
   -I"$EMB/config/riscv32/chips/generic"
   -I"$TC"
 )
+# Soft-float: EXTRA_LIBS="-lm" and preferably LDSCRIPT=.../rsd-ld-embench.script (60 KiB ROM)
+EXTRA_LIBS=( ${EXTRA_LIBS:-} )
+LDSCRIPT="${LDSCRIPT:-$TC/rsd-ld.script}"
+# Ensure INCLUDE rsd-memory-map.ld resolves: keep a copy next to default script if needed.
+if [[ "$LDSCRIPT" == "$BOARD/rsd-ld-embench.script" ]]; then
+  cp -f "$BOARD/rsd-ld-embench.script" "$TC/rsd-ld-embench.script"
+  LDSCRIPT="$TC/rsd-ld-embench.script"
+fi
 LDFLAGS=(
   -static -nostdlib -nodefaultlibs -nostartfiles
   -march=rv32im -mabi=ilp32
   --specs=picolibc.specs
-  -T"$TC/rsd-ld.script"
+  -T"$LDSCRIPT"
   -L"$TC"
+  "${EXTRA_LIBS[@]}"
   -lc -lgcc
 )
 
@@ -71,7 +80,12 @@ build_hex() {
     objs+=("$dir/$base.o")
   done
   "$CC" "${CFLAGS[@]}" -x assembler-with-cpp -c "$TC/rsd-crt.s" -o "$dir/rsd-crt.o"
-  "$CC" -o "$dir/code.elf" "$dir/rsd-crt.o" "${objs[@]}" "${LDFLAGS[@]}"
+  if ! "$CC" -o "$dir/code.elf" "$dir/rsd-crt.o" "${objs[@]}" "${LDFLAGS[@]}" \
+      >"$dir/link.log" 2>&1; then
+    echo "LINK_FAIL $b" >&2
+    tail -20 "$dir/link.log" >&2 || true
+    return 1
+  fi
   "$OBJDUMP" -D "$dir/code.elf" >"$dir/code.dump"
   head -c "$ROM_PAD" /dev/zero >"$dir/dummy_rom.bin"
   "$OBJCOPY" -O binary --strip-all --strip-debug \

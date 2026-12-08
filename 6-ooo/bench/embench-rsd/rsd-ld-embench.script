@@ -1,0 +1,34 @@
+/* Embench soft-float / large builds: use full RSD ROM window (not the 32 KiB cap). */
+OUTPUT_FORMAT("elf32-littleriscv");
+OUTPUT_ARCH("riscv")
+ENTRY(_start);
+
+INCLUDE rsd-memory-map.ld
+
+MEMORY {
+    ROM(rxai) :     ORIGIN = RSD_ROM_BASE, LENGTH = RSD_ROM_SIZE
+    RAM(wa) :       ORIGIN = RSD_RAM_BASE, LENGTH = MIN(RSD_RAM_SIZE, 64k)
+}
+
+SECTIONS
+{
+    .text : { *(.text) }     > ROM
+    .rodata : { *(.rodata) } > ROM
+    .srodata : { *(.srodata) } > ROM
+    .data : ALIGN(4) {
+      __data_start = .;
+      *(.data)
+      *(.sdata)
+      __data_end = .;
+    } > RAM  AT> ROM
+    __data_load_start = LOADADDR(.data);
+    .bss : ALIGN(4) {
+      __bss_start = .;
+      *(.bss)
+      *(.sbss)
+      __bss_end = . ;
+    } > RAM AT> ROM
+    .comment : { *(.comment) } > ROM
+}
+
+ASSERT(RSD_RESET_VECTOR == ORIGIN(ROM), "Startup must begin at the reset vector")

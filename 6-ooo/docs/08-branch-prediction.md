@@ -157,4 +157,4 @@
 
 > **D-045：** CM×10 後 TinyTAGE 仍 **−15.3%**（比 1-iter 更差）→ 不當 IPC 贏分，但 **spec 歸因仍要做** / 可再調參。  
 > **D-044：** 宣稱 IPC 贏分前，差異須大於 layout pad-noise floor（~±2%）。  
-> **D-046：** 比較面至少要有 Embench，不能只靠 CoreMark+Dhrystone。
+> **D-046：** Embench 已有 freeze 基準（int geo 0.825 / soft 0.587）；BPW-6+7 Embench A/B geo **+1.6%**（未過雜訊檻），但 **slre +11%** → 方向仍值得做。

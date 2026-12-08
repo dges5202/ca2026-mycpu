@@ -42,8 +42,11 @@ shifting `.text` (`comparison/results/rsd-pad-noise.md`).
 Embench, or pad-stable deltas before calling a win.
 
 **CM×10 under freeze+0002:** BPW-6+7 Δ **0.00%** (same cycles/IPC as freeze) —
-see [`rsd-bpw6-7-cm10.md`](rsd-bpw6-7-cm10.md). Older +0.73% was on a different hex/layout;
-fetch-RAS remains directionally interesting but **not yet a layout-stable win**.
+see [`rsd-bpw6-7-cm10.md`](rsd-bpw6-7-cm10.md). Older +0.73% was on a different hex/layout.
+
+**Embench A/B (9 benches):** geo-mean **+1.59%** (inside ~2% floor); **slre +11%**,
+picojpeg +2.3% — see [`rsd-embench-bpw6-7.md`](rsd-embench-bpw6-7.md). Keep fetch-RAS as
+MyCPU P1 direction; suite-wide win not proven.
 
 ## Random latency (superseded)
 

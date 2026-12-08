@@ -702,9 +702,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Size probe: link 15 integer benches with RSD crt/loader/`rsd-ld.script` (32 KiB ROM region) —
   **all OK**; largest ROM load wikisort ~29.6 KiB. Soft-float (cubic/minver/nbody/st) still
   excluded. See `comparison/results/rsd-embench-size.md`.
-- Timed baseline: **15/15** integer benches on Verilator freeze — all verify OK; **geo-mean fair
-  IPC 0.825** (`comparison/results/rsd-embench-run.md`). Lowest: nsichneu **0.149**. Harness:
-  `bench/embench-rsd/`, `scripts/rsd-run-embench.sh`.
-- Next: soft-float group optional; use as A/B surface for BP / MyCPU (with CoreMark/Dhrystone).
+- Timed baseline (`comparison/results/rsd-embench-run.md`):
+  - **15/15 integer** — geo-mean fair IPC **0.825** (lowest nsichneu **0.149**)
+  - **4/4 soft-float** — geo-mean **0.587**; needs `-lm` + full-ROM `rsd-ld-embench.script`
+    (32 KiB cap overflows with libm)
+- Harness: `bench/embench-rsd/`, `scripts/rsd-run-embench.sh`.
+- Embench A/B BPW-6+7 (9 benches): geo-mean **+1.59%**; slre **+11%**, picojpeg +2.3%,
+  nsichneu 0% — see `comparison/results/rsd-embench-bpw6-7.md`. Suite-wide still under
+  D-044 ~2% bar; keep fetch-RAS as MyCPU P1 direction.
+- Next: student T4 → M1; optional more pad-stable Embench A/B.
 - Proposed by: Claude Code; student forwarded; Cursor size-probed + timed.
 - Affects: M6 schedule; `bench/`, `third_party/`.
