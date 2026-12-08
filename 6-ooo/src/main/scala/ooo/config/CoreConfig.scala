@@ -5,6 +5,8 @@ import chisel3.util.log2Ceil
 
 /** All structure sizes for the OoO core. Widths and derived tag widths come from these. */
 case class CoreConfig(
+    // Boot
+    resetPc: BigInt = 0x1000,
     // Widths
     fetchWidth: Int = 2,
     renameWidth: Int = 2,

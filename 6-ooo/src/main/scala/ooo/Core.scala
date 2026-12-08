@@ -2,42 +2,70 @@
 package ooo
 
 import chisel3._
+import ooo.common.Redirect
 import ooo.config.CoreConfig
+import ooo.frontend.{Frontend, IdealIMem}
 import ooo.stubs._
 
-/** Top-level OoO core skeleton (M1). Submodules are stubs until later milestones. */
-class Core(val conf: CoreConfig = CoreConfig.RsdMatched) extends Module {
+/** Top-level OoO core: M2 FE + rename live; IQ/ROB/LSQ/exec still stubs. */
+class Core(
+    val conf: CoreConfig = CoreConfig.RsdMatched,
+    val imemWords: Option[Seq[BigInt]] = None
+) extends Module {
   implicit val c: CoreConfig = conf
 
   val io = IO(new Bundle {
     val hartId   = Input(UInt(32.W))
+    val active   = Input(Bool())
+    val redirect = Input(new Redirect)
+    val stall    = Input(Bool())
     val commitOk = Output(Bool())
   })
 
-  val frontend = Module(new FrontendStub)
-  val rename   = Module(new RenameStub)
+  val frontend = Module(new Frontend)
   val iq       = Module(new IssueQueueStub)
   val rob      = Module(new RobStub)
   val lsq      = Module(new LsqStub)
   val exec     = Module(new ExecStub)
 
-  frontend.io.redirect := false.B
-  rename.io.inValid.foreach(_ := frontend.io.fetchOk)
-  iq.io.dispatchFire   := rename.io.outValid.reduce(_ || _)
-  rob.io.allocate      := iq.io.issueFire
-  lsq.io.enq           := iq.io.issueFire
-  exec.io.issue        := iq.io.issueFire
+  imemWords match {
+    case Some(words) =>
+      val imem = Module(new IdealIMem(words, conf.resetPc))
+      frontend.io.imem <> imem.io
+    case None =>
+      // Tie off: no memory attached (elaborate-only / SoC later)
+      frontend.io.imem.req.ready      := false.B
+      frontend.io.imem.resp.valid     := false.B
+      frontend.io.imem.resp.bits.rdata := 0.U
+      frontend.io.imem.resp.bits.fault := false.B
+  }
 
-  // Smoke: commit follows a trivial allocate path so elaboration has a sink.
+  frontend.io.active   := io.active
+  frontend.io.redirect := io.redirect
+  frontend.io.stall    := io.stall
+
+  val anyRenamed = frontend.io.out.map(_.valid).reduce(_ || _)
+  iq.io.dispatchFire := anyRenamed
+  rob.io.allocate    := iq.io.issueFire
+  lsq.io.enq         := iq.io.issueFire
+  exec.io.issue      := iq.io.issueFire
+
   io.commitOk := rob.io.commit && exec.io.done && lsq.io.deq
 }
 
-/** Elaboration-only top for tests (no SoC yet). */
-class CoreTop(conf: CoreConfig = CoreConfig.RsdMatched) extends Module {
+class CoreTop(
+    conf: CoreConfig = CoreConfig.RsdMatched,
+    imemWords: Option[Seq[BigInt]] = None
+) extends Module {
   val io = IO(new Bundle {
+    val active   = Input(Bool())
     val commitOk = Output(Bool())
   })
-  val core = Module(new Core(conf))
-  core.io.hartId := 0.U
-  io.commitOk    := core.io.commitOk
+  val core = Module(new Core(conf, imemWords))
+  core.io.hartId          := 0.U
+  core.io.active          := io.active
+  core.io.redirect.valid  := false.B
+  core.io.redirect.target := 0.U
+  core.io.stall           := false.B
+  io.commitOk             := core.io.commitOk
 }

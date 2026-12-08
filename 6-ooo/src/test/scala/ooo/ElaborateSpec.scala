@@ -7,18 +7,19 @@ import ooo.config.CoreConfig
 import org.scalatest.flatspec.AnyFlatSpec
 
 class ElaborateSpec extends AnyFlatSpec with ChiselSim {
-  behavior of "M1 Core skeleton"
+  behavior of "M1/M2 Core skeleton"
 
   it should "elaborate RsdMatched" in {
     simulate(new CoreTop(CoreConfig.RsdMatched)) { dut =>
+      dut.io.active.poke(false.B)
       dut.clock.step(1)
-      // commitOk may be false; we only require the model to run
       val _ = dut.io.commitOk.peek().litToBoolean
     }
   }
 
   it should "elaborate BestIpc named config" in {
     simulate(new CoreTop(CoreConfig.BestIpc)) { dut =>
+      dut.io.active.poke(false.B)
       dut.clock.step(1)
     }
   }
@@ -28,7 +29,7 @@ class ElaborateSpec extends AnyFlatSpec with ChiselSim {
     assert(c.robEntries == 64)
     assert(c.iqEntries == 16)
     assert(c.physRegs == 64)
-    assert(c.robTagBits == 7) // log2(64)+1 wrap
+    assert(c.robTagBits == 7)
     assert(c.phtEntries == 2048)
     assert(c.rasRestore)
   }

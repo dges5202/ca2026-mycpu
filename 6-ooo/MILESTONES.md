@@ -22,7 +22,7 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 - [x] Toolchain / test-environment plan: [`docs/05-toolchain.md`](docs/05-toolchain.md)
 - [x] RSD v1.2.0 cloned; smoke + patch in `third_party/README.md` / `comparison/rsd-patches/`
 - [x] Microarch A–I decisions in `decision.md` (D-007..D-016) + architecture draft §6
-- [ ] ADR-0001: RTL/sbt layout — **deferred until Lab T4 done** ([D-018](decision.md))
+- [x] ADR-0001: RTL/sbt layout — Accepted ([D-025](decision.md)); M1 started after T4 ([D-049](decision.md))
 
 **Deliverables:** docs + third_party smoke notes (no OoO RTL required until M1)
 
@@ -34,14 +34,14 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 
 **Exit criteria**
 
-- [ ] All structure sizes are Scala parameters (widths, ROB/IQ/LQ/SQ, PRF, caches, predictors)
-- [ ] Named config `RsdMatched` exists and lists known unmatched params
-- [ ] Empty or stub modules compile under Chisel 7.16.0
-- [ ] Single smoke elaboration test
+- [x] All structure sizes are Scala parameters (widths, ROB/IQ/LQ/SQ, PRF, caches, predictors)
+- [x] Named config `RsdMatched` exists and lists known unmatched params
+- [x] Empty or stub modules compile under Chisel 7.16.0
+- [x] Single smoke elaboration test
 
 **Lab3 seeds:** `vendor/.../sim/lint.vlt`, `docs/hpm-events.md` (doc only)
 
-**Deliverables:** `rtl/` sbt (or agreed layout) + `docs/02-rsd-matched-params.md` filled
+**Deliverables:** root sbt (ADR-0001) + `docs/02-rsd-matched-params.md` filled
 
 ---
 
@@ -51,13 +51,13 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 
 **Exit criteria**
 
-- [ ] Parameterized fetch (including “no cross line” mode for RSD-matched)
-- [ ] Rename map + free list; checkpoint or ROB-walk recovery **stated in ADR**
+- [ ] Parameterized fetch (including “no cross line” mode for RSD-matched) — sequential word fetch **in**; width-2 / no-cross-line **todo**
+- [x] Rename map + free list; ROB-walk recovery **stated** in [ADR-0002](docs/decisions/ADR-0002-rename-recovery.md) (walk RTL still todo)
 - [ ] gshare with documented indexing vs RSD; BTB; RAS
 - [ ] Mispredict recovers speculative state; penalty measurement hook defined
 - [ ] Directed tests: nested mispredict, wrong-path call/return
 
-**Lab3 seeds:** none as drop-in (new FE). Optional: refresh from T4 after student finishes pipeline.
+**Lab3 seeds:** none as drop-in (new FE). T4 Fetch ideas adapted in `ooo.frontend.Fetch`.
 
 ---
 
