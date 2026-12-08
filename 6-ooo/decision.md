@@ -524,3 +524,18 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
   alone to beat RSD geo-mean. Next probe: BPW-6 or restore+fetch-RAS.
 - Proposed by / decided by: Cursor under D-032 delegation.
 - Affects: `comparison/rsd-patches/experiments/BPW-7-ras-restore.patch`, results, BPW table.
+- Follow-up: combined with fetch-time RAS as D-035.
+
+## D-035: Third RSD BP experiment — BPW-6 fetch RAS + BPW-7 restore (both suites up)
+
+- Date: 2026-12-08
+- Status: Decided (experiment completed)
+- Area: comparison
+- Context: BPW-7 alone regressed Dhrystone; student still on T4 for ~1–2 days — continue RSD probes.
+- Decision: Implement fetch-time RAS for BTB-marked returns on top of BPW-7; measure; revert.
+- Result: vs freeze default — CoreMark/MHz **+1.21%**, Dhrystone DMIPS/MHz **+1.90%**;
+  Dhrystone br@decode MPKI **−38%**. See `comparison/results/rsd-bpw6-7-fetch-ras.md`.
+- Implication for MyCPU: after RSD-matched, prioritize **fetch-time RAS together with RAS
+  restore** as an early attribution win (ahead of BTB tag widen).
+- Proposed by / decided by: Cursor under D-032.
+- Affects: `comparison/rsd-patches/experiments/BPW-6-7-fetch-ras.patch`, BPW table, M7 ordering notes.
