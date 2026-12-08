@@ -759,3 +759,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
   direction. Keep fetch-RAS as balanced/P1 for Embench-style call-ret. Do not ship v1 RTL.
 - Proposed by: Cursor (following D-047); student said continue.
 - Affects: leaderboard; `docs/08` §10; MyCPU BP composition.
+
+## D-049: T4 done — vendor sync + M1 scaffold unblocked
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: process / M1
+- Context: Student finished Lab 3 T4; D-018 hold no longer applies.
+- Actions:
+  - Refresh `vendor/mycpu-lab3/` with T4 `pipeline/*.scala` (+ T2/T3 seeds); update README / PROVENANCE / baseline inventory.
+  - Start M1: root `build.sbt` (Chisel 7.16.0 / sbt 1.13.1 / Scala 2.13.18), `CoreConfig` (`RsdMatched` / `BestIpc`), stub hierarchy, `ElaborateSpec`.
+- Decision: **M1 in progress.** T5 SoC not required for M1. Vendor sources remain reference-only (not on the compile path).
+- Affects: `PROGRESS.md`; ADR-0001 layout; D-018 superseded for start gating.

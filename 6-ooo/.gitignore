@@ -2,12 +2,15 @@
 target/
 project/project/
 project/target/
+build/
 *.class
 *.jar
 .bsp/
 .metals/
 .bloop/
 .scala-build/
+**/__pycache__/
+*.pyc
 
 # Sim / EDA
 *.fst

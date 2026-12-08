@@ -2,7 +2,7 @@
 
 Source: RSD v1.2.0 `Processor/Config/MicroArch.toml` (+ cited SV), after CA2026 freeze
 (`0001-ca2026-freeze.patch`, [D-042](../decision.md)).  
-MyCPU column = planned `RsdMatched` config (no Chisel yet; D-018 holds M1).
+MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.scala` (M1).
 
 | Parameter | RSD v1.2.0 (freeze) | MyCPU `RsdMatched` | Match? | Notes |
 |-----------|---------------------|--------------------|--------|-------|
@@ -55,4 +55,5 @@ MyCPU column = planned `RsdMatched` config (no Chisel yet; D-018 holds M1).
 
 ## Post-matched improvement order (from fixed-latency BP probes)
 
-See [`comparison/results/rsd-bp-experiments-leaderboard.md`](../comparison/results/rsd-bp-experiments-leaderboard.md) and § in [`08-branch-prediction.md`](08-branch-prediction.md). Short version: **fetch-RAS + RAS restore** first; optional solo wrong-path filter; skip tag8 / alloc-NT / 4 Kbit TAGE as IPC wins.
+See [`comparison/results/rsd-bp-experiments-leaderboard.md`](../comparison/results/rsd-bp-experiments-leaderboard.md) and [`08-branch-prediction.md`](08-branch-prediction.md).  
+Short version: **fetch-RAS + RAS restore** for balanced/call-ret; **TAGE v2** (D-048) for CoreMark-class history; skip tag8 / alloc-NT / TAGE **v1**.

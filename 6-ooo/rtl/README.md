@@ -1,10 +1,12 @@
-# RTL (Chisel)
+# RTL layout
 
-Placeholder until ADR-0001 chooses the sbt layout.
+Per [ADR-0001](../docs/decisions/ADR-0001-rtl-layout.md) / [D-025](../decision.md), the **sbt project is at the repo root**.
 
-Expected eventually:
+Chisel sources live in:
 
-- `src/main/scala/...` parameterized OoO core
-- Named configs including `RsdMatched`
+```text
+src/main/scala/ooo/   # OoO core (M1+ stubs → real modules)
+src/test/scala/ooo/   # Elaborate / unit tests
+```
 
-Do not put Lab 3 exercise blanks here.
+`rtl/` is kept only as a pointer so old links do not break. Do not add new sources here.

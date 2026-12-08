@@ -1,0 +1,33 @@
+// CA2026 OoO MyCPU term project — root sbt (ADR-0001 / D-025)
+ThisBuild / scalaVersion := "2.13.18"
+ThisBuild / version      := "0.1.0"
+ThisBuild / organization := "tw.edu.ncku.ca2026"
+
+val chiselVersion = "7.16.0"
+
+lazy val chiselSettings = Seq(
+  libraryDependencies ++= Seq(
+    "org.chipsalliance" %% "chisel"    % chiselVersion,
+    "org.scalatest"     %% "scalatest" % "3.2.19" % Test
+  ),
+  addCompilerPlugin("org.chipsalliance" % "chisel-plugin" % chiselVersion cross CrossVersion.full),
+  scalacOptions ++= Seq(
+    "-deprecation",
+    "-feature",
+    "-language:reflectiveCalls",
+    "-Xfatal-warnings"
+  )
+)
+
+lazy val root = (project in file("."))
+  .settings(chiselSettings)
+  .settings(
+    name := "ca2026-ooo-mycpu",
+    // Lab 3 seeds under vendor/ are reference only until adapted; do not compile as-is
+    // (they need mycpu.* packages / MemPort / etc.).
+    Compile / unmanagedSourceDirectories := Seq(baseDirectory.value / "src" / "main" / "scala"),
+    Test / unmanagedSourceDirectories    := Seq(baseDirectory.value / "src" / "test" / "scala"),
+    Test / parallelExecution             := false,
+    Test / fork                          := true,
+    Test / envVars += "OBJCACHE" -> ""
+  )

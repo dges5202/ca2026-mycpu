@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: MIT
+package ooo.config
+
+import chisel3.util.log2Ceil
+
+/** All structure sizes for the OoO core. Widths and derived tag widths come from these. */
+case class CoreConfig(
+    // Widths
+    fetchWidth: Int = 2,
+    renameWidth: Int = 2,
+    commitWidth: Int = 2,
+    intIssueWidth: Int = 2,
+    complexIssueWidth: Int = 1,
+    loadIssueWidth: Int = 1,
+    storeIssueWidth: Int = 1,
+    // Windows
+    robEntries: Int = 64,
+    iqEntries: Int = 16,
+    lqEntries: Int = 16,
+    sqEntries: Int = 16,
+    physRegs: Int = 64,
+    archRegs: Int = 32,
+    replayEntries: Int = 20,
+    // Front end
+    fetchCrossLine: Boolean = false,
+    fetchMaxLines: Int = 1,
+    // Branch prediction (RSD-matched defaults; improvements are other named configs)
+    predictor: String = "gshare", // "gshare" | "tage"
+    phtEntries: Int = 2048,
+    historyBits: Int = 10,
+    btbEntries: Int = 1024,
+    rasEntries: Int = 4,
+    rasRestore: Boolean = true, // D-012 / D-027 intentional vs RSD
+    // Schedule
+    selectPolicy: String = "rsdInterleaved", // "rsdInterleaved" | "oldestFirst"
+    bypassComplex: Boolean = false,
+    // Mem dep
+    mdpEntries: Int = 1024,
+    // Caches
+    icacheBytes: Int = 4096,
+    icacheWays: Int = 2,
+    icacheLineBytes: Int = 8,
+    dcacheBytes: Int = 4096,
+    dcacheWays: Int = 2,
+    dcacheLineBytes: Int = 8,
+    dcacheMshrs: Int = 2,
+    // Mul / div
+    mulStages: Int = 3,
+    divEarlyOut: Boolean = false, // D-017 open
+    // Naming
+    name: String = "default"
+) {
+  require(fetchWidth >= 1 && renameWidth >= 1 && commitWidth >= 1)
+  require(robEntries >= 2 && iqEntries >= 1 && physRegs > archRegs)
+  require(predictor == "gshare" || predictor == "tage")
+  require(selectPolicy == "rsdInterleaved" || selectPolicy == "oldestFirst")
+
+  def robTagBits: Int = log2Ceil(robEntries) + 1 // wrap bit (D-021)
+  def iqTagBits: Int  = log2Ceil(iqEntries)
+  def lqTagBits: Int  = log2Ceil(lqEntries) + 1
+  def sqTagBits: Int  = log2Ceil(sqEntries) + 1
+  def prfIdxBits: Int = log2Ceil(physRegs)
+  def phtIdxBits: Int = log2Ceil(phtEntries)
+  def btbIdxBits: Int = log2Ceil(btbEntries)
+}
+
+object CoreConfig {
+
+  /** RSD v1.2.0 freeze-matched sizes ([docs/02-rsd-matched-params.md]). Intentional differs:
+    * CAM wakeup (D-009), RAS restore (D-012).
+    */
+  val RsdMatched: CoreConfig = CoreConfig(name = "RsdMatched")
+
+  /** Post-matched IPC-oriented direction: same sizes, fetch-RAS intent + TinyTAGE v2 class. */
+  val BestIpc: CoreConfig = CoreConfig(
+    name = "BestIpc",
+    predictor = "tage",
+    rasRestore = true
+  )
+}
