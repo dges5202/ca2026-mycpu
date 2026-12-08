@@ -53,6 +53,10 @@ class RenameSpec extends AnyFlatSpec with ChiselSim {
       ren.io.in    := io.in
       ren.io.stall := io.stall
       ren.io.undo.foreach(_ := 0.U.asTypeOf(new ooo.common.UndoRecord))
+      ren.io.commit.foreach { slot =>
+        slot.valid := false.B
+        slot.bits  := 0.U.asTypeOf(new ooo.common.CommitRecord()(c))
+      }
       io.out   := ren.io.out
       io.ready := ren.io.ready
     }) { dut =>

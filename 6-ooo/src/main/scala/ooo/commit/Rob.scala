@@ -162,7 +162,9 @@ class Rob(implicit c: CoreConfig) extends Module {
     commitV(slot)           := true.B
     commitB(slot).valid     := true.B
     commitB(slot).pc        := e.pc
+    commitB(slot).inst      := e.inst
     commitB(slot).robTag    := tag
+    commitB(slot).lrd       := e.lrd
     commitB(slot).prd       := e.prd
     commitB(slot).freeStale := e.hasRd
     commitB(slot).stalePrd  := e.stalePrd

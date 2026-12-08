@@ -58,7 +58,9 @@ class UndoRecord(implicit c: CoreConfig) extends Bundle {
 class CommitRecord(implicit c: CoreConfig) extends Bundle {
   val valid     = Bool()
   val pc        = UInt(32.W)
+  val inst      = UInt(32.W)
   val robTag    = UInt(c.robTagBits.W)
+  val lrd       = UInt(5.W)
   val prd       = UInt(c.prfIdxBits.W)
   val freeStale = Bool()
   val stalePrd  = UInt(c.prfIdxBits.W)

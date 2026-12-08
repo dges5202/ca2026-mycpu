@@ -3,7 +3,7 @@ package ooo.frontend
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{LineMemPort, MicroOp, RasSnapshot, Redirect, UndoRecord}
+import ooo.common.{CommitRecord, LineMemPort, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.rename.RenameStage
 
@@ -16,6 +16,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val stall    = Input(Bool())
     val out      = Output(Vec(c.renameWidth, new MicroOp))
     val undo     = Input(Vec(c.renameWidth, new UndoRecord))
+    val commit   = Input(Vec(c.commitWidth, Valid(new CommitRecord)))
     val decodeRedirect = Output(new Redirect)
     val bpUpdValid   = Input(Bool())
     val bpUpdPc      = Input(UInt(32.W))
@@ -109,6 +110,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
   rename.io.in       := afterKill
   rename.io.stall    := io.stall
   rename.io.undo     := io.undo
+  rename.io.commit   := io.commit
   fetch.io.deq.ready := rename.io.ready && !io.stall
   io.out             := rename.io.out
 }

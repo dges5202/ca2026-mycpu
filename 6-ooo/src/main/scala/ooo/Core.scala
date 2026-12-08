@@ -3,9 +3,10 @@ package ooo
 
 import chisel3._
 import chisel3.util._
-import ooo.commit.{RecoveryManager, Rob, RobComplete, RobEnq}
+import ooo.commit.{RecoveryManager, Rob, RobComplete}
 import ooo.common.{RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
+import ooo.csr.RetireCounters
 import ooo.frontend.{Frontend, IdealICache}
 import ooo.stubs._
 
@@ -34,11 +35,14 @@ class Core(
     val lastPenalty    = Output(UInt(16.W))
     val penaltyValid   = Output(Bool())
     val trapValid      = Output(Bool())
+    val mcycle         = Output(UInt(64.W))
+    val minstret       = Output(UInt(64.W))
   })
 
   val frontend = Module(new Frontend)
   val recovery = Module(new RecoveryManager)
   val rob      = Module(new Rob)
+  val counters = Module(new RetireCounters)
   val iq       = Module(new IssueQueueStub)
   val lsq      = Module(new LsqStub)
   val exec     = Module(new ExecStub)
@@ -66,6 +70,7 @@ class Core(
   frontend.io.redirect := feRedirect
   frontend.io.stall    := io.stall || recovery.io.busy || robStall
   frontend.io.undo     := recovery.io.undoOut
+  frontend.io.commit   := rob.io.commit
   frontend.io.bpUpdValid   := false.B
   frontend.io.bpUpdPc      := 0.U
   frontend.io.bpUpdTarget  := 0.U
@@ -116,6 +121,14 @@ class Core(
   io.lastPenalty  := recovery.io.lastPenalty
   io.penaltyValid := recovery.io.penaltyValid
   io.trapValid    := rob.io.trapValid
+
+  val nRetire = PopCount(VecInit(rob.io.commit.map(_.valid)).asUInt)
+  counters.io.retireCount    := nRetire
+  counters.io.trapTaken      := rob.io.trapValid
+  counters.io.inhibitCycle   := false.B
+  counters.io.inhibitInstret := false.B
+  io.mcycle   := counters.io.mcycle
+  io.minstret := counters.io.minstret
 
   for (i <- 0 until c.commitWidth) {
     io.commitPc(i).valid := rob.io.commit(i).valid

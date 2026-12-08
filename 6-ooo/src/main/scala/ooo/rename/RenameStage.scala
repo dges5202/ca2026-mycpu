@@ -3,26 +3,30 @@ package ooo.rename
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{MicroOp, UndoRecord}
+import ooo.common.{CommitRecord, MicroOp, UndoRecord}
 import ooo.config.CoreConfig
 
-/** Rename width instructions: allocate PRF tags, update map, fill MicroOp phys fields. */
+/** Rename + freelist + commit-map updates from ROB retire. */
 class RenameStage(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
-    val in    = Input(Vec(c.renameWidth, new MicroOp))
-    val out   = Output(Vec(c.renameWidth, new MicroOp))
-    val ready = Output(Bool())
-    val stall = Input(Bool())
-    val undo  = Input(Vec(c.renameWidth, new UndoRecord))
+    val in     = Input(Vec(c.renameWidth, new MicroOp))
+    val out    = Output(Vec(c.renameWidth, new MicroOp))
+    val ready  = Output(Bool())
+    val stall  = Input(Bool())
+    val undo   = Input(Vec(c.renameWidth, new UndoRecord))
+    val commit = Input(Vec(c.commitWidth, Valid(new CommitRecord)))
   })
 
-  val freeList = Module(new FreeList)
-  val rat      = Module(new RenameMap)
+  val freeList  = Module(new FreeList)
+  val rat       = Module(new RenameMap)
+  val commitMap = Module(new CommitMap)
 
   val wantAlloc = VecInit(io.in.map(u => u.valid && u.hasRd))
   freeList.io.allocReq := wantAlloc
-  freeList.io.freeFire.foreach(_ := false.B)
-  freeList.io.freePrd.foreach(_ := 0.U)
+  for (i <- 0 until c.commitWidth) {
+    freeList.io.freeFire(i) := io.commit(i).valid && io.commit(i).bits.freeStale
+    freeList.io.freePrd(i)  := io.commit(i).bits.stalePrd
+  }
   for (i <- 0 until c.renameWidth) {
     freeList.io.restorePush(i).valid := io.undo(i).valid && io.undo(i).prd =/= 0.U
     freeList.io.restorePush(i).bits  := io.undo(i).prd
@@ -35,13 +39,18 @@ class RenameStage(implicit c: CoreConfig) extends Module {
   val doAlloc = VecInit(wantAlloc.map(_ && doIt))
   rat.io.remapFire := doAlloc
   for (i <- 0 until c.renameWidth) {
-    rat.io.lrd(i)  := io.in(i).lrd
-    rat.io.prd(i)  := freeList.io.allocPrd(i)
-    rat.io.lrs1(i) := io.in(i).lrs1
-    rat.io.lrs2(i) := io.in(i).lrs2
+    rat.io.lrd(i)      := io.in(i).lrd
+    rat.io.prd(i)      := freeList.io.allocPrd(i)
+    rat.io.lrs1(i)     := io.in(i).lrs1
+    rat.io.lrs2(i)     := io.in(i).lrs2
     rat.io.undoFire(i) := io.undo(i).valid
     rat.io.undoLrd(i)  := io.undo(i).lrd
     rat.io.undoPrd(i)  := io.undo(i).stalePrd
+  }
+
+  commitMap.io.commit := io.commit
+  for (i <- 0 until c.commitWidth) {
+    commitMap.io.lrd(i) := io.commit(i).bits.lrd
   }
 
   for (i <- 0 until c.renameWidth) {
