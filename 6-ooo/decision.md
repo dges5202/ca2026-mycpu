@@ -707,9 +707,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
   - **4/4 soft-float** — geo-mean **0.587**; needs `-lm` + full-ROM `rsd-ld-embench.script`
     (32 KiB cap overflows with libm)
 - Harness: `bench/embench-rsd/`, `scripts/rsd-run-embench.sh`.
-- Embench A/B BPW-6+7 (9 benches): geo-mean **+1.59%**; slre **+11%**, picojpeg +2.3%,
-  nsichneu 0% — see `comparison/results/rsd-embench-bpw6-7.md`. Suite-wide still under
-  D-044 ~2% bar; keep fetch-RAS as MyCPU P1 direction.
-- Next: student T4 → M1; optional more pad-stable Embench A/B.
+- Embench A/B BPW-6+7 **full integer 15/15**: geo-mean **+0.884%** — see
+  `comparison/results/rsd-embench-bpw6-7.md`. Suite-wide **inside** D-044 ~2% bar.
+  - Outlier: **slre +11%**; picojpeg +2.3% at pad=0 only; most others ~0%; statemate −1.2%.
+- Pad-stable follow-up (`comparison/results/rsd-embench-pad-ab.md`, pads 0/8/16/32):
+  - **slre:** Δ **+11.1% … +12.6%** at every pad → **pad-stable YES**
+  - **picojpeg:** Δ **+1.72% … +2.33%** → **pad-stable NO**
+- Implication: fetch-RAS remains MyCPU P1 **direction** for call/ret-heavy kernels; do **not**
+  claim Embench suite geo win from BPW-6+7 alone.
+- Next: student T4 → M1.
 - Proposed by: Claude Code; student forwarded; Cursor size-probed + timed.
 - Affects: M6 schedule; `bench/`, `third_party/`.

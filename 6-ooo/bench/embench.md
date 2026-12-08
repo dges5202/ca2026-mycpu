@@ -60,14 +60,13 @@ Embench 1.0 targets ≤64 KiB text and ≤64 KiB RAM — **borderline** for RSD�
 - [x] Link / size probe on RSD — **15/15 integer benches OK** under 32 KiB ROM ([results](../comparison/results/rsd-embench-size.md))  
 - [x] Timed IPC on RSD freeze — **15/15 integer** geo-mean **0.825**; **4/4 soft-float** geo-mean **0.587** ([results](../comparison/results/rsd-embench-run.md))  
 - [x] Soft-float needs `-lm` + `rsd-ld-embench.script` (full ROM; 32 KiB cap overflows)  
+- [x] BPW-6+7 A/B **15/15** geo **+0.88%** ([results](../comparison/results/rsd-embench-bpw6-7.md)) — inside ±2% floor  
+- [x] Pad-stable: **slre YES** (+11–13%); picojpeg NO ([pad-ab](../comparison/results/rsd-embench-pad-ab.md))  
 - [ ] Same on MyCPU after M6  
 
 ## Near-term harness steps
 
-1. Pick 3–5 integer “try first” benches (crc32, matmult-int, aha-mont64, edn, nettle-aes).  
-2. Wrap with RSD crt/loader + `mcycle`/`minstret` triggers (same as D-043).  
-3. Record text/data sizes vs 64 KiB ROM; drop any that do not link.  
-4. Only then expand toward full geo-mean / soft-float group.
+Done on RSD freeze (size → timed → BPW A/B → pad-stable). Next gate is MyCPU M6 after T4/M1.
 
 ## Upstream size reference (Embench doc, `.text` bytes)
 

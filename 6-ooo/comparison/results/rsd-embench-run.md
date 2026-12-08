@@ -1,11 +1,11 @@
 # Embench Verilator timed run (freeze, D-046)
 
 Board: `bench/embench-rsd/` (mcycle/minstret triggers). MAX_INSN=80000000.
-Benches: picojpeg
+Benches: qrduino
 
 | Bench | Cycles | Instret | Fair IPC | Verify | RunTest |
 |-------|-------:|--------:|---------:|--------|---------|
-| picojpeg | 3118452 | 3593244 | 1.152252 | OK | rc=0 |
+| qrduino | 4780675 | 2830087 | 0.591985 | OK | rc=0 |
 
 ## Notes
 
