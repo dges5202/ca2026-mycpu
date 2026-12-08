@@ -1,12 +1,14 @@
 # CA2026 Term Project: OoO Superscalar MyCPU vs RSD
 
-> **Student:** 吳東岳  
-> **Spec (source of truth):** [HackMD — CA2026: Rearchitecting MyCPU as an Out-of-Order Superscalar Core That Surpasses RSD in IPC](https://hackmd.io/@sysprog/HJUp6qVx7l)  
-> **Do not change requirements without instructor approval.** Append the development log on that HackMD.
+> **Student:** 吳東岳 (Q36141105)  
+> **Course listing:** [arch2026-projects](https://hackmd.io/@sysprog/arch2026-projects) — *Rearchitecting MyCPU as an Out-of-Order Superscalar Core That Surpasses RSD in IPC*  
+> **Spec (source of truth):** [HJUp6qVx7l](https://hackmd.io/@sysprog/HJUp6qVx7l)  
+> **Deadline:** demonstrate / materials before **Jan 19, 2027**  
+> Do not change requirements without instructor approval. Append the development log on the spec HackMD.
 
 ## Goal (one line)
 
-Rearchitect MyCPU (Chisel 7) into a **parameterized out-of-order superscalar** RV32IM(+Zicsr/…) core, match RSD v1.2.0 for a fair baseline, then **beat RSD’s IPC** (geo-mean per suite) under the same ISA, compiler, caches, and memory timing — and report area/timing on Zynq-7020.
+Rearchitect MyCPU as an **out-of-order superscalar** core in **Chisel 7** and **surpass RSD in IPC** on the same workloads, under the same ISA, compiler, cache configuration, and memory timing (plus area/timing on Zynq-7020 per the detailed spec).
 
 ## Repo map
 

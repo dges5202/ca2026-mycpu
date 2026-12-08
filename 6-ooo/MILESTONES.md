@@ -174,8 +174,8 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 
 - [ ] HackMD development log complete
 - [ ] Full reproducible source
-- [ ] Illustrated video (course length rules)
-- [ ] AI defense recording if required that year
+- [ ] Illustrated video **≥ 20 minutes** ([arch2026-projects](https://hackmd.io/@sysprog/arch2026-projects): own voice, no TTS; members + contributions clear)
+- [ ] Demonstrate / materials before **Jan 19, 2027**
 - [ ] AI usage disclosed per course guidelines
 
 ---
