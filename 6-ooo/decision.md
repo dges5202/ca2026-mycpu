@@ -737,6 +737,25 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
   from D-041/D-045 alone.
 - Follow-up cycle accounting (event-based estimate): `comparison/results/rsd-cycle-accounting.md`
   — nsichneu dominated by **I$** (MPKI ~645); CoreMark/slre/huffbench by **br_miss**.
-- Next: optional later fix of Tage.sv; true Controller stall-reason counters if needed.
+- Next: fix Tage.sv (done in D-048).
 - Proposed by: Claude Code; student forwarded; Cursor measured.
 - Affects: `docs/08` §10; BPW-8 / D-041 / D-045 interpretation; MyCPU BP plan.
+
+## D-048: TinyTAGE v2 fixes RTL bug — CoreMark +13.8%
+
+- Date: 2026-12-09
+- Status: Decided (measurement)
+- Area: comparison / BP
+- Context: D-047 software model beat gshare; v1 RTL lost (D-041/D-045).
+- Root cause in v1: **extra register stage** on prediction vs Gshare/BTB (direction lagged
+  one cycle); delayed GH snapshot; no valid bit (false hits on tag 0); useful-bit always set.
+- Fix: `BPW-8-tage4k-v2.patch` / `experiments/Tage.sv` — Gshare-matched 1-cycle table read,
+  undelayed GH snapshot, valid bit, classic useful-bit.
+- Result (`comparison/results/rsd-bpw8-tage4k-v2.md`), level-1 PASS:
+  - CoreMark ×10: **+13.759%** (v1 was **−15.287%**)
+  - CoreMark ×1: **+12.90%** (v1 was **−7.55%**)
+  - Dhrystone: **−4.93%** (br MPKI up) — still prefer RAS for call-ret
+- Decision: **D-041/D-045 do not condemn TAGE**; MyCPU may use a v2-class TinyTAGE for
+  direction. Keep fetch-RAS as balanced/P1 for Embench-style call-ret. Do not ship v1 RTL.
+- Proposed by: Cursor (following D-047); student said continue.
+- Affects: leaderboard; `docs/08` §10; MyCPU BP composition.

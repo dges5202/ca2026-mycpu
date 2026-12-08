@@ -1,15 +1,19 @@
-// Copyright 2019- RSD contributors / CA2026 experiment BPW-8.
+// Copyright 2019- RSD contributors / CA2026 experiment BPW-8 v2 (D-048).
 // Licensed under the Apache License, Version 2.0, see LICENSE for details.
 //
-// Tiny TAGE direction predictor (4 Kbit storage budget, D-041):
-//   Base  : 512 x 2b              = 1024b   (hist 0)
-//   T1    : 128 x (3+8+1)         = 1536b   (hist 5)
-//   T2    :  64 x (3+8+1)         =  768b   (hist 15)
-//   T3    :  64 x (3+8+1)         =  768b   (hist 44)
-//   Total                         = 4096b
+// Tiny TAGE direction predictor (~4 Kbit):
+//   Base  : 512 x 2b                = 1024b   (hist 0)
+//   T1    : 128 x (3+8+1+1)         = 1664b   (hist 5)  ctr+tag+u+v
+//   T2    :  64 x (3+8+1+1)         =  832b   (hist 15)
+//   T3    :  64 x (3+8+1+1)         =  832b   (hist 44)
+//   Total                           = 4352b
 //
-// Prediction latency matches Gshare (1-cycle registered table read).
-// phtPrevValue carries the provider id (0=base..3=T3), not a counter snapshot.
+// D-048 fixes vs D-041/D-045:
+//   1. Gshare-matched 1-cycle registered table read (D-041 had an *extra* register
+//      stage → direction lagged BTB/GH by one more cycle and trained garbage).
+//   2. GH snapshot = regBrGlobalHistory (same as Gshare), not delayed.
+//   3. Valid bit on tagged entries (no false hits on tag==0 after reset).
+//   4. Useful-bit updates only when provider prediction != alt prediction.
 //
 
 import BasicTypes::*;
@@ -40,15 +44,15 @@ module Tage(
     typedef logic [T2_W-1:0] T2Idx;
     typedef logic [T3_W-1:0] T3Idx;
     typedef logic [TAG_W-1:0] TagPath;
-    typedef logic [1:0] ProviderId; // 0=base,1=T1,2=T2,3=T3
+    typedef logic [1:0] ProviderId;
 
     typedef struct packed {
         logic [2:0] ctr;
         TagPath tag;
         logic u;
+        logic v;
     } TageEnt;
 
-    // Storage (register arrays; Verilator IPC probe / soft FPGA map)
     logic [1:0] baseCtr[BASE_N];
     TageEnt t1[T1_N];
     TageEnt t2[T2_N];
@@ -78,7 +82,6 @@ module Tage(
     function automatic BaseIdx BaseIndex(PC_Path pc);
         return BaseIdx'(pc[INSN_ADDR_BIT_WIDTH +: BASE_W]);
     endfunction
-
     function automatic T1Idx T1Index(PC_Path pc, BranchGlobalHistoryPath gh);
         return T1Idx'(pc[INSN_ADDR_BIT_WIDTH +: T1_W]) ^ T1Idx'(FoldHist(gh, H1, T1_W));
     endfunction
@@ -88,7 +91,6 @@ module Tage(
     function automatic T3Idx T3Index(PC_Path pc, BranchGlobalHistoryPath gh);
         return T3Idx'(pc[INSN_ADDR_BIT_WIDTH +: T3_W]) ^ T3Idx'(FoldHist(gh, H3, T3_W));
     endfunction
-
     function automatic TagPath T1Tag(PC_Path pc, BranchGlobalHistoryPath gh);
         return TagPath'(pc[INSN_ADDR_BIT_WIDTH + T1_W +: TAG_W]) ^ TagPath'(FoldHist(gh, H1, TAG_W));
     endfunction
@@ -123,67 +125,72 @@ module Tage(
 
     logic brPredTaken[FETCH_WIDTH];
     logic updateHistory[FETCH_WIDTH];
-    PHT_EntryPath providerOut[FETCH_WIDTH];
 
-    // 1-cycle registered prediction (match Gshare/BTB latency)
-    logic brPredTakenReg[FETCH_WIDTH];
-    PHT_EntryPath providerReg[FETCH_WIDTH];
-    BranchGlobalHistoryPath brGlobalHistoryReg[FETCH_WIDTH];
+    // Registered table-read results (Gshare PHT-RAM latency)
+    logic predReg[FETCH_WIDTH];
+    ProviderId provReg[FETCH_WIDTH];
 
-    // Combo prediction for current pcIn / GH (registered next cycle)
-    logic brPredTakenComb[FETCH_WIDTH];
-    PHT_EntryPath providerComb[FETCH_WIDTH];
-
-    // Useful-bit clear timer
     logic [17:0] usefulClrCtr;
-
-    // Reset index for table init
-    logic [9:0] resetIndex;
-
-    always_ff @(posedge port.clk) begin
-        if (port.rstStart)
-            resetIndex <= '0;
-        else
-            resetIndex <= resetIndex + 10'd1;
-    end
 
     always_ff @(posedge port.clk) begin
         if (port.rst) begin
             regBrGlobalHistory <= '0;
             usefulClrCtr <= '0;
             for (int i = 0; i < FETCH_WIDTH; i++) begin
-                brPredTakenReg[i] <= FALSE;
-                providerReg[i] <= '0;
-                brGlobalHistoryReg[i] <= '0;
+                predReg[i] <= FALSE;
+                provReg[i] <= '0;
             end
-            // Weakly taken-ish base (match RSD PHT init mid+1 style → 2'b10)
             for (int i = 0; i < BASE_N; i++)
                 baseCtr[i] <= 2'b10;
             for (int i = 0; i < T1_N; i++)
-                t1[i] <= '{ctr: 3'b100, tag: '0, u: 1'b0};
+                t1[i] <= '{ctr: 3'b100, tag: '0, u: 1'b0, v: 1'b0};
             for (int i = 0; i < T2_N; i++)
-                t2[i] <= '{ctr: 3'b100, tag: '0, u: 1'b0};
+                t2[i] <= '{ctr: 3'b100, tag: '0, u: 1'b0, v: 1'b0};
             for (int i = 0; i < T3_N; i++)
-                t3[i] <= '{ctr: 3'b100, tag: '0, u: 1'b0};
+                t3[i] <= '{ctr: 3'b100, tag: '0, u: 1'b0, v: 1'b0};
         end
         else begin
             regBrGlobalHistory <= nextBrGlobalHistory;
             usefulClrCtr <= usefulClrCtr + 18'd1;
 
+            // Latch lookups for next cycle using final nextBrGlobalHistory
+            // (same indexing GH for all slots as Gshare's phtRA).
             for (int i = 0; i < FETCH_WIDTH; i++) begin
-                brPredTakenReg[i] <= brPredTakenComb[i];
-                providerReg[i] <= providerComb[i];
-                brGlobalHistoryReg[i] <= brGlobalHistory[i];
+                automatic PC_Path ppc = pcIn + i * INSN_BYTE_WIDTH;
+                automatic BranchGlobalHistoryPath gh = nextBrGlobalHistory;
+                automatic BaseIdx bi = BaseIndex(ppc);
+                automatic T1Idx i1 = T1Index(ppc, gh);
+                automatic T2Idx i2 = T2Index(ppc, gh);
+                automatic T3Idx i3 = T3Index(ppc, gh);
+                automatic logic hit1 = t1[i1].v && (t1[i1].tag == T1Tag(ppc, gh));
+                automatic logic hit2 = t2[i2].v && (t2[i2].tag == T2Tag(ppc, gh));
+                automatic logic hit3 = t3[i3].v && (t3[i3].tag == T3Tag(ppc, gh));
+                automatic logic basePred = baseCtr[bi][1];
+
+                if (hit3) begin
+                    predReg[i] <= CtrTaken(t3[i3].ctr);
+                    provReg[i] <= 2'd3;
+                end
+                else if (hit2) begin
+                    predReg[i] <= CtrTaken(t2[i2].ctr);
+                    provReg[i] <= 2'd2;
+                end
+                else if (hit1) begin
+                    predReg[i] <= CtrTaken(t1[i1].ctr);
+                    provReg[i] <= 2'd1;
+                end
+                else begin
+                    predReg[i] <= basePred;
+                    provReg[i] <= 2'd0;
+                end
             end
 
-            // Periodic useful clear (~every 256K cycles)
             if (usefulClrCtr == '0) begin
                 for (int i = 0; i < T1_N; i++) t1[i].u <= 1'b0;
                 for (int i = 0; i < T2_N; i++) t2[i].u <= 1'b0;
                 for (int i = 0; i < T3_N; i++) t3[i].u <= 1'b0;
             end
 
-            // Updates from execute results (speculative train, like RSD)
             for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
                 if (port.brResult[i].valid && port.brResult[i].isCondBr) begin
                     automatic PC_Path bpc = port.brResult[i].brAddr;
@@ -198,43 +205,73 @@ module Tage(
                     automatic TagPath g1 = T1Tag(bpc, bgh);
                     automatic TagPath g2 = T2Tag(bpc, bgh);
                     automatic TagPath g3 = T3Tag(bpc, bgh);
+                    automatic logic hit1 = t1[i1].v && (t1[i1].tag == g1);
+                    automatic logic hit2 = t2[i2].v && (t2[i2].tag == g2);
+                    automatic logic hit3 = t3[i3].v && (t3[i3].tag == g3);
+                    automatic logic basePred = baseCtr[bi][1];
+                    automatic logic provPred;
+                    automatic logic altPred;
 
-                    // Provider counter update
+                    // Provider / alt at update time (for useful bit)
+                    unique case (prov)
+                        2'd3: begin
+                            provPred = CtrTaken(t3[i3].ctr);
+                            altPred = hit2 ? CtrTaken(t2[i2].ctr)
+                                   : (hit1 ? CtrTaken(t1[i1].ctr) : basePred);
+                        end
+                        2'd2: begin
+                            provPred = CtrTaken(t2[i2].ctr);
+                            altPred = hit1 ? CtrTaken(t1[i1].ctr) : basePred;
+                        end
+                        2'd1: begin
+                            provPred = CtrTaken(t1[i1].ctr);
+                            altPred = basePred;
+                        end
+                        default: begin
+                            provPred = basePred;
+                            altPred = basePred;
+                        end
+                    endcase
+
                     unique case (prov)
                         2'd0: baseCtr[bi] <= taken ? BaseInc(baseCtr[bi]) : BaseDec(baseCtr[bi]);
                         2'd1: begin
                             t1[i1].ctr <= taken ? CtrInc(t1[i1].ctr) : CtrDec(t1[i1].ctr);
-                            if (!mis) t1[i1].u <= 1'b1;
+                            if (provPred != altPred)
+                                t1[i1].u <= mis ? 1'b0 : 1'b1;
                         end
                         2'd2: begin
                             t2[i2].ctr <= taken ? CtrInc(t2[i2].ctr) : CtrDec(t2[i2].ctr);
-                            if (!mis) t2[i2].u <= 1'b1;
+                            if (provPred != altPred)
+                                t2[i2].u <= mis ? 1'b0 : 1'b1;
                         end
                         default: begin
                             t3[i3].ctr <= taken ? CtrInc(t3[i3].ctr) : CtrDec(t3[i3].ctr);
-                            if (!mis) t3[i3].u <= 1'b1;
+                            if (provPred != altPred)
+                                t3[i3].u <= mis ? 1'b0 : 1'b1;
                         end
                     endcase
 
-                    // Allocate on mispredict toward a longer table
                     if (mis) begin
-                        if (prov < 2'd1 && t1[i1].u == 1'b0) begin
+                        if (prov < 2'd1 && (!t1[i1].v || t1[i1].u == 1'b0)) begin
                             t1[i1].tag <= g1;
                             t1[i1].ctr <= taken ? 3'b100 : 3'b011;
                             t1[i1].u <= 1'b0;
+                            t1[i1].v <= 1'b1;
                         end
-                        else if (prov < 2'd2 && t2[i2].u == 1'b0) begin
+                        else if (prov < 2'd2 && (!t2[i2].v || t2[i2].u == 1'b0)) begin
                             t2[i2].tag <= g2;
                             t2[i2].ctr <= taken ? 3'b100 : 3'b011;
                             t2[i2].u <= 1'b0;
+                            t2[i2].v <= 1'b1;
                         end
-                        else if (prov < 2'd3 && t3[i3].u == 1'b0) begin
+                        else if (prov < 2'd3 && (!t3[i3].v || t3[i3].u == 1'b0)) begin
                             t3[i3].tag <= g3;
                             t3[i3].ctr <= taken ? 3'b100 : 3'b011;
                             t3[i3].u <= 1'b0;
+                            t3[i3].v <= 1'b1;
                         end
                         else begin
-                            // Steal: clear useful on candidate longer entries
                             if (prov < 2'd1) t1[i1].u <= 1'b0;
                             else if (prov < 2'd2) t2[i2].u <= 1'b0;
                             else if (prov < 2'd3) t3[i3].u <= 1'b0;
@@ -253,65 +290,20 @@ module Tage(
 
         for (int i = 0; i < FETCH_WIDTH; i++) begin
             brGlobalHistory[i] = regBrGlobalHistory;
-            brPredTakenComb[i] = FALSE;
-            providerComb[i] = '0;
             updateHistory[i] = FALSE;
-            brPredTaken[i] = brPredTakenReg[i];
-            providerOut[i] = providerReg[i];
+            brPredTaken[i] = predReg[i] && next.btbHit[i];
         end
 
-        // Combinational predict for *next* cycle's registered outputs
-        begin
-            automatic BranchGlobalHistoryPath ghWalk = regBrGlobalHistory;
-            for (int i = 0; i < FETCH_WIDTH; i++) begin
-                automatic PC_Path ppc = pcIn + i * INSN_BYTE_WIDTH;
-                automatic BaseIdx bi = BaseIndex(ppc);
-                automatic T1Idx i1 = T1Index(ppc, ghWalk);
-                automatic T2Idx i2 = T2Index(ppc, ghWalk);
-                automatic T3Idx i3 = T3Index(ppc, ghWalk);
-                automatic TagPath g1 = T1Tag(ppc, ghWalk);
-                automatic TagPath g2 = T2Tag(ppc, ghWalk);
-                automatic TagPath g3 = T3Tag(ppc, ghWalk);
-                automatic logic hit1 = (t1[i1].tag == g1);
-                automatic logic hit2 = (t2[i2].tag == g2);
-                automatic logic hit3 = (t3[i3].tag == g3);
-                automatic logic pred;
-                automatic ProviderId prov;
-
-                if (hit3) begin
-                    prov = 2'd3; pred = CtrTaken(t3[i3].ctr);
-                end
-                else if (hit2) begin
-                    prov = 2'd2; pred = CtrTaken(t2[i2].ctr);
-                end
-                else if (hit1) begin
-                    prov = 2'd1; pred = CtrTaken(t1[i1].ctr);
-                end
-                else begin
-                    prov = 2'd0; pred = baseCtr[bi][1];
-                end
-
-                brPredTakenComb[i] = pred;
-                providerComb[i] = PHT_EntryPath'(prov);
-
-                // Speculative GH walk for later slots (same as Gshare)
-                updateHistory[i] = next.btbHit[i] && next.readIsCondBr[i] && next.updateBrHistory[i];
-                // Use *registered* prediction for GH (aligned with BTB), like Gshare
-                if (next.btbHit[i] && next.readIsCondBr[i] && next.updateBrHistory[i]) begin
-                    nextBrGlobalHistory = (nextBrGlobalHistory << 1) | brPredTakenReg[i];
-                    if (brPredTakenReg[i])
-                        break;
-                end
-                // Also advance ghWalk for combo multi-slot (for providerComb of slot i+1)
-                if (next.btbHit[i] && next.readIsCondBr[i] && next.updateBrHistory[i]) begin
-                    ghWalk = (ghWalk << 1) | pred;
-                    if (pred)
-                        break;
-                end
+        for (int i = 0; i < FETCH_WIDTH; i++) begin
+            updateHistory[i] = next.btbHit[i] && next.readIsCondBr[i] &&
+                next.updateBrHistory[i];
+            if (updateHistory[i]) begin
+                nextBrGlobalHistory = (nextBrGlobalHistory << 1) | brPredTaken[i];
+                if (brPredTaken[i])
+                    break;
             end
         end
 
-        // Mispredict GH recovery
         for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
             if (port.brResult[i].valid && port.brResult[i].mispred) begin
                 if (port.brResult[i].isCondBr) begin
@@ -324,12 +316,10 @@ module Tage(
             end
         end
 
-        // Direction only counts when BTB hits (RSD convention)
-        for (int i = 0; i < FETCH_WIDTH; i++) begin
-            next.brPredTaken[i] = brPredTakenReg[i] && next.btbHit[i];
-        end
-        next.brGlobalHistory = brGlobalHistoryReg;
-        next.phtPrevValue = providerReg;
+        next.brPredTaken = brPredTaken;
+        next.brGlobalHistory = brGlobalHistory;
+        for (int i = 0; i < FETCH_WIDTH; i++)
+            next.phtPrevValue[i] = PHT_EntryPath'(provReg[i]);
     end
 
 endmodule : Tage

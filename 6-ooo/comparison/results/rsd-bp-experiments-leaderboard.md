@@ -10,15 +10,16 @@ Freeze absolute scores: CoreMark **3.177175**/MHz, Dhrystone **2.475650** DMIPS/
 
 | Rank | Experiment | CoreMark Δ | Dhrystone Δ | Notes |
 |------|------------|------------|-------------|-------|
-| 1 | **BPW-6+7 fetch RAS + restore** | **+0.74%** | **+2.10%** | Still #1; CM×10 also **+0.73%** |
-| 2 | BPW-6+7+1 stack | +0.24% | **+2.34%** | Dhry slightly above #1; CM worse than #1 |
-| 3 | BPW-1 no wrong-path update | +0.38% | +0.26% | Small; do not stack on #1 by default |
-| 4 | BPW-7 RAS restore only | −0.50% | +0.25% | Spec-required; was −4% Dhry under random latency |
+| 1 | **BPW-8 TinyTAGE v2 (D-048)** | **+12.90%** | **−4.93%** | CM×10 **+13.76%**; fixes v1 timing bug (D-047) |
+| 2 | **BPW-6+7 fetch RAS + restore** | **+0.74%** | **+2.10%** | Best *balanced*; Embench slre pad-stable +11% |
+| 3 | BPW-6+7+1 stack | +0.24% | **+2.34%** | Dhry slightly above #2; CM worse than #2 |
+| 4 | BPW-1 no wrong-path update | +0.38% | +0.26% | Small; do not stack on RAS by default |
+| 5 | BPW-7 RAS restore only | −0.50% | +0.25% | Spec-required |
 | — | freeze default | 0 | 0 | 3.177 / 2.476 |
 | — | BPW-3 BTB tag 4→8 | 0% | 0% | Still null |
-| — | BPW-2 PHT RMW | −0.93% | +0.02% | Was +0.7% under random latency — noise |
+| — | BPW-2 PHT RMW | −0.93% | +0.02% | Noise under random latency |
 | — | BPW-4 BTB alloc on not-taken | **−4.70%** | −0.00% | Still regress |
-| last | BPW-8 TinyTAGE @ 4 Kbit | **−7.55%** | **−5.14%** | Same-storage TAGE loses both |
+| last | BPW-8 TinyTAGE v1 (D-041) | **−7.55%** | **−5.14%** | **Superseded by v2**; CM×10 was −15.3% (D-045) |
 
 **CM×10 check (D-040 re-done under D-042):** freeze 3.190981 → BPW-6+7 **3.214305** (**+0.73%**).
 
@@ -28,11 +29,10 @@ Full BPW suite not yet re-run under `0002`; keep the mcycle table above until th
 
 ## MyCPU takeaway (fixed-latency)
 
-1. After RSD-matched: ship **fetch-time RAS + RAS restore** together (**direction** still best).
-2. Optional solo **BPW-1**; do **not** default-stack on fetch-RAS.
-3. Skip BPW-2 / tag8 / alloc-NT as IPC wins; TAGE still required for **attribution** (D-045) —
-   CM×10 confirms real regress (**−15.3%**, worse than 1-iter −7.5%); retune later, don’t ship as win.
-4. RAS restore alone is near-flat here (spec still requires it on MyCPU).
+1. After RSD-matched: ship **fetch-time RAS + RAS restore** (balanced / call-ret; Embench slre).
+2. Direction beyond gshare: ship **TAGE v2-class** (D-048), **not** v1 — CoreMark **+13%**; expect Dhry trade-off unless stacked carefully with RAS.
+3. Optional solo **BPW-1**; do **not** default-stack on fetch-RAS without measuring.
+4. Skip BPW-2 / tag8 / alloc-NT as IPC wins.
 
 ## Layout noise floor (D-044) — read % with this first
 

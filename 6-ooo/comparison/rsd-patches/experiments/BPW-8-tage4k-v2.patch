@@ -1,0 +1,992 @@
+diff --git a/Processor/Src/Config/MicroArchConf.sv b/Processor/Src/Config/MicroArchConf.sv
+--- a/Processor/Src/Config/MicroArchConf.sv
++++ b/Processor/Src/Config/MicroArchConf.sv
+@@ -1,100 +1,101 @@
+-// Copyright 2021- RSD contributors.
+-// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+-
+-// Generated from Config/MicroArch.toml and Src/Config/MicroArchConf.template.sv.
+-// Edit the TOML settings or the template, not MicroArchConf.sv.
+-// Parameter meanings, units, and constraints are documented in the TOML.
+-
+-package MicroArchConf;
+-
+-// ---- Front-end
+-localparam CONF_FETCH_WIDTH = 2;
+-
+-// These parameters cannot be changed and currently must be equal to FETCH_WIDTH.
+-localparam CONF_DECODE_WIDTH = CONF_FETCH_WIDTH;      // Decode width
+-localparam CONF_RENAME_WIDTH = CONF_FETCH_WIDTH;      // Rename width
+-localparam CONF_DISPATCH_WIDTH = CONF_FETCH_WIDTH;    // Dispatch width
+-
+-
+-// ---- Commit
+-localparam CONF_COMMIT_WIDTH = 2;
+-
+-
+-// --- Back-end
+-localparam CONF_PSCALAR_NUM = 64;
+-localparam CONF_PSCALAR_FP_NUM = 64;
+-
+-localparam CONF_ISSUE_QUEUE_ENTRY_NUM = 16;
+-
+-localparam CONF_ACTIVE_LIST_ENTRY_NUM = 64;
+-
+-localparam CONF_REPLAY_QUEUE_ENTRY_NUM = 20;
+-
+-// Build macros select the pipeline structure; the fallback also supports
+-// external consumers that compile the source manifest without Make.
+-`ifdef RSD_MARCH_INT_ISSUE_WIDTH
+-    localparam CONF_INT_ISSUE_WIDTH =`RSD_MARCH_INT_ISSUE_WIDTH;
+-`else
+-    localparam CONF_INT_ISSUE_WIDTH = 2;
+-`endif
+-
+-// The issue width of complex pipelines.
+-// CONF_COMPLEX_ISSUE_WIDTH must be zero or one and cannot be changed manually.
+-`ifdef RSD_MARCH_UNIFIED_MULDIV_MEM_PIPE
+-    localparam CONF_COMPLEX_ISSUE_WIDTH = 0;
+-`else
+-    localparam CONF_COMPLEX_ISSUE_WIDTH = 1;
+-`endif
+-
+-// The issue width of memory pipelines.
+-// These parameters cannot be changed manually.
+-localparam CONF_LOAD_ISSUE_WIDTH = 1;       // must be 1
+-localparam CONF_STORE_ISSUE_WIDTH = 1;      // must be 1
+-`ifdef RSD_MARCH_UNIFIED_LDST_MEM_PIPE
+-    localparam CONF_MEM_ISSUE_WIDTH = 1;
+-    localparam CONF_STORE_ISSUE_LANE_BEGIN = 0;   // Load and store share the same lane
+-`else
+-    localparam CONF_MEM_ISSUE_WIDTH = 2;
+-    localparam CONF_STORE_ISSUE_LANE_BEGIN = CONF_LOAD_ISSUE_WIDTH;    // Store uses a dedicated lane
+-`endif
+-
+-// The issue width of fp pipelines.
+-`ifdef RSD_MARCH_FP_PIPE
+-    localparam CONF_FP_ISSUE_WIDTH = 1;
+-`else
+-    localparam CONF_FP_ISSUE_WIDTH = 0;
+-`endif
+-
+-// --- Load store unit
+-localparam CONF_LOAD_QUEUE_ENTRY_NUM = 16;
+-localparam CONF_STORE_QUEUE_ENTRY_NUM = 16;
+-
+-// --- Predictors
+-// Branch predictor
+-localparam CONF_BTB_ENTRY_NUM = 1024;
+-localparam CONF_PHT_ENTRY_NUM = 2048;
+-localparam CONF_BRANCH_GLOBAL_HISTORY_BIT_WIDTH = 10;
+-
+-// Memory dependency predictor
+-localparam CONF_MDT_ENTRY_NUM = 1024;
+-
+-
+-// --- D-cache
+-localparam CONF_DCACHE_WAY_NUM = 2;
+-
+-localparam CONF_DCACHE_INDEX_BIT_WIDTH = 9 - $clog2(CONF_DCACHE_WAY_NUM);
+-
+-localparam CONF_DCACHE_LINE_BYTE_NUM = 8;
+-
+-localparam CONF_DCACHE_MSHR_NUM = 2;
+-
+-
+-// --- I-cache
+-localparam CONF_ICACHE_WAY_NUM = 2;
+-
+-localparam CONF_ICACHE_INDEX_BIT_WIDTH = 9 - $clog2(CONF_ICACHE_WAY_NUM);
+-
+-localparam CONF_ICACHE_LINE_BYTE_NUM = 8;
+-
+-
+-endpackage : MicroArchConf
++// Copyright 2021- RSD contributors.
++// Licensed under the Apache License, Version 2.0, see LICENSE for details.
++
++// Generated from Config/MicroArch.toml and Src/Config/MicroArchConf.template.sv.
++// Edit the TOML settings or the template, not MicroArchConf.sv.
++// Parameter meanings, units, and constraints are documented in the TOML.
++
++package MicroArchConf;
++
++// ---- Front-end
++localparam CONF_FETCH_WIDTH = 2;
++
++// These parameters cannot be changed and currently must be equal to FETCH_WIDTH.
++localparam CONF_DECODE_WIDTH = CONF_FETCH_WIDTH;      // Decode width
++localparam CONF_RENAME_WIDTH = CONF_FETCH_WIDTH;      // Rename width
++localparam CONF_DISPATCH_WIDTH = CONF_FETCH_WIDTH;    // Dispatch width
++
++
++// ---- Commit
++localparam CONF_COMMIT_WIDTH = 2;
++
++
++// --- Back-end
++localparam CONF_PSCALAR_NUM = 64;
++localparam CONF_PSCALAR_FP_NUM = 64;
++
++localparam CONF_ISSUE_QUEUE_ENTRY_NUM = 16;
++
++localparam CONF_ACTIVE_LIST_ENTRY_NUM = 64;
++
++localparam CONF_REPLAY_QUEUE_ENTRY_NUM = 20;
++
++// Build macros select the pipeline structure; the fallback also supports
++// external consumers that compile the source manifest without Make.
++`ifdef RSD_MARCH_INT_ISSUE_WIDTH
++    localparam CONF_INT_ISSUE_WIDTH =`RSD_MARCH_INT_ISSUE_WIDTH;
++`else
++    localparam CONF_INT_ISSUE_WIDTH = 2;
++`endif
++
++// The issue width of complex pipelines.
++// CONF_COMPLEX_ISSUE_WIDTH must be zero or one and cannot be changed manually.
++`ifdef RSD_MARCH_UNIFIED_MULDIV_MEM_PIPE
++    localparam CONF_COMPLEX_ISSUE_WIDTH = 0;
++`else
++    localparam CONF_COMPLEX_ISSUE_WIDTH = 1;
++`endif
++
++// The issue width of memory pipelines.
++// These parameters cannot be changed manually.
++localparam CONF_LOAD_ISSUE_WIDTH = 1;       // must be 1
++localparam CONF_STORE_ISSUE_WIDTH = 1;      // must be 1
++`ifdef RSD_MARCH_UNIFIED_LDST_MEM_PIPE
++    localparam CONF_MEM_ISSUE_WIDTH = 1;
++    localparam CONF_STORE_ISSUE_LANE_BEGIN = 0;   // Load and store share the same lane
++`else
++    localparam CONF_MEM_ISSUE_WIDTH = 2;
++    localparam CONF_STORE_ISSUE_LANE_BEGIN = CONF_LOAD_ISSUE_WIDTH;    // Store uses a dedicated lane
++`endif
++
++// The issue width of fp pipelines.
++`ifdef RSD_MARCH_FP_PIPE
++    localparam CONF_FP_ISSUE_WIDTH = 1;
++`else
++    localparam CONF_FP_ISSUE_WIDTH = 0;
++`endif
++
++// --- Load store unit
++localparam CONF_LOAD_QUEUE_ENTRY_NUM = 16;
++localparam CONF_STORE_QUEUE_ENTRY_NUM = 16;
++
++// --- Predictors
++// Branch predictor
++localparam CONF_BTB_ENTRY_NUM = 1024;
++localparam CONF_PHT_ENTRY_NUM = 2048;
++// CA2026 BPW-8 v2 / D-048: 44-bit GH for TinyTAGE (was 10 for gshare).
++localparam CONF_BRANCH_GLOBAL_HISTORY_BIT_WIDTH = 44;
++
++// Memory dependency predictor
++localparam CONF_MDT_ENTRY_NUM = 1024;
++
++
++// --- D-cache
++localparam CONF_DCACHE_WAY_NUM = 2;
++
++localparam CONF_DCACHE_INDEX_BIT_WIDTH = 9 - $clog2(CONF_DCACHE_WAY_NUM);
++
++localparam CONF_DCACHE_LINE_BYTE_NUM = 8;
++
++localparam CONF_DCACHE_MSHR_NUM = 2;
++
++
++// --- I-cache
++localparam CONF_ICACHE_WAY_NUM = 2;
++
++localparam CONF_ICACHE_INDEX_BIT_WIDTH = 9 - $clog2(CONF_ICACHE_WAY_NUM);
++
++localparam CONF_ICACHE_LINE_BYTE_NUM = 8;
++
++
++endpackage : MicroArchConf
+diff --git a/Processor/Src/FetchUnit/BranchPredictor.sv b/Processor/Src/FetchUnit/BranchPredictor.sv
+--- a/Processor/Src/FetchUnit/BranchPredictor.sv
++++ b/Processor/Src/FetchUnit/BranchPredictor.sv
+@@ -9,7 +9,9 @@
+ import BasicTypes::*;
+ import FetchUnitTypes::*;
+ 
+-`define USE_GSHARE
++// CA2026 BPW-8 v2: TinyTAGE (D-048). Comment USE_TAGE to restore gshare.
++`define USE_TAGE
++// `define USE_GSHARE
+ 
+ module BranchPredictor(
+     NextPCStageIF.BranchPredictor port,
+@@ -17,7 +19,9 @@
+     ControllerIF.BranchPredictor ctrl
+ );
+ 
+-`ifdef USE_GSHARE
++`ifdef USE_TAGE
++    Tage predictor( port, next, ctrl );
++`elsif USE_GSHARE
+     Gshare predictor( port, next, ctrl );
+ `else
+     Bimodal predictor( port, next );
+diff --git a/Processor/Src/FetchUnit/Gshare.sv b/Processor/Src/FetchUnit/Gshare.sv
+--- a/Processor/Src/FetchUnit/Gshare.sv
++++ b/Processor/Src/FetchUnit/Gshare.sv
+@@ -12,12 +12,16 @@
+ 
+ function automatic PHT_IndexPath ToPHT_Index_Global(AddrPath addr, BranchGlobalHistoryPath gh);
+     PHT_IndexPath phtIndex;
++    // CA2026: GH may be wider than the PHT index (TAGE experiments); xor the low bits only.
++    localparam int unsigned GH_XOR_W =
++        (BRANCH_GLOBAL_HISTORY_BIT_WIDTH < PHT_ENTRY_NUM_BIT_WIDTH)
++            ? BRANCH_GLOBAL_HISTORY_BIT_WIDTH : PHT_ENTRY_NUM_BIT_WIDTH;
+     phtIndex =
+         addr[
+             PHT_ENTRY_NUM_BIT_WIDTH + INSN_ADDR_BIT_WIDTH - 1: 
+             INSN_ADDR_BIT_WIDTH
+         ];
+-    phtIndex[PHT_ENTRY_NUM_BIT_WIDTH - 1 : PHT_ENTRY_NUM_BIT_WIDTH - BRANCH_GLOBAL_HISTORY_BIT_WIDTH] ^= gh;
++    phtIndex[GH_XOR_W - 1 : 0] ^= PHT_IndexPath'(gh[GH_XOR_W - 1 : 0]);
+     return phtIndex;
+ endfunction
+ 
+diff --git a/Processor/Src/Makefiles/CoreSources.inc.mk b/Processor/Src/Makefiles/CoreSources.inc.mk
+--- a/Processor/Src/Makefiles/CoreSources.inc.mk
++++ b/Processor/Src/Makefiles/CoreSources.inc.mk
+@@ -1,203 +1,204 @@
+-
+-# Defaults are generated from Processor/Config/MicroArch.toml.
+-# Keep the literal source lists below for sv-tests and Xilinx tools.
+-include $(abspath $(dir $(lastword $(MAKEFILE_LIST)))MicroArch.inc.mk)
+-
+-# Keep test selection and compiler flags consistent with the RTL configuration.
+-RSD_HAS_FP = $(if $(filter +define+RSD_MARCH_FP_PIPE +define+RSD_MARCH_FP_PIPE=%,$(RSD_SRC_CFG)),1,0)
+-RSD_HAS_ZICFILP = $(if $(filter +define+RSD_ENABLE_ZICFILP +define+RSD_ENABLE_ZICFILP=%,$(RSD_SRC_CFG)),1,0)
+-
+-# TYPES specifies files that include packages that contain type definitions.
+-# Be careful about the order of these files.
+-# A file containing a imported package should be placed first.
+-CORE_TEMPLATE_FILES = \
+-    Config/MicroArchConf.sv \
+-	Config/MemoryMapTypes.sv \
+-
+-TYPES = \
+-	Config/MicroArchConf.sv \
+-	BasicTypes.sv \
+-	Config/MemoryMapTypes.sv \
+-	RenameLogic/ActiveListIndexTypes.sv \
+-	Cache/CacheSystemTypes.sv \
+-	Memory/MemoryTypes.sv \
+-	FloatingPointUnit/FPUTypes.sv \
+-	Decoder/OpFormat.sv \
+-	Decoder/MicroOp.sv \
+-	RegisterFile/BypassTypes.sv \
+-	FetchUnit/FetchUnitTypes.sv \
+-	LoadStoreUnit/LoadStoreUnitTypes.sv \
+-	RenameLogic/RenameLogicTypes.sv \
+-	Scheduler/SchedulerTypes.sv \
+-	Pipeline/PipelineTypes.sv \
+-	IO/IO_UnitTypes.sv \
+-	Privileged/CSR_UnitTypes.sv \
+-	Debug/DebugTypes.sv \
+-
+-# CORE_MODULES specifies files that defines the RSD core.
+-# The order of the files in this section is arbitrary.
+-CORE_MODULES = \
+-	Core.sv \
+-	Pipeline/FetchStage/NextPCStage.sv \
+-	Pipeline/FetchStage/NextPCStageIF.sv \
+-	Pipeline/FetchStage/FetchStage.sv \
+-	Pipeline/FetchStage/FetchStageIF.sv \
+-	Pipeline/FetchStage/PC.sv \
+-	Pipeline/PreDecodeStage.sv \
+-	Pipeline/PreDecodeStageIF.sv \
+-	Pipeline/DecodeStage.sv \
+-	Pipeline/DecodeStageIF.sv \
+-	Pipeline/RenameStage.sv \
+-	Pipeline/RenameStageIF.sv \
+-	Pipeline/DispatchStage.sv \
+-	Pipeline/DispatchStageIF.sv \
+-	Pipeline/ScheduleStage.sv \
+-	Pipeline/ScheduleStageIF.sv \
+-	Pipeline/IntegerBackEnd/IntegerIssueStage.sv \
+-	Pipeline/IntegerBackEnd/IntegerIssueStageIF.sv \
+-	Pipeline/IntegerBackEnd/IntegerRegisterReadStage.sv \
+-	Pipeline/IntegerBackEnd/IntegerRegisterReadStageIF.sv \
+-	Pipeline/IntegerBackEnd/IntegerExecutionStageIF.sv \
+-	Pipeline/IntegerBackEnd/IntegerExecutionStage.sv \
+-	Pipeline/IntegerBackEnd/IntegerRegisterWriteStageIF.sv \
+-	Pipeline/IntegerBackEnd/IntegerRegisterWriteStage.sv \
+-	Pipeline/ComplexIntegerBackEnd/ComplexIntegerIssueStage.sv \
+-	Pipeline/ComplexIntegerBackEnd/ComplexIntegerIssueStageIF.sv \
+-	Pipeline/ComplexIntegerBackEnd/ComplexIntegerRegisterReadStage.sv \
+-	Pipeline/ComplexIntegerBackEnd/ComplexIntegerRegisterReadStageIF.sv \
+-	Pipeline/ComplexIntegerBackEnd/ComplexIntegerExecutionStageIF.sv \
+-	Pipeline/ComplexIntegerBackEnd/ComplexIntegerExecutionStage.sv \
+-	Pipeline/ComplexIntegerBackEnd/ComplexIntegerRegisterWriteStage.sv \
+-	Pipeline/MemoryBackEnd/MemoryIssueStage.sv \
+-	Pipeline/MemoryBackEnd/MemoryIssueStageIF.sv \
+-	Pipeline/MemoryBackEnd/MemoryRegisterReadStage.sv \
+-	Pipeline/MemoryBackEnd/MemoryRegisterReadStageIF.sv \
+-	Pipeline/MemoryBackEnd/MemoryExecutionStageIF.sv \
+-	Pipeline/MemoryBackEnd/MemoryExecutionStage.sv \
+-	Pipeline/MemoryBackEnd/MemoryAccessStageIF.sv \
+-	Pipeline/MemoryBackEnd/MemoryAccessStage.sv \
+-	Pipeline/MemoryBackEnd/MemoryTagAccessStageIF.sv \
+-	Pipeline/MemoryBackEnd/MemoryTagAccessStage.sv \
+-	Pipeline/MemoryBackEnd/MemoryRegisterWriteStageIF.sv \
+-	Pipeline/MemoryBackEnd/MemoryRegisterWriteStage.sv \
+-	Pipeline/FPBackEnd/FPIssueStage.sv \
+-	Pipeline/FPBackEnd/FPIssueStageIF.sv \
+-	Pipeline/FPBackEnd/FPRegisterReadStage.sv \
+-	Pipeline/FPBackEnd/FPRegisterReadStageIF.sv \
+-	Pipeline/FPBackEnd/FPExecutionStageIF.sv \
+-	Pipeline/FPBackEnd/FPExecutionStage.sv \
+-	Pipeline/FPBackEnd/FPRegisterWriteStage.sv \
+-	Pipeline/CommitStageIF.sv \
+-	Pipeline/CommitStage.sv \
+-	RegisterFile/RegisterFile.sv \
+-	RegisterFile/RegisterFileIF.sv \
+-	RegisterFile/BypassController.sv \
+-	RegisterFile/BypassNetwork.sv \
+-	RegisterFile/BypassNetworkIF.sv \
+-	ExecUnit/BitCounter.sv \
+-	ExecUnit/IntALU.sv \
+-	ExecUnit/Shifter.sv \
+-	ExecUnit/MultiplierUnit.sv \
+-	ExecUnit/PipelinedRefDivider.sv \
+-	ExecUnit/DividerUnit.sv \
+-	MulDivUnit/MulDivUnitIF.sv \
+-	MulDivUnit/MulDivUnit.sv \
+-	LoadStoreUnit/LoadStoreUnit.sv \
+-	LoadStoreUnit/LoadStoreUnitIF.sv \
+-	LoadStoreUnit/LoadQueue.sv \
+-	LoadStoreUnit/StoreQueue.sv \
+-	LoadStoreUnit/StoreCommitter.sv \
+-	LoadStoreUnit/AMOCache.sv \
+-	LoadStoreUnit/AMOCacheIF.sv \
+-	FloatingPointUnit/FP32PipelinedAdder.sv \
+-	FloatingPointUnit/FP32PipelinedMultiplier.sv \
+-	FloatingPointUnit/FP32PipelinedFMA.sv \
+-	FloatingPointUnit/FP32PipelinedOther.sv \
+-	FloatingPointUnit/FP32DivSqrter.sv \
+-	FloatingPointUnit/FPDivSqrtUnit.sv \
+-	FloatingPointUnit/FPDivSqrtUnitIF.sv \
+-	RenameLogic/RenameLogic.sv \
+-	RenameLogic/RenameLogicIF.sv \
+-	RenameLogic/ActiveListIF.sv \
+-	RenameLogic/ActiveList.sv \
+-	RenameLogic/RMT.sv \
+-	RenameLogic/RetirementRMT.sv \
+-	RenameLogic/RenameLogicCommitter.sv \
+-	Decoder/Decoder.sv \
+-	Decoder/DecodedBranchResolver.sv \
+-	FetchUnit/BTB.sv \
+-	FetchUnit/BranchPredictor.sv \
+-	FetchUnit/Gshare.sv \
+-	FetchUnit/Bimodal.sv \
+-	Scheduler/SchedulerIF.sv \
+-	Scheduler/IssueQueue.sv \
+-	Scheduler/ReplayQueue.sv \
+-	Scheduler/WakeupSelectIF.sv \
+-	Scheduler/DestinationRAM.sv \
+-	Scheduler/ReadyBitTable.sv \
+-	Scheduler/Scheduler.sv \
+-	Scheduler/SelectLogic.sv \
+-	Scheduler/WakeupLogic.sv \
+-	Scheduler/WakeupPipelineRegister.sv \
+-	Scheduler/ProducerMatrix.sv \
+-	Scheduler/MemoryDependencyPredictor.sv \
+-	Cache/CacheSystemIF.sv \
+-	Cache/DCache.sv \
+-	Cache/DCacheIF.sv \
+-	Cache/ICache.sv \
+-	Cache/MemoryAccessController.sv \
+-	Cache/CacheFlushManager.sv \
+-	Cache/CacheFlushManagerIF.sv \
+-	Memory/Memory.sv \
+-	Recovery/RecoveryManager.sv \
+-	Recovery/RecoveryManagerIF.sv \
+-	ControllerIF.sv \
+-	Controller.sv \
+-	ResetController.sv \
+-	Privileged/InterruptController.sv \
+-	Privileged/CSR_Unit.sv \
+-	Privileged/CSR_UnitIF.sv \
+-	IO/IO_Unit.sv \
+-	IO/IO_UnitIF.sv \
+-	IO/PLIC_Unit.sv \
+-	IO/PLIC_UnitIF.sv \
+-	Primitives/FlipFlop.sv \
+-	Primitives/FreeList.sv \
+-	Primitives/Queue.sv \
+-	Primitives/RAM.sv \
+-	Primitives/Picker.sv \
+-	Primitives/Multiplier.sv \
+-	Primitives/Divider.sv \
+-	Debug/Debug.sv \
+-	Debug/DebugIF.sv \
+-	Debug/PerformanceCounter.sv \
+-	Debug/PerformanceCounterIF.sv \
+-
+-# MODULES specifies what to compile for simulation.
+-MODULES = \
+-	Main_Zynq_Wrapper.sv \
+-	Main_Zynq.sv \
+-	Memory/Axi4LiteControlRegisterIF.sv \
+-	Memory/Axi4LiteControlRegister.sv \
+-	Memory/ControlQueue.sv \
+-	Memory/Axi4Memory.sv \
+-	Memory/Axi4MemoryIF.sv \
+-	Memory/MemoryReadReqQueue.sv \
+-	Memory/MemoryWriteDataQueue.sv \
+-	Memory/MemoryLatencySimulator.sv \
+-	$(CORE_MODULES) \
+-
+-# Specify files with module definitions that are used only for testing and not used for synthesis.
+-# TestMain depends on Dumper and should come later.
+-TEST_MODULES = \
+-	Verification/TestBenchClockGenerator.sv \
+-	Verification/Dumper.sv \
+-	Verification/TestMain.sv \
+-
+-# Header files
+-# This list is used when generating Vivado custom IP of RSD
+-HEADERS = \
+-	BasicMacros.sv \
+-	SysDeps/SynthesisMacros.svh \
+-	Config/MicroArchMacros.svh \
+-	SysDeps/XilinxMacros.vh \
++
++# Defaults are generated from Processor/Config/MicroArch.toml.
++# Keep the literal source lists below for sv-tests and Xilinx tools.
++include $(abspath $(dir $(lastword $(MAKEFILE_LIST)))MicroArch.inc.mk)
++
++# Keep test selection and compiler flags consistent with the RTL configuration.
++RSD_HAS_FP = $(if $(filter +define+RSD_MARCH_FP_PIPE +define+RSD_MARCH_FP_PIPE=%,$(RSD_SRC_CFG)),1,0)
++RSD_HAS_ZICFILP = $(if $(filter +define+RSD_ENABLE_ZICFILP +define+RSD_ENABLE_ZICFILP=%,$(RSD_SRC_CFG)),1,0)
++
++# TYPES specifies files that include packages that contain type definitions.
++# Be careful about the order of these files.
++# A file containing a imported package should be placed first.
++CORE_TEMPLATE_FILES = \
++    Config/MicroArchConf.sv \
++	Config/MemoryMapTypes.sv \
++
++TYPES = \
++	Config/MicroArchConf.sv \
++	BasicTypes.sv \
++	Config/MemoryMapTypes.sv \
++	RenameLogic/ActiveListIndexTypes.sv \
++	Cache/CacheSystemTypes.sv \
++	Memory/MemoryTypes.sv \
++	FloatingPointUnit/FPUTypes.sv \
++	Decoder/OpFormat.sv \
++	Decoder/MicroOp.sv \
++	RegisterFile/BypassTypes.sv \
++	FetchUnit/FetchUnitTypes.sv \
++	LoadStoreUnit/LoadStoreUnitTypes.sv \
++	RenameLogic/RenameLogicTypes.sv \
++	Scheduler/SchedulerTypes.sv \
++	Pipeline/PipelineTypes.sv \
++	IO/IO_UnitTypes.sv \
++	Privileged/CSR_UnitTypes.sv \
++	Debug/DebugTypes.sv \
++
++# CORE_MODULES specifies files that defines the RSD core.
++# The order of the files in this section is arbitrary.
++CORE_MODULES = \
++	Core.sv \
++	Pipeline/FetchStage/NextPCStage.sv \
++	Pipeline/FetchStage/NextPCStageIF.sv \
++	Pipeline/FetchStage/FetchStage.sv \
++	Pipeline/FetchStage/FetchStageIF.sv \
++	Pipeline/FetchStage/PC.sv \
++	Pipeline/PreDecodeStage.sv \
++	Pipeline/PreDecodeStageIF.sv \
++	Pipeline/DecodeStage.sv \
++	Pipeline/DecodeStageIF.sv \
++	Pipeline/RenameStage.sv \
++	Pipeline/RenameStageIF.sv \
++	Pipeline/DispatchStage.sv \
++	Pipeline/DispatchStageIF.sv \
++	Pipeline/ScheduleStage.sv \
++	Pipeline/ScheduleStageIF.sv \
++	Pipeline/IntegerBackEnd/IntegerIssueStage.sv \
++	Pipeline/IntegerBackEnd/IntegerIssueStageIF.sv \
++	Pipeline/IntegerBackEnd/IntegerRegisterReadStage.sv \
++	Pipeline/IntegerBackEnd/IntegerRegisterReadStageIF.sv \
++	Pipeline/IntegerBackEnd/IntegerExecutionStageIF.sv \
++	Pipeline/IntegerBackEnd/IntegerExecutionStage.sv \
++	Pipeline/IntegerBackEnd/IntegerRegisterWriteStageIF.sv \
++	Pipeline/IntegerBackEnd/IntegerRegisterWriteStage.sv \
++	Pipeline/ComplexIntegerBackEnd/ComplexIntegerIssueStage.sv \
++	Pipeline/ComplexIntegerBackEnd/ComplexIntegerIssueStageIF.sv \
++	Pipeline/ComplexIntegerBackEnd/ComplexIntegerRegisterReadStage.sv \
++	Pipeline/ComplexIntegerBackEnd/ComplexIntegerRegisterReadStageIF.sv \
++	Pipeline/ComplexIntegerBackEnd/ComplexIntegerExecutionStageIF.sv \
++	Pipeline/ComplexIntegerBackEnd/ComplexIntegerExecutionStage.sv \
++	Pipeline/ComplexIntegerBackEnd/ComplexIntegerRegisterWriteStage.sv \
++	Pipeline/MemoryBackEnd/MemoryIssueStage.sv \
++	Pipeline/MemoryBackEnd/MemoryIssueStageIF.sv \
++	Pipeline/MemoryBackEnd/MemoryRegisterReadStage.sv \
++	Pipeline/MemoryBackEnd/MemoryRegisterReadStageIF.sv \
++	Pipeline/MemoryBackEnd/MemoryExecutionStageIF.sv \
++	Pipeline/MemoryBackEnd/MemoryExecutionStage.sv \
++	Pipeline/MemoryBackEnd/MemoryAccessStageIF.sv \
++	Pipeline/MemoryBackEnd/MemoryAccessStage.sv \
++	Pipeline/MemoryBackEnd/MemoryTagAccessStageIF.sv \
++	Pipeline/MemoryBackEnd/MemoryTagAccessStage.sv \
++	Pipeline/MemoryBackEnd/MemoryRegisterWriteStageIF.sv \
++	Pipeline/MemoryBackEnd/MemoryRegisterWriteStage.sv \
++	Pipeline/FPBackEnd/FPIssueStage.sv \
++	Pipeline/FPBackEnd/FPIssueStageIF.sv \
++	Pipeline/FPBackEnd/FPRegisterReadStage.sv \
++	Pipeline/FPBackEnd/FPRegisterReadStageIF.sv \
++	Pipeline/FPBackEnd/FPExecutionStageIF.sv \
++	Pipeline/FPBackEnd/FPExecutionStage.sv \
++	Pipeline/FPBackEnd/FPRegisterWriteStage.sv \
++	Pipeline/CommitStageIF.sv \
++	Pipeline/CommitStage.sv \
++	RegisterFile/RegisterFile.sv \
++	RegisterFile/RegisterFileIF.sv \
++	RegisterFile/BypassController.sv \
++	RegisterFile/BypassNetwork.sv \
++	RegisterFile/BypassNetworkIF.sv \
++	ExecUnit/BitCounter.sv \
++	ExecUnit/IntALU.sv \
++	ExecUnit/Shifter.sv \
++	ExecUnit/MultiplierUnit.sv \
++	ExecUnit/PipelinedRefDivider.sv \
++	ExecUnit/DividerUnit.sv \
++	MulDivUnit/MulDivUnitIF.sv \
++	MulDivUnit/MulDivUnit.sv \
++	LoadStoreUnit/LoadStoreUnit.sv \
++	LoadStoreUnit/LoadStoreUnitIF.sv \
++	LoadStoreUnit/LoadQueue.sv \
++	LoadStoreUnit/StoreQueue.sv \
++	LoadStoreUnit/StoreCommitter.sv \
++	LoadStoreUnit/AMOCache.sv \
++	LoadStoreUnit/AMOCacheIF.sv \
++	FloatingPointUnit/FP32PipelinedAdder.sv \
++	FloatingPointUnit/FP32PipelinedMultiplier.sv \
++	FloatingPointUnit/FP32PipelinedFMA.sv \
++	FloatingPointUnit/FP32PipelinedOther.sv \
++	FloatingPointUnit/FP32DivSqrter.sv \
++	FloatingPointUnit/FPDivSqrtUnit.sv \
++	FloatingPointUnit/FPDivSqrtUnitIF.sv \
++	RenameLogic/RenameLogic.sv \
++	RenameLogic/RenameLogicIF.sv \
++	RenameLogic/ActiveListIF.sv \
++	RenameLogic/ActiveList.sv \
++	RenameLogic/RMT.sv \
++	RenameLogic/RetirementRMT.sv \
++	RenameLogic/RenameLogicCommitter.sv \
++	Decoder/Decoder.sv \
++	Decoder/DecodedBranchResolver.sv \
++	FetchUnit/BTB.sv \
++	FetchUnit/BranchPredictor.sv \
++	FetchUnit/Gshare.sv \
++	FetchUnit/Tage.sv \
++	FetchUnit/Bimodal.sv \
++	Scheduler/SchedulerIF.sv \
++	Scheduler/IssueQueue.sv \
++	Scheduler/ReplayQueue.sv \
++	Scheduler/WakeupSelectIF.sv \
++	Scheduler/DestinationRAM.sv \
++	Scheduler/ReadyBitTable.sv \
++	Scheduler/Scheduler.sv \
++	Scheduler/SelectLogic.sv \
++	Scheduler/WakeupLogic.sv \
++	Scheduler/WakeupPipelineRegister.sv \
++	Scheduler/ProducerMatrix.sv \
++	Scheduler/MemoryDependencyPredictor.sv \
++	Cache/CacheSystemIF.sv \
++	Cache/DCache.sv \
++	Cache/DCacheIF.sv \
++	Cache/ICache.sv \
++	Cache/MemoryAccessController.sv \
++	Cache/CacheFlushManager.sv \
++	Cache/CacheFlushManagerIF.sv \
++	Memory/Memory.sv \
++	Recovery/RecoveryManager.sv \
++	Recovery/RecoveryManagerIF.sv \
++	ControllerIF.sv \
++	Controller.sv \
++	ResetController.sv \
++	Privileged/InterruptController.sv \
++	Privileged/CSR_Unit.sv \
++	Privileged/CSR_UnitIF.sv \
++	IO/IO_Unit.sv \
++	IO/IO_UnitIF.sv \
++	IO/PLIC_Unit.sv \
++	IO/PLIC_UnitIF.sv \
++	Primitives/FlipFlop.sv \
++	Primitives/FreeList.sv \
++	Primitives/Queue.sv \
++	Primitives/RAM.sv \
++	Primitives/Picker.sv \
++	Primitives/Multiplier.sv \
++	Primitives/Divider.sv \
++	Debug/Debug.sv \
++	Debug/DebugIF.sv \
++	Debug/PerformanceCounter.sv \
++	Debug/PerformanceCounterIF.sv \
++
++# MODULES specifies what to compile for simulation.
++MODULES = \
++	Main_Zynq_Wrapper.sv \
++	Main_Zynq.sv \
++	Memory/Axi4LiteControlRegisterIF.sv \
++	Memory/Axi4LiteControlRegister.sv \
++	Memory/ControlQueue.sv \
++	Memory/Axi4Memory.sv \
++	Memory/Axi4MemoryIF.sv \
++	Memory/MemoryReadReqQueue.sv \
++	Memory/MemoryWriteDataQueue.sv \
++	Memory/MemoryLatencySimulator.sv \
++	$(CORE_MODULES) \
++
++# Specify files with module definitions that are used only for testing and not used for synthesis.
++# TestMain depends on Dumper and should come later.
++TEST_MODULES = \
++	Verification/TestBenchClockGenerator.sv \
++	Verification/Dumper.sv \
++	Verification/TestMain.sv \
++
++# Header files
++# This list is used when generating Vivado custom IP of RSD
++HEADERS = \
++	BasicMacros.sv \
++	SysDeps/SynthesisMacros.svh \
++	Config/MicroArchMacros.svh \
++	SysDeps/XilinxMacros.vh \
+diff --git a/Processor/Src/FetchUnit/Tage.sv b/Processor/Src/FetchUnit/Tage.sv
+new file mode 100644
+--- /dev/null
++++ b/Processor/Src/FetchUnit/Tage.sv
+@@ -0,0 +1,325 @@
++// Copyright 2019- RSD contributors / CA2026 experiment BPW-8 v2 (D-048).
++// Licensed under the Apache License, Version 2.0, see LICENSE for details.
++//
++// Tiny TAGE direction predictor (~4 Kbit):
++//   Base  : 512 x 2b                = 1024b   (hist 0)
++//   T1    : 128 x (3+8+1+1)         = 1664b   (hist 5)  ctr+tag+u+v
++//   T2    :  64 x (3+8+1+1)         =  832b   (hist 15)
++//   T3    :  64 x (3+8+1+1)         =  832b   (hist 44)
++//   Total                           = 4352b
++//
++// D-048 fixes vs D-041/D-045:
++//   1. Gshare-matched 1-cycle registered table read (D-041 had an *extra* register
++//      stage → direction lagged BTB/GH by one more cycle and trained garbage).
++//   2. GH snapshot = regBrGlobalHistory (same as Gshare), not delayed.
++//   3. Valid bit on tagged entries (no false hits on tag==0 after reset).
++//   4. Useful-bit updates only when provider prediction != alt prediction.
++//
++
++import BasicTypes::*;
++import MemoryMapTypes::*;
++import FetchUnitTypes::*;
++
++module Tage(
++    NextPCStageIF.BranchPredictor port,
++    FetchStageIF.BranchPredictor next,
++    ControllerIF.BranchPredictor ctrl
++);
++
++    localparam BASE_N = 512;
++    localparam T1_N = 128;
++    localparam T2_N = 64;
++    localparam T3_N = 64;
++    localparam BASE_W = $clog2(BASE_N);
++    localparam T1_W = $clog2(T1_N);
++    localparam T2_W = $clog2(T2_N);
++    localparam T3_W = $clog2(T3_N);
++    localparam TAG_W = 8;
++    localparam H1 = 5;
++    localparam H2 = 15;
++    localparam H3 = 44;
++
++    typedef logic [BASE_W-1:0] BaseIdx;
++    typedef logic [T1_W-1:0] T1Idx;
++    typedef logic [T2_W-1:0] T2Idx;
++    typedef logic [T3_W-1:0] T3Idx;
++    typedef logic [TAG_W-1:0] TagPath;
++    typedef logic [1:0] ProviderId;
++
++    typedef struct packed {
++        logic [2:0] ctr;
++        TagPath tag;
++        logic u;
++        logic v;
++    } TageEnt;
++
++    logic [1:0] baseCtr[BASE_N];
++    TageEnt t1[T1_N];
++    TageEnt t2[T2_N];
++    TageEnt t3[T3_N];
++
++    function automatic logic [63:0] FoldHist(
++        BranchGlobalHistoryPath gh,
++        int unsigned histLen,
++        int unsigned outW
++    );
++        logic [63:0] acc, chunk;
++        int unsigned pos;
++        acc = '0;
++        pos = 0;
++        while (pos < histLen) begin
++            chunk = '0;
++            for (int unsigned b = 0; b < outW; b++) begin
++                if (pos + b < histLen && (pos + b) < BRANCH_GLOBAL_HISTORY_BIT_WIDTH)
++                    chunk[b] = gh[pos + b];
++            end
++            acc ^= chunk;
++            pos += outW;
++        end
++        return acc;
++    endfunction
++
++    function automatic BaseIdx BaseIndex(PC_Path pc);
++        return BaseIdx'(pc[INSN_ADDR_BIT_WIDTH +: BASE_W]);
++    endfunction
++    function automatic T1Idx T1Index(PC_Path pc, BranchGlobalHistoryPath gh);
++        return T1Idx'(pc[INSN_ADDR_BIT_WIDTH +: T1_W]) ^ T1Idx'(FoldHist(gh, H1, T1_W));
++    endfunction
++    function automatic T2Idx T2Index(PC_Path pc, BranchGlobalHistoryPath gh);
++        return T2Idx'(pc[INSN_ADDR_BIT_WIDTH +: T2_W]) ^ T2Idx'(FoldHist(gh, H2, T2_W));
++    endfunction
++    function automatic T3Idx T3Index(PC_Path pc, BranchGlobalHistoryPath gh);
++        return T3Idx'(pc[INSN_ADDR_BIT_WIDTH +: T3_W]) ^ T3Idx'(FoldHist(gh, H3, T3_W));
++    endfunction
++    function automatic TagPath T1Tag(PC_Path pc, BranchGlobalHistoryPath gh);
++        return TagPath'(pc[INSN_ADDR_BIT_WIDTH + T1_W +: TAG_W]) ^ TagPath'(FoldHist(gh, H1, TAG_W));
++    endfunction
++    function automatic TagPath T2Tag(PC_Path pc, BranchGlobalHistoryPath gh);
++        return TagPath'(pc[INSN_ADDR_BIT_WIDTH + T2_W +: TAG_W]) ^ TagPath'(FoldHist(gh, H2, TAG_W));
++    endfunction
++    function automatic TagPath T3Tag(PC_Path pc, BranchGlobalHistoryPath gh);
++        return TagPath'(pc[INSN_ADDR_BIT_WIDTH + T3_W +: TAG_W]) ^ TagPath'(FoldHist(gh, H3, TAG_W));
++    endfunction
++
++    function automatic logic CtrTaken(logic [2:0] c);
++        return c[2];
++    endfunction
++    function automatic logic [2:0] CtrInc(logic [2:0] c);
++        return (c == 3'b111) ? c : c + 3'd1;
++    endfunction
++    function automatic logic [2:0] CtrDec(logic [2:0] c);
++        return (c == 3'b000) ? c : c - 3'd1;
++    endfunction
++    function automatic logic [1:0] BaseInc(logic [1:0] c);
++        return (c == 2'b11) ? c : c + 2'd1;
++    endfunction
++    function automatic logic [1:0] BaseDec(logic [1:0] c);
++        return (c == 2'b00) ? c : c - 2'd1;
++    endfunction
++
++    PC_Path pcIn;
++    logic stall, clear;
++
++    BranchGlobalHistoryPath nextBrGlobalHistory, regBrGlobalHistory;
++    BranchGlobalHistoryPath brGlobalHistory[FETCH_WIDTH];
++
++    logic brPredTaken[FETCH_WIDTH];
++    logic updateHistory[FETCH_WIDTH];
++
++    // Registered table-read results (Gshare PHT-RAM latency)
++    logic predReg[FETCH_WIDTH];
++    ProviderId provReg[FETCH_WIDTH];
++
++    logic [17:0] usefulClrCtr;
++
++    always_ff @(posedge port.clk) begin
++        if (port.rst) begin
++            regBrGlobalHistory <= '0;
++            usefulClrCtr <= '0;
++            for (int i = 0; i < FETCH_WIDTH; i++) begin
++                predReg[i] <= FALSE;
++                provReg[i] <= '0;
++            end
++            for (int i = 0; i < BASE_N; i++)
++                baseCtr[i] <= 2'b10;
++            for (int i = 0; i < T1_N; i++)
++                t1[i] <= '{ctr: 3'b100, tag: '0, u: 1'b0, v: 1'b0};
++            for (int i = 0; i < T2_N; i++)
++                t2[i] <= '{ctr: 3'b100, tag: '0, u: 1'b0, v: 1'b0};
++            for (int i = 0; i < T3_N; i++)
++                t3[i] <= '{ctr: 3'b100, tag: '0, u: 1'b0, v: 1'b0};
++        end
++        else begin
++            regBrGlobalHistory <= nextBrGlobalHistory;
++            usefulClrCtr <= usefulClrCtr + 18'd1;
++
++            // Latch lookups for next cycle using final nextBrGlobalHistory
++            // (same indexing GH for all slots as Gshare's phtRA).
++            for (int i = 0; i < FETCH_WIDTH; i++) begin
++                automatic PC_Path ppc = pcIn + i * INSN_BYTE_WIDTH;
++                automatic BranchGlobalHistoryPath gh = nextBrGlobalHistory;
++                automatic BaseIdx bi = BaseIndex(ppc);
++                automatic T1Idx i1 = T1Index(ppc, gh);
++                automatic T2Idx i2 = T2Index(ppc, gh);
++                automatic T3Idx i3 = T3Index(ppc, gh);
++                automatic logic hit1 = t1[i1].v && (t1[i1].tag == T1Tag(ppc, gh));
++                automatic logic hit2 = t2[i2].v && (t2[i2].tag == T2Tag(ppc, gh));
++                automatic logic hit3 = t3[i3].v && (t3[i3].tag == T3Tag(ppc, gh));
++                automatic logic basePred = baseCtr[bi][1];
++
++                if (hit3) begin
++                    predReg[i] <= CtrTaken(t3[i3].ctr);
++                    provReg[i] <= 2'd3;
++                end
++                else if (hit2) begin
++                    predReg[i] <= CtrTaken(t2[i2].ctr);
++                    provReg[i] <= 2'd2;
++                end
++                else if (hit1) begin
++                    predReg[i] <= CtrTaken(t1[i1].ctr);
++                    provReg[i] <= 2'd1;
++                end
++                else begin
++                    predReg[i] <= basePred;
++                    provReg[i] <= 2'd0;
++                end
++            end
++
++            if (usefulClrCtr == '0) begin
++                for (int i = 0; i < T1_N; i++) t1[i].u <= 1'b0;
++                for (int i = 0; i < T2_N; i++) t2[i].u <= 1'b0;
++                for (int i = 0; i < T3_N; i++) t3[i].u <= 1'b0;
++            end
++
++            for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
++                if (port.brResult[i].valid && port.brResult[i].isCondBr) begin
++                    automatic PC_Path bpc = port.brResult[i].brAddr;
++                    automatic BranchGlobalHistoryPath bgh = port.brResult[i].globalHistory;
++                    automatic logic taken = port.brResult[i].execTaken;
++                    automatic logic mis = port.brResult[i].mispred;
++                    automatic ProviderId prov = ProviderId'(port.brResult[i].phtPrevValue[1:0]);
++                    automatic BaseIdx bi = BaseIndex(bpc);
++                    automatic T1Idx i1 = T1Index(bpc, bgh);
++                    automatic T2Idx i2 = T2Index(bpc, bgh);
++                    automatic T3Idx i3 = T3Index(bpc, bgh);
++                    automatic TagPath g1 = T1Tag(bpc, bgh);
++                    automatic TagPath g2 = T2Tag(bpc, bgh);
++                    automatic TagPath g3 = T3Tag(bpc, bgh);
++                    automatic logic hit1 = t1[i1].v && (t1[i1].tag == g1);
++                    automatic logic hit2 = t2[i2].v && (t2[i2].tag == g2);
++                    automatic logic hit3 = t3[i3].v && (t3[i3].tag == g3);
++                    automatic logic basePred = baseCtr[bi][1];
++                    automatic logic provPred;
++                    automatic logic altPred;
++
++                    // Provider / alt at update time (for useful bit)
++                    unique case (prov)
++                        2'd3: begin
++                            provPred = CtrTaken(t3[i3].ctr);
++                            altPred = hit2 ? CtrTaken(t2[i2].ctr)
++                                   : (hit1 ? CtrTaken(t1[i1].ctr) : basePred);
++                        end
++                        2'd2: begin
++                            provPred = CtrTaken(t2[i2].ctr);
++                            altPred = hit1 ? CtrTaken(t1[i1].ctr) : basePred;
++                        end
++                        2'd1: begin
++                            provPred = CtrTaken(t1[i1].ctr);
++                            altPred = basePred;
++                        end
++                        default: begin
++                            provPred = basePred;
++                            altPred = basePred;
++                        end
++                    endcase
++
++                    unique case (prov)
++                        2'd0: baseCtr[bi] <= taken ? BaseInc(baseCtr[bi]) : BaseDec(baseCtr[bi]);
++                        2'd1: begin
++                            t1[i1].ctr <= taken ? CtrInc(t1[i1].ctr) : CtrDec(t1[i1].ctr);
++                            if (provPred != altPred)
++                                t1[i1].u <= mis ? 1'b0 : 1'b1;
++                        end
++                        2'd2: begin
++                            t2[i2].ctr <= taken ? CtrInc(t2[i2].ctr) : CtrDec(t2[i2].ctr);
++                            if (provPred != altPred)
++                                t2[i2].u <= mis ? 1'b0 : 1'b1;
++                        end
++                        default: begin
++                            t3[i3].ctr <= taken ? CtrInc(t3[i3].ctr) : CtrDec(t3[i3].ctr);
++                            if (provPred != altPred)
++                                t3[i3].u <= mis ? 1'b0 : 1'b1;
++                        end
++                    endcase
++
++                    if (mis) begin
++                        if (prov < 2'd1 && (!t1[i1].v || t1[i1].u == 1'b0)) begin
++                            t1[i1].tag <= g1;
++                            t1[i1].ctr <= taken ? 3'b100 : 3'b011;
++                            t1[i1].u <= 1'b0;
++                            t1[i1].v <= 1'b1;
++                        end
++                        else if (prov < 2'd2 && (!t2[i2].v || t2[i2].u == 1'b0)) begin
++                            t2[i2].tag <= g2;
++                            t2[i2].ctr <= taken ? 3'b100 : 3'b011;
++                            t2[i2].u <= 1'b0;
++                            t2[i2].v <= 1'b1;
++                        end
++                        else if (prov < 2'd3 && (!t3[i3].v || t3[i3].u == 1'b0)) begin
++                            t3[i3].tag <= g3;
++                            t3[i3].ctr <= taken ? 3'b100 : 3'b011;
++                            t3[i3].u <= 1'b0;
++                            t3[i3].v <= 1'b1;
++                        end
++                        else begin
++                            if (prov < 2'd1) t1[i1].u <= 1'b0;
++                            else if (prov < 2'd2) t2[i2].u <= 1'b0;
++                            else if (prov < 2'd3) t3[i3].u <= 1'b0;
++                        end
++                    end
++                end
++            end
++        end
++    end
++
++    always_comb begin
++        stall = ctrl.ifStage.stall;
++        clear = ctrl.ifStage.clear;
++        pcIn = port.predNextPC;
++        nextBrGlobalHistory = regBrGlobalHistory;
++
++        for (int i = 0; i < FETCH_WIDTH; i++) begin
++            brGlobalHistory[i] = regBrGlobalHistory;
++            updateHistory[i] = FALSE;
++            brPredTaken[i] = predReg[i] && next.btbHit[i];
++        end
++
++        for (int i = 0; i < FETCH_WIDTH; i++) begin
++            updateHistory[i] = next.btbHit[i] && next.readIsCondBr[i] &&
++                next.updateBrHistory[i];
++            if (updateHistory[i]) begin
++                nextBrGlobalHistory = (nextBrGlobalHistory << 1) | brPredTaken[i];
++                if (brPredTaken[i])
++                    break;
++            end
++        end
++
++        for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
++            if (port.brResult[i].valid && port.brResult[i].mispred) begin
++                if (port.brResult[i].isCondBr) begin
++                    nextBrGlobalHistory =
++                        (port.brResult[i].globalHistory << 1) | port.brResult[i].execTaken;
++                end
++                else begin
++                    nextBrGlobalHistory = port.brResult[i].globalHistory;
++                end
++            end
++        end
++
++        next.brPredTaken = brPredTaken;
++        next.brGlobalHistory = brGlobalHistory;
++        for (int i = 0; i < FETCH_WIDTH; i++)
++            next.phtPrevValue[i] = PHT_EntryPath'(provReg[i]);
++    end
++
++endmodule : Tage
