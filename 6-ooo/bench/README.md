@@ -7,6 +7,6 @@ Document flags and linker differences per core here as they appear.
 |-------|----------|--------|
 | CoreMark | RSD `Verification/TestCode/C/Coremark` + local pin | fair IPC via `0002-ca2026-bench-minstret.patch` (D-043) |
 | Dhrystone | RSD External / Dhrystone ports | same fair IPC patch |
-| Embench-IoT | `third_party/embench-iot` (gitignored) | pin + fit list: [embench.md](embench.md); full RSD/MyCPU port = M6 |
+| Embench-IoT | `third_party/embench-iot` (gitignored) | pin + fit: [embench.md](embench.md); RSD harness: [embench-rsd/](embench-rsd/) |
 
-Fetch Embench: `scripts/fetch-embench.sh`.
+Fetch: `scripts/fetch-embench.sh`. Size: `scripts/rsd-embench-size-probe.sh`. Timed: `scripts/rsd-run-embench.sh`.
