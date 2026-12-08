@@ -1,0 +1,34 @@
+--- a/Processor/Src/Pipeline/IntegerBackEnd/IntegerRegisterWriteStage.sv
++++ b/Processor/Src/Pipeline/IntegerBackEnd/IntegerRegisterWriteStage.sv
+@@ -63,6 +63,31 @@
+     logic valid [ INT_ISSUE_WIDTH ];
+     logic regValid [ INT_ISSUE_WIDTH ];
+ 
++`ifndef RSD_SYNTHESIS
++    // Optional branch-trace dump (+BRTRACE=path). Same stream that updates Gshare/TAGE.
++    int brtrace_fd = 0;
++    initial begin
++        string brtrace_path;
++        if ($value$plusargs("BRTRACE=%s", brtrace_path)) begin
++            brtrace_fd = $fopen(brtrace_path, "w");
++        end
++    end
++    final begin
++        if (brtrace_fd != 0) $fclose(brtrace_fd);
++    end
++
++    always_ff @(posedge ctrl.clk) begin
++        if (!ctrl.rst && brtrace_fd != 0) begin
++            for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
++                if (brResult[i].valid && brResult[i].isCondBr) begin
++                    $fwrite(brtrace_fd, "%08x %0d\n",
++                        brResult[i].brAddr, brResult[i].execTaken ? 1 : 0);
++                end
++            end
++        end
++    end
++`endif
++
+     always_comb begin
+ 
+         // Pipeline control

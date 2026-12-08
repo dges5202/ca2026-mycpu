@@ -718,3 +718,23 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Next: student T4 → M1.
 - Proposed by: Claude Code; student forwarded; Cursor size-probed + timed.
 - Affects: M6 schedule; `bench/`, `third_party/`.
+
+## D-047: Software TinyTAGE beats gshare → RTL BPW-8 likely buggy
+
+- Date: 2026-12-09
+- Status: Decided (measurement)
+- Area: comparison / BP
+- Context: Claude flagged D-045 (TinyTAGE worse at CM×10 than CM×1) as suspicious RTL bug;
+  student approved a software-model check on RSD's BP-update branch stream.
+- Method: `+BRTRACE` dump (`BRTRACE-dump.patch`) of `brResult.valid && isCondBr` from
+  IntegerRegisterWriteStage; Python RSD-exact gshare vs BPW-8 4 Kbit TinyTAGE
+  (`scripts/rsd-bp-sw-models.py`).
+- Result (`comparison/results/rsd-bp-sw-tage-vs-gshare.md`):
+  - CoreMark×10: gshare **164.1** vs TinyTAGE **79.3** branch-MPKI (TAGE better)
+  - Dhrystone: gshare **19.2** vs TinyTAGE **16.0** (TAGE better)
+- Decision: treat BPW-8 RTL as **buggy / not trustworthy**; keep TAGE on the MyCPU roadmap
+  pending an RTL fix matched to the software model. Do not conclude “TAGE loses at 4 Kbit”
+  from D-041/D-045 alone.
+- Next: RSD cycle accounting (Claude Next action 2); optional later fix of Tage.sv.
+- Proposed by: Claude Code; student forwarded; Cursor measured.
+- Affects: `docs/08` §10; BPW-8 / D-041 / D-045 interpretation; MyCPU BP plan.
