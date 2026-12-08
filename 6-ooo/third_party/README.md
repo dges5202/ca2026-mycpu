@@ -61,7 +61,8 @@ make sim/kanata TEST_CODE=Verification/TestCode/C/Fibonacci
 
 | Dep | Pin | Purpose | Status |
 |-----|-----|---------|--------|
-| CoreMark | `d5fad6bd0948` | IPC workload | later |
+| CoreMark | `d5fad6bd0948` | IPC workload | fetched; `bench/Coremark/run` OK → `comparison/results/` |
+| Dhrystone | RSD External pin | DMIPS/MHz + later IPC | fetched; `bench/Dhrystone/run` OK |
 | Embench-IoT | `embench-1.0` | suite | later |
 | Konata | release zip | Kanata viewer | later (M6) |
 
