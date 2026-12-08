@@ -735,6 +735,8 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Decision: treat BPW-8 RTL as **buggy / not trustworthy**; keep TAGE on the MyCPU roadmap
   pending an RTL fix matched to the software model. Do not conclude “TAGE loses at 4 Kbit”
   from D-041/D-045 alone.
-- Next: RSD cycle accounting (Claude Next action 2); optional later fix of Tage.sv.
+- Follow-up cycle accounting (event-based estimate): `comparison/results/rsd-cycle-accounting.md`
+  — nsichneu dominated by **I$** (MPKI ~645); CoreMark/slre/huffbench by **br_miss**.
+- Next: optional later fix of Tage.sv; true Controller stall-reason counters if needed.
 - Proposed by: Claude Code; student forwarded; Cursor measured.
 - Affects: `docs/08` §10; BPW-8 / D-041 / D-045 interpretation; MyCPU BP plan.
