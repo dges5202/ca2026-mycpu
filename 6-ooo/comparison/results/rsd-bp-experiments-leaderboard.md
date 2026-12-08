@@ -22,6 +22,10 @@ Freeze absolute scores: CoreMark **3.177175**/MHz, Dhrystone **2.475650** DMIPS/
 
 **CM×10 check (D-040 re-done under D-042):** freeze 3.190981 → BPW-6+7 **3.214305** (**+0.73%**).
 
+**Fair IPC (D-043):** instrumentation on freeze+0002 — CoreMark IPC **0.949**, Dhrystone **1.433**.
+BPW-6+7 spot-check: CM IPC +0.09% / Dhry IPC −0.91% ([`rsd-fair-ipc-fixedlat.md`](rsd-fair-ipc-fixedlat.md)).
+Full BPW suite not yet re-run under `0002`; keep the mcycle table above until then.
+
 ## MyCPU takeaway (fixed-latency)
 
 1. After RSD-matched: ship **fetch-time RAS + RAS restore** together.

@@ -30,3 +30,12 @@ git diff -- Processor/Config/MicroArch.toml \
   Processor/Src/Memory/MemoryTypes.sv \
   > ../../comparison/rsd-patches/0001-ca2026-freeze.patch
 ```
+
+## `0002-ca2026-bench-minstret.patch`
+
+CA2026 fair IPC ([D-043](../../decision.md)): CoreMark / Dhrystone ports also read `minstret`
+in the timed region; serial reports `instret=0x…`; `RunTest.py` prints
+`Fair IPC (Δminstret/Δmcycle)`.
+
+Apply **on top of** `0001-ca2026-freeze.patch`. Counters remain 32-bit (RSD); enough for
+current Verilator benches. MyCPU should use the spec’s 64-bit high/low/high protocol.

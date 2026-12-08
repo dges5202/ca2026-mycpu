@@ -1,0 +1,158 @@
+diff --git a/Processor/Src/Verification/TestCode/Coremark/core_portme.c b/Processor/Src/Verification/TestCode/Coremark/core_portme.c
+index 5035ef5..5a96e89 100644
+--- a/Processor/Src/Verification/TestCode/Coremark/core_portme.c
++++ b/Processor/Src/Verification/TestCode/Coremark/core_portme.c
+@@ -1,4 +1,4 @@
+-// CoreMark regression port with optional loop-cycle measurement.
++// CoreMark regression port with optional loop-cycle / instret measurement.
+ #include "coremark.h"
+ #include "../C/lib.c"
+ 
+@@ -11,27 +11,31 @@ ee_u32 default_num_contexts = 1;
+ 
+ #if RSD_BENCHMARK
+ static ee_u32 start_cycle, measured_cycles;
++static ee_u32 start_instret, measured_instret;
+ #endif
+ 
+ void start_time(void)
+ {
+ #if RSD_BENCHMARK
+     __asm__ volatile ("csrr %0, mcycle" : "=r" (start_cycle) :: "memory");
++    __asm__ volatile ("csrr %0, minstret" : "=r" (start_instret) :: "memory");
+ #endif
+ }
+ 
+ void stop_time(void)
+ {
+ #if RSD_BENCHMARK
+-    ee_u32 end_cycle;
++    ee_u32 end_cycle, end_instret;
+     __asm__ volatile ("csrr %0, mcycle" : "=r" (end_cycle) :: "memory");
+-    // RSD's counter is 32-bit; unsigned subtraction handles one wrap.
++    __asm__ volatile ("csrr %0, minstret" : "=r" (end_instret) :: "memory");
++    // RSD's counters are 32-bit; unsigned subtraction handles one wrap.
+     measured_cycles = end_cycle - start_cycle;
++    measured_instret = end_instret - start_instret;
+ #endif
+ }
+ 
+ // Preserve the functional checks, including upstream's minimum-time check.
+-// Benchmark scores use the separate mcycle measurement, not these values.
++// Benchmark scores use the separate CSR measurement, not these values.
+ CORE_TICKS get_time(void) { return 10; }
+ secs_ret time_in_secs(CORE_TICKS ticks) { return ticks; }
+ 
+@@ -49,8 +53,8 @@ void portable_fini(core_portable *p)
+ {
+     p->portable_id = 0;
+ #if RSD_BENCHMARK
+-    // Append after the complete CRC report; Python computes the score.
+-    ee_printf("RSD benchmark: iterations=%u cycles=0x%08x\n",
+-              (ee_u32)seed4_volatile, measured_cycles);
++    // Append after the complete CRC report; Python computes score + fair IPC.
++    ee_printf("RSD benchmark: iterations=%u cycles=0x%08x instret=0x%08x\n",
++              (ee_u32)seed4_volatile, measured_cycles, measured_instret);
+ #endif
+ }
+diff --git a/Processor/Src/Verification/TestCode/Dhrystone/dhrystone_port.c b/Processor/Src/Verification/TestCode/Dhrystone/dhrystone_port.c
+index 26b3cce..4baafe5 100644
+--- a/Processor/Src/Verification/TestCode/Dhrystone/dhrystone_port.c
++++ b/Processor/Src/Verification/TestCode/Dhrystone/dhrystone_port.c
+@@ -24,6 +24,7 @@ static unsigned int allocated, checked;
+ static int port_failed;
+ #if RSD_BENCHMARK
+ static unsigned int timer_calls, start_cycle, measured_cycles;
++static unsigned int start_instret, measured_instret;
+ #endif
+ 
+ // These six locals are available through the upstream final report.
+@@ -56,10 +57,16 @@ static char *dhrystone_malloc(size_t size)
+ static long dhrystone_time(long *result)
+ {
+ #if RSD_BENCHMARK
+-    unsigned int cycle;
++    unsigned int cycle, instret;
+     __asm__ volatile ("csrr %0, mcycle" : "=r" (cycle) :: "memory");
+-    if (timer_calls++ == 0) start_cycle = cycle;
+-    else measured_cycles = cycle - start_cycle;
++    __asm__ volatile ("csrr %0, minstret" : "=r" (instret) :: "memory");
++    if (timer_calls++ == 0) {
++        start_cycle = cycle;
++        start_instret = instret;
++    } else {
++        measured_cycles = cycle - start_cycle;
++        measured_instret = instret - start_instret;
++    }
+ #endif
+     if (result) *result = 0;
+     return 0;
+@@ -125,6 +132,9 @@ int main(void)
+         message = " cycles=0x";
+         while (*message) serial_out_char(*message++);
+         serial_out_hex(measured_cycles);
++        message = " instret=0x";
++        while (*message) serial_out_char(*message++);
++        serial_out_hex(measured_instret);
+         serial_out_char('\n');
+     }
+ #endif
+diff --git a/Processor/Tools/TestDriver/RunTest.py b/Processor/Tools/TestDriver/RunTest.py
+index 67eb5cf..aac7dcb 100755
+--- a/Processor/Tools/TestDriver/RunTest.py
++++ b/Processor/Tools/TestDriver/RunTest.py
+@@ -451,22 +451,34 @@ class SerialOutputComparator( object ):
+ def PrintBenchmarkScore(benchmark, comparator, expectedIterations=None):
+     # The complete reference must precede exactly one measurement report.
+     record = comparator.outData[len(comparator.refData):]
+-    match = re.fullmatch(rb'RSD benchmark: iterations=([0-9]+) cycles=0x([0-9a-fA-F]{8})\n', record)
++    instret = None
++    # CA2026: prefer cycles+instret (fair IPC = Δminstret/Δmcycle).
++    match = re.fullmatch(
++        rb'RSD benchmark: iterations=([0-9]+) cycles=0x([0-9a-fA-F]{8}) instret=0x([0-9a-fA-F]{8})\n',
++        record)
+     if match is not None:
+-        iterations, cycles = int(match[1]), int(match[2], 16)
++        iterations, cycles, instret = int(match[1]), int(match[2], 16), int(match[3], 16)
+         if expectedIterations is not None and iterations != expectedIterations:
+             raise ValueError('Benchmark iteration count differs from the build setting')
+-    elif benchmark == 'dhrystone' and expectedIterations is not None:
+-        # Accept reports from the earlier mcycle/minstret measurement port.
+-        # Its report omits the iteration count, so the caller must supply it.
+-        match = re.fullmatch(rb'RSD measured cycles : ([0-9]+)\nRSD measured instructions : ([0-9]+)\n', record)
+-        if match is None or not 0 < int(match[2]) <= 0xffffffff:
+-            raise ValueError('Missing or malformed benchmark measurement')
+-        iterations, cycles = expectedIterations, int(match[1])
+     else:
+-        raise ValueError('Missing or malformed benchmark measurement')
++        match = re.fullmatch(rb'RSD benchmark: iterations=([0-9]+) cycles=0x([0-9a-fA-F]{8})\n', record)
++        if match is not None:
++            iterations, cycles = int(match[1]), int(match[2], 16)
++            if expectedIterations is not None and iterations != expectedIterations:
++                raise ValueError('Benchmark iteration count differs from the build setting')
++        elif benchmark == 'dhrystone' and expectedIterations is not None:
++            # Accept reports from the earlier mcycle/minstret measurement port.
++            # Its report omits the iteration count, so the caller must supply it.
++            match = re.fullmatch(rb'RSD measured cycles : ([0-9]+)\nRSD measured instructions : ([0-9]+)\n', record)
++            if match is None or not 0 < int(match[2]) <= 0xffffffff:
++                raise ValueError('Missing or malformed benchmark measurement')
++            iterations, cycles, instret = expectedIterations, int(match[1]), int(match[2])
++        else:
++            raise ValueError('Missing or malformed benchmark measurement')
+     if not 0 < iterations <= 0xffffffff or not 0 < cycles <= 0xffffffff:
+         raise ValueError('Benchmark iterations and cycles must be positive 32-bit values')
++    if instret is not None and not 0 < instret <= 0xffffffff:
++        raise ValueError('Benchmark instret must be a positive 32-bit value')
+     score = iterations * 1000000 / cycles
+     label = 'CoreMark/MHz'
+     if benchmark == 'dhrystone':
+@@ -474,6 +486,9 @@ def PrintBenchmarkScore(benchmark, comparator, expectedIterations=None):
+         label = 'Dhrystone DMIPS/MHz'
+     print('%s: %.6f (%d iterations, %d cycles; simulation estimate)' %
+           (label, score, iterations, cycles))
++    if instret is not None:
++        print('Fair IPC (Δminstret/Δmcycle): %.6f (%d instret, %d cycles)' %
++              (instret / cycles, instret, cycles))
+ 
+ 
+ # テストに失敗して結果が出なかった時に、

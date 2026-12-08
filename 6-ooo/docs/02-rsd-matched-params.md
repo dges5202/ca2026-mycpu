@@ -1,49 +1,58 @@
 # RSD-matched parameter table
 
-Source: RSD v1.2.0 `Processor/Config/MicroArch.toml` (+ cited SV).  
-MyCPU column: fill when `CoreConfig` exists.
+Source: RSD v1.2.0 `Processor/Config/MicroArch.toml` (+ cited SV), after CA2026 freeze
+(`0001-ca2026-freeze.patch`, [D-042](../decision.md)).  
+MyCPU column = planned `RsdMatched` config (no Chisel yet; D-018 holds M1).
 
-| Parameter | RSD v1.2.0 (FP pipe off) | MyCPU `RsdMatched` | Match? | Notes |
-|-----------|--------------------------|--------------------|--------|-------|
-| Fetch / decode / rename / dispatch width | 2 | | | |
-| Commit width | 2 | | | |
-| Fetch crosses I$ line? | No (`ICacheHitLogic`) | | | Line 8 B |
-| I$ line size | 8 B | | | |
-| I$ size / assoc | 4 KiB / 2-way | | | NRU |
-| D$ size / assoc | 4 KiB / 2-way | | | WB, tree-LRU |
-| D$ MSHRs | 2 | | | |
-| Memory entry width | 64 bit | | | |
-| Mem extra delay | 0–9 rand → **fixed** for fair run | | | Spec: fluctuation range 1 |
-| Active list (ROB) | 64 | | | |
-| Issue queue | 16 | | | |
-| Load queue | 16 | | | |
-| Store queue | 16 | | | |
-| Physical regs | 64 | | | |
-| Replay queue | 20 | | | |
-| IQ select policy | position-based, interleaved between the 2 int pipes (`InterleavedPicker`) | same (D-023) | | oldest-first (age matrix, D-022) is an improvement option |
-| Flush range check | head/tail range (`SelectiveFlushDetector`) | wrap-bit age tag (D-021) | equivalent | same result, different encoding |
-| Int issue pipes | 2 | | | |
-| Complex (mul/div) | 1 | | | |
-| Load / store pipes | 1 / 1 | | | |
-| FP pipe | disabled | disabled | | |
-| gshare table | 2048 × 2-bit | | | 10-bit global hist |
-| BTB | 1024, partial tags | | | |
-| RAS | 4 | | | |
-| Mem dep table | 1024 by load PC | | | |
+| Parameter | RSD v1.2.0 (freeze) | MyCPU `RsdMatched` | Match? | Notes |
+|-----------|---------------------|--------------------|--------|-------|
+| Fetch / decode / rename / dispatch width | 2 | 2 | yes | |
+| Commit width | 2 | 2 | yes | |
+| Fetch crosses I$ line? | No | No | yes | `fetchCrossLine=false` |
+| I$ line size | 8 B | 8 B | yes | |
+| I$ size / assoc | 4 KiB / 2-way | 4 KiB / 2-way | yes | index_base=9, line=8 → 512 lines × 2 ways |
+| D$ size / assoc | 4 KiB / 2-way | 4 KiB / 2-way | yes | WB |
+| D$ MSHRs | 2 | 2 | yes | |
+| Memory entry width | 64 bit | 64 bit | yes | |
+| Mem extra delay | **fixed** (`FLUCTUATION_RANGE=1` → 0 extra) | fixed 0 extra | yes | D-042; base process latency still RSD’s 2 |
+| Active list (ROB) | 64 | 64 | yes | |
+| Issue queue | 16 | 16 | yes | unified IQ |
+| Load queue | 16 | 16 | yes | |
+| Store queue | 16 | 16 | yes | |
+| Physical regs | 64 | 64 | yes | unified PRF (D-007); Reg(Vec) first (D-026) |
+| Replay queue | 20 | 20 | yes | |
+| IQ wakeup | dependency matrix | **CAM tag** | **no** | D-009 intentional |
+| IQ select policy | interleaved picker | same for RSD-matched | yes | Oldest-first optional (D-023) |
+| Flush / age | head–tail range | wrap-bit age tag | equiv | D-021 / D-022 |
+| Int issue pipes | 2 | 2 | yes | |
+| Complex (mul/div) | 1 | 1 | yes | mul 3-stage (D-013); div TBD (D-017) |
+| Load / store pipes | 1 / 1 | 1 / 1 | yes | |
+| FP / Zba / Zicond / Zicfilp | off | off | yes | freeze |
+| gshare PHT | 2048 × 2-bit | 2048 × 2-bit | yes | hist 10 (D-027) |
+| BTB | 1024, partial tag | 1024, partial tag | yes | RSD-matched copies RSD; improvements later |
+| RAS depth | 4 | 4 | yes | |
+| RAS recovery | RSD: none | **full snapshot** | **no** | D-012 / D-027 intentional |
+| Mem dep table | 1024 by load PC | 1024 | yes | |
+| Bypass | RSD scope | RSD scope | yes | full bypass optional (D-020) |
+| Wakeup timing | RSD | back-to-back + bypass | yes | D-019 |
 
-## Cannot match / intentional differs (list explicitly)
+## Cannot match / intentional differs
 
 | Item | Why |
 |------|-----|
-| IQ wakeup | RSD uses dependency matrix (`ProducerMatrix`); we use **CAM tag** ([D-009](../decision.md)) |
-| RAS recovery | Whole-RAS snapshot ([D-012](../decision.md)) may differ from RSD’s lighter restore — confirm when reading RSD RAS |
-| FP / Zba / Zicond / Zicfilp | Disabled for comparison freeze (both cores) |
-| (more) | Fill as implementation proceeds |
+| IQ wakeup | CAM vs RSD `ProducerMatrix` ([D-009](../decision.md)) |
+| RAS recovery | Whole-RAS snapshot ([D-012](../decision.md)); RSD does not restore |
+| Post-matched BP | Fetch-time RAS etc. only in non-`RsdMatched` configs after M6 measure ([D-028](../decision.md), leaderboard) |
+| Divider microarch | Early-out vs fixed latency deferred ([D-017](../decision.md)) |
 
 ## Measurement alignment checklist
 
-- [ ] Same GCC + flags + opt level  
-- [ ] Timed code address ≡ way size (2 KiB) modulo  
-- [ ] Kanata commit PC regions match  
-- [ ] `mcycle`/`minstret` read protocol  
-- [ ] Fixed memory delay both sides; miss latency written here: _____ cycles  
+- [x] Same GCC + flags + opt level — Ubuntu 13.2 + picolibc ([D-005](../decision.md))
+- [ ] Timed code address ≡ way size (2 KiB) modulo — enforce at M6 harness
+- [ ] Kanata commit PC regions match — M3+
+- [x] `mcycle`/`minstret` timed-region protocol — RSD ports via [D-043](../decision.md) (32-bit); MyCPU 64-bit high/low/high
+- [x] Fixed memory delay both sides — D-042; miss latency still = RSD pipeline + 0 fluctuation (fill exact cycle count when both cores run the same probe)
+
+## Post-matched improvement order (from fixed-latency BP probes)
+
+See [`comparison/results/rsd-bp-experiments-leaderboard.md`](../comparison/results/rsd-bp-experiments-leaderboard.md) and § in [`08-branch-prediction.md`](08-branch-prediction.md). Short version: **fetch-RAS + RAS restore** first; optional solo wrong-path filter; skip tag8 / alloc-NT / 4 Kbit TAGE as IPC wins.

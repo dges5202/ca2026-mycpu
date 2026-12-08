@@ -1,4 +1,12 @@
 # Benchmarks
 
-Ports shared by MyCPU OoO and RSD: CoreMark pin, Dhrystone, Embench-IoT.  
+Ports shared by MyCPU OoO and RSD: CoreMark, Dhrystone, Embench-IoT.  
 Document flags and linker differences per core here as they appear.
+
+| Suite | Location | Notes |
+|-------|----------|--------|
+| CoreMark | RSD `Verification/TestCode/C/Coremark` + local pin | fair IPC via `0002-ca2026-bench-minstret.patch` (D-043) |
+| Dhrystone | RSD External / Dhrystone ports | same fair IPC patch |
+| Embench-IoT | `third_party/embench-iot` (gitignored) | pin + fit list: [embench.md](embench.md); full RSD/MyCPU port = M6 |
+
+Fetch Embench: `scripts/fetch-embench.sh`.

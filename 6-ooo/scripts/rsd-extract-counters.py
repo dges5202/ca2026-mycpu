@@ -30,6 +30,10 @@ BENCH_PATTERNS = {
     "coremark_mhz": r"CoreMark/MHz:\s+([0-9.]+)\s+\((\d+) iterations,\s+(\d+) cycles",
     "dhrystone_dmips_mhz": r"Dhrystone DMIPS/MHz:\s+([0-9.]+)\s+\((\d+) iterations,\s+(\d+) cycles",
     "rsd_bench_serial": r"RSD benchmark: iterations=(\d+) cycles=0x([0-9a-fA-F]+)",
+    "rsd_bench_serial_ipc": (
+        r"RSD benchmark: iterations=(\d+) cycles=0x([0-9a-fA-F]+) instret=0x([0-9a-fA-F]+)"
+    ),
+    "fair_ipc_line": r"Fair IPC \(Δminstret/Δmcycle\):\s+([0-9.]+)\s+\((\d+) instret,\s+(\d+) cycles\)",
 }
 
 
@@ -67,10 +71,23 @@ def extract(text: str) -> dict:
         out["score"] = float(m.group(1))
         out["timed_iters"] = int(m.group(2))
         out["timed_cycles"] = int(m.group(3))
-    m = re.search(BENCH_PATTERNS["rsd_bench_serial"], text)
+    m = re.search(BENCH_PATTERNS["rsd_bench_serial_ipc"], text)
     if m:
         out["serial_iters"] = int(m.group(1))
         out["serial_cycles"] = int(m.group(2), 16)
+        out["serial_instret"] = int(m.group(3), 16)
+        if out["serial_cycles"]:
+            out["fair_ipc"] = out["serial_instret"] / out["serial_cycles"]
+    else:
+        m = re.search(BENCH_PATTERNS["rsd_bench_serial"], text)
+        if m:
+            out["serial_iters"] = int(m.group(1))
+            out["serial_cycles"] = int(m.group(2), 16)
+    m = re.search(BENCH_PATTERNS["fair_ipc_line"], text)
+    if m:
+        out["fair_ipc"] = float(m.group(1))
+        out["serial_instret"] = int(m.group(2))
+        out["serial_cycles"] = int(m.group(3))
 
     commits = out.get("commits")
     if commits:

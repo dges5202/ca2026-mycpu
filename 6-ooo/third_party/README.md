@@ -57,13 +57,25 @@ make sim/kanata TEST_CODE=Verification/TestCode/C/Fibonacci
 # expect: Processor/Src/Kanata.log
 ```
 
+## Embench-IoT (M6 suite; harness only for now)
+
+- Upstream: https://github.com/embench/embench-iot
+- **Pin:** tag `embench-1.0` (`0466a18e4f6b47e19598d7c6ba72916d54b68f65`)
+- **Local path:** `third_party/embench-iot/` (gitignored)
+- Fit / exclusion notes: [`../bench/embench.md`](../bench/embench.md)
+
+```bash
+scripts/fetch-embench.sh
+# or: git clone --branch embench-1.0 --depth 1 … then checkout 0466a18
+```
+
 ## Other
 
 | Dep | Pin | Purpose | Status |
 |-----|-----|---------|--------|
 | CoreMark | `d5fad6bd0948` | IPC workload | fetched; `bench/Coremark/run` OK → `comparison/results/` |
 | Dhrystone | RSD External pin | DMIPS/MHz + later IPC | fetched; `bench/Dhrystone/run` OK |
-| Embench-IoT | `embench-1.0` | suite | later |
+| Embench-IoT | `embench-1.0` @ `0466a18` | suite | cloned locally; port TBD (M6) |
 | Konata | release zip | Kanata viewer | later (M6) |
 
 Lab MyCPU stays at `../../ca2026-mycpu` (sibling), not under `third_party/`.

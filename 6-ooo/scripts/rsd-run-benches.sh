@@ -26,11 +26,34 @@ python3 "$ROOT/scripts/rsd-extract-counters.py" \
   "$OUT/Coremark.verilator.log" "$OUT/Dhrystone.verilator.log" \
   | tee "$OUT/counters.md"
 
-# Append timed scores from make logs if present
+# Append timed scores + fair IPC from make logs / serial
 {
   echo
   echo "### Timed scores (from make log)"
-  rg -n "CoreMark/MHz:|Dhrystone DMIPS/MHz:" "$OUT"/*.bench.make.log || true
+  rg -n "CoreMark/MHz:|Dhrystone DMIPS/MHz:|Fair IPC" "$OUT"/*.bench.make.log || true
+  echo
+  echo "### Fair IPC from serial (Δminstret/Δmcycle)"
+  python3 - <<PY
+import pathlib, re
+out = pathlib.Path("$OUT")
+for name in ("Coremark", "Dhrystone"):
+    p = out / f"{name}.serial.out.txt"
+    if not p.exists():
+        continue
+    m = re.search(
+        r"RSD benchmark: iterations=(\d+) cycles=0x([0-9a-fA-F]+)(?: instret=0x([0-9a-fA-F]+))?",
+        p.read_text(errors="ignore"),
+    )
+    if not m:
+        print(f"{name}: (no RSD benchmark line)")
+        continue
+    cycles = int(m.group(2), 16)
+    if m.group(3):
+        instret = int(m.group(3), 16)
+        print(f"{name}: IPC={instret/cycles:.6f}  (instret={instret}, cycles={cycles})")
+    else:
+        print(f"{name}: cycles={cycles}  (no instret; apply 0002-ca2026-bench-minstret.patch)")
+PY
 } | tee -a "$OUT/counters.md"
 
 echo "Wrote $OUT"

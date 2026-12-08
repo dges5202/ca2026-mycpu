@@ -75,19 +75,30 @@ python3 - "$OUT" "$ITERS" <<'PY'
 import pathlib, re, sys
 out, iters = pathlib.Path(sys.argv[1]), int(sys.argv[2])
 serial = (out / "Coremark.serial.out.txt").read_text()
-m = re.search(r"RSD benchmark: iterations=(\d+) cycles=0x([0-9a-fA-F]+)", serial)
+m = re.search(
+    r"RSD benchmark: iterations=(\d+) cycles=0x([0-9a-fA-F]+)(?: instret=0x([0-9a-fA-F]+))?",
+    serial,
+)
 if not m:
     raise SystemExit("missing RSD benchmark line")
 got_iters, cycles = int(m.group(1)), int(m.group(2), 16)
+instret = int(m.group(3), 16) if m.group(3) else None
 if got_iters != iters:
     raise SystemExit(f"iteration mismatch: built {iters}, reported {got_iters}")
 score = iters * 1e6 / cycles
-line = f"CoreMark/MHz: {score:.6f} ({iters} iterations, {cycles} cycles; simulation estimate)"
-print(line)
+lines = [
+    f"CoreMark/MHz: {score:.6f} ({iters} iterations, {cycles} cycles; simulation estimate)"
+]
+if instret is not None:
+    lines.append(
+        f"Fair IPC (Δminstret/Δmcycle): {instret/cycles:.6f} ({instret} instret, {cycles} cycles)"
+    )
+text = "\n".join(lines) + "\n"
+print(text, end="")
 (out / "Coremark.bench.make.log").write_text(
-    (out / "Coremark.bench.make.log").read_text() + "\n" + line + "\n"
+    (out / "Coremark.bench.make.log").read_text() + "\n" + text
 )
-(out / "score.txt").write_text(line + "\n")
+(out / "score.txt").write_text(text)
 PY
 
 {

@@ -637,8 +637,23 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
   old random-latency numbers kept as “superseded”.
 - Key corrections vs random-latency table: BPW-7 Dhry −4% → **+0.25%** (noise);
   BPW-2 +0.7% → **−0.93%** (noise); BPW-6+7 still #1 (**+0.74% / +2.10%**); BPW-8 still loses.
-- Still open from Next action 0d: fair timed-region IPC via Δ`minstret`/Δ`mcycle` (mcycle-only
-  scores used for this re-run).
+- Follow-up: fair IPC instrumentation in [D-043](#d-043-fair-ipc-via-minstret-in-rsd-bench-ports).
 - Reason: Claude Code review; student approved (「動手」).
 - Proposed by: Claude Code; decided by student; applied by Cursor.
 - Affects: freeze patch; all BP re-runs; leaderboard.
+
+## D-043: Fair IPC via minstret in RSD bench ports
+
+- Date: 2026-12-08
+- Status: Decided (instrumentation done; full BPW re-run under 0002 still optional)
+- Area: comparison
+- Decision: Patch CoreMark / Dhrystone ports to read `minstret` with `mcycle` in the timed
+  region; extend serial + `RunTest.py` to print `Fair IPC (Δminstret/Δmcycle)`. Patch file
+  `comparison/rsd-patches/0002-ca2026-bench-minstret.patch` (apply on top of freeze).
+- Baseline (freeze+0002): CoreMark IPC **0.949**, Dhrystone IPC **1.433**. See
+  `comparison/results/rsd-fair-ipc-fixedlat.md`.
+- Spot-check BPW-6+7: CM IPC **+0.09%**, Dhry IPC **−0.91%** vs that baseline — do not
+  overturn D-042 mcycle ranking until a full suite re-run under 0001+0002.
+- Counters remain 32-bit on RSD; MyCPU uses 64-bit high/low/high per spec.
+- Proposed by / decided by: Cursor (ordered pre-T4 work); student 「照順序開始執行」.
+- Affects: bench ports, RunTest.py, extract/run scripts, comparison results.

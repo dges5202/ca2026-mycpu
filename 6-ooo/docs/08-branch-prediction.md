@@ -138,3 +138,19 @@
 | BPW-10 | 猜錯恢復要做 ROB walk | 每次猜錯多等 walk 的週期 | rename map checkpoint | 猜錯懲罰週期（spec 要求量） | 改進項目（D-008 先 walk） |
 
 **之後修改的流程**：挑一個 BPW 編號 → 確認量測結果 → 在學生同意後記 D-NNN → 加參數實作 → 相對 RSD-matched 報 IPC 與 MPKI 變化。
+
+## 10. MyCPU 改進優先序（已收斂，D-042 固定延遲）
+
+> 來源：[`comparison/results/rsd-bp-experiments-leaderboard.md`](../comparison/results/rsd-bp-experiments-leaderboard.md)。  
+> 在 RSD 上改 RTL 當 proxy；MyCPU 實作時用參數開關做歸因，不要預設全開。
+
+| 優先 | 做什麼 | 依據 |
+|------|--------|------|
+| **P0（RSD-matched）** | gshare/BTB 行為照抄 RSD；**RAS 猜錯還原**（spec / D-012） | D-027；BPW-7 單獨近乎持平 |
+| **P1（第一個贏分項）** | **fetch-time RAS + restore**（BPW-6+7） | fixed-lat #1：CM **+0.74%** / Dhry **+2.10%**；CM×10 **+0.73%** |
+| **P2（可選）** | 正確路徑才更新 PHT/BTB（BPW-1） | 單獨小幅正；**不要**預設疊在 P1 上（D-038） |
+| **不做為 IPC 贏分** | BPW-2 RMW、BPW-3 tag8、BPW-4 alloc-NT、BPW-8 4 Kbit TAGE | 零增益或明顯退步（D-042） |
+| **spec 歸因仍要做** | 同儲存量 TAGE vs gshare（可另開更大預算） | D-041 4 Kbit 已輸；報告用，不是預設開啟 |
+| **低優先 / 選做** | BPW-5 完整目標、BPW-9 間接預測、BPW-10 checkpoint 恢復 | 先量 MPKI 再動 |
+
+**一句話：** matched 打平 → 開 fetch RAS+restore → 可選 solo BPW-1 → TAGE 只為歸因 / 再調參，不當預設贏分路徑。
