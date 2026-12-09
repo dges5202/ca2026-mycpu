@@ -40,6 +40,7 @@ comparison/kanata/*.kanata
 # Third-party clones (use submodule or local clone)
 third_party/rsd/
 third_party/embench-iot/
+third_party/riscv-isa-sim/
 
 # OS / editor
 .DS_Store
