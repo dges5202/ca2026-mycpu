@@ -37,6 +37,7 @@ Every decision the student makes goes into [`decision.md`](decision.md), in the 
 - Read [`PROGRESS.md`](PROGRESS.md), [`MILESTONES.md`](MILESTONES.md) and [`decision.md`](decision.md) before large changes.
 - **Commit whenever there is implementation** (RTL, tests, harness, scripts that land in-tree): do not leave working-tree-only code waiting for the student to ask. Prefer **incremental, reviewable commits** — one subsystem or one green test slice at a time. Docs-only / decision-log updates may ride with the related code commit.
 - After each such commit: update [`PROGRESS.md`](PROGRESS.md) (and `decision.md` / ADR when required).
+- Whenever adding or modifying an RTL module under `src/main/scala/ooo/`, update [`docs/09-module-spec.md`](docs/09-module-spec.md) (architecture, I/O, cycle/latency) in the same commit (D-057).
 - Keep every structure size a **Scala parameter**; name the **RSD-matched** config explicitly.
 - Preserve fair comparison rules: same ISA flags, same cache/memory timing story, same workloads.
 - When changing microarchitecture, add or update an ADR under [`docs/decisions/`](docs/decisions/).

@@ -1,0 +1,173 @@
+# 09 — Module Specification & Timing Inventory (Living Document)
+
+> **Maintenance rule (D-057):** Every time a new RTL module is added under `src/main/scala/ooo/`, or an existing module's architecture, I/O, or cycle latency changes, **update this file in the same commit**.
+
+## 1. Top-Level Pipeline & Cycle Latency Summary (`Core`)
+
+Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/commit, ROB 64, IQ 16, PRF 64):
+
+| Stage | Modules | Latency | Notes |
+|---|---|---|---|
+| **IF** (Fetch) | `Fetch`, `IdealICache` | **1 cycle** (0-cycle ideal I$ + 1-cycle fetch buffer) | Line-based, no cross-line (`fetchCrossLine=false`), drops in-flight on redirect |
+| **ID + BP + Ren** | `BranchPredictor`, `Decode`, `DecodeRedirect`, `RenameStage` | **0 cycles** (combinational from `Fetch.deq` to `Frontend.out`) | 2-wide decode, RAS push/pop, decode-time jal/RAS redirect, intra-group RAT bypass |
+| **Disp** (Dispatch) | `Rob.enq`, `IssueQueue.enq`, `PhysicalRegFile.allocClear` | **1 cycle** (registered into ROB & IQ on clock edge) | Stalls frontend if `!rob.enqReady \|\| !iq.enqReady \|\| exMispValid` |
+| **IS + RF + EX + WB** | `IssueQueue.issue`, `PhysicalRegFile.read`, `IntAlu`, `PhysicalRegFile.write`, `Rob.complete` | **1 cycle** (combinational IS→RF→EX, registered WB & ROB complete on clock edge) | 2-wide IntALU; `PRF.bypass=false` in `Core` (breaks comb loop; wakeup next cycle) |
+| **CM** (Commit) | `Rob.commit`, `FreeList.free`, `CommitMap`, `CsrFile` | **1 cycle** (in-order up to 2/cycle) | Exception between slots commits older only; serialize runs solo at head |
+| **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` | **1 + ceil(younger / renameWidth) cycles** | 1-cycle redirect + ROB-walk undo (0 extra cycles if no younger entries) |
+
+**Minimum fetch-to-commit latency (empty pipe, 1 instruction):** ~3 cycles (IF → Disp → EX/WB → CM).  
+**Back-to-back dependent ALU latency:** 1 cycle (writeback sets `PRF.readyMask` on clock edge; consumer wakes and issues next cycle).
+
+---
+
+## 2. Config & Common (`ooo.config`, `ooo.common`)
+
+### `CoreConfig` (`src/main/scala/ooo/config/CoreConfig.scala`)
+- **Role:** Single source of truth for all microarchitectural parameters.
+- **Named configs:**
+  - `CoreConfig.RsdMatched`: `resetPc=0x1000`, `fetchWidth=2`, `renameWidth=2`, `commitWidth=2`, `robEntries=64`, `iqEntries=16`, `physRegs=64`, `archRegs=32`, `gshareEntries=2048`, `historyBits=10`, `btbEntries=1024`, `btbTagBits=4`, `btbTargetBits=13`, `rasEntries=4`, `rasRestore=true`, `icacheLineBytes=8` (2 words/line).
+  - `CoreConfig.BestIpc`: parameterized wider/TAGE target (reserved for M7).
+- **Derived widths:** `robIdxBits`, `robTagBits = robIdxBits + 1` (wrap bit, D-021), `prfIdxBits`, `wordsPerLine`, `lineOffsetBits`.
+
+### `Bundles` / `MemPort` / `AgeTag` (`src/main/scala/ooo/common/`)
+- `FetchedInst`: `pc(32)`, `inst(32)`, `fault(1)`.
+- `MicroOp`: decoded + renamed fields (`valid`, `pc`, `inst`, `fault`, `lrs1/lrs2/lrd`, `hasRs1/hasRs2/hasRd`, `serialize`, `isBranch/isJal/isJalr/isCall/isReturn`, `jalTarget`, `predTaken/predTarget/predValid`, `ghSnap`, `robTag`, `prs1/prs2/prd/stalePrd`).
+- `Redirect`: `valid(1)`, `target(32)`.
+- `UndoRecord`: `valid(1)`, `lrd(5)`, `stalePrd(prfIdxBits)`, `prd(prfIdxBits)`.
+- `CommitRecord`: `valid(1)`, `pc(32)`, `inst(32)`, `robTag(robTagBits)`, `lrd(5)`, `prd(prfIdxBits)`, `freeStale(1)`, `stalePrd(prfIdxBits)`.
+- `CommitTrace` (in `Core.scala`): `pc(32)`, `rd(5)`, `rdVal(32)` — per-commit co-sim output.
+- `LineMemPort(lineBytes)`: `req: Decoupled(addr)`, `resp: Valid(data, fault)`.
+- `AgeTag`: wrap-bit age comparison (`apply`, `wrapBit`, `index`, `isOlder`, `isYoungerOrEq`). Combinational (0 cycles).
+
+---
+
+## 3. Front End (`ooo.frontend`)
+
+### `IdealICache` (`src/main/scala/ooo/frontend/IdealICache.scala`)
+- **Role:** Combinational word-ROM instruction cache model for early verification (M2–M3).
+- **I/O:** Flipped `LineMemPort(c.icacheLineBytes)`.
+- **Cycle / Latency:** **0 cycles** (combinational response on `req.fire`). Returns `fault=true` if `lineAddr < base` or out of range.
+
+### `Fetch` (`src/main/scala/ooo/frontend/Fetch.scala`)
+- **Role:** Line-based fetch unit (`depth=2` outstanding requests, no cross-line fetch). Packs up to `fetchWidth` words from one cache line; kills younger slots after a predicted-taken branch; drops in-flight responses on redirect.
+- **I/O:**
+  - `imem`: `LineMemPort(c.icacheLineBytes)`
+  - `active`: `Input(Bool)`
+  - `redirect`: `Input(Redirect)`
+  - `predTaken`: `Input(Vec(fetchWidth, Bool))`, `predTarget`: `Input(Vec(fetchWidth, UInt(32)))`
+  - `deq`: `Decoupled(Vec(fetchWidth, Valid(FetchedInst)))`
+- **Cycle / Latency:** **1 cycle** (latches line into `bufValid/bufData/bufPc`; advances `pc` on `deq.fire` using combinational `deqNextPc`).
+
+### `Decode` (`src/main/scala/ooo/frontend/Decode.scala`)
+- **Role:** Combinational RV32I instruction decoder + J-imm target + call/return heuristics (`x1`/`x5`).
+- **I/O:** `in: Input(Valid(FetchedInst))` → `out: Output(MicroOp)`.
+- **Cycle / Latency:** **0 cycles** (combinational).
+
+### `Gshare` / `Btb` / `Ras` / `BpTables` / `BranchPredictor` (`src/main/scala/ooo/frontend/`)
+- **Role:**
+  - `BpTables`: shared 2048-entry 2-bit PHT (`idx = Cat(pc(12,3) ^ gh, pc(2))`), 10-bit GH register, 1024-entry BTB (4-bit tag, 13-bit target) with `fetchWidth` combinational read ports and 1 update port.
+  - `Ras`: 4-entry return address stack with full `RasSnapshot` save/restore (`c.rasRestore`, D-012/D-027).
+  - `BranchPredictor`: wraps `BpTables` + `Ras`; speculatively updates GH on oldest conditional hit.
+- **I/O (`BranchPredictor`):**
+  - Lookup: `lookupEn(fetchWidth)`, `lookupPc(fetchWidth)` → `predTaken`, `predTarget`, `predValid`, `ghSnap`, `rasSnap`, `rasPeek`.
+  - Speculative RAS: `rasPush(Valid(UInt(32)))`, `rasPop(Bool)`.
+  - Update / Restore: `updValid/updPc/updTarget/updTaken/updIsCond/updPhtIdx/updPhtPrev`, `ghRestore`, `rasRestore`.
+- **Cycle / Latency:** **0 cycles** lookup (combinational); **1 cycle** state update (registered PHT/BTB/GH/RAS).
+
+### `DecodeRedirect` (`src/main/scala/ooo/frontend/DecodeRedirect.scala`)
+- **Role:** Decode-time branch correction for `jal` target mismatch, `return` (RAS peek) mismatch, and false BTB hit on non-control instructions (excludes `isReturn`). Kills younger slots in the same fetch group.
+- **I/O:** `in: Vec(fetchWidth, MicroOp)`, `fire: Bool`, `rasPeek: UInt(32)` → `out: Vec(fetchWidth, MicroOp)`, `redirect: Redirect`.
+- **Cycle / Latency:** **0 cycles** (combinational).
+
+### `Frontend` (`src/main/scala/ooo/frontend/Frontend.scala`)
+- **Role:** Top-level front-end wrapper connecting `Fetch` → `BranchPredictor` → `Decode` × `fetchWidth` → `DecodeRedirect` → `RenameStage`.
+- **I/O:** `imem`, `active`, `redirect`, `stall`, `undo(renameWidth)`, `commit(commitWidth)`, BP update/restore ports → `out: Vec(renameWidth, MicroOp)`.
+- **Cycle / Latency:** **1 cycle** (`Fetch` register stage; decode/redirect/rename are combinational into dispatch).
+
+---
+
+## 4. Rename (`ooo.rename`)
+
+### `FreeList` (`src/main/scala/ooo/rename/FreeList.scala`)
+- **Role:** Bitmask free list for physical registers `32..(physRegs-1)` (`p0..p31` initially mapped to `x0..x31`).
+- **I/O:** `allocReq(renameWidth)`, `commit(Bool)` → `allocPrd(renameWidth)`, `allocOk(Bool)`; `freeFire/freePrd(commitWidth)`; `restorePush(renameWidth)`.
+- **Cycle / Latency:** **0 cycles** allocation preview; **1 cycle** state update on `commit` / `freeFire` / `restorePush`.
+
+### `RenameMap` (`src/main/scala/ooo/rename/RenameMap.scala`)
+- **Role:** 32-entry speculative RAT with intra-group RAW/WAW bypass and multi-port undo restore.
+- **I/O:** `rs1/rs2/rd/hasRd/newPrd(renameWidth)`, `writeEn(Bool)` → `prs1/prs2/stalePrd(renameWidth)`; `undo(renameWidth)`.
+- **Cycle / Latency:** **0 cycles** lookup + intra-group bypass; **1 cycle** RAT update / undo.
+
+### `CommitMap` (`src/main/scala/ooo/rename/CommitMap.scala`)
+- **Role:** 32-entry architectural map updated strictly in-order on `Rob.commit`.
+- **I/O:** `commit: Vec(commitWidth, Valid(CommitRecord))` → `archMap: Vec(32, UInt(prfIdxBits))`.
+- **Cycle / Latency:** **1 cycle** (registered on commit).
+
+### `RenameStage` (`src/main/scala/ooo/rename/RenameStage.scala`)
+- **Role:** Combines `FreeList`, `RenameMap`, and `CommitMap`; stalls if `!freeList.allocOk`.
+- **I/O:** `in(renameWidth)`, `stall`, `undo(renameWidth)`, `commit(commitWidth)` → `out(renameWidth)`, `ready(Bool)`.
+- **Cycle / Latency:** **0 cycles** combinational rename path; **1 cycle** state updates.
+
+---
+
+## 5. Execute & Issue (`ooo.exec`)
+
+### `PhysicalRegFile` (`src/main/scala/ooo/exec/PhysicalRegFile.scala`)
+- **Role:** Parameterized `c.physRegs` × 32-bit register file (`p0` hardwired to 0) + `readyMask` scoreboard (`p0..p31` ready at reset).
+- **Parameters:** `readPorts`, `writePorts`, `bypass: Boolean = true` (`false` in `Core` to prevent comb loop).
+- **I/O:** `read(readPorts)`, `write(writePorts)`, `allocClear(renameWidth)` → `readyMask(UInt(physRegs))`.
+- **Cycle / Latency:** **0 cycles** read; **1 cycle** write + scoreboard update (`readyMask` visible next cycle).
+
+### `IssueQueue` (`src/main/scala/ooo/exec/IssueQueue.scala`)
+- **Role:** Parameterized `c.iqEntries` unordered issue queue; wakes up from `PRF.readyMask`, priority-selects up to `issuePorts` ready ops per cycle, squashes younger ops on `flushTag`.
+- **Parameters:** `issuePorts = 2`.
+- **I/O:** `enq(renameWidth)`, `enqReady`, `readyMask`, `flushTag` → `issue(issuePorts)`, `count`.
+- **Cycle / Latency:** **1 cycle** enqueue-to-issue (registered entries); **0 cycles** select from stored entries; **1 cycle** flush take-effect.
+
+### `IntAlu` (`src/main/scala/ooo/exec/IntAlu.scala`)
+- **Role:** Combinational RV32I ALU (ADD/SUB/SLT/SLTU/XOR/OR/AND/SLL/SRL/SRA, LUI, AUIPC) + branch comparator (BEQ/BNE/BLT/BGE/BLTU/BGEU) + JAL/JALR target + mispredict detection.
+- **I/O:** `pc`, `inst`, `rs1Val`, `rs2Val`, `predTaken`, `predTarget` → `out: IntAluOut(rdVal, isCtrl, taken, target, mispredict)`.
+- **Cycle / Latency:** **0 cycles** (combinational; 2 instances in `Core`).
+
+---
+
+## 6. Commit & Recovery (`ooo.commit`)
+
+### `Rob` (`src/main/scala/ooo/commit/Rob.scala`)
+- **Role:** Circular `c.robEntries` reorder buffer with wrap-bit age tags (D-021). Handles in-order allocation, out-of-order completion, in-order dual commit (exception-between-slots commits older only; `serialize` commits solo at head), and reverse ROB-walk undo on `flushTag`.
+- **I/O:**
+  - `enq(renameWidth)`, `enqReady`, `enqTags(renameWidth)`
+  - `complete(nCmp)`
+  - `flushTag: Valid(robTag)` → `undoOut(renameWidth)`, `walkBusy`
+  - `commit(commitWidth)`, `trapValid/trapPc/trapCause/trapTag`, `count`
+- **Cycle / Latency:** **1 cycle** enqueue, **1 cycle** complete, **1 cycle** commit; reverse walk takes `ceil(youngerCount / renameWidth)` cycles.
+
+### `RecoveryManager` (`src/main/scala/ooo/commit/RecoveryManager.scala`)
+- **Role:** External/standalone recovery controller with penalty counter (`lastPenalty`, `penaltyValid`) for unit tests and future unified mispredict/trap recovery accounting.
+- **Cycle / Latency:** **1 cycle** redirect + `ceil(youngerCount / renameWidth)` walk cycles.
+
+---
+
+## 7. CSR & HPM (`ooo.csr`)
+
+### `CsrFile` (`src/main/scala/ooo/csr/CsrFile.scala`)
+- **Role:** Adapted from Lab 3 `CsrFile` (Zicsr, `mstatus`/`mepc`/`mcause`/`mtvec`/`misa`, `mcycle`, `minstret` with `retireCount` for `commitWidth > 1`, `mhpmcounter3..10` / `mhpmevent3..10`). Trap cycles do not increment `minstret`.
+- **I/O:** `csr.cmd`, `mret`, `trap(exception/interrupt/cause/epc/tval)`, `retired`, `retireCount(3)`, `events(8)`, `msip/mtip/meip`, `time` → `mcycle_value`, `minstret_value`, `trap.handler_pc`, `irq.valid`.
+- **Cycle / Latency:** **0 cycles** CSR read; **1 cycle** CSR write / counter increment / trap state update.
+
+### `HpmClassifier` (`src/main/scala/ooo/csr/HpmEvents.scala`)
+- **Role:** Classifies every non-retire cycle into exactly one D12 partition event (1..8) for `mcycle` accounting identity.
+- **Cycle / Latency:** **0 cycles** (combinational).
+
+---
+
+## 8. Stubs & Planned Modules (Not Yet Implemented)
+
+| Module | Target Milestone | Planned Role & Latency |
+|---|---|---|
+| `LsqStub` (`ooo.stubs`) → **LSQ (LQ + SQ)** | M5 (needed for `rv32ui` 40/40) | Parameterized LQ/SQ; byte-wise store-to-load forwarding + partial overlap; ordering violation detect; MMIO at ROB head only. |
+| **Mul / Div** | M4 (`rv32um` 8/8) | 3-stage pipelined multiplier (D-013) + iterative divider (D-017) with ready/valid handshake. |
+| **Speculative Load Wakeup + Replay** | M4 | Replay scheme (to be recorded in ADR) + per-cause replay counters. |
+| **Non-blocking I$ / D$ + MSHRs** | M5 | RSD-matched cache geometry & fixed-latency memory model for M6 fair comparison. |
+| **Devices (UART / CLINT / SimCtrl)** | M5 | Uncached, non-speculative, ROB-head only (Lab 3 seeds in `vendor/mycpu-lab3/`). |
+| **Kanata Tracer** | M6 | Emit Kanata log viewable in Konata for both MyCPU and RSD. |

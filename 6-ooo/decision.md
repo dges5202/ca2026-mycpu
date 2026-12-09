@@ -854,3 +854,13 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: Spike covers the full RISC-V ISA spec while RSD is one implementation. Student agreed (「同意 然後開始繼續進行M*」).
 - Proposed by / decided by: Cursor explained and proposed; student approved.
 - Affects: `verif/` co-sim triage, `scripts/cosim_trace.py`, D-051 follow-up.
+
+## D-057: Maintain living module specification in `docs/09-module-spec.md`
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: process / RTL
+- Decision: Create `docs/09-module-spec.md` documenting every RTL module's architecture, I/O signals, parameters, and cycle/latency timing. Require updating it in the same commit whenever any RTL module is added or modified (added to `AGENTS.md` and `.cursor/rules/ooo-mycpu.mdc`).
+- Reason: Student requested a centralized module spec for better evaluation and planning (「我希望可以寫一個MD 將各個模組的架構 I/O的線路 Cycle數 等等的 都寫上去 然後後面實作的時候 新增一個就要在裡面進行添加 之後修改也要改 這樣比較好評估與規劃?」).
+- Proposed by / decided by: requested and decided by student.
+- Affects: `docs/09-module-spec.md`, `AGENTS.md`, `.cursor/rules/ooo-mycpu.mdc`.
