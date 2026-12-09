@@ -161,11 +161,24 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ---
 
-## 8. Stubs & Planned Modules (Not Yet Implemented)
+## 8. Memory / LSQ (`ooo.mem`)
+
+### `IdealDMem` (`src/main/scala/ooo/mem/IdealDMem.scala`)
+- **Role:** Parameterized byte-addressable RAM (`sizeBytes`, `baseAddr`, optional `initBytes`) for M3–M4 verification.
+- **I/O:** `read(addr → 4-byte little-endian data)`, `write(en, addr, data, size: 0=B/1=H/2=W)`.
+- **Cycle / Latency:** **0 cycles** read (combinational); **1 cycle** synchronous write.
+
+### `Lsq` (`src/main/scala/ooo/mem/Lsq.scala`)
+- **Role:** Parameterized Store Queue (`c.sqEntries`) + Load Queue (`c.lqEntries`). Stores allocate in program order at dispatch, fill addr/data at execute, mark committed at `Rob.commit`, and drain non-speculatively at `sqHead` to `IdealDMem` (1/cycle). Loads stall in LQ while any older SQ entry has `!addrValid`, then read 4 bytes from `IdealDMem` and apply **byte-wise oldest-to-newest SQ forwarding** (handles full & partial overlap). `flushTag` squashes uncommitted younger SQ entries and younger LQ entries.
+- **I/O:** `storeEnq(renameWidth)`, `sqReady`, `storeExec(2)`, `loadExec(2)`, `lqReady`, `loadResp`, `commit(commitWidth)`, `flushTag`, `dmemRead`, `dmemWrite`.
+- **Cycle / Latency:** **1 cycle** load enqueue-to-response (if no unknown older store); **1 cycle** store commit-to-drain; **1 cycle** flush.
+
+---
+
+## 9. Stubs & Planned Modules (Not Yet Implemented)
 
 | Module | Target Milestone | Planned Role & Latency |
 |---|---|---|
-| `LsqStub` (`ooo.stubs`) → **LSQ (LQ + SQ)** | M5 (needed for `rv32ui` 40/40) | Parameterized LQ/SQ; byte-wise store-to-load forwarding + partial overlap; ordering violation detect; MMIO at ROB head only. |
 | **Mul / Div** | M4 (`rv32um` 8/8) | 3-stage pipelined multiplier (D-013) + iterative divider (D-017) with ready/valid handshake. |
 | **Speculative Load Wakeup + Replay** | M4 | Replay scheme (to be recorded in ADR) + per-cause replay counters. |
 | **Non-blocking I$ / D$ + MSHRs** | M5 | RSD-matched cache geometry & fixed-latency memory model for M6 fair comparison. |
