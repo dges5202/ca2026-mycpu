@@ -794,3 +794,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: options listed by Cursor; decided by student.
 - Consequence to watch: if RSD and the ISA reference disagree, the RSD trace (or RSD) may be wrong; the check then needs a manual triage step, which this decision does not yet define.
 - Affects: co-sim harness design (gate, `verif/`), comparison method in `docs/` and `comparison/`; PROGRESS.md gate item.
+
+## D-052: ISA reference model = spike built from source
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: verification
+- Options considered: (a) spike (riscv-isa-sim) built from source; (b) in-tree rv32im Python ISS; (c) Python ISS first, spike later.
+- Decision: (a) **spike built from source** as the ISA reference, used together with the RSD retire trace (D-051).
+- Reason: student chose 「spike_source」 from the question form (recommended option).
+- Proposed by / decided by: options listed by Cursor; decided by student.
+- Not yet decided by student (Cursor proposal, follows the existing `~/.local/opt` convention in `scripts/ooo-env.sh`): install prefix `~/.local/opt/spike`; source clone at `third_party/riscv-isa-sim`.
+- Affects: `scripts/` (build script to add), `verif/` co-sim harness, `third_party/`, gate step in `PROGRESS.md`.
