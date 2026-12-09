@@ -782,3 +782,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: student said 「這個可以搬過來 這應該是沒有差的 從LAB3搬過來我同意」.
 - Proposed by / decided by: options listed by Cursor; copy approved by student.
 - Affects: `verif/riscv-tests/`; gate step toward the riscv-tests co-sim (Claude review item 2, not yet decided by student).
+
+## D-051: Co-sim golden = both ISA reference and RSD retire trace (any mismatch fails)
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: verification / comparison
+- Options considered: (a) ISA reference model (spike or in-tree ISS) is golden; RSD trace only compares instruction stream and IPC; (b) RSD retire trace is golden (Cursor's question: "以RSD作為目標 那就拿trace當標準?"); (c) both are golden, any disagreement counts as failure.
+- Decision: (c) **both are golden**; a per-commit mismatch against either one fails the check.
+- Reason: student chose 「both_equal」 in the question form, after Cursor noted RSD trace suits instruction-stream and fair-comparison use but RSD itself may have bugs. Student's first framing: 「如果要以RSD作為目標 那就拿trace當標準?」.
+- Proposed by / decided by: options listed by Cursor; decided by student.
+- Consequence to watch: if RSD and the ISA reference disagree, the RSD trace (or RSD) may be wrong; the check then needs a manual triage step, which this decision does not yet define.
+- Affects: co-sim harness design (gate, `verif/`), comparison method in `docs/` and `comparison/`; PROGRESS.md gate item.
