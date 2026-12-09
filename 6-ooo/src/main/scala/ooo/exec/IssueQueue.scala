@@ -37,9 +37,12 @@ class IssueQueue(val issuePorts: Int = 2)(implicit c: CoreConfig) extends Module
   // Select up to issuePorts ready entries
   val pickedMask = Wire(Vec(issuePorts, UInt(c.iqEntries.W)))
   var availMask  = readyVec.asUInt
+  // Complex (RV32M) ops may only issue on port 0 (complexIssueWidth = 1, D-058).
+  val complexMask = VecInit((0 until c.iqEntries).map(i => entries(i).isComplex)).asUInt
   for (p <- 0 until issuePorts) {
-    val hasAny = availMask.orR
-    val idx    = PriorityEncoder(availMask)
+    val cand   = if (p == 0) availMask else availMask & ~complexMask
+    val hasAny = cand.orR
+    val idx    = PriorityEncoder(cand)
     val oneHot = UIntToOH(idx, c.iqEntries)
     pickedMask(p)     := Mux(hasAny, oneHot, 0.U(c.iqEntries.W))
     io.issue(p).valid := hasAny

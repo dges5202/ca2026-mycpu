@@ -29,6 +29,8 @@ class Decode(implicit c: CoreConfig) extends Module {
   val isStore  = opc === "b0100011".U
   val isAluImm = opc === "b0010011".U
   val isAluReg = opc === "b0110011".U
+  // RV32M: R-type OP with funct7 = 0000001. funct3[2]=1 means div/rem.
+  val isMulDiv = isAluReg && inst(31, 25) === "b0000001".U
   val isSystem = opc === "b1110011".U
   val isFence  = opc === "b0001111".U
 
@@ -68,6 +70,8 @@ class Decode(implicit c: CoreConfig) extends Module {
   out.isJalr    := isJalr
   out.isCall    := isCall
   out.isReturn  := isReturn
+  out.isComplex := isMulDiv
+  out.isDivOp   := isMulDiv && inst(14)
   out.jalTarget := Mux(isJal, pc + jalImm, 0.U)
   io.out := out
 }

@@ -252,7 +252,7 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 ## D-017: Divider choice deferred to M4 (revises D-014)
 
 - Date: 2026-12-08
-- Status: Open, revisit at M4
+- Status: Superseded by D-059
 - Area: RTL
 - Options considered: (a) keep T2's iterative divider as is (fixed 32 iterations, 34 cycles);
   (b) early-termination ("aligned") divider with variable latency, built from T2's divider (D-014).
@@ -864,3 +864,36 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: Student requested a centralized module spec for better evaluation and planning (「我希望可以寫一個MD 將各個模組的架構 I/O的線路 Cycle數 等等的 都寫上去 然後後面實作的時候 新增一個就要在裡面進行添加 之後修改也要改 這樣比較好評估與規劃?」).
 - Proposed by / decided by: requested and decided by student.
 - Affects: `docs/09-module-spec.md`, `AGENTS.md`, `.cursor/rules/ooo-mycpu.mdc`.
+
+## D-058: RV32M (mul) issues only on issue port 0 (complex port), proposed
+
+- Date: 2026-12-09
+- Status: Open, implemented provisionally; awaiting student confirmation
+- Area: RTL
+- Context: Student said 「開始」 (start RV32UM) after D-013 (3-stage multiplier). Routing of the multiplier
+  into the issue stage was not decided by the student, so this entry records the proposal and what is in the tree.
+- Options considered: (a) RV32M ops issue only on issue port 0 (`complexIssueWidth = 1`, RSD-matched; port 1
+  stays ALU/mem only); (b) RV32M ops may issue on any port, needing arbitration between the two ALU ports.
+- Implemented now: option (a). `MicroOp.isComplex` / `isDivOp` added (`Decode`), `IssueQueue` masks complex
+  entries out of ports ≥ 1, `MulUnit` (3 stages, `Core` `prf.write(3)` / `rob.complete(3)`). Div/rem trip a
+  Chisel `assert` (D-017 still open).
+- Decision: not yet made by the student. Pending confirmation of (a) or (b).
+- Reason: not stated.
+- Proposed by / decided by: options listed by Cursor; not yet decided by student.
+- Affects: `src/main/scala/ooo/exec/IssueQueue.scala`, `src/main/scala/ooo/exec/MulUnit.scala`,
+  `src/main/scala/ooo/Core.scala`, `src/main/scala/ooo/frontend/Decode.scala`, ADR-0003, M4.
+
+## D-059: Divider is early-termination with variable latency (resolves D-017)
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: RTL
+- Context: Claude Code listed the execute latencies: ALU 1 cycle, multiplier 3 cycles pipelined (D-013),
+  divider either fixed (~32 iterations, ~34 cycles) or early-termination with variable latency (D-017 options).
+- Options considered: (a) fixed iterative divider, 32 iterations / ~34 cycles, not pipelined;
+  (b) early-termination ("aligned") divider, latency depends on operand size, not pipelined.
+- Decision: (b) variable-latency early-termination divider. Dependents wake on the divider's done
+  signal; the divider uses ready/valid (D-024). RSD's QuickDivider is the reference behavior.
+- Reason: student: 「我選不固定 寫進決策吧」. Earlier reason from D-014/D-017: fewer cycles than a fixed 32.
+- Proposed by / decided by: options listed by Claude Code (from D-017); decided by the student.
+- Affects: supersedes D-017; complex pipe / divider unit; removes the div/rem `assert` placeholder noted in D-058; M4.

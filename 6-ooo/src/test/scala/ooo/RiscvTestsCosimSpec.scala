@@ -26,13 +26,13 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
       golden: Seq[(Long, Int, Long)]
   )
 
-  private def compileAndRunSpike(name: String): CompiledTest = {
+  private def compileAndRunSpike(name: String, suite: String = "rv32ui"): CompiledTest = {
     val outDir = Paths.get("build/riscv-tests-cosim")
     Files.createDirectories(outDir)
     val elfPath = outDir.resolve(s"$name.elf").toString
     val binPath = outDir.resolve(s"$name.bin").toString
     val logPath = outDir.resolve(s"$name.spike.log").toString
-    val srcPath = s"verif/riscv-tests/rv32ui/$name.S"
+    val srcPath = s"verif/riscv-tests/$suite/$name.S"
 
     val gccCmd = Seq(
       s"${gccPref}gcc",
@@ -125,8 +125,8 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
     CompiledTest(startPc, envStartPc, words, allBytes, golden.toSeq)
   }
 
-  private def runCoreCosim(name: String): Unit = {
-    val t = compileAndRunSpike(name)
+  private def runCoreCosim(name: String, suite: String = "rv32ui"): Unit = {
+    val t = compileAndRunSpike(name, suite)
     implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = BigInt(t.startPc))
     val lineBytes   = c.icacheLineBytes
     val alignedBase = BigInt(t.basePc) & ~BigInt(lineBytes - 1)
@@ -212,5 +212,21 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
 
   it should "pass rv32ui/st_ld 1-to-1" in {
     runCoreCosim("st_ld")
+  }
+
+  it should "pass rv32um/mul 1-to-1" in {
+    runCoreCosim("mul", "rv32um")
+  }
+
+  it should "pass rv32um/mulh 1-to-1" in {
+    runCoreCosim("mulh", "rv32um")
+  }
+
+  it should "pass rv32um/mulhsu 1-to-1" in {
+    runCoreCosim("mulhsu", "rv32um")
+  }
+
+  it should "pass rv32um/mulhu 1-to-1" in {
+    runCoreCosim("mulhu", "rv32um")
   }
 }
