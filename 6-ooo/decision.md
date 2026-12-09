@@ -933,3 +933,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: student: 「我選不固定 寫進決策吧」. Earlier reason from D-014/D-017: fewer cycles than a fixed 32.
 - Proposed by / decided by: options listed by Claude Code (from D-017); decided by the student.
 - Affects: supersedes D-017; complex pipe / divider unit; removes the div/rem `assert` placeholder noted in D-058; M4.
+
+## D-062: Divider keeps its own writeback port 4 (confirms D-061 option a)
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: RTL
+- Options considered: (a) separate PRF write port 4 and ROB complete slot 4 for the divider (current implementation); (b) share PRF write port 3 with the multiplier and add arbitration.
+- Decision: (a), as implemented in commit `36fb76e` (D-061).
+- Reason: not stated.
+- Proposed by / decided by: options listed by Cursor; decided by student (answer (a)).
+- Cost (accepted with the decision): 5 PRF write ports, 5 ROB complete slots.
+- Affects: `Core.scala` (`prf` write ports, `rob.complete(4)`), `docs/09-module-spec.md`, ADR-0003.

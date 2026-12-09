@@ -1,6 +1,6 @@
 # ADR-0003: Complex (RV32M) pipe: 3-stage multiplier + early-termination divider on issue port 0
 
-- Status: Accepted for routing and divider choice ([D-060](../../decision.md), [D-059](../../decision.md)); writeback port 4 still Proposed ([D-061](../../decision.md))
+- Status: Accepted (routing [D-060](../../decision.md), divider [D-059](../../decision.md), writeback port 4 [D-062](../../decision.md))
 - Date: 2026-12-09
 - Milestone: M4
 
@@ -22,7 +22,7 @@ RV32M needs a multiplier (3 stages, [D-013](../../decision.md)) and a divider wi
   `s + 1` iterations run (`s` = bit-length difference). Latency: 2 cycles for divide-by-zero, signed
   overflow and `|x| < |y|`; otherwise `3 + s` (2..34). `IssueQueue.divReady` keeps a second divide
   from issuing while the unit is busy; a flush that kills the request in progress abandons it.
-- **Writeback (D-061, proposed, not yet confirmed):** the divider writes PRF port 4 and ROB complete
+- **Writeback (D-061, confirmed by D-062):** the divider writes PRF port 4 and ROB complete
   slot 4 (spare slot, `nCmp = 5`), so it never conflicts with the multiplier on port 3.
 
 ## Consequences
