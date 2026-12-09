@@ -771,3 +771,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
   - Start M1: root `build.sbt` (Chisel 7.16.0 / sbt 1.13.1 / Scala 2.13.18), `CoreConfig` (`RsdMatched` / `BestIpc`), stub hierarchy, `ElaborateSpec`.
 - Decision: **M1 in progress.** T5 SoC not required for M1. Vendor sources remain reference-only (not on the compile path).
 - Affects: `PROGRESS.md`; ADR-0001 layout; D-018 superseded for start gating.
+
+## D-050: Copy riscv-tests rv32um from Lab 3 into `verif/`
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: verification
+- Options considered: (a) copy the generated `rv32um` tests from `ca2026-mycpu/tests/riscv-tests/` into this tree; (b) regenerate them from upstream riscv-tests with the import script; (c) wait for `rv32ui`.
+- Decision: (a) copy `rv32um/*.S` (8 tests) plus `LICENSE`, `LICENSE.chisel-bootcamp`, `README.md` to `verif/riscv-tests/`, unmodified (`diff -r` identical to the Lab 3 copy). `rv32ui` is not in that Lab 3 directory and is not copied by this decision.
+- Reason: student said 「這個可以搬過來 這應該是沒有差的 從LAB3搬過來我同意」.
+- Proposed by / decided by: options listed by Cursor; copy approved by student.
+- Affects: `verif/riscv-tests/`; gate step toward the riscv-tests co-sim (Claude review item 2, not yet decided by student).
