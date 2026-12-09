@@ -840,3 +840,17 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Caveat: 2a (nsichneu `ic_miss` counting) is accepted as a check to do; Cursor's check found RSD counts stall-start events where lane 0 misses (`FetchStage.sv:63`), not miss fills, so the doc's "645 implausible" is not established. Fix not yet applied.
 - Proposed by: Claude (review); decided by student.
 - Affects: `PROGRESS.md`, `comparison/results/rsd-cycle-accounting.md` (pending 2a).
+
+## D-056: Spike vs RSD mismatch triage rule (correctness follows ISA/Spike)
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: verification / comparison
+- Context: D-051 uses both Spike and RSD retire traces as golden. Student asked which has broader coverage and which takes priority on disagreement.
+- Decision: Never silently ignore a mismatch; inspect and classify every disagreement:
+  1. Boot / memory-map / env difference → align harness.
+  2. CSR / HPM implementation difference → document explicitly.
+  3. Standard RV32IM instruction semantics / architectural result → **Spike (ISA spec) takes priority**; do not copy an RSD bug into MyCPU. RSD trace is used to verify identical instruction stream for fair IPC comparison.
+- Reason: Spike covers the full RISC-V ISA spec while RSD is one implementation. Student agreed (「同意 然後開始繼續進行M*」).
+- Proposed by / decided by: Cursor explained and proposed; student approved.
+- Affects: `verif/` co-sim triage, `scripts/cosim_trace.py`, D-051 follow-up.
