@@ -4,7 +4,7 @@ package ooo
 import chisel3._
 import chisel3.util._
 import ooo.commit.{RecoveryManager, Rob, RobComplete}
-import ooo.common.{MicroOp, RasSnapshot, Redirect, UndoRecord}
+import ooo.common.{AgeTag, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.csr.{CsrCommand, CsrFile, CsrOp, CycleStatus, HpmClassifier}
 import ooo.exec.{IntAlu, IssueQueue, PhysicalRegFile}
@@ -74,15 +74,26 @@ class Core(
   recovery.io.start  := io.recoveryStart
   recovery.io.undoIn := io.recoveryUndoIn
 
-  val feRedirect = Wire(new Redirect)
-  feRedirect.valid  := io.redirect.valid || recovery.io.redirect.valid
-  feRedirect.target := Mux(io.redirect.valid, io.redirect.target, recovery.io.redirect.target)
+  val exMispValid  = Wire(Bool())
+  val exMispTag    = Wire(UInt(c.robTagBits.W))
+  val exMispTarget = Wire(UInt(32.W))
+  val exMispGh     = Wire(UInt(c.historyBits.W))
 
-  val backStall = !rob.io.enqReady || !iq.io.enqReady
+  val feRedirect = Wire(new Redirect)
+  feRedirect.valid  := io.redirect.valid || recovery.io.redirect.valid || exMispValid
+  feRedirect.target := MuxCase(
+    exMispTarget,
+    Seq(
+      io.redirect.valid          -> io.redirect.target,
+      recovery.io.redirect.valid -> recovery.io.redirect.target
+    )
+  )
+
+  val backStall = !rob.io.enqReady || !iq.io.enqReady || exMispValid
   frontend.io.active   := io.active && !recovery.io.busy
   frontend.io.redirect := feRedirect
   frontend.io.stall    := io.stall || recovery.io.busy || backStall
-  frontend.io.undo     := recovery.io.undoOut
+  frontend.io.undo     := Mux(rob.io.walkBusy, rob.io.undoOut, recovery.io.undoOut)
   frontend.io.commit   := rob.io.commit
   frontend.io.bpUpdValid   := false.B
   frontend.io.bpUpdPc      := 0.U
@@ -91,10 +102,11 @@ class Core(
   frontend.io.bpUpdIsCond  := false.B
   frontend.io.bpUpdPhtIdx  := 0.U
   frontend.io.bpUpdPhtPrev := 0.U
-  frontend.io.ghRestore    := recovery.io.ghRestore
+  frontend.io.ghRestore.valid := recovery.io.ghRestore.valid || exMispValid
+  frontend.io.ghRestore.bits  := Mux(recovery.io.ghRestore.valid, recovery.io.ghRestore.bits, exMispGh)
   frontend.io.rasRestore   := recovery.io.rasRestore
 
-  val dispReady = !recovery.io.busy && rob.io.enqReady && iq.io.enqReady
+  val dispReady = !recovery.io.busy && !exMispValid && rob.io.enqReady && iq.io.enqReady
   for (i <- 0 until c.renameWidth) {
     val u = frontend.io.out(i)
     val v = u.valid && dispReady
@@ -119,10 +131,21 @@ class Core(
     prf.io.allocClear(i).bits  := u.prd
   }
 
-  iq.io.readyMask       := prf.io.readyMask
-  iq.io.flushTag.valid  := recovery.io.redirect.valid
-  iq.io.flushTag.bits   := 0.U
-  lsq.io.enq            := false.B
+  val misp0 = iq.io.issue(0).valid && alus(0).io.out.mispredict
+  val misp1 = iq.io.issue(1).valid && alus(1).io.out.mispredict
+  val use0  = misp0 && (!misp1 || AgeTag.isOlder(iq.io.issue(0).bits.robTag, iq.io.issue(1).bits.robTag, c.robTagBits))
+  exMispValid  := misp0 || misp1
+  exMispTag    := Mux(use0, iq.io.issue(0).bits.robTag, iq.io.issue(1).bits.robTag)
+  exMispTarget := Mux(use0, alus(0).io.out.target, alus(1).io.out.target)
+  exMispGh     := Mux(use0, iq.io.issue(0).bits.ghSnap, iq.io.issue(1).bits.ghSnap)
+
+  iq.io.readyMask      := prf.io.readyMask
+  iq.io.flushTag.valid := recovery.io.redirect.valid || exMispValid
+  iq.io.flushTag.bits  := Mux(recovery.io.redirect.valid, 0.U, exMispTag)
+  lsq.io.enq           := false.B
+
+  rob.io.flushTag.valid := recovery.io.redirect.valid || exMispValid
+  rob.io.flushTag.bits  := Mux(recovery.io.redirect.valid, 0.U, exMispTag)
 
   for (i <- 0 until rob.io.complete.length) {
     rob.io.complete(i).valid := false.B
@@ -150,9 +173,6 @@ class Core(
     rob.io.complete(p).bits.exception := iss.bits.fault
     rob.io.complete(p).bits.cause     := 1.U
   }
-
-  rob.io.flushTag.valid := recovery.io.redirect.valid
-  rob.io.flushTag.bits  := 0.U
 
   // ---- CsrFile at ROB head / retire ----
   val nRetire = PopCount(VecInit(rob.io.commit.map(_.valid)).asUInt)

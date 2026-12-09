@@ -31,7 +31,7 @@ class IssueQueue(val issuePorts: Int = 2)(implicit c: CoreConfig) extends Module
     val e   = entries(i)
     val r1  = !e.hasRs1 || e.prs1 === 0.U || io.readyMask(e.prs1)
     val r2  = !e.hasRs2 || e.prs2 === 0.U || io.readyMask(e.prs2)
-    valids(i) && r1 && r2 && !io.flushTag.valid
+    valids(i) && r1 && r2
   })
 
   // Select up to issuePorts ready entries

@@ -3,7 +3,7 @@ package ooo.commit
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{AgeTag, CommitRecord}
+import ooo.common.{AgeTag, CommitRecord, UndoRecord}
 import ooo.config.CoreConfig
 
 class RobEnq(implicit c: CoreConfig) extends Bundle {
@@ -57,6 +57,8 @@ class Rob(implicit c: CoreConfig) extends Module {
     val trapCause = Output(UInt(5.W))
     val trapTag   = Output(UInt(c.robTagBits.W))
     val count     = Output(UInt(log2Ceil(c.robEntries + 1).W))
+    val undoOut   = Output(Vec(c.renameWidth, new UndoRecord))
+    val walkBusy  = Output(Bool())
   })
 
   val entries  = RegInit(VecInit(Seq.fill(c.robEntries)(0.U.asTypeOf(new RobEntry))))
@@ -71,10 +73,15 @@ class Rob(implicit c: CoreConfig) extends Module {
 
   io.count := usedCount
 
+  val walking  = RegInit(false.B)
+  val walkPtr  = RegInit(0.U(idxBits.W))
+  val walkStop = RegInit(0.U(idxBits.W))
+
   val nEnq = PopCount(VecInit(io.enq.map(_.valid)).asUInt)
   // Ready ignores this-cycle nEnq (avoids FE stall ↔ enq.valid combinational loop).
   io.enqReady :=
-    usedCount <= (c.robEntries - c.renameWidth).U && !io.flushTag.valid
+    usedCount <= (c.robEntries - c.renameWidth).U && !io.flushTag.valid && !walking
+  io.walkBusy := walking
 
   // ---- Allocate (combinational tag preview; write when ready) ----
   val allocIdxs  = Wire(Vec(c.renameWidth, UInt(idxBits.W)))
@@ -126,7 +133,11 @@ class Rob(implicit c: CoreConfig) extends Module {
     }
   }
 
-  // ---- Flush strictly younger than flushTag; retarget tail to flush+1 ----
+  // ---- Flush strictly younger than flushTag; retarget tail to flush+1 & start ROB-walk undo ----
+  for (k <- 0 until c.renameWidth) {
+    io.undoOut(k) := 0.U.asTypeOf(new UndoRecord)
+  }
+
   when(io.flushTag.valid) {
     val fIdx  = AgeTag.index(io.flushTag.bits, c.robTagBits)
     val fWrap = AgeTag.wrapBit(io.flushTag.bits, c.robTagBits)
@@ -136,9 +147,31 @@ class Rob(implicit c: CoreConfig) extends Module {
         entries(i).valid := false.B
       }
     }
-    val nTail = fIdx + 1.U
+    val nTail     = fIdx + 1.U
+    val nTailWrap = Mux(nTail === 0.U, !fWrap, fWrap)
     tailIdx  := nTail
-    tailWrap := Mux(nTail === 0.U, !fWrap, fWrap)
+    tailWrap := nTailWrap
+    when(tailIdx =/= nTail || tailWrap =/= nTailWrap) {
+      walking  := true.B
+      walkPtr  := tailIdx
+      walkStop := nTail
+    }
+  }.elsewhen(walking) {
+    var cur = walkPtr
+    for (k <- 0 until c.renameWidth) {
+      val more = cur =/= walkStop
+      val prev = cur - 1.U
+      val e    = entries(prev)
+      io.undoOut(k).valid    := more && e.hasRd
+      io.undoOut(k).lrd      := e.lrd
+      io.undoOut(k).stalePrd := e.stalePrd
+      io.undoOut(k).prd      := e.prd
+      cur = Mux(more, prev, cur)
+    }
+    walkPtr := cur
+    when(cur === walkStop) {
+      walking := false.B
+    }
   }
 
   // ---- Commit ----
@@ -170,7 +203,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     commitB(slot).stalePrd  := e.stalePrd
   }
 
-  val s0 = headReady && !headE.exception
+  val s0 = headReady && !headE.exception && !io.flushTag.valid
   when(s0) {
     fillCommit(0, headE, headTag)
   }

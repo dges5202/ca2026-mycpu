@@ -69,4 +69,76 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       assert(commits.take(6).toSeq == expected, s"Got commits: ${commits.take(6)}")
     }
   }
+
+  it should "execute a BNE countdown loop with branch mispredict recovery" in {
+    // 0x1000: addi x1, x0, 3      (0x00300093)  // n = 3
+    // 0x1004: addi x2, x0, 0      (0x00000113)  // sum = 0
+    // 0x1008: add  x2, x2, x1     (0x00110133)  // sum += n
+    // 0x100c: addi x1, x1, -1     (0xfff08093)  // n -= 1
+    // 0x1010: bne  x1, x0, -8     (0xfe009ce3)  // if (n != 0) goto 0x1008
+    // 0x1014: addi x3, x2, 100    (0x06410193)  // x3 = sum + 100 = 106
+    // 0x1018: nop                 (0x00000013)
+    // 0x101c: nop                 (0x00000013)
+    val prog = Seq(
+      BigInt("00300093", 16),
+      BigInt("00000113", 16),
+      BigInt("00110133", 16),
+      BigInt("fff08093", 16),
+      BigInt("fe009ce3", 16),
+      BigInt("06410193", 16),
+      BigInt("00000013", 16),
+      BigInt("00000013", 16)
+    )
+
+    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+      dut.io.hartId.poke(0.U)
+      dut.io.active.poke(true.B)
+      dut.io.redirect.valid.poke(false.B)
+      dut.io.redirect.target.poke(0.U)
+      dut.io.stall.poke(false.B)
+      dut.io.recoveryStart.valid.poke(false.B)
+      dut.io.recoveryStart.bits.target.poke(0.U)
+      dut.io.recoveryStart.bits.gh.poke(0.U)
+      dut.io.recoveryStart.bits.youngerCount.poke(0.U)
+      for (i <- 0 until c.rasEntries) {
+        dut.io.recoveryStart.bits.ras.stack(i).poke(0.U)
+      }
+      dut.io.recoveryStart.bits.ras.sp.poke(0.U)
+      for (i <- 0 until c.renameWidth) {
+        dut.io.recoveryUndoIn(i).valid.poke(false.B)
+        dut.io.recoveryUndoIn(i).lrd.poke(0.U)
+        dut.io.recoveryUndoIn(i).stalePrd.poke(0.U)
+        dut.io.recoveryUndoIn(i).prd.poke(0.U)
+      }
+
+      val commits = ArrayBuffer.empty[(Long, Int, Long)]
+      for (_ <- 0 until 80 if commits.size < 12) {
+        dut.clock.step()
+        for (i <- 0 until c.commitWidth) {
+          if (dut.io.commitTrace(i).valid.peek().litToBoolean) {
+            val pc    = dut.io.commitTrace(i).bits.pc.peek().litValue.toLong
+            val rd    = dut.io.commitTrace(i).bits.rd.peek().litValue.toInt
+            val rdVal = dut.io.commitTrace(i).bits.rdVal.peek().litValue.toLong
+            commits += ((pc, rd, rdVal))
+          }
+        }
+      }
+
+      val expected = Seq(
+        (0x1000L, 1, 3L),
+        (0x1004L, 2, 0L),
+        (0x1008L, 2, 3L),
+        (0x100cL, 1, 2L),
+        (0x1010L, 0, 0L),
+        (0x1008L, 2, 5L),
+        (0x100cL, 1, 1L),
+        (0x1010L, 0, 0L),
+        (0x1008L, 2, 6L),
+        (0x100cL, 1, 0L),
+        (0x1010L, 0, 0L),
+        (0x1014L, 3, 106L)
+      )
+      assert(commits.take(12).toSeq == expected, s"Got commits: ${commits.take(12)}")
+    }
+  }
 }
