@@ -886,7 +886,7 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 ## D-059: Divider with early termination (variable latency); resolves D-017
 
 - Date: 2026-12-09
-- Status: Decided
+- Status: Superseded by D-063 (renumbering only; same decision, see D-063)
 - Area: RTL
 - Context: D-017 was Open until M4. Student answered the divider question with option (b).
 - Options considered: (a) fixed 32-iteration divider as in MyCPU T2 (34 cycles); (b) early-termination ("aligned") divider with variable latency, as proposed earlier in D-014.
@@ -945,3 +945,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: options listed by Cursor; decided by student (answer (a)).
 - Cost (accepted with the decision): 5 PRF write ports, 5 ROB complete slots.
 - Affects: `Core.scala` (`prf` write ports, `rob.complete(4)`), `docs/09-module-spec.md`, ADR-0003.
+
+## D-063: Renumbering of the early-termination divider entry (correction of D-059 collision)
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: process
+- Context: two entries were numbered D-059. The entry headed "Divider is early-termination with variable latency (resolves D-017)" (attributed to Claude Code, quoting the student 「我選不固定 寫進決策吧」) was already in the file. The entry headed "Divider with early termination (variable latency); resolves D-017" (written by Cursor, committed in `36fb76e`) collided with it.
+- Options considered: (a) keep both numbers and add a note; (b) renumber the Cursor entry to D-063 and mark the old one `Superseded by D-063`; (c) leave it.
+- Decision: (b), chosen by student (「renumber」). The Claude Code entry keeps D-059. The Cursor entry is superseded by D-063 for numbering only. Both record the same decision (variable-latency early-termination divider, resolving D-017). D-060, D-061 and D-062 keep their numbers.
+- Reason: not stated.
+- Proposed by / decided by: options listed by Cursor; decided by student.
+- Affects: `decision.md` only. Code comments and `docs/decisions/ADR-0003-complex-pipe.md` that say "D-059" refer to the divider decision, which is D-059 (Claude Code entry) and D-063 (renumbering).
