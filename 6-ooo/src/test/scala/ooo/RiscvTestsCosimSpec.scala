@@ -214,6 +214,86 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
     runCoreCosim("st_ld")
   }
 
+  it should "pass rv32ui/simple 1-to-1" in {
+    runCoreCosim("simple")
+  }
+
+  it should "pass rv32ui/lui 1-to-1" in {
+    runCoreCosim("lui")
+  }
+
+  it should "pass rv32ui/auipc 1-to-1" in {
+    runCoreCosim("auipc")
+  }
+
+  it should "pass rv32ui/and 1-to-1" in {
+    runCoreCosim("and")
+  }
+
+  it should "pass rv32ui/andi 1-to-1" in {
+    runCoreCosim("andi")
+  }
+
+  it should "pass rv32ui/or 1-to-1" in {
+    runCoreCosim("or")
+  }
+
+  it should "pass rv32ui/ori 1-to-1" in {
+    runCoreCosim("ori")
+  }
+
+  it should "pass rv32ui/xor 1-to-1" in {
+    runCoreCosim("xor")
+  }
+
+  it should "pass rv32ui/xori 1-to-1" in {
+    runCoreCosim("xori")
+  }
+
+  it should "pass rv32ui/sub 1-to-1" in {
+    runCoreCosim("sub")
+  }
+
+  it should "pass rv32ui/slt 1-to-1" in {
+    runCoreCosim("slt")
+  }
+
+  it should "pass rv32ui/slti 1-to-1" in {
+    runCoreCosim("slti")
+  }
+
+  it should "pass rv32ui/sltiu 1-to-1" in {
+    runCoreCosim("sltiu")
+  }
+
+  it should "pass rv32ui/sltu 1-to-1" in {
+    runCoreCosim("sltu")
+  }
+
+  it should "pass rv32ui/sll 1-to-1" in {
+    runCoreCosim("sll")
+  }
+
+  it should "pass rv32ui/slli 1-to-1" in {
+    runCoreCosim("slli")
+  }
+
+  it should "pass rv32ui/srl 1-to-1" in {
+    runCoreCosim("srl")
+  }
+
+  it should "pass rv32ui/srli 1-to-1" in {
+    runCoreCosim("srli")
+  }
+
+  it should "pass rv32ui/sra 1-to-1" in {
+    runCoreCosim("sra")
+  }
+
+  it should "pass rv32ui/srai 1-to-1" in {
+    runCoreCosim("srai")
+  }
+
   it should "pass rv32um/mul 1-to-1" in {
     runCoreCosim("mul", "rv32um")
   }
