@@ -294,6 +294,58 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
     runCoreCosim("srai")
   }
 
+  it should "pass rv32ui/bne 1-to-1" in {
+    runCoreCosim("bne")
+  }
+
+  it should "pass rv32ui/blt 1-to-1" in {
+    runCoreCosim("blt")
+  }
+
+  it should "pass rv32ui/bge 1-to-1" in {
+    runCoreCosim("bge")
+  }
+
+  it should "pass rv32ui/bltu 1-to-1" in {
+    runCoreCosim("bltu")
+  }
+
+  it should "pass rv32ui/bgeu 1-to-1" in {
+    runCoreCosim("bgeu")
+  }
+
+  it should "pass rv32ui/jal 1-to-1" in {
+    runCoreCosim("jal")
+  }
+
+  it should "pass rv32ui/jalr 1-to-1" in {
+    runCoreCosim("jalr")
+  }
+
+  it should "pass rv32ui/lb 1-to-1" in {
+    runCoreCosim("lb")
+  }
+
+  it should "pass rv32ui/lbu 1-to-1" in {
+    runCoreCosim("lbu")
+  }
+
+  it should "pass rv32ui/lh 1-to-1" in {
+    runCoreCosim("lh")
+  }
+
+  it should "pass rv32ui/lhu 1-to-1" in {
+    runCoreCosim("lhu")
+  }
+
+  it should "pass rv32ui/sb 1-to-1" in {
+    runCoreCosim("sb")
+  }
+
+  it should "pass rv32ui/sh 1-to-1" in {
+    runCoreCosim("sh")
+  }
+
   it should "pass rv32um/mul 1-to-1" in {
     runCoreCosim("mul", "rv32um")
   }
