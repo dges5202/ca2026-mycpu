@@ -16,7 +16,7 @@ OUT="${OUT:-$ROOT/build/riscv-tests-spike}"
 ISA="${ISA:-rv32im_zicsr}"   # matches the RV32IM + Zicsr comparison ISA (see AGENTS.md)
 
 if [[ $# -eq 0 ]]; then
-  set -- "$ROOT"/verif/riscv-tests/rv32um/*.S
+  set -- "$ROOT"/verif/riscv-tests/rv32ui/*.S "$ROOT"/verif/riscv-tests/rv32um/*.S
 fi
 
 mkdir -p "$OUT"

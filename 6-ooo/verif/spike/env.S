@@ -7,6 +7,7 @@
 # trap_handler writes a0 to `tohost`; spike exits with code tohost >> 1,
 # so exit 0 = pass and exit n = failing test number.
 
+    .option norelax
     .section .text.init, "ax", @progbits
     .globl _env_start
 _env_start:
