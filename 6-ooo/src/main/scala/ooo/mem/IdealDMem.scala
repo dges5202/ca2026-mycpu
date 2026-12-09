@@ -17,42 +17,58 @@ class DMemWritePort extends Bundle {
 }
 
 /** Ideal byte-addressable data memory for early M3/M4 verification.
-  * 0-cycle combinational 4-byte read, 1-cycle synchronous write.
+  * Word-backed (fast Verilator elaboration) with 0-cycle combinational 4-byte read
+  * (any byte alignment) and 1-cycle synchronous byte/half/word write.
   */
 class IdealDMem(
-    val sizeBytes: Int = 16384,
+    val sizeBytes: Int = 8192,
     val baseAddr: BigInt = 0x80000000L,
     val initBytes: Seq[Int] = Seq.empty
 ) extends Module {
-  require(isPow2(sizeBytes))
+  require(isPow2(sizeBytes) && sizeBytes >= 16)
   val io = IO(new Bundle {
     val read  = new DMemReadPort
     val write = new DMemWritePort
   })
 
-  val idxBits = log2Ceil(sizeBytes)
-  val initVec = (0 until sizeBytes).map { i =>
-    val v = if (i < initBytes.length) initBytes(i) & 0xff else 0
-    v.U(8.W)
+  val nWords  = sizeBytes / 4
+  val wIdxBit = log2Ceil(nWords)
+  val initWords = (0 until nWords).map { w =>
+    val b0 = if (4 * w < initBytes.length) initBytes(4 * w) & 0xff else 0
+    val b1 = if (4 * w + 1 < initBytes.length) initBytes(4 * w + 1) & 0xff else 0
+    val b2 = if (4 * w + 2 < initBytes.length) initBytes(4 * w + 2) & 0xff else 0
+    val b3 = if (4 * w + 3 < initBytes.length) initBytes(4 * w + 3) & 0xff else 0
+    (BigInt(b0) | (BigInt(b1) << 8) | (BigInt(b2) << 16) | (BigInt(b3) << 24)).U(32.W)
   }
-  val mem = RegInit(VecInit(initVec))
+  val mem = RegInit(VecInit(initWords))
 
-  val rOff = (io.read.addr - baseAddr.U)(idxBits - 1, 0)
-  val b0   = mem(rOff)
-  val b1   = mem((rOff + 1.U)(idxBits - 1, 0))
-  val b2   = mem((rOff + 2.U)(idxBits - 1, 0))
-  val b3   = mem((rOff + 3.U)(idxBits - 1, 0))
-  io.read.data := Cat(b3, b2, b1, b0)
+  // Combinational 4-byte read at arbitrary byte offset
+  val rOff  = io.read.addr - baseAddr.U
+  val rwIdx = rOff(wIdxBit + 1, 2)
+  val rBo   = rOff(1, 0)
+  val w0    = mem(rwIdx)
+  val w1    = mem((rwIdx + 1.U)(wIdxBit - 1, 0))
+  val cat64 = Cat(w1, w0)
+  io.read.data := (cat64 >> (rBo << 3))(31, 0)
 
-  val wOff = (io.write.addr - baseAddr.U)(idxBits - 1, 0)
+  // Synchronous byte/half/word write (supports aligned accesses; riscv-tests rv32ui are aligned)
+  val wOff  = io.write.addr - baseAddr.U
+  val wwIdx = wOff(wIdxBit + 1, 2)
+  val wBo   = wOff(1, 0)
   when(io.write.en) {
-    mem(wOff) := io.write.data(7, 0)
-    when(io.write.size >= 1.U) {
-      mem((wOff + 1.U)(idxBits - 1, 0)) := io.write.data(15, 8)
+    val oldW = mem(wwIdx)
+    val bytes = VecInit((0 until 4).map(i => oldW(8 * (i + 1) - 1, 8 * i)))
+    when(io.write.size === 0.U) {
+      bytes(wBo) := io.write.data(7, 0)
+    }.elsewhen(io.write.size === 1.U) {
+      bytes(wBo)       := io.write.data(7, 0)
+      bytes(wBo + 1.U) := io.write.data(15, 8)
+    }.otherwise {
+      bytes(0) := io.write.data(7, 0)
+      bytes(1) := io.write.data(15, 8)
+      bytes(2) := io.write.data(23, 16)
+      bytes(3) := io.write.data(31, 24)
     }
-    when(io.write.size >= 2.U) {
-      mem((wOff + 2.U)(idxBits - 1, 0)) := io.write.data(23, 16)
-      mem((wOff + 3.U)(idxBits - 1, 0)) := io.write.data(31, 24)
-    }
+    mem(wwIdx) := Cat(bytes(3), bytes(2), bytes(1), bytes(0))
   }
 }

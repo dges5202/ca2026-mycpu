@@ -9,7 +9,7 @@ import ooo.config.CoreConfig
 import ooo.csr.{CsrCommand, CsrFile, CsrOp, CycleStatus, HpmClassifier}
 import ooo.exec.{IntAlu, IssueQueue, PhysicalRegFile}
 import ooo.frontend.{Frontend, IdealICache}
-import ooo.stubs._
+import ooo.mem.{IdealDMem, Lsq}
 
 /** Per-commit architectural trace record for co-sim (pc, rd, rdVal). */
 class CommitTrace extends Bundle {
@@ -22,7 +22,8 @@ class CommitTrace extends Bundle {
 class Core(
     val conf: CoreConfig = CoreConfig.RsdMatched,
     val imemWords: Option[Seq[BigInt]] = None,
-    val imemBase: Option[BigInt] = None
+    val imemBase: Option[BigInt] = None,
+    val dmemInit: Option[(BigInt, Seq[Int])] = None
 ) extends Module {
   implicit val c: CoreConfig = conf
 
@@ -56,10 +57,14 @@ class Core(
   val rob      = Module(new Rob)
   val csr      = Module(new CsrFile(conf.resetPc.toLong))
   val hpm      = Module(new HpmClassifier)
-  val prf      = Module(new PhysicalRegFile(readPorts = 4 + c.commitWidth, writePorts = 2, bypass = false))
+  val prf      = Module(new PhysicalRegFile(readPorts = 4 + c.commitWidth, writePorts = 3, bypass = false))
   val iq       = Module(new IssueQueue(issuePorts = 2))
   val alus     = Seq.fill(2)(Module(new IntAlu))
-  val lsq      = Module(new LsqStub)
+  val lsq      = Module(new Lsq)
+  val dmem     = dmemInit match {
+    case Some((base, bytes)) => Module(new IdealDMem(sizeBytes = 8192, baseAddr = base, initBytes = bytes))
+    case None                => Module(new IdealDMem(sizeBytes = 8192, baseAddr = conf.resetPc))
+  }
 
   imemWords match {
     case Some(words) =>
@@ -90,7 +95,7 @@ class Core(
     )
   )
 
-  val backStall = !rob.io.enqReady || !iq.io.enqReady || exMispValid
+  val backStall = !rob.io.enqReady || !iq.io.enqReady || !lsq.io.sqReady || !lsq.io.lqReady || exMispValid
   frontend.io.active   := io.active && !recovery.io.busy
   frontend.io.redirect := feRedirect
   frontend.io.stall    := io.stall || recovery.io.busy || backStall
@@ -107,7 +112,7 @@ class Core(
   frontend.io.ghRestore.bits  := Mux(recovery.io.ghRestore.valid, recovery.io.ghRestore.bits, exMispGh)
   frontend.io.rasRestore   := recovery.io.rasRestore
 
-  val dispReady = !recovery.io.busy && !exMispValid && rob.io.enqReady && iq.io.enqReady
+  val dispReady = !recovery.io.busy && !exMispValid && rob.io.enqReady && iq.io.enqReady && lsq.io.sqReady && lsq.io.lqReady
   for (i <- 0 until c.renameWidth) {
     val u = frontend.io.out(i)
     val v = u.valid && dispReady
@@ -128,6 +133,10 @@ class Core(
     iq.io.enq(i).valid := v
     iq.io.enq(i).bits  := iqOp
 
+    val isStore = u.inst(6, 0) === "b0100011".U
+    lsq.io.storeEnq(i).valid := v && isStore
+    lsq.io.storeEnq(i).bits  := rob.io.enqTags(i)
+
     prf.io.allocClear(i).valid := v && u.hasRd
     prf.io.allocClear(i).bits  := u.prd
   }
@@ -143,10 +152,14 @@ class Core(
   iq.io.readyMask      := prf.io.readyMask
   iq.io.flushTag.valid := recovery.io.redirect.valid || exMispValid
   iq.io.flushTag.bits  := Mux(recovery.io.redirect.valid, 0.U, exMispTag)
-  lsq.io.enq           := false.B
 
   rob.io.flushTag.valid := recovery.io.redirect.valid || exMispValid
   rob.io.flushTag.bits  := Mux(recovery.io.redirect.valid, 0.U, exMispTag)
+
+  lsq.io.commit   := rob.io.commit
+  lsq.io.flushTag := rob.io.flushTag
+  dmem.io.read    <> lsq.io.dmemRead
+  dmem.io.write   <> lsq.io.dmemWrite
 
   for (i <- 0 until rob.io.complete.length) {
     rob.io.complete(i).valid := false.B
@@ -154,26 +167,59 @@ class Core(
   }
 
   for (p <- 0 until 2) {
-    val iss = iq.io.issue(p)
+    val iss    = iq.io.issue(p)
+    val opc    = iss.bits.inst(6, 0)
+    val funct3 = iss.bits.inst(14, 12)
+    val isLoad  = opc === "b0000011".U
+    val isStore = opc === "b0100011".U
+    val immI    = Cat(Fill(20, iss.bits.inst(31)), iss.bits.inst(31, 20))
+    val immS    = Cat(Fill(20, iss.bits.inst(31)), iss.bits.inst(31, 25), iss.bits.inst(11, 7))
+
     prf.io.read(2 * p).addr     := iss.bits.prs1
     prf.io.read(2 * p + 1).addr := iss.bits.prs2
+    val rs1Val = prf.io.read(2 * p).data
+    val rs2Val = prf.io.read(2 * p + 1).data
 
     alus(p).io.pc         := iss.bits.pc
     alus(p).io.inst       := iss.bits.inst
-    alus(p).io.rs1Val     := prf.io.read(2 * p).data
-    alus(p).io.rs2Val     := prf.io.read(2 * p + 1).data
+    alus(p).io.rs1Val     := rs1Val
+    alus(p).io.rs2Val     := rs2Val
     alus(p).io.predTaken  := iss.bits.predTaken
     alus(p).io.predTarget := iss.bits.predTarget
 
-    prf.io.write(p).en   := iss.valid && iss.bits.hasRd
+    lsq.io.loadExec(p).valid         := iss.valid && isLoad
+    lsq.io.loadExec(p).bits.robTag   := iss.bits.robTag
+    lsq.io.loadExec(p).bits.prd      := iss.bits.prd
+    lsq.io.loadExec(p).bits.hasRd    := iss.bits.hasRd
+    lsq.io.loadExec(p).bits.addr     := rs1Val + immI
+    lsq.io.loadExec(p).bits.size     := funct3(1, 0)
+    lsq.io.loadExec(p).bits.unsigned := funct3(2)
+
+    lsq.io.storeExec(p).valid       := iss.valid && isStore
+    lsq.io.storeExec(p).bits.robTag := iss.bits.robTag
+    lsq.io.storeExec(p).bits.addr   := rs1Val + immS
+    lsq.io.storeExec(p).bits.data   := rs2Val
+    lsq.io.storeExec(p).bits.size   := funct3(1, 0)
+
+    prf.io.write(p).en   := iss.valid && iss.bits.hasRd && !isLoad
     prf.io.write(p).addr := iss.bits.prd
     prf.io.write(p).data := alus(p).io.out.rdVal
 
-    rob.io.complete(p).valid          := iss.valid
+    rob.io.complete(p).valid          := iss.valid && !isLoad
     rob.io.complete(p).bits.robTag    := iss.bits.robTag
     rob.io.complete(p).bits.exception := iss.bits.fault
     rob.io.complete(p).bits.cause     := 1.U
   }
+
+  // Load completion -> PRF writeback + ROB complete
+  prf.io.write(2).en   := lsq.io.loadResp.valid && lsq.io.loadResp.bits.hasRd
+  prf.io.write(2).addr := lsq.io.loadResp.bits.prd
+  prf.io.write(2).data := lsq.io.loadResp.bits.data
+
+  rob.io.complete(2).valid          := lsq.io.loadResp.valid
+  rob.io.complete(2).bits.robTag    := lsq.io.loadResp.bits.robTag
+  rob.io.complete(2).bits.exception := false.B
+  rob.io.complete(2).bits.cause     := 0.U
 
   // ---- CsrFile at ROB head / retire ----
   val nRetire = PopCount(VecInit(rob.io.commit.map(_.valid)).asUInt)

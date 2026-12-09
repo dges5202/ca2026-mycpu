@@ -220,9 +220,10 @@ class Lsq(implicit c: CoreConfig) extends Module {
   val lqEnqMask = Wire(Vec(2, UInt(c.lqEntries.W)))
   var lqFree    = ~VecInit(lq.map(_.valid)).asUInt
   for (p <- 0 until 2) {
-    val doEnq = io.loadExec(p).valid && !io.flushTag.valid
-    val idx   = PriorityEncoder(lqFree)
-    val oh    = UIntToOH(idx, c.lqEntries)
+    val flushed = io.flushTag.valid && AgeTag.isOlder(io.flushTag.bits, io.loadExec(p).bits.robTag, c.robTagBits)
+    val doEnq   = io.loadExec(p).valid && !flushed
+    val idx     = PriorityEncoder(lqFree)
+    val oh      = UIntToOH(idx, c.lqEntries)
     lqEnqMask(p) := Mux(doEnq, oh, 0.U(c.lqEntries.W))
     lqFree        = lqFree & ~lqEnqMask(p)
   }

@@ -11,7 +11,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 | **IF** (Fetch) | `Fetch`, `IdealICache` | **1 cycle** (0-cycle ideal I$ + 1-cycle fetch buffer) | Line-based, no cross-line (`fetchCrossLine=false`), drops in-flight on redirect |
 | **ID + BP + Ren** | `BranchPredictor`, `Decode`, `DecodeRedirect`, `RenameStage` | **0 cycles** (combinational from `Fetch.deq` to `Frontend.out`) | 2-wide decode, RAS push/pop, decode-time jal/RAS redirect, intra-group RAT bypass |
 | **Disp** (Dispatch) | `Rob.enq`, `IssueQueue.enq`, `PhysicalRegFile.allocClear` | **1 cycle** (registered into ROB & IQ on clock edge) | Stalls frontend if `!rob.enqReady \|\| !iq.enqReady \|\| exMispValid` |
-| **IS + RF + EX + WB** | `IssueQueue.issue`, `PhysicalRegFile.read`, `IntAlu`, `PhysicalRegFile.write`, `Rob.complete` | **1 cycle** (combinational IS→RF→EX, registered WB & ROB complete on clock edge) | 2-wide IntALU; `PRF.bypass=false` in `Core` (breaks comb loop; wakeup next cycle) |
+| **IS + RF + EX + WB** | `IssueQueue.issue`, `PhysicalRegFile.read`, `IntAlu`, `Lsq`, `PhysicalRegFile.write`, `Rob.complete` | **1 cycle** ALU/Store; **2 cycles** Load (EX→LQ→WB) | 2-wide IntALU + AGU; 3 PRF write ports (2 ALU + 1 Load); `PRF.bypass=false` in `Core` |
 | **CM** (Commit) | `Rob.commit`, `FreeList.free`, `CommitMap`, `CsrFile` | **1 cycle** (in-order up to 2/cycle) | Exception between slots commits older only; serialize runs solo at head |
 | **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` | **1 + ceil(younger / renameWidth) cycles** | 1-cycle redirect + ROB-walk undo (0 extra cycles if no younger entries) |
 

@@ -22,6 +22,7 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
       startPc: Long,
       basePc: Long,
       words: Seq[BigInt],
+      allBytes: Seq[Int],
       golden: Seq[(Long, Int, Long)]
   )
 
@@ -64,10 +65,11 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
       .map(l => java.lang.Long.parseUnsignedLong(l.trim.split("\\s+")(0), 16))
       .getOrElse(fail(s"_start not found in $elfPath"))
 
-    val objcopyCmd = Seq(s"${gccPref}objcopy", "-O", "binary", "-j", ".text", elfPath, binPath)
+    val objcopyCmd = Seq(s"${gccPref}objcopy", "-O", "binary", elfPath, binPath)
     assert(objcopyCmd.! == 0, s"objcopy failed for $name")
-    val bytes = Files.readAllBytes(Paths.get(binPath))
-    val nWords = (bytes.length + 3) / 4
+    val bytes    = Files.readAllBytes(Paths.get(binPath))
+    val allBytes = bytes.map(_ & 0xff).toSeq
+    val nWords   = (bytes.length + 3) / 4
     val words = (0 until nWords).map { i =>
       val b0 = if (4 * i < bytes.length) bytes(4 * i) & 0xff else 0
       val b1 = if (4 * i + 1 < bytes.length) bytes(4 * i + 1) & 0xff else 0
@@ -120,7 +122,7 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
       }
     }
     assert(golden.nonEmpty, s"Empty golden trace for $name")
-    CompiledTest(startPc, envStartPc, words, golden.toSeq)
+    CompiledTest(startPc, envStartPc, words, allBytes, golden.toSeq)
   }
 
   private def runCoreCosim(name: String): Unit = {
@@ -134,7 +136,7 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
     val tailPad     = (wpl - (rawWords.length % wpl)) % wpl + wpl
     val paddedWords = rawWords ++ Seq.fill(tailPad)(BigInt(0x00000013))
 
-    simulate(new Core(c, Some(paddedWords), Some(alignedBase))) { dut =>
+    simulate(new Core(c, Some(paddedWords), Some(alignedBase), Some((BigInt(t.basePc), t.allBytes)))) { dut =>
       dut.io.hartId.poke(0.U)
       dut.io.active.poke(true.B)
       dut.io.redirect.valid.poke(false.B)
@@ -194,5 +196,21 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
 
   it should "pass rv32ui/beq 1-to-1" in {
     runCoreCosim("beq")
+  }
+
+  it should "pass rv32ui/lw 1-to-1" in {
+    runCoreCosim("lw")
+  }
+
+  it should "pass rv32ui/sw 1-to-1" in {
+    runCoreCosim("sw")
+  }
+
+  it should "pass rv32ui/ld_st 1-to-1" in {
+    runCoreCosim("ld_st")
+  }
+
+  it should "pass rv32ui/st_ld 1-to-1" in {
+    runCoreCosim("st_ld")
   }
 }
