@@ -16,6 +16,7 @@ class IssueQueue(val issuePorts: Int = 2)(implicit c: CoreConfig) extends Module
     val readyMask = Input(UInt(c.physRegs.W))
     val issue     = Output(Vec(issuePorts, Valid(new MicroOp)))
     val flushTag  = Input(Valid(UInt(c.robTagBits.W)))
+    val divReady  = Input(Bool()) // divider idle (state only, no flush term)
     val count     = Output(UInt(log2Ceil(c.iqEntries + 1).W))
   })
 
@@ -38,9 +39,12 @@ class IssueQueue(val issuePorts: Int = 2)(implicit c: CoreConfig) extends Module
   val pickedMask = Wire(Vec(issuePorts, UInt(c.iqEntries.W)))
   var availMask  = readyVec.asUInt
   // Complex (RV32M) ops may only issue on port 0 (complexIssueWidth = 1, D-058).
+  // Divides additionally wait until the divider is idle (D-059).
   val complexMask = VecInit((0 until c.iqEntries).map(i => entries(i).isComplex)).asUInt
+  val divMask     = VecInit((0 until c.iqEntries).map(i => entries(i).isDivOp)).asUInt
+  val divBlock    = Mux(io.divReady, 0.U(c.iqEntries.W), divMask)
   for (p <- 0 until issuePorts) {
-    val cand   = if (p == 0) availMask else availMask & ~complexMask
+    val cand   = if (p == 0) availMask & ~divBlock else availMask & ~complexMask
     val hasAny = cand.orR
     val idx    = PriorityEncoder(cand)
     val oneHot = UIntToOH(idx, c.iqEntries)

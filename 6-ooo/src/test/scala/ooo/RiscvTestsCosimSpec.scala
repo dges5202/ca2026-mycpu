@@ -229,4 +229,20 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
   it should "pass rv32um/mulhu 1-to-1" in {
     runCoreCosim("mulhu", "rv32um")
   }
+
+  it should "pass rv32um/div 1-to-1" in {
+    runCoreCosim("div", "rv32um")
+  }
+
+  it should "pass rv32um/divu 1-to-1" in {
+    runCoreCosim("divu", "rv32um")
+  }
+
+  it should "pass rv32um/rem 1-to-1" in {
+    runCoreCosim("rem", "rv32um")
+  }
+
+  it should "pass rv32um/remu 1-to-1" in {
+    runCoreCosim("remu", "rv32um")
+  }
 }

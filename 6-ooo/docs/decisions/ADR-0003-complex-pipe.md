@@ -1,32 +1,40 @@
-# ADR-0003: Complex (RV32M) pipe: 3-stage multiplier on issue port 0
+# ADR-0003: Complex (RV32M) pipe: 3-stage multiplier + early-termination divider on issue port 0
 
-- Status: Proposed (routing part awaits student confirmation, see [D-058](../../decision.md))
+- Status: Accepted for routing and divider choice ([D-060](../../decision.md), [D-059](../../decision.md)); writeback port 4 still Proposed ([D-061](../../decision.md))
 - Date: 2026-12-09
 - Milestone: M4
 
 ## Context
 
-RV32M needs a multiplier (3 stages, decided in [D-013](../../decision.md)) and a divider
-(variable latency, still open in [D-017](../../decision.md)). The RSD-matched config has
+RV32M needs a multiplier (3 stages, [D-013](../../decision.md)) and a divider with early termination
+([D-059](../../decision.md), which resolves [D-017](../../decision.md)). The RSD-matched config has
 `complexIssueWidth = 1`, so only one issue slot may start a complex op per cycle.
 
-## Decision (implemented, provisional)
+## Decision
 
-- `MulUnit` is a fully pipelined 3-stage unit: stage 1 registers operands (sign/zero extended to 33 bits),
-  stage 2 registers the 64-bit product, stage 3 registers the selected half (`MUL` → low, `MULH*` → high).
-  Result is written to PRF write port 3 and ROB complete slot 3 at the stage-3 output.
-- Ops are killed in every stage when younger than `flushTag` (`AgeTag.isOlder`).
-- `IssueQueue` routes ops flagged `isComplex` (RV32M, decoded from funct7 = 0000001) to issue port 0 only.
-- `isDivOp` ops (funct3[2] = 1) hit a hardware assert: the divider is not built yet.
+- **Routing (D-060, student confirmed):** ops flagged `isComplex` (RV32M, funct7 = 0000001) issue on
+  issue port 0 only.
+- **Multiplier:** `MulUnit` is fully pipelined, 3 stages: stage 1 registers operands (sign/zero extended
+  to 33 bits), stage 2 registers the 64-bit product, stage 3 registers the selected half. 1 op/cycle.
+  Ops younger than `flushTag` are killed in every stage.
+- **Divider (D-059, student chose early termination):** `Divider` is a restoring radix-2 divider, one
+  quotient bit per cycle. The setup cycle takes the magnitudes and skips leading zeros, so only
+  `s + 1` iterations run (`s` = bit-length difference). Latency: 2 cycles for divide-by-zero, signed
+  overflow and `|x| < |y|`; otherwise `3 + s` (2..34). `IssueQueue.divReady` keeps a second divide
+  from issuing while the unit is busy; a flush that kills the request in progress abandons it.
+- **Writeback (D-061, proposed, not yet confirmed):** the divider writes PRF port 4 and ROB complete
+  slot 4 (spare slot, `nCmp = 5`), so it never conflicts with the multiplier on port 3.
 
 ## Consequences
 
-- PRF gets a 4th write port (ALU0, ALU1, load, mul); ROB complete gets slot 3.
-- Port 1 cannot issue RV32M; this costs IPC when mul-heavy code runs. Measure before tuning.
-- The divider will need a variable-latency done signal (D-017); scheduler wake-up must not assume fixed latency.
+- PRF has 5 write ports (2 ALU, load, mul, div). ROB complete has 5 slots.
+- Port 1 cannot issue RV32M; RV32M-heavy code is limited to one complex op per cycle. Measure before tuning.
+- Dependents wake through the PRF write, so the variable divide latency needs no fixed-latency assumption.
+- `CoreConfig.divEarlyOut` is no longer used by the divider; it stays as a parameter until D-061 is settled.
 
 ## Alternatives considered
 
-1. Complex ops on any issue port with arbitration (D-058 option b).
-2. Separate mul issue queue.
-3. 2-stage multiplier (rejected earlier by D-013).
+1. Complex ops on any issue port with arbitration (D-058 option b; not chosen).
+2. Shared PRF write port 3 for mul and div with arbitration (D-061 option a).
+3. Fixed 32-iteration divider as in MyCPU T2 (D-017 option a; not chosen).
+4. 2-stage multiplier (rejected earlier by D-013).

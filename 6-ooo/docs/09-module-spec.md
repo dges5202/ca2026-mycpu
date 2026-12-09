@@ -11,7 +11,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 | **IF** (Fetch) | `Fetch`, `IdealICache` | **1 cycle** (0-cycle ideal I$ + 1-cycle fetch buffer) | Line-based, no cross-line (`fetchCrossLine=false`), drops in-flight on redirect |
 | **ID + BP + Ren** | `BranchPredictor`, `Decode`, `DecodeRedirect`, `RenameStage` | **0 cycles** (combinational from `Fetch.deq` to `Frontend.out`) | 2-wide decode, RAS push/pop, decode-time jal/RAS redirect, intra-group RAT bypass |
 | **Disp** (Dispatch) | `Rob.enq`, `IssueQueue.enq`, `PhysicalRegFile.allocClear` | **1 cycle** (registered into ROB & IQ on clock edge) | Stalls frontend if `!rob.enqReady \|\| !iq.enqReady \|\| exMispValid` |
-| **IS + RF + EX + WB** | `IssueQueue.issue`, `PhysicalRegFile.read`, `IntAlu`, `MulUnit` (3 cycles), `Lsq`, `PhysicalRegFile.write`, `Rob.complete` | **1 cycle** ALU/Store; **2 cycles** Load (EX→LQ→WB) | 2-wide IntALU + AGU; 4 PRF write ports (2 ALU + 1 Load + 1 Mul, port 3); `PRF.bypass=false` in `Core`; RV32M issues only on port 0 (D-058 proposed) |
+| **IS + RF + EX + WB** | `IssueQueue.issue`, `PhysicalRegFile.read`, `IntAlu`, `MulUnit` (3 cycles), `Divider` (2..34 cycles), `Lsq`, `PhysicalRegFile.write`, `Rob.complete` | **1 cycle** ALU/Store; **2 cycles** Load (EX→LQ→WB) | 2-wide IntALU + AGU; 5 PRF write ports (2 ALU + 1 Load + 1 Mul on port 3 + 1 Div on port 4, D-061); `PRF.bypass=false` in `Core`; RV32M issues only on port 0 (D-060) |
 | **CM** (Commit) | `Rob.commit`, `FreeList.free`, `CommitMap`, `CsrFile` | **1 cycle** (in-order up to 2/cycle) | Exception between slots commits older only; serialize runs solo at head |
 | **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` | **1 + ceil(younger / renameWidth) cycles** | 1-cycle redirect + ROB-walk undo (0 extra cycles if no younger entries) |
 
@@ -119,9 +119,9 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** **0 cycles** read; **1 cycle** write + scoreboard update (`readyMask` visible next cycle).
 
 ### `IssueQueue` (`src/main/scala/ooo/exec/IssueQueue.scala`)
-- **Role:** Parameterized `c.iqEntries` unordered issue queue; wakes up from `PRF.readyMask`, priority-selects up to `issuePorts` ready ops per cycle, squashes younger ops on `flushTag`. Entries with `isComplex` (RV32M) issue only on port 0 (`complexIssueWidth = 1`, D-058 proposed).
+- **Role:** Parameterized `c.iqEntries` unordered issue queue; wakes up from `PRF.readyMask`, priority-selects up to `issuePorts` ready ops per cycle, squashes younger ops on `flushTag`. Entries with `isComplex` (RV32M) issue only on port 0 (`complexIssueWidth = 1`, D-060). Divide entries on port 0 wait for `divReady` (D-059).
 - **Parameters:** `issuePorts = 2`.
-- **I/O:** `enq(renameWidth)`, `enqReady`, `readyMask`, `flushTag` → `issue(issuePorts)`, `count`.
+- **I/O:** `enq(renameWidth)`, `enqReady`, `readyMask`, `flushTag`, `divReady` → `issue(issuePorts)`, `count`.
 - **Cycle / Latency:** **1 cycle** enqueue-to-issue (registered entries); **0 cycles** select from stored entries; **1 cycle** flush take-effect.
 
 ### `MulUnit` (`src/main/scala/ooo/exec/MulUnit.scala`)
@@ -129,7 +129,14 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Parameters:** `c.mulStages` (must be 3; `require`).
 - **I/O:** `in: Valid(MulReq(robTag, prd, hasRd, op = funct3[1:0], a, b))`, `flushTag: Valid(robTag)` → `out: Valid(MulResp(robTag, prd, hasRd, data))`.
 - **Cycle / Latency:** **3 cycles** issue-to-result (operands → 64-bit product → selected half); throughput 1/cycle. Writes PRF port 3 and ROB complete slot 3 (`Core`).
-- **Notes:** Issue routing: RV32M only on issue port 0 (`isComplex`, D-058 proposed). `div/rem` are not built (D-017 open); `Core` asserts if one is issued.
+- **Notes:** Issue routing: RV32M only on issue port 0 (`isComplex`, D-060). `isDivOp` ops go to `Divider`, not here.
+
+### `Divider` (`src/main/scala/ooo/exec/Divider.scala`)
+- **Role:** Early-termination (aligned) divider for DIV/DIVU/REM/REMU (D-059). Restoring radix-2, one quotient bit per cycle; leading zeros skipped (`s = bitlen(|x|) - bitlen(|y|)`, `s+1` iterations). Divide-by-zero / signed overflow / `|x| < |y|` finish in the setup cycle. Abandons the request in progress on a flush that kills it (no response).
+- **Parameters:** `CoreConfig` (tag/prd widths). Latency is data-dependent (not a parameter); `divEarlyOut` in `CoreConfig` is now unused by this unit (see D-059).
+- **I/O:** `req: Flipped(Decoupled(DivReq(robTag, prd, hasRd, op = funct3[1:0], a, b)))`, `flushTag: Valid(robTag)` → `resp: Valid(DivResp(robTag, prd, hasRd, data))`.
+- **Cycle / Latency:** fire in cycle 0; response in cycle **2** (special / `|x| < |y|`) or **3 + s** (`s` = bit-length difference, max **34** for `s = 31`). `req.ready` = idle state only (no flush term). Response goes to PRF write port 4 and ROB complete slot 4 (D-061, proposed).
+- **Scheduling:** `IssueQueue.divReady` blocks divide ops from issuing on port 0 while the divider is busy; dependents wake through the PRF write (no fixed latency assumed).
 
 ### `IntAlu` (`src/main/scala/ooo/exec/IntAlu.scala`)
 - **Role:** Combinational RV32I ALU (ADD/SUB/SLT/SLTU/XOR/OR/AND/SLL/SRL/SRA, LUI, AUIPC) + branch comparator (BEQ/BNE/BLT/BGE/BLTU/BGEU) + JAL/JALR target + mispredict detection.
@@ -186,7 +193,6 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 | Module | Target Milestone | Planned Role & Latency |
 |---|---|---|
-| **Div** | M4 (`rv32um` 8/8) | Divider (D-017 still open: fixed-iteration vs early termination). Multiplier is built (see §5 `MulUnit`). |
 | **Speculative Load Wakeup + Replay** | M4 | Replay scheme (to be recorded in ADR) + per-cause replay counters. |
 | **Non-blocking I$ / D$ + MSHRs** | M5 | RSD-matched cache geometry & fixed-latency memory model for M6 fair comparison. |
 | **Devices (UART / CLINT / SimCtrl)** | M5 | Uncached, non-speculative, ROB-head only (Lab 3 seeds in `vendor/mycpu-lab3/`). |

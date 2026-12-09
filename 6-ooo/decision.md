@@ -883,6 +883,42 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Affects: `src/main/scala/ooo/exec/IssueQueue.scala`, `src/main/scala/ooo/exec/MulUnit.scala`,
   `src/main/scala/ooo/Core.scala`, `src/main/scala/ooo/frontend/Decode.scala`, ADR-0003, M4.
 
+## D-059: Divider with early termination (variable latency); resolves D-017
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: RTL
+- Context: D-017 was Open until M4. Student answered the divider question with option (b).
+- Options considered: (a) fixed 32-iteration divider as in MyCPU T2 (34 cycles); (b) early-termination ("aligned") divider with variable latency, as proposed earlier in D-014.
+- Decision: (b) early termination. The scheduler wakes dependents only when the result is written (PRF write), so latency is not assumed fixed.
+- Reason: not stated in this answer. Earlier, in D-014, the student wrote 「我們如果採用對齊除法 不用固定32次 應該可以降低除法的cycle數 但是缺點就是指令cycle數不固定 看大小」 (fewer cycles, variable latency accepted).
+- Proposed by / decided by: options listed by Cursor; decided by student (answer (b) to the D-017 question).
+- Note: D-017's own text is left unchanged (not edited); this entry is its resolution.
+- Affects: `src/main/scala/ooo/exec/Divider.scala`, `IssueQueue` (divider-busy gating), `Core`, ADR-0003, M4.
+
+## D-060: RV32M ops issue only on the complex port (confirms D-058)
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: RTL
+- Options considered: (a) RV32M ops issue only on issue port 0 (`complexIssueWidth = 1`, RSD-matched); (b) RV32M ops may issue on any port with arbitration between the two ALU ports.
+- Decision: (a), as implemented in commit `6d19f42` (D-058).
+- Reason: not stated.
+- Proposed by / decided by: options listed by Cursor; decided by student (answer (a)).
+- Affects: `IssueQueue`, `Core`, ADR-0003.
+
+## D-061: Divider writeback on its own PRF/ROB port; restoring radix-2 with alignment (proposed)
+
+- Date: 2026-12-09
+- Status: Open, implemented provisionally; awaiting student confirmation
+- Area: RTL
+- Options considered: (a) divider result shares PRF write port 3 / ROB slot 3 with `MulUnit` (needs arbitration; the multiplier cannot stall without a buffer); (b) separate writeback: PRF write port 4 and the spare ROB complete slot 4 (`nCmp = 5`). For the algorithm: restoring radix-2, one quotient bit per cycle, start at bit `bitlen(|x|) - bitlen(|y|)` (leading-zero alignment from D-059); latency 2 cycles for divide-by-zero, overflow, or |x| < |y|, otherwise 3 + (bitlen difference), 2..34 cycles.
+- Decision: not yet made by the student. Implemented: (b) and the algorithm above.
+- Reason: not stated.
+- Proposed by / decided by: options and algorithm proposed by Cursor; not yet confirmed by student.
+- Cost: one more PRF write port (5 total) and one more ROB-complete input.
+- Affects: `Divider.scala`, `Core.scala` (`prf` write ports, `rob.complete(4)`), `docs/09-module-spec.md`, ADR-0003.
+
 ## D-059: Divider is early-termination with variable latency (resolves D-017)
 
 - Date: 2026-12-09

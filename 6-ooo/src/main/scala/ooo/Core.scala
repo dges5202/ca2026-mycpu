@@ -7,7 +7,7 @@ import ooo.commit.{RecoveryManager, Rob, RobComplete}
 import ooo.common.{AgeTag, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.csr.{CsrCommand, CsrFile, CsrOp, CycleStatus, HpmClassifier}
-import ooo.exec.{IntAlu, IssueQueue, MulUnit, PhysicalRegFile}
+import ooo.exec.{Divider, IntAlu, IssueQueue, MulUnit, PhysicalRegFile}
 import ooo.frontend.{Frontend, IdealICache}
 import ooo.mem.{IdealDMem, Lsq}
 
@@ -57,11 +57,12 @@ class Core(
   val rob      = Module(new Rob)
   val csr      = Module(new CsrFile(conf.resetPc.toLong))
   val hpm      = Module(new HpmClassifier)
-  val prf      = Module(new PhysicalRegFile(readPorts = 4 + c.commitWidth, writePorts = 4, bypass = false))  // 0,1: ALU; 2: load; 3: mul
+  val prf      = Module(new PhysicalRegFile(readPorts = 4 + c.commitWidth, writePorts = 5, bypass = false))  // 0,1: ALU; 2: load; 3: mul; 4: div
   val iq       = Module(new IssueQueue(issuePorts = 2))
   val alus     = Seq.fill(2)(Module(new IntAlu))
   val lsq      = Module(new Lsq)
   val mul      = Module(new MulUnit)
+  val div      = Module(new Divider)
   val dmem     = dmemInit match {
     case Some((base, bytes)) => Module(new IdealDMem(sizeBytes = 8192, baseAddr = base, initBytes = bytes))
     case None                => Module(new IdealDMem(sizeBytes = 8192, baseAddr = conf.resetPc))
@@ -225,7 +226,7 @@ class Core(
 
   // RV32M multiplier: issue port 0 only; result to PRF write port 3 and ROB complete slot 3
   val iss0 = iq.io.issue(0)
-  mul.io.in.valid          := iss0.valid && iss0.bits.isComplex
+  mul.io.in.valid          := iss0.valid && iss0.bits.isComplex && !iss0.bits.isDivOp
   mul.io.in.bits.robTag    := iss0.bits.robTag
   mul.io.in.bits.prd       := iss0.bits.prd
   mul.io.in.bits.hasRd     := iss0.bits.hasRd
@@ -241,10 +242,23 @@ class Core(
   rob.io.complete(3).bits.exception := false.B
   rob.io.complete(3).bits.cause     := 0.U
 
-  // RV32M div/rem: no divider yet (D-017 open). Fail loudly rather than execute wrongly.
-  for (p <- 0 until 2) {
-    chisel3.assert(!(iq.io.issue(p).valid && iq.io.issue(p).bits.isDivOp), "div/rem issued but divider not implemented (D-017)")
-  }
+  // RV32M div/rem: early-termination divider (D-059), writeback on PRF write port 4 and ROB slot 4 (D-061)
+  iq.io.divReady           := div.io.req.ready
+  div.io.req.valid         := iss0.valid && iss0.bits.isDivOp
+  div.io.req.bits.robTag   := iss0.bits.robTag
+  div.io.req.bits.prd      := iss0.bits.prd
+  div.io.req.bits.hasRd    := iss0.bits.hasRd
+  div.io.req.bits.op       := iss0.bits.inst(13, 12)
+  div.io.req.bits.a        := prf.io.read(0).data
+  div.io.req.bits.b        := prf.io.read(1).data
+  div.io.flushTag          := rob.io.flushTag
+  prf.io.write(4).en       := div.io.resp.valid && div.io.resp.bits.hasRd
+  prf.io.write(4).addr     := div.io.resp.bits.prd
+  prf.io.write(4).data     := div.io.resp.bits.data
+  rob.io.complete(4).valid          := div.io.resp.valid
+  rob.io.complete(4).bits.robTag    := div.io.resp.bits.robTag
+  rob.io.complete(4).bits.exception := false.B
+  rob.io.complete(4).bits.cause     := 0.U
 
   // ---- CsrFile at ROB head / retire ----
   val nRetire = PopCount(VecInit(rob.io.commit.map(_.valid)).asUInt)
