@@ -957,3 +957,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: not stated.
 - Proposed by / decided by: options listed by Cursor; decided by student.
 - Affects: `decision.md` only. Code comments and `docs/decisions/ADR-0003-complex-pipe.md` that say "D-059" refer to the divider decision, which is D-059 (Claude Code entry) and D-063 (renumbering).
+
+## D-064: Speculative load wakeup now (before M5), with a controllable miss-latency model for tests
+
+- Date: 2026-12-10
+- Status: Decided
+- Area: RTL / verification
+- Context: M4 requires speculative load wakeup with a stated replay scheme and a ChiselSim load-miss test. Current data memory is ideal (no misses), so the miss case needs a model.
+- Options considered: (a) do speculative load wakeup now, right after rv32ui, with a controllable miss-latency model for the test; (b) finish rv32ui and the M3 items first, and do speculative wakeup after the cache model (M5).
+- Decision: (a). The replay scheme is the one already decided in D-011 (load-miss replay squashes everything issued after the load); no new replay scheme is introduced by this entry.
+- Reason: not stated.
+- Proposed by / decided by: options listed by Cursor; decided by student (answer (a)).
+- Affects: `src/main/scala/ooo/exec/IssueQueue.scala`, `src/main/scala/ooo/mem/Lsq.scala`, `src/main/scala/ooo/Core.scala`, a miss-latency option on the ideal data memory (test-only), `docs/09-module-spec.md`, M4 exit criteria, ADR (speculative wakeup / replay, to be written).
