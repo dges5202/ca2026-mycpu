@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: MIT
+package ooo.exec
+
+import chisel3._
+import chisel3.util._
+import ooo.config.CoreConfig
+
+class PrfReadPort(implicit c: CoreConfig) extends Bundle {
+  val addr = Input(UInt(c.prfIdxBits.W))
+  val data = Output(UInt(32.W))
+}
+
+class PrfWritePort(implicit c: CoreConfig) extends Bundle {
+  val en   = Input(Bool())
+  val addr = Input(UInt(c.prfIdxBits.W))
+  val data = Input(UInt(32.W))
+}
+
+/** Parameterized Physical Register File with scoreboard ready bits.
+  * Physical register 0 is hardwired to 0 and always ready.
+  * Architectural registers 0..31 start ready at reset.
+  */
+class PhysicalRegFile(val readPorts: Int, val writePorts: Int)(implicit c: CoreConfig) extends Module {
+  val io = IO(new Bundle {
+    val read       = Vec(readPorts, new PrfReadPort)
+    val write      = Vec(writePorts, new PrfWritePort)
+    // Scoreboard: clear on dispatch (new prd allocated), set on writeback
+    val allocClear = Input(Vec(c.renameWidth, Valid(UInt(c.prfIdxBits.W))))
+    val readyMask  = Output(UInt(c.physRegs.W))
+  })
+
+  val regs = RegInit(VecInit(Seq.fill(c.physRegs)(0.U(32.W))))
+
+  // Lower 32 physical regs are initial arch map (ready at reset); p0 always ready.
+  val initReady = ((BigInt(1) << c.archRegs) - 1).U(c.physRegs.W)
+  val ready     = RegInit(initReady)
+
+  // Combinational read with same-cycle write bypass
+  for (r <- 0 until readPorts) {
+    val addr = io.read(r).addr
+    var d    = Mux(addr === 0.U, 0.U(32.W), regs(addr))
+    for (w <- 0 until writePorts) {
+      d = Mux(io.write(w).en && io.write(w).addr === addr && addr =/= 0.U, io.write(w).data, d)
+    }
+    io.read(r).data := d
+  }
+
+  // Synchronous write + scoreboard update
+  var nextReady = ready
+  for (i <- 0 until c.renameWidth) {
+    val clr = io.allocClear(i)
+    val clrMask = ~(1.U(c.physRegs.W) << clr.bits)(c.physRegs - 1, 0)
+    nextReady = Mux(clr.valid && clr.bits =/= 0.U, nextReady & clrMask, nextReady)
+  }
+  for (w <- 0 until writePorts) {
+    val wp = io.write(w)
+    when(wp.en && wp.addr =/= 0.U) {
+      regs(wp.addr) := wp.data
+    }
+    val setMask = (1.U(c.physRegs.W) << wp.addr)(c.physRegs - 1, 0)
+    nextReady = Mux(wp.en && wp.addr =/= 0.U, nextReady | setMask, nextReady)
+  }
+  ready := nextReady | 1.U(c.physRegs.W) // p0 always ready
+  io.readyMask := ready
+}
