@@ -76,12 +76,12 @@ class Fetch(implicit c: CoreConfig) extends Module {
 
   val group = Wire(Vec(c.fetchWidth, Valid(new FetchedInst)))
   for (i <- 0 until c.fetchWidth) {
-    val wordIdx = startOff + i.U
+    val wordIdx = startOff +& i.U
     val ok      = bufValid && wordIdx < wpl.U
     val lineBase = bufPc & lineMask
     group(i).valid      := ok
     group(i).bits.pc    := lineBase + (wordIdx << 2)
-    group(i).bits.inst  := Mux(ok, words(wordIdx), 0.U)
+    group(i).bits.inst  := Mux(ok, words(wordIdx(c.lineOffsetBits - 3, 0)), 0.U)
     group(i).bits.fault := bufFault
   }
 

@@ -21,7 +21,8 @@ class CommitTrace extends Bundle {
 /** OoO core: M2 FE/BP/rename + M3 ROB + adapted Lab CsrFile + IntALU/IQ/PRF backend. */
 class Core(
     val conf: CoreConfig = CoreConfig.RsdMatched,
-    val imemWords: Option[Seq[BigInt]] = None
+    val imemWords: Option[Seq[BigInt]] = None,
+    val imemBase: Option[BigInt] = None
 ) extends Module {
   implicit val c: CoreConfig = conf
 
@@ -62,7 +63,7 @@ class Core(
 
   imemWords match {
     case Some(words) =>
-      val imem = Module(new IdealICache(words, conf.resetPc))
+      val imem = Module(new IdealICache(words, imemBase.getOrElse(conf.resetPc)))
       frontend.io.imem <> imem.io
     case None =>
       frontend.io.imem.req.ready       := false.B

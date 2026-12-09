@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: MIT
+package ooo
+
+import chisel3._
+import chisel3.simulator.scalatest.ChiselSim
+import ooo.config.CoreConfig
+import org.scalatest.flatspec.AnyFlatSpec
+
+import java.nio.file.{Files, Paths}
+import scala.collection.mutable.ArrayBuffer
+import scala.sys.process._
+
+/** M3 gate: run real rv32ui riscv-tests (add, addi, beq) on Core and compare
+  * every committed (pc, rd, rdVal) 1-to-1 against Spike --log-commits (D-052, D-056).
+  */
+class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
+
+  private val spikeBin = sys.env.getOrElse("SPIKE", s"${sys.props("user.home")}/.local/opt/spike/bin/spike")
+  private val gccPref  = sys.env.getOrElse("GCC_PREFIX", "riscv64-unknown-elf-")
+
+  private case class CompiledTest(
+      startPc: Long,
+      basePc: Long,
+      words: Seq[BigInt],
+      golden: Seq[(Long, Int, Long)]
+  )
+
+  private def compileAndRunSpike(name: String): CompiledTest = {
+    val outDir = Paths.get("build/riscv-tests-cosim")
+    Files.createDirectories(outDir)
+    val elfPath = outDir.resolve(s"$name.elf").toString
+    val binPath = outDir.resolve(s"$name.bin").toString
+    val logPath = outDir.resolve(s"$name.spike.log").toString
+    val srcPath = s"verif/riscv-tests/rv32ui/$name.S"
+
+    val gccCmd = Seq(
+      s"${gccPref}gcc",
+      "-march=rv32im_zicsr",
+      "-mabi=ilp32",
+      "-nostdlib",
+      "-static",
+      "-Wl,-e,_env_start",
+      "-Wl,-Ttext-segment=0x80000000",
+      "-o", elfPath,
+      "verif/spike/env.S",
+      srcPath
+    )
+    assert(gccCmd.! == 0, s"gcc failed for $name")
+
+    // Find _start and base address of .text
+    val nmOut = Seq(s"${gccPref}nm", elfPath).!!
+    val envStartPc = nmOut.linesIterator
+      .find(_.endsWith(" _env_start"))
+      .map(l => java.lang.Long.parseUnsignedLong(l.trim.split("\\s+")(0), 16))
+      .getOrElse(fail(s"_env_start not found in $elfPath"))
+
+    val trapPc = nmOut.linesIterator
+      .find(_.endsWith(" trap_handler"))
+      .map(l => java.lang.Long.parseUnsignedLong(l.trim.split("\\s+")(0), 16))
+      .getOrElse(fail(s"trap_handler not found in $elfPath"))
+
+    val startPc = nmOut.linesIterator
+      .find(_.endsWith(" _start"))
+      .map(l => java.lang.Long.parseUnsignedLong(l.trim.split("\\s+")(0), 16))
+      .getOrElse(fail(s"_start not found in $elfPath"))
+
+    val objcopyCmd = Seq(s"${gccPref}objcopy", "-O", "binary", "-j", ".text", elfPath, binPath)
+    assert(objcopyCmd.! == 0, s"objcopy failed for $name")
+    val bytes = Files.readAllBytes(Paths.get(binPath))
+    val nWords = (bytes.length + 3) / 4
+    val words = (0 until nWords).map { i =>
+      val b0 = if (4 * i < bytes.length) bytes(4 * i) & 0xff else 0
+      val b1 = if (4 * i + 1 < bytes.length) bytes(4 * i + 1) & 0xff else 0
+      val b2 = if (4 * i + 2 < bytes.length) bytes(4 * i + 2) & 0xff else 0
+      val b3 = if (4 * i + 3 < bytes.length) bytes(4 * i + 3) & 0xff else 0
+      BigInt(b0) | (BigInt(b1) << 8) | (BigInt(b2) << 16) | (BigInt(b3) << 24)
+    }
+
+    // Run Spike with --log-commits
+    val spikeLog = new StringBuilder
+    val spikeCmd = Seq(
+      spikeBin,
+      "--isa=rv32im",
+      "-m0x80000000:0x100000",
+      "--log-commits",
+      elfPath
+    )
+    val logger = ProcessLogger(_ => (), line => spikeLog.append(line).append('\n'))
+    val rc = spikeCmd.!(logger)
+    assert(rc == 0, s"Spike failed on $name (rc=$rc)")
+    Files.writeString(Paths.get(logPath), spikeLog.toString())
+
+    // Parse Spike commits from _start up to (not including) ecall (0x00000073)
+    val lineRe = """^core\s+\d+:\s+\d+\s+0x([0-9a-fA-F]+)\s+\(0x([0-9a-fA-F]+)\)(.*)$""".r
+    val rdRe   = """\bx(\d+)\s+0x([0-9a-fA-F]+)""".r
+    val golden = ArrayBuffer.empty[(Long, Int, Long)]
+    var started = false
+    var done    = false
+    for (line <- spikeLog.toString().linesIterator if !done) {
+      line.trim match {
+        case lineRe(pcHex, instHex, rest) =>
+          val pc   = java.lang.Long.parseUnsignedLong(pcHex, 16)
+          val inst = java.lang.Long.parseUnsignedLong(instHex, 16)
+          if (!started && pc == startPc) started = true
+          if (started) {
+            if (pc == trapPc || inst == 0x00000073L) {
+              done = true
+            } else {
+              val (rd, v) = rdRe.findFirstMatchIn(rest) match {
+                case Some(m) =>
+                  val r = m.group(1).toInt
+                  if (r == 0) (0, 0L)
+                  else (r, java.lang.Long.parseUnsignedLong(m.group(2), 16) & 0xffffffffL)
+                case None => (0, 0L)
+              }
+              golden += ((pc, rd, v))
+            }
+          }
+        case _ =>
+      }
+    }
+    assert(golden.nonEmpty, s"Empty golden trace for $name")
+    CompiledTest(startPc, envStartPc, words, golden.toSeq)
+  }
+
+  private def runCoreCosim(name: String): Unit = {
+    val t = compileAndRunSpike(name)
+    implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = BigInt(t.startPc))
+    val lineBytes   = c.icacheLineBytes
+    val alignedBase = BigInt(t.basePc) & ~BigInt(lineBytes - 1)
+    val leadZeros   = ((BigInt(t.basePc) - alignedBase) / 4).toInt
+    val rawWords    = Seq.fill(leadZeros)(BigInt(0)) ++ t.words
+    val wpl         = c.wordsPerLine
+    val tailPad     = (wpl - (rawWords.length % wpl)) % wpl + wpl
+    val paddedWords = rawWords ++ Seq.fill(tailPad)(BigInt(0x00000013))
+
+    simulate(new Core(c, Some(paddedWords), Some(alignedBase))) { dut =>
+      dut.io.hartId.poke(0.U)
+      dut.io.active.poke(true.B)
+      dut.io.redirect.valid.poke(false.B)
+      dut.io.redirect.target.poke(0.U)
+      dut.io.stall.poke(false.B)
+      dut.io.recoveryStart.valid.poke(false.B)
+      dut.io.recoveryStart.bits.target.poke(0.U)
+      dut.io.recoveryStart.bits.gh.poke(0.U)
+      dut.io.recoveryStart.bits.youngerCount.poke(0.U)
+      for (i <- 0 until c.rasEntries) {
+        dut.io.recoveryStart.bits.ras.stack(i).poke(0.U)
+      }
+      dut.io.recoveryStart.bits.ras.sp.poke(0.U)
+      for (i <- 0 until c.renameWidth) {
+        dut.io.recoveryUndoIn(i).valid.poke(false.B)
+        dut.io.recoveryUndoIn(i).lrd.poke(0.U)
+        dut.io.recoveryUndoIn(i).stalePrd.poke(0.U)
+        dut.io.recoveryUndoIn(i).prd.poke(0.U)
+      }
+
+      val maxCycles = t.golden.size * 12 + 200
+      var idx       = 0
+      var cyc       = 0
+      while (idx < t.golden.size && cyc < maxCycles) {
+        dut.clock.step()
+        cyc += 1
+        for (i <- 0 until c.commitWidth if idx < t.golden.size) {
+          if (dut.io.commitTrace(i).valid.peek().litToBoolean) {
+            val pc    = dut.io.commitTrace(i).bits.pc.peek().litValue.toLong & 0xffffffffL
+            val rd    = dut.io.commitTrace(i).bits.rd.peek().litValue.toInt
+            val rdVal = dut.io.commitTrace(i).bits.rdVal.peek().litValue.toLong & 0xffffffffL
+            val (gPc, gRd, gVal) = t.golden(idx)
+            assert(
+              (pc, rd, rdVal) == (gPc, gRd, gVal),
+              f"[$name] MISMATCH at commit #$idx (cycle $cyc): " +
+                f"DUT=(pc=0x$pc%08x, x$rd=0x$rdVal%08x) vs Spike=(pc=0x$gPc%08x, x$gRd=0x$gVal%08x)"
+            )
+            idx += 1
+          }
+        }
+      }
+      assert(
+        idx == t.golden.size,
+        s"[$name] Timed out at commit $idx / ${t.golden.size} after $cyc cycles"
+      )
+      info(f"$name: ${t.golden.size} commits matched Spike 1-to-1 in $cyc cycles (IPC=${t.golden.size.toDouble / cyc}%.2f)")
+    }
+  }
+
+  "Core co-sim against Spike" should "pass rv32ui/add 1-to-1" in {
+    runCoreCosim("add")
+  }
+
+  it should "pass rv32ui/addi 1-to-1" in {
+    runCoreCosim("addi")
+  }
+
+  it should "pass rv32ui/beq 1-to-1" in {
+    runCoreCosim("beq")
+  }
+}
