@@ -806,3 +806,37 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: options listed by Cursor; decided by student.
 - Not yet decided by student (Cursor proposal, follows the existing `~/.local/opt` convention in `scripts/ooo-env.sh`): install prefix `~/.local/opt/spike`; source clone at `third_party/riscv-isa-sim`.
 - Affects: `scripts/` (build script to add), `verif/` co-sim harness, `third_party/`, gate step in `PROGRESS.md`.
+
+## D-053: spike install and clone paths (decided by Cursor under student delegation)
+
+- Date: 2026-12-09
+- Status: Decided (by Cursor; student delegated: 「這個我是沒有關係 你決定就好 記得標住在文件裡面」)
+- Area: tooling
+- Options considered: (a) `~/.local/opt/spike` + `third_party/riscv-isa-sim` (follows the `~/.local/opt` convention in `scripts/ooo-env.sh`); (b) install under the workspace (e.g. `tools/`).
+- Decision: (a). Source clone at `third_party/riscv-isa-sim/` (git-ignored, with `berkeley-softfloat-3` submodule). Install prefix `~/.local/opt/spike` (spike 1.1.1-dev). `dtc` built from source into `~/.local/bin/dtc` (no `sudo apt`).
+- Reason: student did not care about the location and asked Cursor to decide and mark it. Install needs write access outside the sandbox (home directory); no system packages changed.
+- Proposed by / decided by: Cursor decided; student delegated.
+- Affects: `scripts/run-riscv-tests-spike.sh` (`SPIKE` default), `.gitignore`, D-052.
+
+## D-054: riscv-tests on spike via own env (tohost), 8/8 rv32um pass
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: verification
+- Options considered: (a) own M-mode env that sets `mtvec`, writes `tohost` in the trap handler (riscv-tests convention); (b) use the bootcamp env / MyCPU testbench exit; (c) patch the generated tests (not allowed: generated, do not edit).
+- Decision: (a). `verif/spike/env.S` owns `_env_start` (sets `mtvec`, jumps to test `_start`) and `tohost`; trap handler writes `a0` (pass: 1). Spike exit code = `tohost >> 1`: 0 = pass, n = failing test number. Runner `scripts/run-riscv-tests-spike.sh` builds with `-march=rv32im_zicsr`, `-Ttext-segment=0x80000000`.
+- Evidence: 8/8 rv32um PASS on spike; negative control (`mul` test 2 expected value changed) gives FAIL, exit 2.
+- Reason: student chose 「這個可以」 for the endpoint mechanism proposed in the previous turn.
+- Proposed by / decided by: options listed by Cursor; approved by student.
+- Affects: `verif/spike/`, `scripts/run-riscv-tests-spike.sh`, gate step (rv32ui not yet run).
+
+## D-055: Claude review of D-047..D-049 + M1–M3 accepted
+
+- Date: 2026-12-09
+- Status: Decided
+- Area: process
+- Context: Claude review recorded in PROGRESS.md (Next actions 2, 2a, 3). Student earlier said「CLAUDE有先審視了 你要不要看看?」 and asked to decide after reading it.
+- Decision: accepted by student with 「4.PASS」 (in reply to the item listing the PROGRESS.md review text). Next action 2 (riscv-tests + co-sim gate before M4) stands.
+- Caveat: 2a (nsichneu `ic_miss` counting) is accepted as a check to do; Cursor's check found RSD counts stall-start events where lane 0 misses (`FetchStage.sv:63`), not miss fills, so the doc's "645 implausible" is not established. Fix not yet applied.
+- Proposed by: Claude (review); decided by student.
+- Affects: `PROGRESS.md`, `comparison/results/rsd-cycle-accounting.md` (pending 2a).
