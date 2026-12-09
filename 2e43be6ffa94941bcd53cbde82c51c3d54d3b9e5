@@ -1,0 +1,34 @@
+{
+ "schema": 2,
+ "student": "Q36141105",
+ "email": "dges5202@gmail.com",
+ "head": "2e43be6ffa94941bcd53cbde82c51c3d54d3b9e5",
+ "base": "2a7b1292dfb011366001b4f5d76fec0e2a2a60a9",
+ "upstream": "ddd3c480ef7bfac6c2c27e16811d5a9ae24f64bd",
+ "files": [
+  "4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Hazard.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Stage.scala"
+ ],
+ "change_sha256": "108a20e497781e420dad8265821cda317d92d16af17addc9fba0a3113e78090c",
+ "questions": [
+  {
+   "file": "4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala",
+   "line": 409,
+   "exercise": "4.5",
+   "quote": "  completes := mem.valid && !take_interrupt && Mux(mm.sys.wfi, wake, memory.io.done)",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "1.when it's not be interruptted, it means the whole CPU execute instruction inorder. Not be interrupt by fault. 2.when it is interruptted, the completes will be false. Because it's a bool and. 3.let's see 4.6. if it's wrong, the condition of the mem_waiting will go wrong. Such as it have more condition, other situation will let mem_waiting = false. But it wouldm't be false original. The InterruptSm, I think this will be false."
+  },
+  {
+   "file": "4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala",
+   "line": 89,
+   "exercise": "4.8",
+   "quote": "  req.valid := io.active && ((outstanding + queue.io.count) < depth.U)",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "1.when depth = 4, io.active = 1, queue.io.count = 2, outstanding = 2, io.active = 1 && depth = queue.count + outstanding 2. Because of this, it will be false. 3.LatencySpec, Such thereq.valid don't consider outstanding. It will just consider the instruction in queue and the depth. If the flying instruction is out of limit, it will be throw out."
+  }
+ ],
+ "answered_at": "2026-12-10T06:03:16+0800"
+}
