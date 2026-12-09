@@ -27,7 +27,8 @@ class Fetch(implicit c: CoreConfig) extends Module {
   val dropping    = RegInit(0.U(countBits.W))
 
   val lineMask = ~((c.icacheLineBytes - 1).U(32.W))
-  val reqLine  = pc & lineMask
+  val fetchPc  = Wire(UInt(32.W))
+  val reqLine  = fetchPc & lineMask
 
   val req  = io.imem.req
   val resp = io.imem.resp
@@ -54,7 +55,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
       bufValid := true.B
       bufData  := resp.bits.data
       bufFault := resp.bits.fault
-      bufPc    := pc
+      bufPc    := fetchPc
     }.elsewhen(io.deq.fire) {
       bufValid := false.B
     }
@@ -99,18 +100,15 @@ class Fetch(implicit c: CoreConfig) extends Module {
   io.deq.valid := bufValid
   io.deq.bits  := outGroup
 
+  val takenOh = VecInit((0 until c.fetchWidth).map(i => outGroup(i).valid && io.predTaken(i)))
+  val lastPc  = MuxCase(
+    bufPc,
+    (0 until c.fetchWidth).reverse.map(i => (outGroup(i).valid, outGroup(i).bits.pc))
+  )
+  val deqNextPc = Mux(takenOh.asUInt.orR, Mux1H(takenOh, io.predTarget), lastPc + 4.U)
+  fetchPc := Mux(io.deq.fire, deqNextPc, pc)
+
   when(!flush && io.deq.fire) {
-    val takenOh = VecInit((0 until c.fetchWidth).map(i => outGroup(i).valid && io.predTaken(i)))
-    when(takenOh.asUInt.orR) {
-      pc := Mux1H(takenOh, io.predTarget)
-    }.otherwise {
-      val lastPc = MuxCase(
-        bufPc,
-        (0 until c.fetchWidth).reverse.map(i => (outGroup(i).valid, outGroup(i).bits.pc))
-      )
-      pc := lastPc + 4.U
-    }
-  }.elsewhen(!flush && keep && !bufValid) {
-    // First time we latch this line, leave `pc` until deq advances it.
+    pc := deqNextPc
   }
 }

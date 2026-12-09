@@ -4,13 +4,21 @@ package ooo
 import chisel3._
 import chisel3.util._
 import ooo.commit.{RecoveryManager, Rob, RobComplete}
-import ooo.common.{RasSnapshot, Redirect, UndoRecord}
+import ooo.common.{MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.csr.{CsrCommand, CsrFile, CsrOp, CycleStatus, HpmClassifier}
+import ooo.exec.{IntAlu, IssueQueue, PhysicalRegFile}
 import ooo.frontend.{Frontend, IdealICache}
 import ooo.stubs._
 
-/** OoO core: M2 FE/BP/rename + M3 ROB + adapted Lab CsrFile. */
+/** Per-commit architectural trace record for co-sim (pc, rd, rdVal). */
+class CommitTrace extends Bundle {
+  val pc    = UInt(32.W)
+  val rd    = UInt(5.W)
+  val rdVal = UInt(32.W)
+}
+
+/** OoO core: M2 FE/BP/rename + M3 ROB + adapted Lab CsrFile + IntALU/IQ/PRF backend. */
 class Core(
     val conf: CoreConfig = CoreConfig.RsdMatched,
     val imemWords: Option[Seq[BigInt]] = None
@@ -24,6 +32,7 @@ class Core(
     val stall          = Input(Bool())
     val commitOk       = Output(Bool())
     val commitPc       = Output(Vec(c.commitWidth, Valid(UInt(32.W))))
+    val commitTrace    = Output(Vec(c.commitWidth, Valid(new CommitTrace)))
     val recoveryStart  = Input(Valid(new Bundle {
       val target       = UInt(32.W)
       val gh           = UInt(c.historyBits.W)
@@ -46,9 +55,10 @@ class Core(
   val rob      = Module(new Rob)
   val csr      = Module(new CsrFile(conf.resetPc.toLong))
   val hpm      = Module(new HpmClassifier)
-  val iq       = Module(new IssueQueueStub)
+  val prf      = Module(new PhysicalRegFile(readPorts = 4 + c.commitWidth, writePorts = 2, bypass = false))
+  val iq       = Module(new IssueQueue(issuePorts = 2))
+  val alus     = Seq.fill(2)(Module(new IntAlu))
   val lsq      = Module(new LsqStub)
-  val exec     = Module(new ExecStub)
 
   imemWords match {
     case Some(words) =>
@@ -68,10 +78,10 @@ class Core(
   feRedirect.valid  := io.redirect.valid || recovery.io.redirect.valid
   feRedirect.target := Mux(io.redirect.valid, io.redirect.target, recovery.io.redirect.target)
 
-  val robStall = !rob.io.enqReady
+  val backStall = !rob.io.enqReady || !iq.io.enqReady
   frontend.io.active   := io.active && !recovery.io.busy
   frontend.io.redirect := feRedirect
-  frontend.io.stall    := io.stall || recovery.io.busy || robStall
+  frontend.io.stall    := io.stall || recovery.io.busy || backStall
   frontend.io.undo     := recovery.io.undoOut
   frontend.io.commit   := rob.io.commit
   frontend.io.bpUpdValid   := false.B
@@ -84,9 +94,11 @@ class Core(
   frontend.io.ghRestore    := recovery.io.ghRestore
   frontend.io.rasRestore   := recovery.io.rasRestore
 
+  val dispReady = !recovery.io.busy && rob.io.enqReady && iq.io.enqReady
   for (i <- 0 until c.renameWidth) {
     val u = frontend.io.out(i)
-    rob.io.enq(i).valid          := u.valid && !recovery.io.busy
+    val v = u.valid && dispReady
+    rob.io.enq(i).valid          := v
     rob.io.enq(i).bits.pc        := u.pc
     rob.io.enq(i).bits.inst      := u.inst
     rob.io.enq(i).bits.lrd       := u.lrd
@@ -96,22 +108,47 @@ class Core(
     rob.io.enq(i).bits.serialize := u.serialize
     rob.io.enq(i).bits.exception := u.fault
     rob.io.enq(i).bits.cause     := 1.U
+
+    val iqOp = Wire(new MicroOp)
+    iqOp := u
+    iqOp.robTag := rob.io.enqTags(i)
+    iq.io.enq(i).valid := v
+    iq.io.enq(i).bits  := iqOp
+
+    prf.io.allocClear(i).valid := v && u.hasRd
+    prf.io.allocClear(i).bits  := u.prd
   }
 
-  val anyDisp = frontend.io.out.map(_.valid).reduce(_ || _) && rob.io.enqReady
-  iq.io.dispatchFire := anyDisp
-  lsq.io.enq         := iq.io.issueFire
-  exec.io.issue      := iq.io.issueFire
+  iq.io.readyMask       := prf.io.readyMask
+  iq.io.flushTag.valid  := recovery.io.redirect.valid
+  iq.io.flushTag.bits   := 0.U
+  lsq.io.enq            := false.B
 
   for (i <- 0 until rob.io.complete.length) {
     rob.io.complete(i).valid := false.B
     rob.io.complete(i).bits  := 0.U.asTypeOf(new RobComplete)
   }
-  for (i <- 0 until c.renameWidth) {
-    rob.io.complete(i).valid          := rob.io.enq(i).valid && rob.io.enqReady
-    rob.io.complete(i).bits.robTag    := rob.io.enqTags(i)
-    rob.io.complete(i).bits.exception := rob.io.enq(i).bits.exception
-    rob.io.complete(i).bits.cause     := rob.io.enq(i).bits.cause
+
+  for (p <- 0 until 2) {
+    val iss = iq.io.issue(p)
+    prf.io.read(2 * p).addr     := iss.bits.prs1
+    prf.io.read(2 * p + 1).addr := iss.bits.prs2
+
+    alus(p).io.pc         := iss.bits.pc
+    alus(p).io.inst       := iss.bits.inst
+    alus(p).io.rs1Val     := prf.io.read(2 * p).data
+    alus(p).io.rs2Val     := prf.io.read(2 * p + 1).data
+    alus(p).io.predTaken  := iss.bits.predTaken
+    alus(p).io.predTarget := iss.bits.predTarget
+
+    prf.io.write(p).en   := iss.valid && iss.bits.hasRd
+    prf.io.write(p).addr := iss.bits.prd
+    prf.io.write(p).data := alus(p).io.out.rdVal
+
+    rob.io.complete(p).valid          := iss.valid
+    rob.io.complete(p).bits.robTag    := iss.bits.robTag
+    rob.io.complete(p).bits.exception := iss.bits.fault
+    rob.io.complete(p).bits.cause     := 1.U
   }
 
   rob.io.flushTag.valid := recovery.io.redirect.valid
@@ -155,8 +192,14 @@ class Core(
   io.irqValid     := csr.io.irq.valid
 
   for (i <- 0 until c.commitWidth) {
-    io.commitPc(i).valid := rob.io.commit(i).valid
-    io.commitPc(i).bits  := rob.io.commit(i).bits.pc
+    val cm = rob.io.commit(i)
+    prf.io.read(4 + i).addr := cm.bits.prd
+    io.commitPc(i).valid    := cm.valid
+    io.commitPc(i).bits     := cm.bits.pc
+    io.commitTrace(i).valid      := cm.valid
+    io.commitTrace(i).bits.pc    := cm.bits.pc
+    io.commitTrace(i).bits.rd    := cm.bits.lrd
+    io.commitTrace(i).bits.rdVal := Mux(cm.bits.lrd =/= 0.U, prf.io.read(4 + i).data, 0.U)
   }
   io.commitOk := rob.io.commit.map(_.valid).reduce(_ || _)
 }

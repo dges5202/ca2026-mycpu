@@ -20,7 +20,7 @@ class PrfWritePort(implicit c: CoreConfig) extends Bundle {
   * Physical register 0 is hardwired to 0 and always ready.
   * Architectural registers 0..31 start ready at reset.
   */
-class PhysicalRegFile(val readPorts: Int, val writePorts: Int)(implicit c: CoreConfig) extends Module {
+class PhysicalRegFile(val readPorts: Int, val writePorts: Int, val bypass: Boolean = true)(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val read       = Vec(readPorts, new PrfReadPort)
     val write      = Vec(writePorts, new PrfWritePort)
@@ -35,12 +35,14 @@ class PhysicalRegFile(val readPorts: Int, val writePorts: Int)(implicit c: CoreC
   val initReady = ((BigInt(1) << c.archRegs) - 1).U(c.physRegs.W)
   val ready     = RegInit(initReady)
 
-  // Combinational read with same-cycle write bypass
+  // Combinational read (optional same-cycle write bypass)
   for (r <- 0 until readPorts) {
     val addr = io.read(r).addr
     var d    = Mux(addr === 0.U, 0.U(32.W), regs(addr))
-    for (w <- 0 until writePorts) {
-      d = Mux(io.write(w).en && io.write(w).addr === addr && addr =/= 0.U, io.write(w).data, d)
+    if (bypass) {
+      for (w <- 0 until writePorts) {
+        d = Mux(io.write(w).en && io.write(w).addr === addr && addr =/= 0.U, io.write(w).data, d)
+      }
     }
     io.read(r).data := d
   }
