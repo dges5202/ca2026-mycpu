@@ -10,8 +10,9 @@ import java.nio.file.{Files, Paths}
 import scala.collection.mutable.ArrayBuffer
 import scala.sys.process._
 
-/** M3 gate: run real rv32ui riscv-tests (add, addi, beq) on Core and compare
-  * every committed (pc, rd, rdVal) 1-to-1 against Spike --log-commits (D-052, D-056).
+/** M3 gate: run riscv-tests (rv32ui, rv32um) on Core and compare every committed (pc, rd, rdVal)
+  * 1-to-1 against Spike --log-commits (D-052, D-056). Each test also runs on RSD and must match
+  * Spike there (D-051, scripts/rsd_cosim.py).
   */
 class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
 
@@ -125,6 +126,18 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
     CompiledTest(startPc, envStartPc, words, allBytes, golden.toSeq)
   }
 
+  /** Second golden leg (D-051): RSD must agree with Spike on the same test. Runs
+    * scripts/rsd_cosim.py (RSD Verilator, full register file per commit). Fails if RSD cannot
+    * run or disagrees; it is never skipped.
+    */
+  private def rsdAgreesWithSpike(name: String, suite: String): Unit = {
+    val out = new StringBuilder
+    val logger = ProcessLogger(l => out.append(l).append('\n'), l => out.append(l).append('\n'))
+    val rc = Seq("python3", "scripts/rsd_cosim.py", "--name", name, "--suite", suite).!(logger)
+    assert(rc == 0, s"[$name] RSD leg failed (rc=$rc):\n$out")
+    info(s"$name: RSD matched Spike (PC + 32 registers per commit)")
+  }
+
   private def runCoreCosim(name: String, suite: String = "rv32ui"): Unit = {
     val t = compileAndRunSpike(name, suite)
     implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = BigInt(t.startPc))
@@ -184,6 +197,7 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
       )
       info(f"$name: ${t.golden.size} commits matched Spike 1-to-1 in $cyc cycles (IPC=${t.golden.size.toDouble / cyc}%.2f)")
     }
+    rsdAgreesWithSpike(name, suite)
   }
 
   "Core co-sim against Spike" should "pass rv32ui/add 1-to-1" in {
