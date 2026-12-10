@@ -1,37 +1,28 @@
-# Vivado 2024.2 install checklist ([D-006](../decision.md))
+# Vivado 2024.2 install checklist ([D-006](../decision.md), [D-069](../decision.md))
 
-Status: **waiting on AMD export-control email** — installer not on disk yet.
+Status: **installed and verified** (2026-12-11) — `vivado -version` reports `v2024.2`, batch Tcl smoke test passes, and GUI launches via WSLg.
 
 ## Chosen artifact
 
 | Item | Value |
 |------|--------|
 | Product | Vivado ML Standard **2024.2** |
-| Installer | `FPGAs_AdaptiveSoCs_Unified_2024.2_1113_1122_Lin64.bin` |
+| Installer | `FPGAs_AdaptiveSoCs_Unified_2024.2_1113_1122_Lin64.bin` (kept in `~/Downloads/`) |
 | Download page | AMD Adaptive SoCs & FPGA Design Tools Downloads — 2024.2 |
 | Target part | `xc7z020clg484-1` (Zynq-7020 / Zedboard-class) |
-| Install root | `~/.local/opt/Xilinx` |
-| `RSD_VIVADO_ROOT` | `$HOME/.local/opt/Xilinx/Vivado/2024.2` |
+| Install root | `~/Xilinx` ([D-069](../decision.md)) |
+| `RSD_VIVADO_ROOT` | `$HOME/Xilinx/Vivado/2024.2` |
 
-## When the `.bin` is available
+## Install notes (WSL)
 
-```bash
-chmod +x FPGAs_AdaptiveSoCs_Unified_2024.2_1113_1122_Lin64.bin
-./FPGAs_AdaptiveSoCs_Unified_2024.2_1113_1122_Lin64.bin
-```
-
-Installer choices:
-
-1. **Vivado** only (skip full Vitis unless you later need it)
-2. Devices: **Zynq-7000** only
-3. Install path: `$HOME/.local/opt/Xilinx`
-
-Then:
+1. Installed via WSLg GUI (`Vivado` only, `Zynq-7000`, default path `$HOME/Xilinx`).
+2. Post-install locale fix: `rdiArgs.sh` hard-codes `LC_ALL=en_US.UTF-8`. Generated user-space locale with `localedef -i en_US -f UTF-8 "$HOME/locale/en_US.UTF-8"` and exported `LOCPATH="$HOME/locale"` (in `~/.bashrc` and `scripts/ooo-env.sh`).
+3. Verified with `vivado -version`, batch Tcl smoke test, and GUI launch.
 
 ```bash
 source ~/Computer_architecture/homework/ca2026-ooo-mycpu/scripts/ooo-env.sh
 vivado -version    # expect 2024.2
-# batch smoke (after install):
+# batch smoke:
 # vivado -mode batch -source scripts/vivado-smoke.tcl
 ```
 

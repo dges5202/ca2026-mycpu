@@ -76,7 +76,7 @@ Per-core linker script + start-up code; timed code at the same address modulo 2 
 
 | Tool | Need | Status |
 |------|------|--------|
-| Vivado (ML Standard, free edition covers `xc7z020`) | post-implementation LUT/FF/BRAM/timing for RSD default, MyCPU RSD-matched, best MyCPU | **decided ([D-006](../decision.md))**: Vivado ML **2024.2**, Vivado-only + Zynq-7000, `~/.local/opt/Xilinx/Vivado/2024.2`. Installer identified; **download blocked by AMD export control** — waiting on AMD email. Checklist: [`06-vivado-install.md`](06-vivado-install.md). |
+| Vivado (ML Standard, free edition covers `xc7z020`) | post-implementation LUT/FF/BRAM/timing for RSD default, MyCPU RSD-matched, best MyCPU | **installed & verified ([D-006](../decision.md), [D-069](../decision.md))**: Vivado ML **2024.2**, Vivado-only + Zynq-7000, `~/Xilinx/Vivado/2024.2` (batch Tcl + GUI verified; user-space `LOCPATH="$HOME/locale"`). Checklist: [`06-vivado-install.md`](06-vivado-install.md). |
 
 Not needed until M9; host deps + env hooks are prepared so install can finish quickly once the `.bin` arrives.
 
@@ -116,10 +116,10 @@ not covered by `decision.md`, stop and ask the student; record the answer as a n
 1. Version fixed: **2024.2**. Installer:
    `FPGAs_AdaptiveSoCs_Unified_2024.2_1113_1122_Lin64.bin` (AMD account; export clearance may be required).
 2. Host deps (can run now): `scripts/install-vivado-host-deps.sh`.
-3. When the `.bin` arrives: follow [`06-vivado-install.md`](06-vivado-install.md)
-   (Vivado only, Zynq-7000, `~/.local/opt/Xilinx`).
+3. Installed per [`06-vivado-install.md`](06-vivado-install.md)
+   (Vivado only, Zynq-7000, `~/Xilinx`, [D-069](../decision.md)).
 4. Check: `source scripts/ooo-env.sh` then `vivado -version` → 2024.2;
    `vivado -mode batch -source scripts/vivado-smoke.tcl`.
-5. `RSD_VIVADO_ROOT` is already set in `MySetEnv.sh` / `ooo-env.sh` to
-   `$HOME/.local/opt/Xilinx/Vivado/2024.2`.
+5. `RSD_VIVADO_ROOT` is set in `ooo-env.sh` to
+   `$HOME/Xilinx/Vivado/2024.2`.
 6. Env health: `scripts/check-env.sh` (Vivado line is WARN until installed).

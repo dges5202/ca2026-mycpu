@@ -1019,3 +1019,16 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: not stated.
 - Proposed by / decided by: options listed by Cursor; decided by student.
 - Affects: `scripts/rsd_cosim.py`, `verif/spike/env.S`, `RiscvTestsCosimSpec.scala` (unchanged by this entry).
+
+## D-069: Keep Vivado 2024.2 at `~/Xilinx/Vivado/2024.2` and update docs/scripts
+
+- Date: 2026-12-11
+- Status: Decided
+- Area: toolchain / environment
+- Context: D-006 planned for Vivado 2024.2 under `~/.local/opt/Xilinx`, but the installer placed it at the default `~/Xilinx/Vivado/2024.2`, where both batch Tcl and GUI smoke tests pass (with user-space `LOCPATH="$HOME/locale"` for `en_US.UTF-8`).
+- Options considered: (a) keep the working installation at `~/Xilinx/Vivado/2024.2` and update `docs/06-vivado-install.md`, `docs/05-toolchain.md`, `scripts/ooo-env.sh`, and `scripts/check-env.sh`; (b) move/reinstall Vivado under `~/.local/opt/Xilinx`.
+- Decision: (a), chosen by student.
+- Reason: 「改安裝路徑就好 安裝好了就不要動它 不然出問題要排查很麻煩」
+- Proposed by / decided by: options raised by Cursor; decided by student.
+- Affects: `docs/06-vivado-install.md`, `docs/05-toolchain.md`, `scripts/ooo-env.sh`, `scripts/check-env.sh`, `PROGRESS.md`.
+

@@ -42,7 +42,7 @@ check "picolibc.specs" bash -c '"${RSD_GCC_PREFIX}gcc" --specs=picolibc.specs -#
 check "RSD checkout" bash -c 'test -d "$RSD_ROOT/.git" && git -C "$RSD_ROOT" rev-parse --short HEAD | grep -q 3ac575a'
 check "RSD Verilator model" test -x "$RSD_ROOT/Processor/Project/Verilator/obj_dir/VTestMain"
 
-warn_check "Vivado 2024.2 (D-006)" bash -c 'test -x "${RSD_VIVADO_ROOT:-$HOME/.local/opt/Xilinx/Vivado/2024.2}/bin/vivado"'
+warn_check "Vivado 2024.2 (D-006/D-069)" bash -c 'test -x "${RSD_VIVADO_ROOT:-$HOME/Xilinx/Vivado/2024.2}/bin/vivado"'
 warn_check "Konata" bash -c 'test -x "$HOME/.local/opt/konata/konata" || command -v konata >/dev/null'
 
 echo "---"

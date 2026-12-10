@@ -2,7 +2,7 @@
 # Environment for the CA2026 OoO MyCPU term project (WSL).
 # Decisions: D-005 (Ubuntu riscv64-unknown-elf-gcc + picolibc for both cores'
 # comparison builds; supersedes D-002), D-003 (RSD manual in WSL),
-# D-006 (Vivado ML 2024.2 under ~/.local/opt/Xilinx — install when download clears).
+# D-006 / D-069 (Vivado ML 2024.2 under ~/Xilinx).
 #
 # Usage:
 #   source /path/to/ca2026-ooo-mycpu/scripts/ooo-env.sh
@@ -25,10 +25,14 @@ export RSD_VERILATOR_BIN="${RSD_VERILATOR_BIN:-$HOME/.local/opt/verilator/bin/ve
 export OOO_GCC_PATH="${OOO_GCC_PATH:-$RSD_GCC_PATH}"
 export OOO_GCC_PREFIX="${OOO_GCC_PREFIX:-$RSD_GCC_PREFIX}"
 
-# D-006 expected path (harmless if not installed yet).
-export RSD_VIVADO_ROOT="${RSD_VIVADO_ROOT:-$HOME/.local/opt/Xilinx/Vivado/2024.2}"
+# D-006 / D-069 Vivado 2024.2 path.
+export RSD_VIVADO_ROOT="${RSD_VIVADO_ROOT:-$HOME/Xilinx/Vivado/2024.2}"
 if [[ -d "$RSD_VIVADO_ROOT/bin" ]]; then
   export PATH="$RSD_VIVADO_ROOT/bin:$PATH"
+fi
+# User-space en_US.UTF-8 locale for Vivado rdiArgs.sh (WSL).
+if [[ -d "$HOME/locale" ]]; then
+  export LOCPATH="$HOME/locale"
 fi
 # Ubuntu 24.04: Vivado often needs libtinfo.so.5 (AR#76616); kept under ~/.local/lib.
 if [[ -e "$HOME/.local/lib/libtinfo.so.5" ]]; then
