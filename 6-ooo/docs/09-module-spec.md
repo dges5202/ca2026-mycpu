@@ -75,7 +75,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** **0 cycles** lookup (combinational); **1 cycle** state update (registered PHT/BTB/GH/RAS).
 
 ### `DecodeRedirect` (`src/main/scala/ooo/frontend/DecodeRedirect.scala`)
-- **Role:** Decode-time branch correction for `jal` target mismatch, `return` (RAS peek) mismatch, and false BTB hit on non-control instructions (excludes `isReturn`). Kills younger slots in the same fetch group.
+- **Role:** Decode-time branch correction for `jal` target mismatch, `return` (RAS peek) mismatch, and false BTB hit on non-control instructions (excludes `isReturn`). Kills younger slots in the same fetch group. An unpredicted `jalr` (`isJalr && !predTaken`) blocks younger slots: they neither redirect nor rename, because their path is wrong until EX resolves the `jalr` (D-066, provisional).
 - **I/O:** `in: Vec(fetchWidth, MicroOp)`, `fire: Bool`, `rasPeek: UInt(32)` → `out: Vec(fetchWidth, MicroOp)`, `redirect: Redirect`.
 - **Cycle / Latency:** **0 cycles** (combinational).
 
@@ -155,6 +155,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
   - `flushTag: Valid(robTag)` → `undoOut(renameWidth)`, `walkBusy`
   - `commit(commitWidth)`, `trapValid/trapPc/trapCause/trapTag`, `count`
 - **Cycle / Latency:** **1 cycle** enqueue, **1 cycle** complete, **1 cycle** commit; reverse walk takes `ceil(youngerCount / renameWidth)` cycles.
+- **Second flush during a walk** (two mispredicts in consecutive cycles): the walk keeps its `walkPtr` and only retargets `walkStop` to the new flush's `nTail`; entries not yet undone are still undone. Restarting from `tailIdx` skipped them and corrupted the rename map and free list (found by `RiscvTestsCosimSpec` rv32ui/jalr).
 
 ### `RecoveryManager` (`src/main/scala/ooo/commit/RecoveryManager.scala`)
 - **Role:** External/standalone recovery controller with penalty counter (`lastPenalty`, `penaltyValid`) for unit tests and future unified mispredict/trap recovery accounting.

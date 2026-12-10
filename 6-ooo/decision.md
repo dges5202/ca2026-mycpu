@@ -969,3 +969,31 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: not stated.
 - Proposed by / decided by: options listed by Cursor; decided by student (answer (a)).
 - Affects: `src/main/scala/ooo/exec/IssueQueue.scala`, `src/main/scala/ooo/mem/Lsq.scala`, `src/main/scala/ooo/Core.scala`, a miss-latency option on the ideal data memory (test-only), `docs/09-module-spec.md`, M4 exit criteria, ADR (speculative wakeup / replay, to be written).
+
+## D-065: RSD retire-trace leg harness layout (proposed; RSD as the second golden of D-051)
+
+- Date: 2026-12-10
+- Status: Open, implemented provisionally; awaiting student confirmation
+- Area: verification / harness
+- Context: D-051 makes RSD a second golden: every test must match Spike on PC and the full 32-entry integer register file per commit. RSD writes that state through `+REG_CSV_FILE` (one row per commit). Three harness facts constrained the layout: (1) RSD's `PC_GOAL` ends the run when a commit has PC[15:0] = 0x1004; (2) RSD loads `code.hex` from physical 0, first 64 KB as ROM, rest as RAM; (3) a copy loop that writes code with ordinary stores, followed by `fence.i` in the reset stub, did not work on RSD (self-modifying code not visible to fetch, and `fence.i` stalled the core).
+- Options considered: (a) image placed directly in RSD RAM through `code.hex`, reset stub only (implemented); (b) reset stub copies the image from ROM into RAM (tried; stalls on `fence.i`, and without it the fetch read stale zeros); (c) compare from the first commit with no register clearing (rejected: Spike's boot-ROM residue differs from RSD's reset state).
+- Implemented choices (all in `scripts/rsd_cosim.py`, `verif/spike/env.S`, `RiscvTestsCosimSpec.scala`):
+  1. The RSD ELF's `.text` is linked at 0x80002000 (not 0x80000000), and `.rsd_end` (`j .`) at 0x80001004, so no test code sits at PC[15:0] = 0x1004. Spike runs on the same RSD ELF.
+  2. `_env_start` clears x5 first, then x1..x31 (`verif/spike/env.S`). Spike's replay starts from zero, so the registers must be zero on both sides. The DUT leg starts at `_start` and is not affected.
+  3. Each RSD row is the register state before that instruction commits. Row 0 checks only the PC: RSD still holds the reset stub's t0 there, which the first instruction overwrites.
+  4. The trapping `ecall` (RVTEST_PASS/FAIL) is the one extra RSD row; Spike's `--log-commits` does not log it. Allowed only as the last row, only if it is an `ecall`.
+  5. A failing RSD leg fails the test (no skip). `RiscvTestsCosimSpec` runs it after the DUT leg for each of the 48 tests.
+- Reason: not stated.
+- Proposed by / decided by: options and implementation by Cursor; the student has not chosen among them yet.
+- Affects: `scripts/rsd_cosim.py`, `verif/spike/env.S` (prologue applies to all Spike golden logs), `src/test/scala/ooo/RiscvTestsCosimSpec.scala`, `third_party/rsd` (read-only use: `obj_dir/VTestMain`), `PROGRESS.md`.
+
+## D-066: Decode-time behaviour behind an unpredicted jalr (proposed; surfaced by rv32ui/jalr)
+
+- Date: 2026-12-10
+- Status: Open, implemented provisionally; awaiting student confirmation
+- Area: RTL (frontend)
+- Context: an unpredicted `jalr` (no BTB/RAS prediction) has its target known only at execute. Fetch kills younger slots only after predicted-taken slots, so the slots after such a `jalr` in the same fetch group are wrong-path. Before this entry, `DecodeRedirect` still let a `jal` in the next slot redirect the frontend to its own target (in the jalr test: the fall-through `j fail`), so a wrong-path redirect was taken at decode.
+- Options considered: (a) decode kills younger slots after an unpredicted `jalr` and they neither redirect nor rename; EX recovers the `jalr` (implemented; same kill mechanism as predicted-taken); (b) stall fetch after an unpredicted `jalr` until EX resolves it (no wrong-path fetch, costs cycles on every indirect jump); (c) keep the old behaviour (wrong-path decode redirect allowed).
+- Reason: not stated.
+- Proposed by / decided by: options listed by Cursor; the student has not chosen yet.
+- Affects: `src/main/scala/ooo/frontend/DecodeRedirect.scala`, `DecodeRedirectSpec.scala`, `docs/09-module-spec.md` (DecodeRedirect row), PROGRESS. Not a claim about IPC: no sweep was run.
