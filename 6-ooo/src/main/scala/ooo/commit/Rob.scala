@@ -151,7 +151,12 @@ class Rob(implicit c: CoreConfig) extends Module {
     val nTailWrap = Mux(nTail === 0.U, !fWrap, fWrap)
     tailIdx  := nTail
     tailWrap := nTailWrap
-    when(tailIdx =/= nTail || tailWrap =/= nTailWrap) {
+    // A second flush while an earlier ROB-walk is still undoing (two mispredicts in consecutive
+    // cycles) must keep that walk's pointer: entries between walkPtr and the old tail are not yet
+    // undone. Restarting from tailIdx skipped them (rename map and free list corrupted).
+    when(walking) {
+      walkStop := nTail
+    }.elsewhen(tailIdx =/= nTail || tailWrap =/= nTailWrap) {
       walking  := true.B
       walkPtr  := tailIdx
       walkStop := nTail

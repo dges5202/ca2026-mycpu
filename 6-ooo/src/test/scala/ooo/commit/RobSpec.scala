@@ -63,6 +63,56 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
 
   behavior of "Rob"
 
+  it should "keep the undo walk pointer when a second flush arrives mid-walk" in {
+    simulate(new Rob) { dut =>
+      dut.io.flushTag.valid.poke(false.B)
+      dut.io.flushTag.bits.poke(0.U)
+      clearEnq(dut)
+      clearComplete(dut)
+      // Six entries, tags 0..5, destination prd 40..45 (distinct, so the undo order is visible).
+      for (g <- 0 until 3) {
+        for (i <- 0 until 2) {
+          pokeEnq(dut, i, 0x1000 + 4 * (2 * g + i), hasRd = true)
+          dut.io.enq(i).bits.prd.poke((40 + 2 * g + i).U)
+        }
+        dut.clock.step(1)
+        clearEnq(dut)
+      }
+      // Flush younger than tag 1: the walk undoes tags 5,4 | 3,2 (prd 45,44 | 43,42).
+      dut.io.flushTag.valid.poke(true.B)
+      dut.io.flushTag.bits.poke(1.U)
+      dut.clock.step(1)
+      dut.io.flushTag.valid.poke(false.B)
+      dut.io.undoOut(0).valid.expect(true.B)
+      dut.io.undoOut(0).prd.expect(45.U)
+      dut.io.undoOut(1).valid.expect(true.B)
+      dut.io.undoOut(1).prd.expect(44.U)
+      dut.clock.step(1)
+
+      // A second, older flush (tag 0) arrives while the walk is at tag 3: tag 1 must still be undone
+      // after 3 and 2, with nothing skipped.
+      dut.io.flushTag.valid.poke(true.B)
+      dut.io.flushTag.bits.poke(0.U)
+      dut.io.undoOut(0).valid.expect(false.B) // flush cycle emits no undo
+      dut.io.undoOut(1).valid.expect(false.B)
+      dut.clock.step(1)
+      dut.io.flushTag.valid.poke(false.B)
+      dut.io.walkBusy.expect(true.B)
+
+      dut.io.undoOut(0).valid.expect(true.B)
+      dut.io.undoOut(0).prd.expect(43.U)
+      dut.io.undoOut(1).valid.expect(true.B)
+      dut.io.undoOut(1).prd.expect(42.U)
+      dut.clock.step(1)
+
+      dut.io.undoOut(0).valid.expect(true.B)
+      dut.io.undoOut(0).prd.expect(41.U)
+      dut.io.undoOut(1).valid.expect(false.B)
+      dut.clock.step(1)
+      dut.io.walkBusy.expect(false.B)
+    }
+  }
+
   it should "allocate, complete, and dual-commit in order" in {
     simulate(new Rob) { dut =>
       dut.io.flushTag.valid.poke(false.B)
