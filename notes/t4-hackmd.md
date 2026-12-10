@@ -1,0 +1,208 @@
+# Task 4 (Five-Stage Pipeline) — development note
+
+- Student ID: `Q36141105`
+- Profile (`make my-params`):
+  - `T4.Q1.I_WAIT = 4`, `T4.Q1.D_WAIT = 1`, `T4.Q1.VARIANT = Forward`
+  - `T4.Q2.SEQUENCE = ALU-nop-JALR` (`addi a1, t3, 0; nop; jalr zero, 0(a1)`)
+  - `T4.Q3.COUNTER = minstret`
+- Fork: https://github.com/dges5202/ca2026-mycpu
+- Worksheets: [`notes/t4-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q1.md), [`notes/t4-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q2.md), [`notes/t4-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q3.md)
+- HackMD: `[TODO: paste HackMD URL]`
+- Module 5 video: https://youtu.be/gmfDVWAw470
+- RTL commit: [`2e43be6`](https://github.com/dges5202/ca2026-mycpu/commit/2e43be6)
+
+---
+
+## 1. Process
+
+1. Exercises **4.1–4.8** (`4-pipeline/src/main/scala/mycpu/pipeline/`):
+   - `Stage.scala` (4.1): stage register with `enable`, `flush` priority, and `flushEvent` bubble.
+   - `Hazard.scala` + `CPU.scala` (4.2): per-variant interlock (`Stall`, `Forward`, `EarlyBranch`) and `id_from_mem`.
+   - `CPU.scala` (4.3–4.7): `PipelineFlush` / `fence.i` redirects, serialization (`csr`/`mret`/`wfi`/`fence.i`), MEM commit/trap, `take_interrupt` + `mem_waiting`/`mem_mip`, divider `valid`/`kill`.
+   - `Fetch.scala` (4.8): any-latency fetch queue with `outstanding`/`dropping` across redirects.
+2. Public logs, ACT4 summaries, and `t4.csv` captured under `build/t4-logs/` (2026-12-09/10).
+   - Note: `make test` below was run with `SEEDS=50` first; re-run with default `make test` (500 seeds) before final submission if desired.
+   - Note: `quiz-{arith,sine,nn,enc}` routines are still stubs (not yet implemented), so they fail in `test-programs`; all 18 non-quiz T1–T4 programs pass on all three variants.
+
+---
+
+## 2. Test logs
+
+### `make test SEEDS=50` (from `4-pipeline/`)
+
+```text
+Run completed in 18 minutes, 23 seconds.
+Total number of tests run: 44
+Suites: completed 10, aborted 0
+Tests: succeeded 44, failed 0, canceled 0, ignored 0, pending 0
+All tests passed.
+```
+
+### `make test-riscv-tests` (all three variants)
+
+```text
+Stall / Forward / EarlyBranch (each):
++ rv32ui: 40 of 40 passed
++ rv32um: 8 of 8 passed
++ t3mi: 9 of 9 passed
+```
+
+### MUTANT (`make test-riscv-tests VARIANT=Forward MUTANT=…` — must fail)
+
+| MUTANT | Result (must fail) |
+|--------|--------------------|
+| `sra` | rv32ui **37**/40, rv32um 8/8, t3mi 9/9 — FAIL (exit 2) |
+| `no-forward-mem` | rv32ui **0**/40, rv32um **0**/8, t3mi **0**/9 — FAIL (exit 2) |
+| `no-flush` | rv32ui **0**/40, rv32um **0**/8, t3mi **4**/9 — FAIL (exit 2) |
+| `mtip-bit5` | rv32ui 40/40, rv32um 8/8, t3mi **7**/9 — FAIL (exit 2) |
+
+### `make test-programs` (18 non-quiz programs, `rv32im_zicsr`)
+
+| Program | instret | `Stall` cycles | `Forward` cycles | `EarlyBranch` cycles |
+|---------|---------|----------------|------------------|----------------------|
+| `add` | 573 | 1273 | 1046 | 913 |
+| `lw` | 358 | 790 | 642 | 564 |
+| `beq` | 214 | 455 | 377 | 329 |
+| `fibonacci` | 2552643 | 3313496 | 2872588 | 2741384 |
+| `quicksort` | 25609 | 44838 | 33717 | 31368 |
+| `sb` | 10040 | 22088 | 18554 | 17482 |
+| `strings` | 8573 | 20989 | 17118 | 16252 |
+| `muldiv` | 92357 | 251356 | 210910 | 200319 |
+| `jit` (exit 42) | 795 | 1499 | 1247 | 1129 |
+| `ecall` | 4745 | 8492 | 6743 | 6481 |
+| `irqtrap` | 31550 | 63222 | 43780 | 40247 |
+| `hazards` | 504 | 894 | 699 | 650 |
+
+(Plus `qrcode`, `dhrystone`, `duremark`, `irqtrap-div`, `perf`, `q3work` — all PASS on all 3 variants. `quiz-{arith,sine,nn,enc}` currently FAIL because quiz routines are not yet written.)
+
+### `make check-rv32emu`
+
+```text
+Forward:     check-model (rv32emu): PASS (17 programs, T4, rv32im_zicsr)
+Stall:       check-model (rv32emu): PASS (17 programs, T4, rv32im_zicsr)
+EarlyBranch: check-model (rv32emu): PASS (17 programs, T4, rv32im_zicsr)
+```
+
+### `make check-uart`
+
+```text
+Forward:     PASS uart (UART console: 16788 cyc; PUTC console: 12063 cyc)
+Stall:       PASS uart (UART console: 16829 cyc; PUTC console: 12235 cyc)
+EarlyBranch: PASS uart (UART console: 16772 cyc; PUTC console: 11986 cyc)
+```
+
+### `make cosim-programs` (non-quiz programs, all three variants)
+
+All 12 non-quiz `COSIM_STALL_PROGRAMS` (`fibonacci`, `quicksort`, `sb`, `strings`, `muldiv`, `jit`, `qrcode`, `dhrystone`, `duremark`, `ecall`, `perf`, `irqtrap`) agree record-by-record with the golden model on `Forward`, `Stall`, and `EarlyBranch` (exit 0).
+
+---
+
+## 3. ACT4 summaries (`make act4 VARIANT=…`)
+
+All three variants (`mycpu-t4-stall`, `mycpu-t4-forward`, `mycpu-t4-earlybranch`) pass:
+
+```text
+  RESULT: All 101 tests passed.
+  suite            expected      ran   passed
+  ExceptionsSm            4        4        4
+  I                      39       39       39
+  InterruptsSm            7        7        7
+  M                       8        8        8
+  Sm                     28       28       28
+  Zicntr                  2        2        2
+  Zicsr                   6        6        6
+  Zifencei                1        1        1
+  Zihpm                   2        2        2
+  Zmmul                   4        4        4
+  PASS: 101 tests in 10 suites
+```
+
+---
+
+## 4. Benchmarks (`make bench` → `build/bench/t4.csv`)
+
+60 rows (10 workloads × 3 variants × 2 builds); `hpm_cycles - hpm_instret = hpm1 + hpm4 + hpm5 + hpm6 + hpm7 + hpm8` holds in every row.
+
+Key `rv32im_zicsr` rows from `build/bench/t4.csv`:
+
+| variant | arch | benchmark | cycles | instret | cpi | score | hpm1 | hpm2 | hpm4 | hpm5 |
+|---------|------|-----------|--------|---------|-----|-------|------|------|------|------|
+| Stall | rv32im_zicsr | dhrystone | 449539 | 243020 | 1.850 | 633 | 0 | 43509 | 119500 | 87018 |
+| Stall | rv32im_zicsr | duremark | 1610536 | 921133 | 1.748 | 12418 | 0 | 142033 | 405503 | 284066 |
+| Stall | rv32im_zicsr | qrcode-table-L | 1279552 | 630122 | 2.031 | - | 92174 | 83410 | 390408 | 166820 |
+| Stall | rv32im_zicsr | qrcode-table-H | 2110318 | 1023198 | 2.062 | - | 176936 | 134044 | 642068 | 268088 |
+| Forward | rv32im_zicsr | dhrystone | 341539 | 243020 | 1.405 | 833 | 0 | 43509 | 11500 | 87018 |
+| Forward | rv32im_zicsr | duremark | 1264259 | 921133 | 1.373 | 15819 | 0 | 142033 | 59183 | 284066 |
+| Forward | rv32im_zicsr | qrcode-table-L | 932478 | 630122 | 1.480 | - | 92174 | 83410 | 43334 | 166820 |
+| Forward | rv32im_zicsr | qrcode-table-H | 1537199 | 1023198 | 1.502 | - | 176936 | 134044 | 68949 | 268088 |
+| EarlyBranch | rv32im_zicsr | dhrystone | 321538 | 243020 | 1.323 | 885 | 0 | 43509 | 35000 | 43509 |
+| EarlyBranch | rv32im_zicsr | duremark | 1226074 | 921133 | 1.331 | 16312 | 0 | 142033 | 163009 | 142033 |
+| EarlyBranch | rv32im_zicsr | qrcode-table-L | 912172 | 630122 | 1.448 | - | 92174 | 83410 | 106436 | 83410 |
+| EarlyBranch | rv32im_zicsr | qrcode-table-H | 1508608 | 1023198 | 1.474 | - | 176936 | 134044 | 174400 | 134044 |
+
+---
+
+## 5. Exercises explained (at least two, with own waveform / `+retire-log`)
+
+### Exercise A (`[TODO: e.g., 4.2 Load-use stall / EarlyBranch]`)
+
+- `[TODO: paste your own waveform screenshot or +retire-log excerpt and walk through cycle by cycle]`
+
+### Exercise B (`[TODO: e.g., 4.6/4.7 Timer interrupt landing on a division, or 4.8 Fetch redirect]`)
+
+- `[TODO: paste your own waveform screenshot or +retire-log excerpt and walk through cycle by cycle]`
+
+---
+
+## 6. Questions (predict first, push, then measure)
+
+Commit log (`git log --format='%h %ad %s' -- notes/t4-q*.md`):
+
+```text
+1cc9159 Fri Dec 11 06:20:34 2026 +0800 Add Q3 program and measurement comparison
+2207267 Fri Dec 11 06:12:18 2026 +0800 Add Q3 prediction for counter serialization
+3d1a295 Fri Dec 11 01:41:42 2026 +0800 Put Q2 measurement into a table
+8d5a19e Fri Dec 11 01:40:40 2026 +0800 Add Q2 program and measurement comparison
+d7b4d51 Thu Dec 10 07:58:26 2026 +0800 Add Q2 prediction for the jalr hazard
+d720c61 Thu Dec 10 06:11:37 2026 +0800 Add Q1 measurement and comparison
+2e43be6 Thu Dec 10 03:55:05 2026 +0800 Add pipeline exercises 4.1-4.8 and Q1 prediction
+```
+
+### Q1. Wait states (`I_WAIT=4`, `D_WAIT=1`, `VARIANT=Forward`)
+
+- Prediction commit: [`2e43be6`](https://github.com/dges5202/ca2026-mycpu/commit/2e43be6) (`notes/t4-q1.md`)
+- Measurement commit: [`d720c61`](https://github.com/dges5202/ca2026-mycpu/commit/d720c61)
+- Command: `make -C 4-pipeline bench-one I_WAIT=4 D_WAIT=1 VARIANT=Forward BENCH_OUT=../build/q1.csv`
+- Dhrystone (`rv32im_zicsr`): predicted `cycles=612075`, `CPI=2.518`, `hpm7=96500`, `hpm6=+174036`; measured `cycles=630555`, `instret=243020`, `CPI=2.595`, `score=451`, `hpm6=192539`, `hpm7=96503` (see [`notes/t4-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q1.md)).
+
+### Q2. One hazard, three variants (`ALU-nop-JALR`: `addi a1, t3, 0; nop; jalr zero, 0(a1)`)
+
+- Prediction commit: [`d7b4d51`](https://github.com/dges5202/ca2026-mycpu/commit/d7b4d51) (`notes/t4-q2.md`)
+- Measurement commits: [`8d5a19e`](https://github.com/dges5202/ca2026-mycpu/commit/8d5a19e), [`3d1a295`](https://github.com/dges5202/ca2026-mycpu/commit/3d1a295)
+- Program: `software/programs/q2-jalr/main.S` (`q2-jalr user T4` in `software/programs/MANIFEST`)
+- Results (see [`notes/t4-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q2.md); waveforms saved under `build/t4-q2/*.fst`):
+
+| Variant | Predicted stall | Measured stall | Predicted flush | Measured flush | Total cycles (`instret=86`) |
+|---------|-----------------|----------------|-----------------|----------------|------------------------------|
+| `Stall` | 2 | 1 | 3 | 2 | 196 |
+| `Forward` | 0 | 0 | 1 | 2 | 147 |
+| `EarlyBranch` | 1 | 0 | 1 | 1 | 131 |
+
+### Q3. Serialization (`COUNTER=minstret`)
+
+- Prediction commit: [`2207267`](https://github.com/dges5202/ca2026-mycpu/commit/2207267) (`notes/t4-q3.md`)
+- Measurement commit: [`1cc9159`](https://github.com/dges5202/ca2026-mycpu/commit/1cc9159)
+- Program: `software/programs/q3-minstret/main.S` (`q3-minstret user T4` in `software/programs/MANIFEST`)
+- Results (see [`notes/t4-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q3.md)):
+
+| Variant | Predicted CPI | Measured cycles (`instret=71`) | Measured CPI |
+|---------|---------------|--------------------------------|--------------|
+| `Stall` | 2.59 | 168 | 2.366 |
+| `Forward` | 2.14 | 134 | 1.887 |
+| `EarlyBranch` | 2.14 | 137 | 1.930 |
+
+---
+
+## 7. AI usage disclosure
+
+- `[TODO: fill in your own AI usage disclosure for Task 4]`
