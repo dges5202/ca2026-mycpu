@@ -997,3 +997,25 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: not stated.
 - Proposed by / decided by: options listed by Cursor; the student has not chosen yet.
 - Affects: `src/main/scala/ooo/frontend/DecodeRedirect.scala`, `DecodeRedirectSpec.scala`, `docs/09-module-spec.md` (DecodeRedirect row), PROGRESS. Not a claim about IPC: no sweep was run.
+
+## D-067: Decode kills slots behind an unpredicted jalr (confirms D-066 option a)
+
+- Date: 2026-12-10
+- Status: Decided
+- Area: RTL (frontend)
+- Options considered: (a) decode kills younger slots after an unpredicted `jalr`; they neither redirect nor rename, and EX recovers the `jalr` (implemented in `ba5533f`); (b) stall fetch after an unpredicted `jalr` until EX resolves it.
+- Decision: (a), chosen by student.
+- Reason: not stated.
+- Proposed by / decided by: options listed by Cursor (D-066); decided by student (answer (a)).
+- Affects: `src/main/scala/ooo/frontend/DecodeRedirect.scala`, `DecodeRedirectSpec.scala`, `docs/09-module-spec.md`.
+
+## D-068: RSD harness layout (D-065) not accepted yet; to be revisited
+
+- Date: 2026-12-10
+- Status: Decided (student keeps D-065 open; it is not accepted as is)
+- Area: verification / harness
+- Options considered: (a) accept the layout in D-065 as implemented and mark D-065 Decided; (b) keep D-065 Open and revisit the layout before relying on it.
+- Decision: (b), chosen by student ("revisit"). The implementation stays in the tree and the RSD leg keeps running in the gate; D-065 stays `Open` until the student revisits it.
+- Reason: not stated.
+- Proposed by / decided by: options listed by Cursor; decided by student.
+- Affects: `scripts/rsd_cosim.py`, `verif/spike/env.S`, `RiscvTestsCosimSpec.scala` (unchanged by this entry).
