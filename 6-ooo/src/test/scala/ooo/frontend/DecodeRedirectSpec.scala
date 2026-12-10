@@ -53,4 +53,29 @@ class DecodeRedirectSpec extends AnyFlatSpec with ChiselSim {
       dut.io.redirect.target.expect(0x2004.U)
     }
   }
+
+  it should "not redirect from slots behind an unpredicted jalr" in {
+    simulate(new DecodeRedirect) { dut =>
+      for (i <- 0 until c.renameWidth) {
+        dut.io.in(i).poke(0.U.asTypeOf(new MicroOp))
+      }
+      dut.io.fire.poke(true.B)
+      dut.io.rasPeek.poke(0.U)
+
+      // slot 0: jalr with no prediction (target known only at execute)
+      dut.io.in(0).valid.poke(true.B)
+      dut.io.in(0).isJalr.poke(true.B)
+      dut.io.in(0).predTaken.poke(false.B)
+
+      // slot 1: a jal that would normally redirect (wrong path: fall-through of the jalr)
+      dut.io.in(1).valid.poke(true.B)
+      dut.io.in(1).isJal.poke(true.B)
+      dut.io.in(1).jalTarget.poke(0x1200.U)
+      dut.io.in(1).predTaken.poke(false.B)
+
+      dut.io.redirect.valid.expect(false.B)
+      dut.io.kill(1).expect(true.B)
+      dut.io.kill(0).expect(false.B)
+    }
+  }
 }
