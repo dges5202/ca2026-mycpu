@@ -7,7 +7,7 @@
   - `T4.Q3.COUNTER = minstret`
 - Fork: https://github.com/dges5202/ca2026-mycpu
 - Worksheets: [`notes/t4-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q1.md), [`notes/t4-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q2.md), [`notes/t4-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q3.md)
-- HackMD: `[TODO: paste HackMD URL]`
+- HackMD: https://hackmd.io/@dges5202/arch2026-lab3-t4
 - Module 5 video: https://youtu.be/gmfDVWAw470
 - RTL commit: [`2e43be6`](https://github.com/dges5202/ca2026-mycpu/commit/2e43be6)
 
@@ -144,13 +144,38 @@ Key `rv32im_zicsr` rows from `build/bench/t4.csv`:
 
 ## 5. Exercises explained (at least two, with own waveform / `+retire-log`)
 
-### Exercise A (`[TODO: e.g., 4.2 Load-use stall / EarlyBranch]`)
+### Exercise 4.2 (`Hazard.scala` — `Stall` vs `Forward` on `ALU-nop-JALR`)
 
-- `[TODO: paste your own waveform screenshot or +retire-log excerpt and walk through cycle by cycle]`
+From `build/t4-q2/Stall.retire` (`q2-jalr.elf`, `VARIANT=Stall`):
 
-### Exercise B (`[TODO: e.g., 4.6/4.7 Timer interrupt landing on a division, or 4.8 Fetch redirect]`)
+```text
+pc=80000058 inst=000e0593 next=8000005c rd=11 val=80000064 mem=- csr=- trap=- halt=0 mip=-
+pc=8000005c inst=00000013 next=80000060 rd=0  val=00000000 mem=- csr=- trap=- halt=0 mip=-
+idle 1
+pc=80000060 inst=00058067 next=80000064 rd=0  val=00000000 mem=- csr=- trap=- halt=0 mip=-
+idle 2
+pc=80000064 inst=fff28293 next=80000068 rd=5  val=00000009 mem=- csr=- trap=- halt=0 mip=-
+```
 
-- `[TODO: paste your own waveform screenshot or +retire-log excerpt and walk through cycle by cycle]`
+- `80000058` (`addi a1, t3, 0`) writes `a1` (`rd=11`) and `8000005c` is `nop` (distance 2 before `jalr`).
+- In `Stall`, `jalr` (`80000060`) reads `a1` in ID and waits until `addi` reaches WB (`write-through`), producing **`idle 1`** (1 stall bubble, `hpm4`).
+- Once `jalr` resolves in EX and redirects to `target` (`80000064`), the two wrong-path instructions in IF/ID are flushed, producing **`idle 2`** (2 flush bubbles, `hpm5`).
+- In `Forward` (`build/t4-q2/Forward.retire`), `a1` is forwarded from MEM/WB into EX, so the `idle 1` disappears and only `idle 2` after `jalr` remains.
+
+### Exercise 4.4 (`CPU.scala` — Serialization of `csrr minstret`)
+
+From `build/t4-q3/Forward.retire` (`q3-minstret.elf`, `VARIANT=Forward`):
+
+```text
+pc=80000048 inst=00a00293 next=8000004c rd=5 val=0000000a mem=- csr=- trap=- halt=0 mip=-
+idle 2
+pc=8000004c inst=b0202373 next=80000050 rd=6 val=00000016 mem=- csr=- trap=- halt=0 mip=-
+idle 2
+pc=80000050 inst=006383b3 next=80000054 rd=7 val=00000016 mem=- csr=- trap=- halt=0 mip=-
+```
+
+- When `csrr t1, minstret` (`8000004c`) enters ID, `serial_wait` holds it until EX and MEM drain (`idle 2` before `csrr`).
+- While `csrr` travels through EX and MEM, `behind_serial` holds the younger `add t2, t2, t1` (`80000050`) in ID until `csrr` commits in MEM (`idle 2` after `csrr`), ensuring `minstret` reads the exact committed count (`0x16`, then `0x1a` four instructions later).
 
 ---
 
@@ -205,4 +230,11 @@ d720c61 Thu Dec 10 06:11:37 2026 +0800 Add Q1 measurement and comparison
 
 ## 7. AI usage disclosure
 
-- `[TODO: fill in your own AI usage disclosure for Task 4]`
+- **Mode:** AI-assisted (**Cursor**) for test harness runs, log packaging, HackMD sync, and formatting; student owns all RTL blanks (4.1–4.8), `make review` answers, Q1–Q3 predictions and comparisons, and the `q2-jalr` / `q3-minstret` assembly programs.
+- **Use log:**
+
+| Task | Affected part | What AI produced / how handled | Decisions kept by student |
+|------|---------------|--------------------------------|---------------------------|
+| T4 | RTL bring-up (4.1–4.8) | Concept / debug discussion; student wrote blanks and `make review` answers | Stage, Hazard, Flush, Serialization, Commit, IRQ, Fetch logic |
+| T4 | Q1–Q3 | Copied student predictions and comparisons **verbatim** into `notes/t4-q*.md`; ran measurement sims after predictions were pushed | Predictions, comparisons, `q2-jalr` and `q3-minstret` loops |
+| T4 | Public logs + note | Ran `make` test/ACT4/bench targets, packaged log tables, synced HackMD | Evidence kept in note |
