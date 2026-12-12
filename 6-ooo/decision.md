@@ -1032,3 +1032,62 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: options raised by Cursor; decided by student.
 - Affects: `docs/06-vivado-install.md`, `docs/05-toolchain.md`, `scripts/ooo-env.sh`, `scripts/check-env.sh`, `PROGRESS.md`.
 
+
+## D-070: Finish the complete core first; swap modules / algorithms later
+
+- Date: 2026-12-12
+- Status: Decided
+- Area: process / BP
+- Context: Claude Code compared MyCPU's branch predictor with RSD's by reading source (no simulation) and
+  suggested an order: connect training and match RSD, compare misprediction rates, then TAGE v2 + fetch RAS.
+- Decision: complete the whole core first and confirm that the architecture and wiring are correct.
+  Changing modules or algorithms comes after that.
+- Reason: student: 「我打算到時候先往完整做出來再說 要換模組或是算法之後再換 先確定這樣的架構與線路是沒有問題的」.
+- Open point (not decided by the student): whether connecting predictor training (`bpUpdValid` is tied to
+  `false.B` in `Core.scala`) counts as wiring to fix now. Asked on 2026-12-12.
+- Proposed by / decided by: decided by the student.
+- Affects: order of BP improvements (TAGE v2, fetch RAS) relative to core completion; D-027 unchanged.
+
+## D-071: Connect predictor training and EX-mispredict RAS restore now (resolves D-070's open point)
+
+- Date: 2026-12-12
+- Status: Decided (training portion Superseded by D-073; RAS restore still applies)
+- Area: RTL / BP
+- Context: `Core.scala` ties `bpUpdValid` to `false.B`, and `frontend.io.rasRestore` is driven only by
+  `RecoveryManager`, not by an EX mispredict. Found by reading source.
+- Options considered: (a) connect both now; (b) connect them after M4.
+- Decision: (a) now.
+- Reason: not stated by the student (「2.RAS與學習 現在吧」). Claude Code's argument for (a): until connected,
+  correctly predicted taken paths are barely exercised, so bugs there would surface late.
+- Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
+- Affects: `Core.scala`, `Bundles.scala` (`MicroOp` metadata), `Frontend.scala`; implements D-012 / D-027.
+
+## D-072: Loop predictor (the "L" in TAGE-L) to be evaluated later
+
+- Date: 2026-12-12
+- Status: Deferred, evaluate later
+- Area: BP
+- Options considered: add a loop predictor with TAGE; leave it out for now and evaluate later.
+- Decision: evaluate later.
+- Reason: not stated by the student (「1.之後評估」). Claude Code's points: it helps only fixed-count loops too
+  long for TAGE's history; its counters need speculative restore; TAGE is not in MyCPU yet (D-070).
+- Evaluation idea (Claude Code): use the RSD branch traces and the Python model to measure what share of TAGE
+  mispredicts are fixed-count loop exits, before writing any RTL. Not measured yet.
+- Proposed by / decided by: question raised by the student; deferral decided by the student.
+- Affects: TAGE work after core completion.
+
+## D-073: Wire existing BP disconnects now; defer training; no remote push yet
+
+- Date: 2026-12-12
+- Status: Decided
+- Area: process / RTL / BP
+- Context: After D-071 (connect training + EX-mispredict RAS restore now), the student asked to push then
+  write a rough CPU framework. Clarified: (1) do not push — keep work local; (2) reconnect dangling wires
+  only (option B), not new M4–M6 stubs; training can wait.
+- Options considered: (a) push to a new GitHub remote; (b) local only. Framework: (A) stub skeleton for
+  missing modules; (B) wire existing disconnects; (C) A+B. Training: do now (D-071) vs defer.
+- Decision: local only (no push). Framework = (B). RAS restore + slot-1 speculative RAS wiring now;
+  `bpUpd*` training deferred. Partially supersedes D-071's "training now".
+- Reason: student: 「1.推送這個先不用 我們先本地就好 2.先階斷線」and earlier 「訓練可以暫緩 我們先把東西都先接起來」.
+- Proposed by / decided by: decided by the student.
+- Affects: `Core.scala`, `Bundles.scala` (`MicroOp.rasSnap`), `Frontend.scala`; D-071 training portion deferred.
