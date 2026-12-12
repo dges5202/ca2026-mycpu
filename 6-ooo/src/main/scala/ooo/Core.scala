@@ -6,7 +6,7 @@ import chisel3.util._
 import ooo.commit.{RecoveryManager, Rob, RobComplete}
 import ooo.common.{AgeTag, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
-import ooo.csr.{CsrCommand, CsrFile, CsrOp, CycleStatus, HpmClassifier}
+import ooo.csr.{CsrFile, CsrOp, CycleStatus, HpmClassifier, Trap}
 import ooo.exec.{Divider, IntAlu, IssueQueue, MulUnit, PhysicalRegFile}
 import ooo.frontend.{Frontend, IdealICache}
 import ooo.mem.{IdealDMem, Lsq}
@@ -18,7 +18,7 @@ class CommitTrace extends Bundle {
   val rdVal = UInt(32.W)
 }
 
-/** OoO core: M2 FE/BP/rename + M3 ROB + adapted Lab CsrFile + IntALU/IQ/PRF backend. */
+/** OoO core: M2 FE/BP/rename + M3 ROB/CSR/trap + IntALU/IQ/PRF/LSQ/Mul/Div backend. */
 class Core(
     val conf: CoreConfig = CoreConfig.RsdMatched,
     val imemWords: Option[Seq[BigInt]] = None,
@@ -32,6 +32,9 @@ class Core(
     val active         = Input(Bool())
     val redirect       = Input(new Redirect)
     val stall          = Input(Bool())
+    val msip           = Input(Bool())
+    val mtip           = Input(Bool())
+    val meip           = Input(Bool())
     val commitOk       = Output(Bool())
     val commitPc       = Output(Vec(c.commitWidth, Valid(UInt(32.W))))
     val commitTrace    = Output(Vec(c.commitWidth, Valid(new CommitTrace)))
@@ -57,7 +60,7 @@ class Core(
   val rob      = Module(new Rob)
   val csr      = Module(new CsrFile(conf.resetPc.toLong))
   val hpm      = Module(new HpmClassifier)
-  val prf      = Module(new PhysicalRegFile(readPorts = 4 + c.commitWidth, writePorts = 5, bypass = false))  // 0,1: ALU; 2: load; 3: mul; 4: div
+  val prf      = Module(new PhysicalRegFile(readPorts = 4 + c.commitWidth, writePorts = 5, bypass = false))
   val iq       = Module(new IssueQueue(issuePorts = 2))
   val alus     = Seq.fill(2)(Module(new IntAlu))
   val lsq      = Module(new Lsq)
@@ -88,23 +91,33 @@ class Core(
   val exMispGh     = Wire(UInt(c.historyBits.W))
   val exMispRas    = Wire(new RasSnapshot)
 
+  val takeExcTrap = Wire(Bool())
+  val takeIrq     = Wire(Bool())
+  val takeTrap    = takeExcTrap || takeIrq
+  val mretRedir   = Wire(Bool())
+  val mretTarget  = Wire(UInt(32.W))
+
   val feRedirect = Wire(new Redirect)
-  feRedirect.valid  := io.redirect.valid || recovery.io.redirect.valid || exMispValid
+  feRedirect.valid := io.redirect.valid || recovery.io.redirect.valid || exMispValid || takeTrap || mretRedir
   feRedirect.target := MuxCase(
     exMispTarget,
     Seq(
+      takeTrap                   -> csr.io.trap.handler_pc,
+      mretRedir                  -> mretTarget,
       io.redirect.valid          -> io.redirect.target,
       recovery.io.redirect.valid -> recovery.io.redirect.target
     )
   )
 
-  val backStall = !rob.io.enqReady || !iq.io.enqReady || !lsq.io.sqReady || !lsq.io.lqReady || exMispValid
+  val backStall =
+    !rob.io.enqReady || !iq.io.enqReady || !lsq.io.sqReady || !lsq.io.lqReady ||
+      exMispValid || takeTrap || mretRedir
   frontend.io.active   := io.active && !recovery.io.busy
   frontend.io.redirect := feRedirect
   frontend.io.stall    := io.stall || recovery.io.busy || backStall
-  frontend.io.undo     := Mux(rob.io.walkBusy, rob.io.undoOut, recovery.io.undoOut)
+  frontend.io.undo     := Mux(rob.io.walkBusy || rob.io.trapDrop, rob.io.undoOut, recovery.io.undoOut)
   frontend.io.commit   := rob.io.commit
-  // Training deferred (D-073); keep update ports tied off.
+  // Training deferred (D-073 / D-075).
   frontend.io.bpUpdValid   := false.B
   frontend.io.bpUpdPc      := 0.U
   frontend.io.bpUpdTarget  := 0.U
@@ -117,9 +130,13 @@ class Core(
   frontend.io.rasRestore.valid := recovery.io.rasRestore.valid || exMispValid
   frontend.io.rasRestore.bits  := Mux(recovery.io.rasRestore.valid, recovery.io.rasRestore.bits, exMispRas)
 
-  val dispReady = !recovery.io.busy && !exMispValid && rob.io.enqReady && iq.io.enqReady && lsq.io.sqReady && lsq.io.lqReady
+  val dispReady =
+    !recovery.io.busy && !exMispValid && !takeTrap && !mretRedir &&
+      rob.io.enqReady && iq.io.enqReady && lsq.io.sqReady && lsq.io.lqReady
+
   for (i <- 0 until c.renameWidth) {
     val u = frontend.io.out(i)
+    val isTrapUop = u.exception // ecall/ebreak / fetch fault
     val v = u.valid && dispReady
     rob.io.enq(i).valid          := v
     rob.io.enq(i).bits.pc        := u.pc
@@ -129,38 +146,63 @@ class Core(
     rob.io.enq(i).bits.stalePrd  := u.stalePrd
     rob.io.enq(i).bits.hasRd     := u.hasRd
     rob.io.enq(i).bits.serialize := u.serialize
-    rob.io.enq(i).bits.exception := u.fault
-    rob.io.enq(i).bits.cause     := 1.U
+    rob.io.enq(i).bits.exception := u.exception
+    rob.io.enq(i).bits.cause     := u.cause
 
     val iqOp = Wire(new MicroOp)
     iqOp := u
     iqOp.robTag := rob.io.enqTags(i)
-    iq.io.enq(i).valid := v
+    // Decode-time traps do not enter the IQ (D-075).
+    iq.io.enq(i).valid := v && !isTrapUop
     iq.io.enq(i).bits  := iqOp
 
     val isStore = u.inst(6, 0) === "b0100011".U
-    lsq.io.storeEnq(i).valid := v && isStore
+    lsq.io.storeEnq(i).valid := v && isStore && !isTrapUop
     lsq.io.storeEnq(i).bits  := rob.io.enqTags(i)
 
     prf.io.allocClear(i).valid := v && u.hasRd
     prf.io.allocClear(i).bits  := u.prd
   }
 
-  val misp0 = iq.io.issue(0).valid && alus(0).io.out.mispredict
-  val misp1 = iq.io.issue(1).valid && alus(1).io.out.mispredict
+  val misp0 = iq.io.issue(0).valid && !iq.io.issue(0).bits.serialize && alus(0).io.out.mispredict
+  val misp1 = iq.io.issue(1).valid && !iq.io.issue(1).bits.serialize && alus(1).io.out.mispredict
   val use0  = misp0 && (!misp1 || AgeTag.isOlder(iq.io.issue(0).bits.robTag, iq.io.issue(1).bits.robTag, c.robTagBits))
+  // Do not gate mispredict on takeTrap / takeIrq (combinational cycles). Priority is in feRedirect.
   exMispValid  := misp0 || misp1
   exMispTag    := Mux(use0, iq.io.issue(0).bits.robTag, iq.io.issue(1).bits.robTag)
   exMispTarget := Mux(use0, alus(0).io.out.target, alus(1).io.out.target)
   exMispGh     := Mux(use0, iq.io.issue(0).bits.ghSnap, iq.io.issue(1).bits.ghSnap)
   exMispRas    := Mux(use0, iq.io.issue(0).bits.rasSnap, iq.io.issue(1).bits.rasSnap)
 
-  iq.io.readyMask      := prf.io.readyMask
-  iq.io.flushTag.valid := recovery.io.redirect.valid || exMispValid
-  iq.io.flushTag.bits  := Mux(recovery.io.redirect.valid, 0.U, exMispTag)
+  iq.io.readyMask  := prf.io.readyMask
+  iq.io.robHeadTag := rob.io.headTag
+  iq.io.divReady   := div.io.req.ready
 
-  rob.io.flushTag.valid := recovery.io.redirect.valid || exMispValid
-  rob.io.flushTag.bits  := Mux(recovery.io.redirect.valid, 0.U, exMispTag)
+  // Exception trap at ROB head (D-075)
+  takeExcTrap := rob.io.trapValid
+  // Interrupt when ROB is empty (instruction boundary) and IRQ pending
+  takeIrq := csr.io.irq.valid && !rob.io.headValid && !recovery.io.busy
+
+  rob.io.trapDrop := takeExcTrap
+
+  val flushValid = recovery.io.redirect.valid || exMispValid || takeExcTrap || mretRedir
+  val flushTag = MuxCase(
+    0.U,
+    Seq(
+      recovery.io.redirect.valid -> 0.U,
+      takeExcTrap                -> rob.io.trapTag,
+      mretRedir                  -> Mux(
+        iq.io.issue(0).valid && iq.io.issue(0).bits.isMret,
+        iq.io.issue(0).bits.robTag,
+        iq.io.issue(1).bits.robTag
+      ),
+      exMispValid                -> exMispTag
+    )
+  )
+  iq.io.flushTag.valid  := flushValid || takeIrq
+  iq.io.flushTag.bits   := Mux(takeIrq, rob.io.headTag, flushTag) // IRQ with empty ROB: bits unused
+  rob.io.flushTag.valid := flushValid
+  rob.io.flushTag.bits  := flushTag
 
   lsq.io.commit   := rob.io.commit
   lsq.io.flushTag := rob.io.flushTag
@@ -171,6 +213,17 @@ class Core(
     rob.io.complete(i).valid := false.B
     rob.io.complete(i).bits  := 0.U.asTypeOf(new RobComplete)
   }
+
+  // Default CSR / mret idle; overridden when a serialize op issues.
+  csr.io.csr.cmd.valid         := false.B
+  csr.io.csr.cmd.bits.op       := CsrOp.Rw
+  csr.io.csr.cmd.bits.imm      := false.B
+  csr.io.csr.cmd.bits.addr     := 0.U
+  csr.io.csr.cmd.bits.rs1      := 0.U
+  csr.io.csr.cmd.bits.rs1_data := 0.U
+  csr.io.mret.valid            := false.B
+  mretRedir                    := false.B
+  mretTarget                   := csr.io.mret.pc
 
   for (p <- 0 until 2) {
     val iss    = iq.io.issue(p)
@@ -193,7 +246,7 @@ class Core(
     alus(p).io.predTaken  := iss.bits.predTaken
     alus(p).io.predTarget := iss.bits.predTarget
 
-    lsq.io.loadExec(p).valid         := iss.valid && isLoad
+    lsq.io.loadExec(p).valid         := iss.valid && isLoad && !iss.bits.serialize
     lsq.io.loadExec(p).bits.robTag   := iss.bits.robTag
     lsq.io.loadExec(p).bits.prd      := iss.bits.prd
     lsq.io.loadExec(p).bits.hasRd    := iss.bits.hasRd
@@ -201,21 +254,54 @@ class Core(
     lsq.io.loadExec(p).bits.size     := funct3(1, 0)
     lsq.io.loadExec(p).bits.unsigned := funct3(2)
 
-    lsq.io.storeExec(p).valid       := iss.valid && isStore
+    lsq.io.storeExec(p).valid       := iss.valid && isStore && !iss.bits.serialize
     lsq.io.storeExec(p).bits.robTag := iss.bits.robTag
     lsq.io.storeExec(p).bits.addr   := rs1Val + immS
     lsq.io.storeExec(p).bits.data   := rs2Val
     lsq.io.storeExec(p).bits.size   := funct3(1, 0)
 
-    // Complex (RV32M) results come from MulUnit, not the ALU (issue port 0 only).
-    prf.io.write(p).en   := iss.valid && iss.bits.hasRd && !isLoad && !iss.bits.isComplex
-    prf.io.write(p).addr := iss.bits.prd
-    prf.io.write(p).data := alus(p).io.out.rdVal
+    val ser = iss.valid && iss.bits.serialize
+    val doCsr = ser && iss.bits.isCsr
+    val doMret = ser && iss.bits.isMret
+    val doWfi = ser && iss.bits.isWfi
+    val doFence = ser && iss.bits.isFence
+    val doSerNop = doWfi || doFence // wfi without IRQ retires as nop (D-075)
 
-    rob.io.complete(p).valid          := iss.valid && !isLoad && !iss.bits.isComplex
+    when(doCsr) {
+      csr.io.csr.cmd.valid := true.B
+      csr.io.csr.cmd.bits.op := MuxLookup(funct3(1, 0), CsrOp.Rw)(
+        Seq(1.U -> CsrOp.Rw, 2.U -> CsrOp.Rs, 3.U -> CsrOp.Rc)
+      )
+      csr.io.csr.cmd.bits.imm      := funct3(2)
+      csr.io.csr.cmd.bits.addr     := iss.bits.inst(31, 20)
+      csr.io.csr.cmd.bits.rs1      := iss.bits.inst(19, 15)
+      csr.io.csr.cmd.bits.rs1_data := rs1Val
+    }
+    when(doMret) {
+      csr.io.mret.valid := true.B
+      mretRedir         := true.B
+      mretTarget        := csr.io.mret.pc
+    }
+    // WFI with pending wake: take interrupt instead of retiring (handled via takeIrq when ROB drains).
+    // While WFI is at head it still completes as nop unless we convert to trap — keep nop (D-075).
+
+    val csrIllegal = doCsr && csr.io.csr.illegal
+    val aluLike =
+      iss.valid && !isLoad && !iss.bits.isComplex && !ser
+    val serComplete = ser && (doCsr || doMret || doSerNop)
+
+    prf.io.write(p).en   := (aluLike && iss.bits.hasRd) || (doCsr && iss.bits.hasRd && !csrIllegal)
+    prf.io.write(p).addr := iss.bits.prd
+    prf.io.write(p).data := Mux(doCsr, csr.io.csr.rdata, alus(p).io.out.rdVal)
+
+    rob.io.complete(p).valid          := aluLike || serComplete
     rob.io.complete(p).bits.robTag    := iss.bits.robTag
-    rob.io.complete(p).bits.exception := iss.bits.fault
-    rob.io.complete(p).bits.cause     := 1.U
+    rob.io.complete(p).bits.exception := csrIllegal || (aluLike && iss.bits.fault)
+    rob.io.complete(p).bits.cause := Mux(
+      csrIllegal,
+      Trap.Illegal.U(5.W),
+      Mux(iss.bits.fault, iss.bits.cause, 0.U)
+    )
   }
 
   // Load completion -> PRF writeback + ROB complete
@@ -228,7 +314,6 @@ class Core(
   rob.io.complete(2).bits.exception := false.B
   rob.io.complete(2).bits.cause     := 0.U
 
-  // RV32M multiplier: issue port 0 only; result to PRF write port 3 and ROB complete slot 3
   val iss0 = iq.io.issue(0)
   mul.io.in.valid          := iss0.valid && iss0.bits.isComplex && !iss0.bits.isDivOp
   mul.io.in.bits.robTag    := iss0.bits.robTag
@@ -246,8 +331,6 @@ class Core(
   rob.io.complete(3).bits.exception := false.B
   rob.io.complete(3).bits.cause     := 0.U
 
-  // RV32M div/rem: early-termination divider (D-059), writeback on PRF write port 4 and ROB slot 4 (D-061)
-  iq.io.divReady           := div.io.req.ready
   div.io.req.valid         := iss0.valid && iss0.bits.isDivOp
   div.io.req.bits.robTag   := iss0.bits.robTag
   div.io.req.bits.prd      := iss0.bits.prd
@@ -264,38 +347,39 @@ class Core(
   rob.io.complete(4).bits.exception := false.B
   rob.io.complete(4).bits.cause     := 0.U
 
-  // ---- CsrFile at ROB head / retire ----
+  // ---- CsrFile trap / retire / IRQ lines ----
   val nRetire = PopCount(VecInit(rob.io.commit.map(_.valid)).asUInt)
-  csr.io.csr.cmd.valid := false.B
-  csr.io.csr.cmd.bits.op       := CsrOp.Rw
-  csr.io.csr.cmd.bits.imm      := false.B
-  csr.io.csr.cmd.bits.addr     := 0.U
-  csr.io.csr.cmd.bits.rs1      := 0.U
-  csr.io.csr.cmd.bits.rs1_data := 0.U
-  csr.io.mret.valid    := false.B
-  csr.io.msip          := false.B
-  csr.io.mtip          := false.B
-  csr.io.meip          := false.B
-  csr.io.time          := 0.U
-  csr.io.retired       := nRetire =/= 0.U
-  csr.io.retireCount   := nRetire
-  csr.io.trap.exception := rob.io.trapValid
-  csr.io.trap.interrupt := false.B
-  csr.io.trap.cause     := rob.io.trapCause
-  csr.io.trap.epc       := rob.io.trapPc
+  csr.io.msip        := io.msip
+  csr.io.mtip        := io.mtip
+  csr.io.meip        := io.meip
+  csr.io.time        := 0.U
+  csr.io.retired     := nRetire =/= 0.U && !takeTrap
+  csr.io.retireCount := Mux(takeTrap, 0.U, nRetire)
+  // IRQ epc = PC after last commit (instruction boundary with empty ROB).
+  val lastCommitPc = RegInit(conf.resetPc.U(32.W))
+  when(rob.io.commit(0).valid) {
+    lastCommitPc := rob.io.commit(0).bits.pc + 4.U
+  }.elsewhen(rob.io.commit(1).valid) {
+    lastCommitPc := rob.io.commit(1).bits.pc + 4.U
+  }
+
+  csr.io.trap.exception := takeExcTrap
+  csr.io.trap.interrupt := takeIrq
+  csr.io.trap.cause     := Mux(takeIrq, csr.io.irq.cause, rob.io.trapCause)
+  csr.io.trap.epc       := Mux(takeIrq, lastCommitPc, rob.io.trapPc)
   csr.io.trap.tval      := 0.U
 
   val st = Wire(new CycleStatus)
   st := 0.U.asTypeOf(new CycleStatus)
-  st.retired   := nRetire =/= 0.U
-  st.trap_taken := rob.io.trapValid
+  st.retired    := nRetire =/= 0.U && !takeTrap
+  st.trap_taken := takeTrap
   hpm.io.status := st
   csr.io.events := hpm.io.events
 
   io.recoveryBusy := recovery.io.busy
   io.lastPenalty  := recovery.io.lastPenalty
   io.penaltyValid := recovery.io.penaltyValid
-  io.trapValid    := rob.io.trapValid
+  io.trapValid    := takeTrap
   io.mcycle       := csr.io.mcycle_value
   io.minstret     := csr.io.minstret_value
   io.handlerPc    := csr.io.trap.handler_pc
@@ -329,6 +413,9 @@ class CoreTop(
   core.io.redirect.valid          := false.B
   core.io.redirect.target         := 0.U
   core.io.stall                   := false.B
+  core.io.msip                    := false.B
+  core.io.mtip                    := false.B
+  core.io.meip                    := false.B
   core.io.recoveryStart.valid     := false.B
   core.io.recoveryStart.bits.target := 0.U
   core.io.recoveryStart.bits.gh   := 0.U

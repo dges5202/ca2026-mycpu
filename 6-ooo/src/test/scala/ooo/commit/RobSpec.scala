@@ -45,6 +45,9 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
       dut.io.complete(i).bits.cause.poke(0.U)
     }
 
+  private def idleTrap(dut: Rob): Unit =
+    dut.io.trapDrop.poke(false.B)
+
   behavior of "AgeTag ordering"
 
   it should "order tags across wrap" in {
@@ -67,6 +70,7 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
     simulate(new Rob) { dut =>
       dut.io.flushTag.valid.poke(false.B)
       dut.io.flushTag.bits.poke(0.U)
+      idleTrap(dut)
       clearEnq(dut)
       clearComplete(dut)
       // Six entries, tags 0..5, destination prd 40..45 (distinct, so the undo order is visible).
@@ -117,6 +121,7 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
     simulate(new Rob) { dut =>
       dut.io.flushTag.valid.poke(false.B)
       dut.io.flushTag.bits.poke(0.U)
+      idleTrap(dut)
       clearEnq(dut)
       clearComplete(dut)
 
@@ -148,6 +153,7 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
     simulate(new Rob) { dut =>
       dut.io.flushTag.valid.poke(false.B)
       dut.io.flushTag.bits.poke(0.U)
+      idleTrap(dut)
       clearEnq(dut)
       clearComplete(dut)
 
@@ -174,10 +180,40 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
+  it should "drop trapping head without commit and expose headTag" in {
+    simulate(new Rob) { dut =>
+      dut.io.flushTag.valid.poke(false.B)
+      dut.io.flushTag.bits.poke(0.U)
+      idleTrap(dut)
+      clearEnq(dut)
+      clearComplete(dut)
+
+      pokeEnq(dut, 0, 0x4000, exc = true)
+      pokeEnq(dut, 1, 0x4004)
+      dut.clock.step(1)
+      clearEnq(dut)
+
+      dut.io.trapValid.expect(true.B)
+      dut.io.trapPc.expect(0x4000.U)
+      val ht = dut.io.headTag.peek().litValue
+
+      dut.io.flushTag.valid.poke(true.B)
+      dut.io.flushTag.bits.poke(ht.U)
+      dut.io.trapDrop.poke(true.B)
+      dut.clock.step(1)
+      dut.io.flushTag.valid.poke(false.B)
+      dut.io.trapDrop.poke(false.B)
+
+      dut.io.trapValid.expect(false.B)
+      dut.io.headValid.expect(false.B)
+    }
+  }
+
   it should "serialize: only one commit from head" in {
     simulate(new Rob) { dut =>
       dut.io.flushTag.valid.poke(false.B)
       dut.io.flushTag.bits.poke(0.U)
+      idleTrap(dut)
       clearEnq(dut)
       clearComplete(dut)
 

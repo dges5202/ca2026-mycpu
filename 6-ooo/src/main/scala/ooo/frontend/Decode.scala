@@ -5,8 +5,9 @@ import chisel3._
 import chisel3.util._
 import ooo.common.{FetchedInst, MicroOp}
 import ooo.config.CoreConfig
+import ooo.csr.Trap
 
-/** Combinational decode of one fetched word into a MicroOp (RV32I control; RV32M later). */
+/** Combinational decode of one fetched word into a MicroOp (RV32IM + system). */
 class Decode(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val in  = Input(Valid(new FetchedInst))
@@ -17,6 +18,7 @@ class Decode(implicit c: CoreConfig) extends Module {
   val pc   = io.in.bits.pc
   val opc  = inst(6, 0)
   val rd   = inst(11, 7)
+  val funct3 = inst(14, 12)
   val rs1  = inst(19, 15)
   val rs2  = inst(24, 20)
 
@@ -34,8 +36,22 @@ class Decode(implicit c: CoreConfig) extends Module {
   val isSystem = opc === "b1110011".U
   val isFence  = opc === "b0001111".U
 
-  val hasRd  = isLui || isAuipc || isJal || isJalr || isLoad || isAluImm || isAluReg || isSystem
-  val hasRs1 = isJalr || isBranch || isLoad || isStore || isAluImm || isAluReg || isSystem
+  // SYSTEM subtypes (D-075)
+  val isCsr    = isSystem && funct3 =/= 0.U
+  val isPriv   = isSystem && funct3 === 0.U
+  val isEcall  = isPriv && inst(31, 20) === 0.U && rd === 0.U && rs1 === 0.U
+  val isEbreak = isPriv && inst(31, 20) === 1.U && rd === 0.U && rs1 === 0.U
+  val isMret   = isPriv && inst(31, 20) === "h302".U && rd === 0.U && rs1 === 0.U
+  val isWfi    = isPriv && inst(31, 20) === "h105".U && rd === 0.U && rs1 === 0.U
+
+  val csrImm = isCsr && funct3(2) // csrrwi/si/ci
+  // CSRRW always uses rs1; CSRRS/CSRRC with rs1=x0 are pure reads (no rs1 data)
+  val csrUseRs1 = isCsr && !csrImm && (funct3(1, 0) === 1.U || rs1 =/= 0.U)
+
+  val hasRd =
+    isLui || isAuipc || isJal || isJalr || isLoad || isAluImm || isAluReg || (isCsr && rd =/= 0.U)
+  val hasRs1 =
+    isJalr || isBranch || isLoad || isStore || isAluImm || isAluReg || csrUseRs1
   val hasRs2 = isBranch || isStore || isAluReg
 
   val linkRd   = rd === 1.U || rd === 5.U
@@ -43,7 +59,6 @@ class Decode(implicit c: CoreConfig) extends Module {
   val isCall   = (isJal || isJalr) && linkRd
   val isReturn = isJalr && linkRs1 && rd === 0.U && !linkRd
 
-  // J-type immediate
   val jalImm = Cat(
     Fill(12, inst(31)),
     inst(19, 12),
@@ -51,6 +66,9 @@ class Decode(implicit c: CoreConfig) extends Module {
     inst(30, 21),
     0.U(1.W)
   ).asSInt.asUInt
+
+  val decodeExn = isEcall || isEbreak
+  val decodeCause = Mux(isEbreak, Trap.Breakpoint.U(5.W), Trap.EcallM.U(5.W))
 
   val out = Wire(new MicroOp)
   out := 0.U.asTypeOf(new MicroOp)
@@ -64,12 +82,18 @@ class Decode(implicit c: CoreConfig) extends Module {
   out.hasRs1    := hasRs1
   out.hasRs2    := hasRs2
   out.hasRd     := hasRd && rd =/= 0.U
-  out.serialize := isSystem || isFence
+  out.serialize := isCsr || isMret || isWfi || isFence || decodeExn
+  out.exception := decodeExn || io.in.bits.fault
+  out.cause     := Mux(io.in.bits.fault, Trap.InstAccessFault.U(5.W), Mux(decodeExn, decodeCause, 0.U))
   out.isBranch  := isBranch
   out.isJal     := isJal
   out.isJalr    := isJalr
   out.isCall    := isCall
   out.isReturn  := isReturn
+  out.isCsr     := isCsr
+  out.isMret    := isMret
+  out.isWfi     := isWfi
+  out.isFence   := isFence
   out.isComplex := isMulDiv
   out.isDivOp   := isMulDiv && inst(14)
   out.jalTarget := Mux(isJal, pc + jalImm, 0.U)

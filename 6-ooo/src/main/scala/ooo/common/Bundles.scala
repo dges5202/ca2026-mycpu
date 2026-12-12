@@ -25,11 +25,17 @@ class MicroOp(implicit c: CoreConfig) extends Bundle {
   val hasRs2    = Bool()
   val hasRd     = Bool()
   val serialize = Bool()
+  val exception = Bool() // decode-time trap candidate (ecall/ebreak) or later illegal CSR
+  val cause     = UInt(5.W)
   val isBranch  = Bool()
   val isJal     = Bool()
   val isJalr    = Bool()
   val isCall    = Bool()
   val isReturn  = Bool()
+  val isCsr     = Bool()
+  val isMret    = Bool()
+  val isWfi     = Bool()
+  val isFence   = Bool()
   val jalTarget = UInt(32.W) // PC+imm for jal; 0 otherwise
   val predTaken = Bool()
   val predTarget = UInt(32.W)
@@ -42,7 +48,7 @@ class MicroOp(implicit c: CoreConfig) extends Bundle {
   val prd       = UInt(c.prfIdxBits.W)
   val stalePrd  = UInt(c.prfIdxBits.W)
   val isComplex = Bool() // RV32M (mul/div): issues only on the complex port (issue port 0)
-  val isDivOp   = Bool() // RV32M div/rem (no divider yet, D-017 open)
+  val isDivOp   = Bool() // RV32M div/rem
 }
 
 class Redirect extends Bundle {

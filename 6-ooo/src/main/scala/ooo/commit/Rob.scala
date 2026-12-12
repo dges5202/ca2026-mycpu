@@ -52,10 +52,16 @@ class Rob(implicit c: CoreConfig) extends Module {
     val complete  = Input(Vec(nCmp, Valid(new RobComplete)))
     val flushTag  = Input(Valid(UInt(c.robTagBits.W))) // squash strictly younger
     val commit    = Output(Vec(c.commitWidth, Valid(new CommitRecord)))
+    val headTag   = Output(UInt(c.robTagBits.W))
+    val headValid = Output(Bool())
+    val headPc    = Output(UInt(32.W))
+    val headBusy  = Output(Bool())
     val trapValid = Output(Bool())
     val trapPc    = Output(UInt(32.W))
     val trapCause = Output(UInt(5.W))
     val trapTag   = Output(UInt(c.robTagBits.W))
+    /** Drop the trapping head without commit (D-075); emits undo for its rename if hasRd. */
+    val trapDrop  = Input(Bool())
     val count     = Output(UInt(log2Ceil(c.robEntries + 1).W))
     val undoOut   = Output(Vec(c.renameWidth, new UndoRecord))
     val walkBusy  = Output(Bool())
@@ -96,7 +102,8 @@ class Rob(implicit c: CoreConfig) extends Module {
       val e = Wire(new RobEntry)
       e := 0.U.asTypeOf(new RobEntry)
       e.valid     := true.B
-      e.busy      := true.B
+      // Decode-time traps (ecall/ebreak) are already "complete" and wait at head (D-075).
+      e.busy      := !io.enq(i).bits.exception
       e.pc        := io.enq(i).bits.pc
       e.inst      := io.enq(i).bits.inst
       e.lrd       := io.enq(i).bits.lrd
@@ -184,6 +191,12 @@ class Rob(implicit c: CoreConfig) extends Module {
   val headTag   = mkTag(headWrap, headIdx)
   val headReady = headE.valid && !headE.busy
 
+  io.headTag   := headTag
+  io.headValid := headE.valid
+  io.headPc    := headE.pc
+  io.headBusy  := headE.valid && headE.busy
+
+  // Do not gate on flushTag: Core drives flush from trapValid (would comb-loop).
   io.trapValid := headReady && headE.exception
   io.trapPc    := headE.pc
   io.trapCause := headE.cause
@@ -208,7 +221,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     commitB(slot).stalePrd  := e.stalePrd
   }
 
-  val s0 = headReady && !headE.exception && !io.flushTag.valid
+  val s0 = headReady && !headE.exception && !io.flushTag.valid && !io.trapDrop
   when(s0) {
     fillCommit(0, headE, headTag)
   }
@@ -229,7 +242,7 @@ class Rob(implicit c: CoreConfig) extends Module {
   }
 
   val nCommit = PopCount(commitV.asUInt)
-  when(nCommit =/= 0.U && !io.flushTag.valid) {
+  when(nCommit =/= 0.U && !io.flushTag.valid && !io.trapDrop) {
     for (i <- 0 until c.commitWidth) {
       when(commitV(i)) {
         entries(AgeTag.index(commitB(i).robTag, c.robTagBits)).valid := false.B
@@ -238,5 +251,19 @@ class Rob(implicit c: CoreConfig) extends Module {
     val nh = headIdx + nCommit
     headIdx  := nh
     headWrap := Mux(nh < headIdx, !headWrap, headWrap)
+  }
+
+  // Drop trapping head without retiring it; undo its rename if it allocated a dest.
+  // undoOut(0) may also be driven by an in-progress walk; trapDrop is only asserted when
+  // the core starts a trap flush (same cycle as flushTag), before a walk is busy.
+  when(io.trapDrop && headE.valid) {
+    io.undoOut(0).valid    := headE.hasRd
+    io.undoOut(0).lrd      := headE.lrd
+    io.undoOut(0).stalePrd := headE.stalePrd
+    io.undoOut(0).prd      := headE.prd
+    entries(headIdx).valid := false.B
+    val nh = headIdx + 1.U
+    headIdx  := nh
+    headWrap := Mux(nh === 0.U, !headWrap, headWrap)
   }
 }

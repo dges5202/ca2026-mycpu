@@ -34,6 +34,30 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
+  it should "classify ecall/mret/csr and set exception cause (D-075)" in {
+    simulate(new Decode) { dut =>
+      dut.io.in.valid.poke(true.B)
+      dut.io.in.bits.pc.poke(0x1000.U)
+      dut.io.in.bits.fault.poke(false.B)
+
+      dut.io.in.bits.inst.poke("h00000073".U) // ecall
+      dut.io.out.exception.expect(true.B)
+      dut.io.out.cause.expect(11.U)
+      dut.io.out.serialize.expect(true.B)
+      dut.io.out.isCsr.expect(false.B)
+
+      dut.io.in.bits.inst.poke("h30200073".U) // mret
+      dut.io.out.isMret.expect(true.B)
+      dut.io.out.exception.expect(false.B)
+      dut.io.out.serialize.expect(true.B)
+
+      dut.io.in.bits.inst.poke("h301020f3".U) // csrrs x1, misa, x0
+      dut.io.out.isCsr.expect(true.B)
+      dut.io.out.hasRd.expect(true.B)
+      dut.io.out.serialize.expect(true.B)
+    }
+  }
+
   behavior of "Fetch + IdealICache width-2"
 
   it should "pack two words from one line and redirect" in {

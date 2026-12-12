@@ -12,8 +12,8 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 | **ID + BP + Ren** | `BranchPredictor`, `Decode`, `DecodeRedirect`, `RenameStage` | **0 cycles** (combinational from `Fetch.deq` to `Frontend.out`) | 2-wide decode, RAS push/pop, decode-time jal/RAS redirect, intra-group RAT bypass |
 | **Disp** (Dispatch) | `Rob.enq`, `IssueQueue.enq`, `PhysicalRegFile.allocClear` | **1 cycle** (registered into ROB & IQ on clock edge) | Stalls frontend if `!rob.enqReady \|\| !iq.enqReady \|\| exMispValid` |
 | **IS + RF + EX + WB** | `IssueQueue.issue`, `PhysicalRegFile.read`, `IntAlu`, `MulUnit` (3 cycles), `Divider` (2..34 cycles), `Lsq`, `PhysicalRegFile.write`, `Rob.complete` | **1 cycle** ALU/Store; **2 cycles** Load (EX→LQ→WB) | 2-wide IntALU + AGU; 5 PRF write ports (2 ALU + 1 Load + 1 Mul on port 3 + 1 Div on port 4, D-061); `PRF.bypass=false` in `Core`; RV32M issues only on port 0 (D-060) |
-| **CM** (Commit) | `Rob.commit`, `FreeList.free`, `CommitMap`, `CsrFile` | **1 cycle** (in-order up to 2/cycle) | Exception between slots commits older only; serialize runs solo at head |
-| **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` + GH/RAS restore | **1 + ceil(younger / renameWidth) cycles** | EX mispredict muxes `rasSnap`/`ghSnap` from the older mispredicting uop into `frontend.rasRestore`/`ghRestore` (D-073); `bpUpd*` training still tied off |
+| **CM** (Commit) | `Rob.commit`, `FreeList.free`, `CommitMap`, `CsrFile` | **1 cycle** (in-order up to 2/cycle) | Exception between slots commits older only; serialize runs solo at head; CSR/`mret`/`wfi`/fence execute at issue-when-head (D-075) |
+| **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` + GH/RAS restore | **1 + ceil(younger / renameWidth) cycles** | EX mispredict → RAS/GH restore (D-073); trap/IRQ → `handler_pc` + `trapDrop` + flush younger (D-075); `bpUpd*` still tied off |
 
 **Minimum fetch-to-commit latency (empty pipe, 1 instruction):** ~3 cycles (IF → Disp → EX/WB → CM).  
 **Back-to-back dependent ALU latency:** 1 cycle (writeback sets `PRF.readyMask` on clock edge; consumer wakes and issues next cycle).
@@ -31,7 +31,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ### `Bundles` / `MemPort` / `AgeTag` (`src/main/scala/ooo/common/`)
 - `FetchedInst`: `pc(32)`, `inst(32)`, `fault(1)`.
-- `MicroOp`: decoded + renamed fields (`valid`, `pc`, `inst`, `fault`, `lrs1/lrs2/lrd`, `hasRs1/hasRs2/hasRd`, `serialize`, `isBranch/isJal/isJalr/isCall/isReturn`, `jalTarget`, `predTaken/predTarget/predValid`, `ghSnap`, `rasSnap` (RAS snapshot at lookup; D-073), `robTag`, `prs1/prs2/prd/stalePrd`, `isComplex`, `isDivOp`).
+- `MicroOp`: decoded + renamed fields (`valid`, `pc`, `inst`, `fault`, `lrs1/lrs2/lrd`, `hasRs1/hasRs2/hasRd`, `serialize`, `exception`/`cause`, `isBranch/isJal/isJalr/isCall/isReturn`, `isCsr`/`isMret`/`isWfi`/`isFence`, `jalTarget`, `predTaken/predTarget/predValid`, `ghSnap`, `rasSnap`, `robTag`, `prs1/prs2/prd/stalePrd`, `isComplex`, `isDivOp`).
 - `Redirect`: `valid(1)`, `target(32)`.
 - `UndoRecord`: `valid(1)`, `lrd(5)`, `stalePrd(prfIdxBits)`, `prd(prfIdxBits)`.
 - `CommitRecord`: `valid(1)`, `pc(32)`, `inst(32)`, `robTag(robTagBits)`, `lrd(5)`, `prd(prfIdxBits)`, `freeStale(1)`, `stalePrd(prfIdxBits)`.
@@ -59,7 +59,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** **1 cycle** (latches line into `bufValid/bufData/bufPc`; advances `pc` on `deq.fire` using combinational `deqNextPc`).
 
 ### `Decode` (`src/main/scala/ooo/frontend/Decode.scala`)
-- **Role:** Combinational RV32I instruction decoder + J-imm target + call/return heuristics (`x1`/`x5`).
+- **Role:** Combinational RV32IM decoder + J-imm + call/return heuristics + system classify (D-075): `ecall`/`ebreak` → `exception`+cause; `isCsr`/`isMret`/`isWfi`/`isFence` + `serialize`.
 - **I/O:** `in: Input(Valid(FetchedInst))` → `out: Output(MicroOp)`.
 - **Cycle / Latency:** **0 cycles** (combinational).
 
@@ -120,9 +120,9 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** **0 cycles** read; **1 cycle** write + scoreboard update (`readyMask` visible next cycle).
 
 ### `IssueQueue` (`src/main/scala/ooo/exec/IssueQueue.scala`)
-- **Role:** Parameterized `c.iqEntries` unordered issue queue; wakes up from `PRF.readyMask`, priority-selects up to `issuePorts` ready ops per cycle, squashes younger ops on `flushTag`. Entries with `isComplex` (RV32M) issue only on port 0 (`complexIssueWidth = 1`, D-060). Divide entries on port 0 wait for `divReady` (D-059).
+- **Role:** Parameterized `c.iqEntries` unordered issue queue; wakes up from `PRF.readyMask`, priority-selects up to `issuePorts` ready ops per cycle, squashes younger ops on `flushTag`. Entries with `isComplex` (RV32M) issue only on port 0 (`complexIssueWidth = 1`, D-060). Divide entries on port 0 wait for `divReady` (D-059). **Serialize** ops issue only when `robTag === robHeadTag` (D-075).
 - **Parameters:** `issuePorts = 2`.
-- **I/O:** `enq(renameWidth)`, `enqReady`, `readyMask`, `flushTag`, `divReady` → `issue(issuePorts)`, `count`.
+- **I/O:** `enq(renameWidth)`, `enqReady`, `readyMask`, `flushTag`, `divReady`, `robHeadTag` → `issue(issuePorts)`, `count`.
 - **Cycle / Latency:** **1 cycle** enqueue-to-issue (registered entries); **0 cycles** select from stored entries; **1 cycle** flush take-effect.
 
 ### `MulUnit` (`src/main/scala/ooo/exec/MulUnit.scala`)
@@ -149,12 +149,13 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 ## 6. Commit & Recovery (`ooo.commit`)
 
 ### `Rob` (`src/main/scala/ooo/commit/Rob.scala`)
-- **Role:** Circular `c.robEntries` reorder buffer with wrap-bit age tags (D-021). Handles in-order allocation, out-of-order completion, in-order dual commit (exception-between-slots commits older only; `serialize` commits solo at head), and reverse ROB-walk undo on `flushTag`.
+- **Role:** Circular `c.robEntries` reorder buffer with wrap-bit age tags (D-021). Handles in-order allocation, out-of-order completion, in-order dual commit (exception-between-slots commits older only; `serialize` commits solo at head), and reverse ROB-walk undo on `flushTag`. Decode-time traps enqueue with `busy=false`. `trapDrop` removes the trapping head without commit and undoes its rename (D-075).
 - **I/O:**
   - `enq(renameWidth)`, `enqReady`, `enqTags(renameWidth)`
   - `complete(nCmp)`
   - `flushTag: Valid(robTag)` → `undoOut(renameWidth)`, `walkBusy`
-  - `commit(commitWidth)`, `trapValid/trapPc/trapCause/trapTag`, `count`
+  - `headTag` / `headValid` / `headPc` / `headBusy`
+  - `commit(commitWidth)`, `trapValid/trapPc/trapCause/trapTag`, `trapDrop`, `count`
 - **Cycle / Latency:** **1 cycle** enqueue, **1 cycle** complete, **1 cycle** commit; reverse walk takes `ceil(youngerCount / renameWidth)` cycles.
 - **Second flush during a walk** (two mispredicts in consecutive cycles): the walk keeps its `walkPtr` and only retargets `walkStop` to the new flush's `nTail`; entries not yet undone are still undone. Restarting from `tailIdx` skipped them and corrupted the rename map and free list (found by `RiscvTestsCosimSpec` rv32ui/jalr).
 

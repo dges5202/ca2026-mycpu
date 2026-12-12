@@ -11,13 +11,15 @@ import ooo.config.CoreConfig
   */
 class IssueQueue(val issuePorts: Int = 2)(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
-    val enq       = Input(Vec(c.renameWidth, Valid(new MicroOp)))
-    val enqReady  = Output(Bool())
-    val readyMask = Input(UInt(c.physRegs.W))
-    val issue     = Output(Vec(issuePorts, Valid(new MicroOp)))
-    val flushTag  = Input(Valid(UInt(c.robTagBits.W)))
-    val divReady  = Input(Bool()) // divider idle (state only, no flush term)
-    val count     = Output(UInt(log2Ceil(c.iqEntries + 1).W))
+    val enq        = Input(Vec(c.renameWidth, Valid(new MicroOp)))
+    val enqReady   = Output(Bool())
+    val readyMask  = Input(UInt(c.physRegs.W))
+    val issue      = Output(Vec(issuePorts, Valid(new MicroOp)))
+    val flushTag   = Input(Valid(UInt(c.robTagBits.W)))
+    val divReady   = Input(Bool()) // divider idle (state only, no flush term)
+    /** Serialize ops (CSR/mret/wfi/fence) may issue only at ROB head (D-075). */
+    val robHeadTag = Input(UInt(c.robTagBits.W))
+    val count      = Output(UInt(log2Ceil(c.iqEntries + 1).W))
   })
 
   val valids  = RegInit(VecInit(Seq.fill(c.iqEntries)(false.B)))
@@ -32,7 +34,8 @@ class IssueQueue(val issuePorts: Int = 2)(implicit c: CoreConfig) extends Module
     val e   = entries(i)
     val r1  = !e.hasRs1 || e.prs1 === 0.U || io.readyMask(e.prs1)
     val r2  = !e.hasRs2 || e.prs2 === 0.U || io.readyMask(e.prs2)
-    valids(i) && r1 && r2
+    val atHead = !e.serialize || e.robTag === io.robHeadTag
+    valids(i) && r1 && r2 && atHead
   })
 
   // Select up to issuePorts ready entries

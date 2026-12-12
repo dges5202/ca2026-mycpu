@@ -12,6 +12,31 @@ import scala.collection.mutable.ArrayBuffer
 class CoreExecSpec extends AnyFlatSpec with ChiselSim {
   implicit val c: CoreConfig = CoreConfig.RsdMatched
 
+  private def idleCore(dut: Core): Unit = {
+    dut.io.hartId.poke(0.U)
+    dut.io.active.poke(true.B)
+    dut.io.redirect.valid.poke(false.B)
+    dut.io.redirect.target.poke(0.U)
+    dut.io.stall.poke(false.B)
+    dut.io.msip.poke(false.B)
+    dut.io.mtip.poke(false.B)
+    dut.io.meip.poke(false.B)
+    dut.io.recoveryStart.valid.poke(false.B)
+    dut.io.recoveryStart.bits.target.poke(0.U)
+    dut.io.recoveryStart.bits.gh.poke(0.U)
+    dut.io.recoveryStart.bits.youngerCount.poke(0.U)
+    for (i <- 0 until c.rasEntries) {
+      dut.io.recoveryStart.bits.ras.stack(i).poke(0.U)
+    }
+    dut.io.recoveryStart.bits.ras.sp.poke(0.U)
+    for (i <- 0 until c.renameWidth) {
+      dut.io.recoveryUndoIn(i).valid.poke(false.B)
+      dut.io.recoveryUndoIn(i).lrd.poke(0.U)
+      dut.io.recoveryUndoIn(i).stalePrd.poke(0.U)
+      dut.io.recoveryUndoIn(i).prd.poke(0.U)
+    }
+  }
+
   "Core" should "execute RV32I ALU instructions with RAW dependencies and emit exact commitTrace" in {
     val prog = Seq(
       BigInt("00a00093", 16), // 0x1000: addi x1, x0, 10
@@ -25,25 +50,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     )
 
     simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
-      dut.io.hartId.poke(0.U)
-      dut.io.active.poke(true.B)
-      dut.io.redirect.valid.poke(false.B)
-      dut.io.redirect.target.poke(0.U)
-      dut.io.stall.poke(false.B)
-      dut.io.recoveryStart.valid.poke(false.B)
-      dut.io.recoveryStart.bits.target.poke(0.U)
-      dut.io.recoveryStart.bits.gh.poke(0.U)
-      dut.io.recoveryStart.bits.youngerCount.poke(0.U)
-      for (i <- 0 until c.rasEntries) {
-        dut.io.recoveryStart.bits.ras.stack(i).poke(0.U)
-      }
-      dut.io.recoveryStart.bits.ras.sp.poke(0.U)
-      for (i <- 0 until c.renameWidth) {
-        dut.io.recoveryUndoIn(i).valid.poke(false.B)
-        dut.io.recoveryUndoIn(i).lrd.poke(0.U)
-        dut.io.recoveryUndoIn(i).stalePrd.poke(0.U)
-        dut.io.recoveryUndoIn(i).prd.poke(0.U)
-      }
+      idleCore(dut)
 
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
       for (_ <- 0 until 30 if commits.size < 6) {
@@ -91,25 +98,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     )
 
     simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
-      dut.io.hartId.poke(0.U)
-      dut.io.active.poke(true.B)
-      dut.io.redirect.valid.poke(false.B)
-      dut.io.redirect.target.poke(0.U)
-      dut.io.stall.poke(false.B)
-      dut.io.recoveryStart.valid.poke(false.B)
-      dut.io.recoveryStart.bits.target.poke(0.U)
-      dut.io.recoveryStart.bits.gh.poke(0.U)
-      dut.io.recoveryStart.bits.youngerCount.poke(0.U)
-      for (i <- 0 until c.rasEntries) {
-        dut.io.recoveryStart.bits.ras.stack(i).poke(0.U)
-      }
-      dut.io.recoveryStart.bits.ras.sp.poke(0.U)
-      for (i <- 0 until c.renameWidth) {
-        dut.io.recoveryUndoIn(i).valid.poke(false.B)
-        dut.io.recoveryUndoIn(i).lrd.poke(0.U)
-        dut.io.recoveryUndoIn(i).stalePrd.poke(0.U)
-        dut.io.recoveryUndoIn(i).prd.poke(0.U)
-      }
+      idleCore(dut)
 
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
       for (_ <- 0 until 80 if commits.size < 12) {
@@ -163,25 +152,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     )
 
     simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
-      dut.io.hartId.poke(0.U)
-      dut.io.active.poke(true.B)
-      dut.io.redirect.valid.poke(false.B)
-      dut.io.redirect.target.poke(0.U)
-      dut.io.stall.poke(false.B)
-      dut.io.recoveryStart.valid.poke(false.B)
-      dut.io.recoveryStart.bits.target.poke(0.U)
-      dut.io.recoveryStart.bits.gh.poke(0.U)
-      dut.io.recoveryStart.bits.youngerCount.poke(0.U)
-      for (i <- 0 until c.rasEntries) {
-        dut.io.recoveryStart.bits.ras.stack(i).poke(0.U)
-      }
-      dut.io.recoveryStart.bits.ras.sp.poke(0.U)
-      for (i <- 0 until c.renameWidth) {
-        dut.io.recoveryUndoIn(i).valid.poke(false.B)
-        dut.io.recoveryUndoIn(i).lrd.poke(0.U)
-        dut.io.recoveryUndoIn(i).stalePrd.poke(0.U)
-        dut.io.recoveryUndoIn(i).prd.poke(0.U)
-      }
+      idleCore(dut)
 
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
       for (_ <- 0 until 80 if !commits.exists(c => c._1 == 0x1004L && c._2 == 3)) {
@@ -204,6 +175,97 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
         !commits.exists { case (pc, _, _) => pc == 0x100cL },
         s"Wrong-path call at 0x100c must not commit; got: $commits"
       )
+    }
+  }
+
+  it should "read misa via CSRRS at ROB head (D-075)" in {
+    // 0x1000: csrrs x1, misa, x0
+    val prog = Seq(BigInt("301020f3", 16), BigInt("00000013", 16), BigInt("00000013", 16), BigInt("00000013", 16))
+    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+      idleCore(dut)
+      var got = Option.empty[Long]
+      for (_ <- 0 until 40 if got.isEmpty) {
+        dut.clock.step()
+        for (i <- 0 until c.commitWidth) {
+          if (dut.io.commitTrace(i).valid.peek().litToBoolean &&
+              dut.io.commitTrace(i).bits.pc.peek().litValue == 0x1000 &&
+              dut.io.commitTrace(i).bits.rd.peek().litValue == 1) {
+            got = Some(dut.io.commitTrace(i).bits.rdVal.peek().litValue.toLong)
+          }
+        }
+      }
+      assert(got.isDefined, "CSRRS misa did not commit")
+      assert((got.get & (1L << 8)) != 0, f"misa missing I bit: 0x${got.get}%x")
+      assert((got.get & (1L << 12)) != 0, f"misa missing M bit: 0x${got.get}%x")
+    }
+  }
+
+  it should "take ecall to mtvec and not commit the ecall (D-075)" in {
+    // 0x1000: lui x1, 2; csrrw x0, mtvec, x1; ecall; addi (wrong-path)
+    // 0x2000: addi x3, x0, 99  (handler)
+    val head = Seq(
+      BigInt("000020b7", 16), // lui x1, 2
+      BigInt("30509073", 16), // csrrw x0, mtvec, x1 (funct3=001)
+      BigInt("00000073", 16), // ecall
+      BigInt("00100193", 16)  // addi x3, x0, 1 (must not commit)
+    )
+    val pad = Seq.fill((0x2000 - 0x1010) / 4)(BigInt("00000013", 16))
+    val handler = Seq(BigInt("06300193", 16), BigInt("00000013", 16), BigInt("00000013", 16), BigInt("00000013", 16))
+    val prog = head ++ pad ++ handler
+
+    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+      idleCore(dut)
+      val commits = ArrayBuffer.empty[(Long, Int, Long)]
+      for (_ <- 0 until 120 if !commits.exists(t => t._1 == 0x2000L && t._2 == 3)) {
+        dut.clock.step()
+        for (i <- 0 until c.commitWidth) {
+          if (dut.io.commitTrace(i).valid.peek().litToBoolean) {
+            commits += (
+              (
+                dut.io.commitTrace(i).bits.pc.peek().litValue.toLong,
+                dut.io.commitTrace(i).bits.rd.peek().litValue.toInt,
+                dut.io.commitTrace(i).bits.rdVal.peek().litValue.toLong
+              )
+            )
+          }
+        }
+      }
+      assert(
+        commits.exists { case (pc, rd, v) => pc == 0x2000L && rd == 3 && v == 99L },
+        s"handler at 0x2000 did not commit; got $commits"
+      )
+      assert(!commits.exists(_._1 == 0x1008L), s"ecall must not commit; got $commits")
+      assert(!commits.exists(t => t._1 == 0x100cL), s"wrong-path after ecall must not commit; got $commits")
+    }
+  }
+
+  it should "return from mret to mepc (D-075)" in {
+    // 0x1000 lui x1,1; 0x1004 addi -> 0x1014; 0x1008 csrrw mepc; 0x100c mret; 0x1014 addi x3,99
+    val prog2 = Seq(
+      BigInt("000010b7", 16), // 0x1000 lui x1, 1
+      BigInt("01408093", 16), // 0x1004 addi x1, x1, 0x14 -> 0x1014
+      BigInt("34109073", 16), // 0x1008 csrrw x0, mepc, x1 (funct3=001)
+      BigInt("30200073", 16), // 0x100c mret
+      BigInt("00000013", 16), // 0x1010 nop
+      BigInt("06300193", 16), // 0x1014 addi x3, x0, 99
+      BigInt("00000013", 16),
+      BigInt("00000013", 16)
+    )
+    simulate(new Core(CoreConfig.RsdMatched, Some(prog2))) { dut =>
+      idleCore(dut)
+      var ok = false
+      for (_ <- 0 until 80 if !ok) {
+        dut.clock.step()
+        for (i <- 0 until c.commitWidth) {
+          if (dut.io.commitTrace(i).valid.peek().litToBoolean &&
+              dut.io.commitTrace(i).bits.pc.peek().litValue == 0x1014 &&
+              dut.io.commitTrace(i).bits.rd.peek().litValue == 3 &&
+              dut.io.commitTrace(i).bits.rdVal.peek().litValue == 99) {
+            ok = true
+          }
+        }
+      }
+      assert(ok, "mret did not resume at mepc 0x1014 with addi x3,99")
     }
   }
 }
