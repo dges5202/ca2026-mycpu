@@ -84,7 +84,7 @@ class Axi4LiteChecker(maxOutstanding: Int = 1) extends Module {
   val b_fire         = io.axi.b.fire
   val reads_next     = reads + io.axi.ar.fire - r_counted
   val addresses_next = addresses + io.axi.aw.fire - (b_fire && addresses =/= 0.U)
-  val datas_next = datas + io.axi.w.fire - (io.axi.b.valid && datas =/= 0.U)
+  val datas_next = datas + io.axi.w.fire - (b_fire && datas =/= 0.U)
   reads     := reads_next
   addresses := addresses_next
   datas     := datas_next
