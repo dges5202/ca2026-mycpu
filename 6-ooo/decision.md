@@ -1091,3 +1091,37 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: student: 「1.推送這個先不用 我們先本地就好 2.先階斷線」and earlier 「訓練可以暫緩 我們先把東西都先接起來」.
 - Proposed by / decided by: decided by the student.
 - Affects: `Core.scala`, `Bundles.scala` (`MicroOp.rasSnap`), `Frontend.scala`; D-071 training portion deferred.
+
+## D-074: Note a larger PRF (about 96) as a later improvement
+
+- Date: 2026-12-13
+- Status: Deferred, noted for later
+- Area: RTL / window size
+- Context: PRF and ROB are both 64, as in RSD. 32 physical registers hold architectural state, so at most 32
+  in-flight instructions can write a register; rename can stall on an empty FreeList before the ROB fills.
+- Options considered: keep 64; enlarge to 96 (32 + ROB 64); more than 96.
+- Decision: note it for now; nothing changes yet. The final size is not decided.
+- Reason: student: 「我就在研究亂序執行的整體架構的時候 發現這邊可能會卡住 可能要96以上? 但是一樣可以先註記」.
+- Notes (Claude Code): with ROB 64, 96 already removes FreeList stalls, so more than 96 helps only if the ROB
+  grows too. Size is the `physRegs` parameter; no hard-coded 64 / 6-bit register number found by grep, but 96 has
+  not been elaborated or tested. `RsdMatched` stays at 64 for a fair comparison. Before choosing, count cycles
+  stalled on FreeList-empty vs ROB-full.
+- Proposed by / decided by: raised by the student; 96 figure and notes by Claude Code; deferral by the student.
+- Affects: `CoreConfig` (an improved config, not `RsdMatched`), `docs/01-architecture.md` section 6.1 (4); see D-070.
+
+## D-075: Finish CSR/`mret`/`wfi` at ROB head + trap/IRQ flush; BP training still deferred
+
+- Date: 2026-12-13
+- Status: Decided
+- Area: RTL / M3
+- Context: Student asked to finish half-finished diagram items. Options listed: (1) CSR/`mret`/`wfi` at ROB
+  head; (2) trap/interrupt flush + restart PC; (3) BP training; (4) bypass; (5) separate load/store issue;
+  (6) TAGE. Training was deferred by D-073.
+- Options considered for this turn: A which of 1–6; B whether to unfreeze BP training.
+- Decision: do **1 + 2** now. BP training stays deferred (B). TAGE / bypass / separate LS issue not in this
+  slice. WFI at head retires as a nop when `!irq.valid`; if `irq.valid`, take the interrupt path instead
+  (no CLINT yet).
+- Reason: student: 「A1+2好了 B可以先暫緩」.
+- Proposed by / decided by: decided by the student.
+- Affects: `Decode`, `MicroOp`, `Rob`, `IssueQueue`, `Core`, `CsrFile` wiring; `PROGRESS.md`; D-073 training
+  deferral unchanged.
