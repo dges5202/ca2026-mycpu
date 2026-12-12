@@ -33,4 +33,13 @@ class ElaborateSpec extends AnyFlatSpec with ChiselSim {
     assert(c.phtEntries == 2048)
     assert(c.rasRestore)
   }
+
+  it should "keep Lab T5 MemMap bases (D-076)" in {
+    import ooo.common.MemMap
+    assert(MemMap.clintBase == 0x02000000L)
+    assert(MemMap.uartBase == 0x10000000L)
+    assert(MemMap.simCtrlBase == 0x10001000L)
+    assert(MemMap.ramBase == 0x80000000L)
+    assert(ooo.soc.Axi4Lite.dataBits == 32)
+  }
 }

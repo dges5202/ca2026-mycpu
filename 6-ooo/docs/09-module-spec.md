@@ -29,7 +29,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
   - `CoreConfig.BestIpc`: parameterized wider/TAGE target (reserved for M7).
 - **Derived widths:** `robIdxBits`, `robTagBits = robIdxBits + 1` (wrap bit, D-021), `prfIdxBits`, `wordsPerLine`, `lineOffsetBits`.
 
-### `Bundles` / `MemPort` / `AgeTag` (`src/main/scala/ooo/common/`)
+### `Bundles` / `MemPort` / `MemMap` / `AgeTag` (`src/main/scala/ooo/common/`)
 - `FetchedInst`: `pc(32)`, `inst(32)`, `fault(1)`.
 - `MicroOp`: decoded + renamed fields (`valid`, `pc`, `inst`, `fault`, `lrs1/lrs2/lrd`, `hasRs1/hasRs2/hasRd`, `serialize`, `exception`/`cause`, `isBranch/isJal/isJalr/isCall/isReturn`, `isCsr`/`isMret`/`isWfi`/`isFence`, `jalTarget`, `predTaken/predTarget/predValid`, `ghSnap`, `rasSnap`, `robTag`, `prs1/prs2/prd/stalePrd`, `isComplex`, `isDivOp`).
 - `Redirect`: `valid(1)`, `target(32)`.
@@ -37,7 +37,12 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - `CommitRecord`: `valid(1)`, `pc(32)`, `inst(32)`, `robTag(robTagBits)`, `lrd(5)`, `prd(prfIdxBits)`, `freeStale(1)`, `stalePrd(prfIdxBits)`.
 - `CommitTrace` (in `Core.scala`): `pc(32)`, `rd(5)`, `rdVal(32)` — per-commit co-sim output.
 - `LineMemPort(lineBytes)`: `req: Decoupled(addr)`, `resp: Valid(data, fault)`.
+- `MemMap` (D-076): Lab/D12 MMIO bases (`clint`/`uart`/`simCtrl`/`ram`); D12 default register offsets.
 - `AgeTag`: wrap-bit age comparison (`apply`, `wrapBit`, `index`, `isOlder`, `isYoungerOrEq`). Combinational (0 cycles).
+
+### `Axi4Lite` (`src/main/scala/ooo/soc/Axi4Lite.scala`) — M5 seed (D-076)
+- **Role:** AXI4-Lite channel bundles + `Axi4LiteIO` (from Lab T5). Master/Xbar/Ram/MemPortSlave still in `vendor/` until adapted to `ooo.common.MemPort`.
+- **Cycle / Latency:** N/A (interface types only in sbt today).
 
 ---
 

@@ -1125,3 +1125,21 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: decided by the student.
 - Affects: `Decode`, `MicroOp`, `Rob`, `IssueQueue`, `Core`, `CsrFile` wiring; `PROGRESS.md`; D-073 training
   deferral unchanged.
+
+## D-076: Lab T5 PASS — refresh vendor with SoC/AXI; bring MemMap + Axi4Lite into OoO
+
+- Date: 2026-12-13
+- Status: Decided
+- Area: vendor / M5 seed
+- Context: Student reported Lab T5 full verify PASS (`build/t5-verify/`: bus 69/69, seeds 116/116, riscv-tests,
+  mutants FAIL as expected, UART/VGA/QR/shell, ACT4, lint clean) and asked to pull useful pieces into the
+  OoO tree.
+- Decision: (1) refresh `vendor/mycpu-lab3/` with T5 `soc/*` (working-tree AXI that passed verify) plus
+  refreshed Uart/SimCtrl/Clint/Iss/CoSim2/RetireLog/Sim(MemMap)/StudentConfig; (2) add compiling
+  `ooo.common.MemMap` (D12 defaults) and `ooo.soc.Axi4Lite` bundles into the sbt tree; (3) do **not** yet
+  wire full Soc/AXI into `Core` (still IdealDMem) — Master/Xbar/Ram/MemPortSlave stay vendor seeds until
+  M5 device/path work.
+- Reason: student: 「T5的 PASS了 你可以去裡面撈有用的東西過來用」.
+- Proposed by / decided by: decided by the student.
+- Affects: `vendor/mycpu-lab3/`, `ooo.common.MemMap`, `ooo.soc.Axi4Lite`, `docs/07-lab3-reuse-by-milestone.md`,
+  `PROGRESS.md`.

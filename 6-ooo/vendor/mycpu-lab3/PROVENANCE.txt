@@ -1,7 +1,15 @@
-Lab HEAD (uncommitted T4 present): 2a7b1292dfb011366001b4f5d76fec0e2a2a60a9
+Lab HEAD: 7e9c96b43d35b636b1b1d2d5e0bb4607949380c6 (Complete Task 4 development note)
 Source: /home/dges5202/Computer_architecture/homework/ca2026-mycpu
-Copied: 2026-12-09T06:48:24+08:00
-Includes: T1–T3 seeds + T4 pipeline/*.scala (main only)
-Note: Lab working tree had uncommitted T4 edits at copy time.
-T4 test snapshot 2026-12-09: CoSim/Hazard/Latency/Counter/WaitStates/Stage/PreciseTrap/PipeProbes/Mutant PASS;
-  RiscvTestsSpec JUnit 'failure' was MUTANT=mtip-bit5 (must fail / VER-04).
+Refreshed: 2026-12-13T07:16:20+08:00 (D-076, after T5 full verify PASS)
+
+Includes:
+- T1–T3 seeds (csrtrap, rv32im, common helpers)
+- T4 pipeline/*.scala (main only)
+- T5 soc/*.scala from Lab **working tree** (uncommitted AXI Master/Slave/Xbar/Checker edits that
+  passed `build/t5-verify/`; not necessarily identical to Lab HEAD)
+- common: Uart, SimCtrl, Iss, CoSim2, RetireLog, Sim.scala (MemMap), StudentConfig
+- csrtrap: Clint (+ ClintModel if present)
+- docs/t5-soc-README.md (copy of 5-soc/README.md)
+
+T5 verify snapshot (student): Bus 69/69, make test SEEDS=20 116/116, riscv-tests x3 PASS,
+MUTANT x5 FAIL (expected), check-uart/cosim/vga/qr/shell PASS, ACT4 101/101 x3, lint no warnings.
