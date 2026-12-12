@@ -174,7 +174,21 @@ class Vga(pixelDiv: Int = 2, pixelShift: Int = 0, mutant: Option[String] = None)
   // begins. `vblank_start` is high in the one cycle, a `tick` cycle, whose step takes the scan
   // out of the last pixel of the last visible line (VESA 640x480@60 timing; bootcamp 2.4 for
   // counters and widths; handout §T5.6).
-  ?
+  when(tick){
+    h := h + 1.U
+    when(h === (HTotal - 1).U){
+      h := 0.U
+      v := v + 1.U
+      when(v === (VTotal - 1).U){
+        v := 0.U
+      }
+    }
+  }
+  h_active := h >= 0.U && h < HVisible.U
+  v_active := v >= 0.U && v < VVisible.U
+  hsync := h < (HVisible + HFront).U || h >= (HVisible + HFront + HSync).U
+  vsync := v < (VVisible + VFront).U || v >= (VVisible + VFront + VSync).U
+  vblank_start := tick && h === (HTotal - 1).U && v === (VVisible - 1).U
 
   // The picture's pipeline stage. The framebuffer memory is read once per pixel, in the cycle
   // with `tick`, for the pixel at (`h`, `v`), and the word read is registered in `pixel_word`
@@ -192,7 +206,19 @@ class Vga(pixelDiv: Int = 2, pixelShift: Int = 0, mutant: Option[String] = None)
   // pixel's 4 bits. `io.video.hsync`, `vsync`, `active`, `x` and `y` describe the same pixel as
   // `pixel_index`: every output has the picture's pipeline depth, in every line, the first and
   // the last column included (bootcamp 2.4 for registers with an enable; handout §T5.7).
-  ?
+  io.video.hsync := RegEnable(hsync, true.B, tick)
+  io.video.vsync := RegEnable(vsync, true.B, tick)
+  io.video.active := RegEnable(h_active && v_active, false.B, tick)
+  io.video.x := RegEnable(h, 0.U, tick)
+  io.video.y := RegEnable(v, 0.U, tick)
+
+  val fb_word = (h >> 2) / 8.U + (v >> 2) * WordsPerLine.U
+
+  when(tick){
+    pixel_lane := (h >> 2) % 8.U
+    pixel_word := framebuffer(buffer_addr(front, fb_word))
+  }
+  pixel_index := (pixel_word >> (pixel_lane << 2))(3, 0)
 
   // The negative-test knob: the picture alone goes through `pixelShift` more registers.
   val shown_index = (0 until pixelShift).foldLeft(pixel_index)((index, _) => RegEnable(index, 0.U, tick))
@@ -242,5 +268,11 @@ class Vga(pixelDiv: Int = 2, pixelShift: Int = 0, mutant: Option[String] = None)
   // takes effect in the cycle with `vblank_start` and at no other time: the other buffer becomes
   // the front buffer, `swap_count` counts it, and the request is forgotten. A request written in
   // that same cycle is not lost: it is still pending afterwards (handout §T5.8).
-  ?
+  when(vblank_start && swap_pending){
+    front := !front
+    swap_count := swap_count + 1.U
+    swap_pending := ctrl_write && req.bits.wdata(CtrlSwap)
+  }.elsewhen(ctrl_write && req.bits.wdata(CtrlSwap)){
+    swap_pending := true.B
+  }
 }
