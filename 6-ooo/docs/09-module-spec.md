@@ -13,7 +13,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 | **Disp** (Dispatch) | `Rob.enq`, `IssueQueue.enq`, `PhysicalRegFile.allocClear` | **1 cycle** (registered into ROB & IQ on clock edge) | Stalls frontend if `!rob.enqReady \|\| !iq.enqReady \|\| exMispValid` |
 | **IS + RF + EX + WB** | `IssueQueue.issue`, `PhysicalRegFile.read`, `IntAlu`, `MulUnit` (3 cycles), `Divider` (2..34 cycles), `Lsq`, `PhysicalRegFile.write`, `Rob.complete` | **1 cycle** ALU/Store; **2 cycles** Load (EX→LQ→WB) | 2-wide IntALU + AGU; 5 PRF write ports (2 ALU + 1 Load + 1 Mul on port 3 + 1 Div on port 4, D-061); `PRF.bypass=false` in `Core`; RV32M issues only on port 0 (D-060) |
 | **CM** (Commit) | `Rob.commit`, `FreeList.free`, `CommitMap`, `CsrFile` | **1 cycle** (in-order up to 2/cycle) | Exception between slots commits older only; serialize runs solo at head |
-| **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` | **1 + ceil(younger / renameWidth) cycles** | 1-cycle redirect + ROB-walk undo (0 extra cycles if no younger entries) |
+| **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` + GH/RAS restore | **1 + ceil(younger / renameWidth) cycles** | EX mispredict muxes `rasSnap`/`ghSnap` from the older mispredicting uop into `frontend.rasRestore`/`ghRestore` (D-073); `bpUpd*` training still tied off |
 
 **Minimum fetch-to-commit latency (empty pipe, 1 instruction):** ~3 cycles (IF → Disp → EX/WB → CM).  
 **Back-to-back dependent ALU latency:** 1 cycle (writeback sets `PRF.readyMask` on clock edge; consumer wakes and issues next cycle).
@@ -31,7 +31,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ### `Bundles` / `MemPort` / `AgeTag` (`src/main/scala/ooo/common/`)
 - `FetchedInst`: `pc(32)`, `inst(32)`, `fault(1)`.
-- `MicroOp`: decoded + renamed fields (`valid`, `pc`, `inst`, `fault`, `lrs1/lrs2/lrd`, `hasRs1/hasRs2/hasRd`, `serialize`, `isBranch/isJal/isJalr/isCall/isReturn`, `jalTarget`, `predTaken/predTarget/predValid`, `ghSnap`, `robTag`, `prs1/prs2/prd/stalePrd`).
+- `MicroOp`: decoded + renamed fields (`valid`, `pc`, `inst`, `fault`, `lrs1/lrs2/lrd`, `hasRs1/hasRs2/hasRd`, `serialize`, `isBranch/isJal/isJalr/isCall/isReturn`, `jalTarget`, `predTaken/predTarget/predValid`, `ghSnap`, `rasSnap` (RAS snapshot at lookup; D-073), `robTag`, `prs1/prs2/prd/stalePrd`, `isComplex`, `isDivOp`).
 - `Redirect`: `valid(1)`, `target(32)`.
 - `UndoRecord`: `valid(1)`, `lrd(5)`, `stalePrd(prfIdxBits)`, `prd(prfIdxBits)`.
 - `CommitRecord`: `valid(1)`, `pc(32)`, `inst(32)`, `robTag(robTagBits)`, `lrd(5)`, `prd(prfIdxBits)`, `freeStale(1)`, `stalePrd(prfIdxBits)`.
@@ -83,6 +83,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Role:** Top-level front-end wrapper connecting `Fetch` → `BranchPredictor` → `Decode` × `fetchWidth` → `DecodeRedirect` → `RenameStage`.
 - **I/O:** `imem`, `active`, `redirect`, `stall`, `undo(renameWidth)`, `commit(commitWidth)`, BP update/restore ports → `out: Vec(renameWidth, MicroOp)`.
 - **Cycle / Latency:** **1 cycle** (`Fetch` register stage; decode/redirect/rename are combinational into dispatch).
+- **Notes (D-073):** each renamed uop carries `rasSnap` from `BranchPredictor` (same timing as `ghSnap`). Speculative RAS push/pop uses the **oldest surviving** call/return in the fetch group (slot 0 or slot 1), not only slot 0.
 
 ---
 

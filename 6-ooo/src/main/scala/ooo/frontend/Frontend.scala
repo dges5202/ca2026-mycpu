@@ -84,6 +84,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
     d.predTarget := bp.io.predTarget(i)
     d.predValid  := bp.io.predValid(i)
     d.ghSnap     := bp.io.ghSnap
+    d.rasSnap    := bp.io.rasSnap
     decoded(i) := d
   }
 
@@ -97,13 +98,16 @@ class Frontend(implicit c: CoreConfig) extends Module {
     afterKill(i).valid := decoded(i).valid && !decRedir.io.kill(i)
   }
 
-  // RAS update for oldest surviving call/return in the group
-  val head = afterKill(0)
-  when(fetch.io.deq.fire && head.valid && head.isCall) {
+  // Speculative RAS: oldest surviving call/return in the fetch group (incl. slot 1, D-073)
+  val callOh = VecInit(afterKill.map(u => u.valid && u.isCall))
+  val retOh  = VecInit(afterKill.map(u => u.valid && u.isReturn))
+  val callSel = PriorityEncoderOH(callOh.asUInt)
+  val retSel  = PriorityEncoderOH(retOh.asUInt)
+  when(fetch.io.deq.fire && callOh.asUInt.orR) {
     rasPush.valid := true.B
-    rasPush.bits  := head.pc + 4.U
+    rasPush.bits  := Mux1H(callSel, afterKill.map(_.pc)) + 4.U
   }
-  when(fetch.io.deq.fire && head.valid && head.isReturn) {
+  when(fetch.io.deq.fire && retOh.asUInt.orR && !callOh.asUInt.orR) {
     rasPop := true.B
   }
 

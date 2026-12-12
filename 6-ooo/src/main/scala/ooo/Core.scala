@@ -86,6 +86,7 @@ class Core(
   val exMispTag    = Wire(UInt(c.robTagBits.W))
   val exMispTarget = Wire(UInt(32.W))
   val exMispGh     = Wire(UInt(c.historyBits.W))
+  val exMispRas    = Wire(new RasSnapshot)
 
   val feRedirect = Wire(new Redirect)
   feRedirect.valid  := io.redirect.valid || recovery.io.redirect.valid || exMispValid
@@ -103,6 +104,7 @@ class Core(
   frontend.io.stall    := io.stall || recovery.io.busy || backStall
   frontend.io.undo     := Mux(rob.io.walkBusy, rob.io.undoOut, recovery.io.undoOut)
   frontend.io.commit   := rob.io.commit
+  // Training deferred (D-073); keep update ports tied off.
   frontend.io.bpUpdValid   := false.B
   frontend.io.bpUpdPc      := 0.U
   frontend.io.bpUpdTarget  := 0.U
@@ -112,7 +114,8 @@ class Core(
   frontend.io.bpUpdPhtPrev := 0.U
   frontend.io.ghRestore.valid := recovery.io.ghRestore.valid || exMispValid
   frontend.io.ghRestore.bits  := Mux(recovery.io.ghRestore.valid, recovery.io.ghRestore.bits, exMispGh)
-  frontend.io.rasRestore   := recovery.io.rasRestore
+  frontend.io.rasRestore.valid := recovery.io.rasRestore.valid || exMispValid
+  frontend.io.rasRestore.bits  := Mux(recovery.io.rasRestore.valid, recovery.io.rasRestore.bits, exMispRas)
 
   val dispReady = !recovery.io.busy && !exMispValid && rob.io.enqReady && iq.io.enqReady && lsq.io.sqReady && lsq.io.lqReady
   for (i <- 0 until c.renameWidth) {
@@ -150,6 +153,7 @@ class Core(
   exMispTag    := Mux(use0, iq.io.issue(0).bits.robTag, iq.io.issue(1).bits.robTag)
   exMispTarget := Mux(use0, alus(0).io.out.target, alus(1).io.out.target)
   exMispGh     := Mux(use0, iq.io.issue(0).bits.ghSnap, iq.io.issue(1).bits.ghSnap)
+  exMispRas    := Mux(use0, iq.io.issue(0).bits.rasSnap, iq.io.issue(1).bits.rasSnap)
 
   iq.io.readyMask      := prf.io.readyMask
   iq.io.flushTag.valid := recovery.io.redirect.valid || exMispValid
