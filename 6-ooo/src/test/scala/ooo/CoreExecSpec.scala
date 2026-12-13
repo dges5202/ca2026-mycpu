@@ -133,6 +133,125 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
+  it should "recover nested mispredicts with ROB-walk undo (M2 e2e)" in {
+    // Two cold always-taken beqs back-to-back so the second flush can land mid-walk.
+    // 0x1000: beq +32 -> 0x1020 (mispredict 1; fall-through is wrong-path with many hasRd)
+    // 0x1020: beq +32 -> 0x1040 (mispredict 2)
+    // 0x1040: addi x3,99; addi x4,x3,1 -> 100  (rename map must still be correct)
+    val wrong1 = Seq(
+      BigInt("00100513", 16), // addi x10, x0, 1
+      BigInt("00200593", 16),
+      BigInt("00300613", 16),
+      BigInt("00400693", 16),
+      BigInt("00500713", 16),
+      BigInt("00600793", 16),
+      BigInt("00700813", 16)
+    )
+    val wrong2 = Seq(
+      BigInt("00800893", 16), // addi x17, x0, 8
+      BigInt("00900913", 16),
+      BigInt("00a00993", 16),
+      BigInt("00b00a13", 16),
+      BigInt("00c00a93", 16),
+      BigInt("00d00b13", 16),
+      BigInt("00e00b93", 16)
+    )
+    val prog =
+      Seq(BigInt("02000063", 16)) ++ // 0x1000 beq -> 0x1020
+        wrong1 ++ // 0x1004..0x101c
+        Seq(BigInt("02000063", 16)) ++ // 0x1020 beq -> 0x1040
+        wrong2 ++ // 0x1024..0x103c
+        Seq(
+          BigInt("06300193", 16), // 0x1040 addi x3, 99
+          BigInt("00118213", 16), // 0x1044 addi x4, x3, 1 -> 100
+          BigInt("00000013", 16),
+          BigInt("00000013", 16)
+        )
+
+    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+      idleCore(dut)
+      val commits = ArrayBuffer.empty[(Long, Int, Long)]
+      for (_ <- 0 until 160 if !commits.exists(t => t._1 == 0x1044L && t._2 == 4)) {
+        dut.clock.step()
+        for (i <- 0 until c.commitWidth) {
+          if (dut.io.commitTrace(i).valid.peek().litToBoolean) {
+            commits += (
+              (
+                dut.io.commitTrace(i).bits.pc.peek().litValue.toLong,
+                dut.io.commitTrace(i).bits.rd.peek().litValue.toInt,
+                dut.io.commitTrace(i).bits.rdVal.peek().litValue.toLong
+              )
+            )
+          }
+        }
+      }
+      assert(
+        commits.exists { case (pc, rd, v) => pc == 0x1040L && rd == 3 && v == 99L },
+        s"nested mispredict: marker at 0x1040 missing; got $commits"
+      )
+      assert(
+        commits.exists { case (pc, rd, v) => pc == 0x1044L && rd == 4 && v == 100L },
+        s"nested mispredict: rename RAW after double flush broken; got $commits"
+      )
+      assert(!commits.exists(_._1 == 0x1004L), s"wrong-path after mispredict 1 must not commit; got $commits")
+      assert(!commits.exists(_._1 == 0x1024L), s"wrong-path after mispredict 2 must not commit; got $commits")
+    }
+  }
+
+  it should "handle wrong-path call/return under nested mispredict (M2 e2e)" in {
+    // 0x1000: jal ra, body (+0x20)     push 0x1004
+    // 0x1004: addi x3,99               after correct return
+    // body @ 0x1020:
+    // 0x1020: beq +16 -> ret           cold BTB => NT; wrong-path call/return pollute RAS
+    // 0x1024: jal ra, +4               wrong-path call
+    // 0x1028: nop
+    // 0x102c: jalr x0,0(ra)            wrong-path ret (must not commit / must be undone)
+    // 0x1030: jalr x0,0(ra)            correct ret -> 0x1004
+    val prog = Seq(
+      BigInt("020000ef", 16), // 0x1000 jal +0x20
+      BigInt("06300193", 16), // 0x1004 addi x3,99
+      BigInt("00000013", 16),
+      BigInt("00000013", 16),
+      BigInt("00000013", 16),
+      BigInt("00000013", 16),
+      BigInt("00000013", 16),
+      BigInt("00000013", 16),
+      BigInt("00000863", 16), // 0x1020 beq +16 -> 0x1030
+      BigInt("004000ef", 16), // 0x1024 wrong-path jal +4
+      BigInt("00000013", 16), // 0x1028
+      BigInt("00008067", 16), // 0x102c wrong-path ret
+      BigInt("00008067", 16), // 0x1030 correct ret
+      BigInt("00000013", 16),
+      BigInt("00000013", 16),
+      BigInt("00000013", 16)
+    )
+
+    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+      idleCore(dut)
+      val commits = ArrayBuffer.empty[(Long, Int, Long)]
+      for (_ <- 0 until 120 if !commits.exists(t => t._1 == 0x1004L && t._2 == 3)) {
+        dut.clock.step()
+        for (i <- 0 until c.commitWidth) {
+          if (dut.io.commitTrace(i).valid.peek().litToBoolean) {
+            commits += (
+              (
+                dut.io.commitTrace(i).bits.pc.peek().litValue.toLong,
+                dut.io.commitTrace(i).bits.rd.peek().litValue.toInt,
+                dut.io.commitTrace(i).bits.rdVal.peek().litValue.toLong
+              )
+            )
+          }
+        }
+      }
+      assert(
+        commits.exists { case (pc, rd, v) => pc == 0x1004L && rd == 3 && v == 99L },
+        s"wrong-path call/return nested: return to 0x1004 failed; got $commits"
+      )
+      assert(!commits.exists(_._1 == 0x1024L), s"wrong-path call must not commit; got $commits")
+      assert(!commits.exists(_._1 == 0x102cL), s"wrong-path ret must not commit; got $commits")
+    }
+  }
+
   it should "restore RAS on EX mispredict after a wrong-path call (D-073)" in {
     // 0x1000: jal  ra, callee (+8)     — push return 0x1004
     // 0x1004: addi x3, x0, 99          — success marker after correct return
