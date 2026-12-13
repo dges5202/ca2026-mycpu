@@ -122,7 +122,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 ### `PhysicalRegFile` (`src/main/scala/ooo/exec/PhysicalRegFile.scala`)
 - **Role:** Parameterized `c.physRegs` × 32-bit register file (`p0` hardwired to 0) + `readyMask` scoreboard (`p0..p31` ready at reset).
 - **Parameters:** `readPorts`, `writePorts`, `bypass: Boolean = true` (`false` in `Core` to prevent comb loop).
-- **I/O:** `read(readPorts)`, `write(writePorts)`, `allocClear(renameWidth)` → `readyMask(UInt(physRegs))`.
+- **I/O:** `read`, `write`, `allocClear`, `specSet(2)` (D-064), `forceClear` (miss/replay) → `readyMask`.
 - **Cycle / Latency:** **0 cycles** read; **1 cycle** write + scoreboard update (`readyMask` visible next cycle).
 
 ### `IssueQueue` (`src/main/scala/ooo/exec/IssueQueue.scala`)
