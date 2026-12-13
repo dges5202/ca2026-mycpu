@@ -48,3 +48,4 @@ quiz-nn    user     T1
 quiz-enc   user     T1
 q2-jalr    user     T4
 q3-minstret user     T4
+t5-q3-putc mmio-in  T5
