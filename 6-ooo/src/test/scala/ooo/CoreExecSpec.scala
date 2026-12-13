@@ -52,26 +52,28 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
       idleCore(dut)
 
-      val commits = ArrayBuffer.empty[(Long, Int, Long)]
+      val commits = ArrayBuffer.empty[(Long, Long, Int, Long)]
       for (_ <- 0 until 30 if commits.size < 6) {
         dut.clock.step()
         for (i <- 0 until c.commitWidth) {
           if (dut.io.commitTrace(i).valid.peek().litToBoolean) {
             val pc    = dut.io.commitTrace(i).bits.pc.peek().litValue.toLong
+            val inst  = dut.io.commitTrace(i).bits.inst.peek().litValue.toLong
             val rd    = dut.io.commitTrace(i).bits.rd.peek().litValue.toInt
             val rdVal = dut.io.commitTrace(i).bits.rdVal.peek().litValue.toLong
-            commits += ((pc, rd, rdVal))
+            assert(!dut.io.commitTrace(i).bits.mem.valid.peek().litToBoolean, s"ALU commit must not set mem @ $pc")
+            commits += ((pc, inst, rd, rdVal))
           }
         }
       }
 
       val expected = Seq(
-        (0x1000L, 1, 10L),
-        (0x1004L, 2, 32L),
-        (0x1008L, 3, 42L),
-        (0x100cL, 4, 32L),
-        (0x1010L, 5, 30L),
-        (0x1014L, 0, 0L)
+        (0x1000L, 0x00a00093L, 1, 10L),
+        (0x1004L, 0x02000113L, 2, 32L),
+        (0x1008L, 0x002081b3L, 3, 42L),
+        (0x100cL, 0x40118233L, 4, 32L),
+        (0x1010L, 0xffe20293L, 5, 30L),
+        (0x1014L, 0x00000013L, 0, 0L)
       )
       assert(commits.take(6).toSeq == expected, s"Got commits: ${commits.take(6)}")
     }
@@ -216,8 +218,17 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
       idleCore(dut)
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
+      var trapSeen = false
       for (_ <- 0 until 120 if !commits.exists(t => t._1 == 0x2000L && t._2 == 3)) {
         dut.clock.step()
+        if (dut.io.trapTrace.valid.peek().litToBoolean) {
+          trapSeen = true
+          assert(dut.io.trapTrace.bits.pc.peek().litValue == 0x1008)
+          assert(dut.io.trapTrace.bits.inst.peek().litValue == 0x00000073)
+          assert(dut.io.trapTrace.bits.nextPc.peek().litValue == 0x2000)
+          assert(dut.io.trapTrace.bits.cause.peek().litValue == 11) // Environment call from M-mode
+          assert(!dut.io.trapTrace.bits.interrupt.peek().litToBoolean)
+        }
         for (i <- 0 until c.commitWidth) {
           if (dut.io.commitTrace(i).valid.peek().litToBoolean) {
             commits += (
@@ -230,12 +241,47 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
           }
         }
       }
+      assert(trapSeen, "trapTrace must fire for ecall")
       assert(
         commits.exists { case (pc, rd, v) => pc == 0x2000L && rd == 3 && v == 99L },
         s"handler at 0x2000 did not commit; got $commits"
       )
       assert(!commits.exists(_._1 == 0x1008L), s"ecall must not commit; got $commits")
       assert(!commits.exists(t => t._1 == 0x100cL), s"wrong-path after ecall must not commit; got $commits")
+    }
+  }
+
+  it should "emit store mem fields on commitTrace (M3 co-sim record)" in {
+    // 0x1000: lui x2,1; addi x2,x2,0x100 -> 0x1100; addi x1,0,0x55; sw x1,0(x2)
+    val prog = Seq(
+      BigInt("00001137", 16),
+      BigInt("10010113", 16),
+      BigInt("05500093", 16),
+      BigInt("00112023", 16),
+      BigInt("00000013", 16),
+      BigInt("00000013", 16),
+      BigInt("00000013", 16),
+      BigInt("00000013", 16)
+    )
+    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+      idleCore(dut)
+      var storeOk = false
+      for (_ <- 0 until 60 if !storeOk) {
+        dut.clock.step()
+        for (i <- 0 until c.commitWidth) {
+          val tr = dut.io.commitTrace(i)
+          if (tr.valid.peek().litToBoolean && tr.bits.pc.peek().litValue == 0x100c) {
+            assert(tr.bits.inst.peek().litValue == 0x00112023)
+            assert(tr.bits.mem.valid.peek().litToBoolean, "sw commit must set mem.valid")
+            assert(tr.bits.mem.bits.write.peek().litToBoolean)
+            assert(tr.bits.mem.bits.addr.peek().litValue == 0x1100)
+            assert(tr.bits.mem.bits.bytes.peek().litValue == 4)
+            assert(tr.bits.mem.bits.data.peek().litValue == 0x55)
+            storeOk = true
+          }
+        }
+      }
+      assert(storeOk, "sw at 0x100c did not emit mem commitTrace")
     }
   }
 

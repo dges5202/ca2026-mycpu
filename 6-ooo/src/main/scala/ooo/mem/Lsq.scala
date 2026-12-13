@@ -49,6 +49,13 @@ class LoadResp(implicit c: CoreConfig) extends Bundle {
   val data   = UInt(32.W)
 }
 
+/** Same-cycle peek of a committed store's mem payload (for commitTrace). */
+class CommitStorePeek extends Bundle {
+  val addr  = UInt(32.W)
+  val data  = UInt(32.W)
+  val bytes = UInt(3.W)
+}
+
 /** Parameterized Load/Store Queue with byte-wise store-to-load forwarding
   * (including partial overlap) and non-speculative in-order store drain.
   */
@@ -69,6 +76,8 @@ class Lsq(implicit c: CoreConfig) extends Module {
     val loadResp  = Output(Valid(new LoadResp))
     // Commit notifications (marks matching SQ entries committed)
     val commit    = Input(Vec(c.commitWidth, Valid(new CommitRecord)))
+    /** Combinational peek: store payload for each commit slot's robTag (if any). */
+    val commitStore = Output(Vec(c.commitWidth, Valid(new CommitStorePeek)))
     // Flush strictly younger than flushTag
     val flushTag  = Input(Valid(UInt(c.robTagBits.W)))
     // Memory interface
@@ -114,8 +123,26 @@ class Lsq(implicit c: CoreConfig) extends Module {
     }
   }
 
-  // Mark committed stores
-  for (cm <- io.commit) {
+  // Mark committed stores + same-cycle peek for commitTrace
+  for (s <- 0 until c.commitWidth) {
+    val cm = io.commit(s)
+    val hit = Wire(Vec(c.sqEntries, Bool()))
+    val hitAddr = Wire(Vec(c.sqEntries, UInt(32.W)))
+    val hitData = Wire(Vec(c.sqEntries, UInt(32.W)))
+    val hitBytes = Wire(Vec(c.sqEntries, UInt(3.W)))
+    for (i <- 0 until c.sqEntries) {
+      val matchTag = sq(i).valid && sq(i).addrValid && sq(i).robTag === cm.bits.robTag
+      hit(i) := matchTag
+      hitAddr(i) := sq(i).addr
+      hitData(i) := sq(i).data
+      hitBytes(i) := MuxLookup(sq(i).size, 1.U(3.W))(Seq(0.U -> 1.U, 1.U -> 2.U, 2.U -> 4.U))
+    }
+    val anyHit = hit.asUInt.orR
+    io.commitStore(s).valid      := cm.valid && anyHit
+    io.commitStore(s).bits.addr  := Mux1H(hit, hitAddr)
+    io.commitStore(s).bits.data  := Mux1H(hit, hitData)
+    io.commitStore(s).bits.bytes := Mux1H(hit, hitBytes)
+
     when(cm.valid) {
       for (i <- 0 until c.sqEntries) {
         when(sq(i).valid && sq(i).robTag === cm.bits.robTag) {

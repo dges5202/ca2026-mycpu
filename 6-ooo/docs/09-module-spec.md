@@ -35,7 +35,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - `Redirect`: `valid(1)`, `target(32)`.
 - `UndoRecord`: `valid(1)`, `lrd(5)`, `stalePrd(prfIdxBits)`, `prd(prfIdxBits)`.
 - `CommitRecord`: `valid(1)`, `pc(32)`, `inst(32)`, `robTag(robTagBits)`, `lrd(5)`, `prd(prfIdxBits)`, `freeStale(1)`, `stalePrd(prfIdxBits)`.
-- `CommitTrace` (in `Core.scala`): `pc(32)`, `rd(5)`, `rdVal(32)` — per-commit co-sim output.
+- `CommitTrace` / `TrapTrace` (in `Core.scala`): commit = `pc`/`inst`/`rd`/`rdVal` + optional `mem{addr,write,bytes,data}`; trap = Valid `pc`/`inst`/`nextPc`/`cause`/`tval`/`interrupt` (does not retire).
 - `LineMemPort(lineBytes)`: `req: Decoupled(addr)`, `resp: Valid(data, fault)`.
 - `MemMap` (D-076): Lab/D12 MMIO bases (`clint`/`uart`/`simCtrl`/`ram`); D12 default register offsets.
 - `AgeTag`: wrap-bit age comparison (`apply`, `wrapBit`, `index`, `isOlder`, `isYoungerOrEq`). Combinational (0 cycles).
@@ -191,9 +191,9 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** **0 cycles** read (combinational); **1 cycle** synchronous write.
 
 ### `Lsq` (`src/main/scala/ooo/mem/Lsq.scala`)
-- **Role:** Parameterized Store Queue (`c.sqEntries`) + Load Queue (`c.lqEntries`). Stores allocate in program order at dispatch, fill addr/data at execute, mark committed at `Rob.commit`, and drain non-speculatively at `sqHead` to `IdealDMem` (1/cycle). Loads stall in LQ while any older SQ entry has `!addrValid`, then read 4 bytes from `IdealDMem` and apply **byte-wise oldest-to-newest SQ forwarding** (handles full & partial overlap). `flushTag` squashes uncommitted younger SQ entries and younger LQ entries.
-- **I/O:** `storeEnq(renameWidth)`, `sqReady`, `storeExec(2)`, `loadExec(2)`, `lqReady`, `loadResp`, `commit(commitWidth)`, `flushTag`, `dmemRead`, `dmemWrite`.
-- **Cycle / Latency:** **1 cycle** load enqueue-to-response (if no unknown older store); **1 cycle** store commit-to-drain; **1 cycle** flush.
+- **Role:** Parameterized Store Queue (`c.sqEntries`) + Load Queue (`c.lqEntries`). Stores allocate in program order at dispatch, fill addr/data at execute, mark committed at `Rob.commit`, and drain non-speculatively at `sqHead` to `IdealDMem` (1/cycle). Loads stall in LQ while any older SQ entry has `!addrValid`, then read 4 bytes from `IdealDMem` and apply **byte-wise oldest-to-newest SQ forwarding** (handles full & partial overlap). `flushTag` squashes uncommitted younger SQ entries and younger LQ entries. `commitStore` CAM-peeks SQ by commit `robTag` same cycle for `CommitTrace.mem`.
+- **I/O:** `storeEnq(renameWidth)`, `sqReady`, `storeExec(2)`, `loadExec(2)`, `lqReady`, `loadResp`, `commit(commitWidth)`, `commitStore(commitWidth)`, `flushTag`, `dmemRead`, `dmemWrite`.
+- **Cycle / Latency:** **1 cycle** load enqueue-to-response (if no unknown older store); **1 cycle** store commit-to-drain; **0 cycles** `commitStore` peek; **1 cycle** flush.
 
 ---
 

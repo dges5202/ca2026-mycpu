@@ -11,11 +11,31 @@ import ooo.exec.{Divider, IntAlu, IssueQueue, MulUnit, PhysicalRegFile}
 import ooo.frontend.{Frontend, IdealICache}
 import ooo.mem.{IdealDMem, Lsq}
 
-/** Per-commit architectural trace record for co-sim (pc, rd, rdVal). */
+/** Per-commit architectural store side-effect (Lab TrapRetire.mem shape). */
+class CommitMemTrace extends Bundle {
+  val addr  = UInt(32.W)
+  val write = Bool()
+  val bytes = UInt(3.W)
+  val data  = UInt(32.W)
+}
+
+/** Per-commit architectural trace for co-sim (PC, insn, rf write, store). */
 class CommitTrace extends Bundle {
   val pc    = UInt(32.W)
+  val inst  = UInt(32.W)
   val rd    = UInt(5.W)
   val rdVal = UInt(32.W)
+  val mem   = Valid(new CommitMemTrace)
+}
+
+/** Trap / interrupt record (instruction does not retire). Separate from commit slots. */
+class TrapTrace extends Bundle {
+  val pc         = UInt(32.W)
+  val inst       = UInt(32.W)
+  val nextPc     = UInt(32.W)
+  val cause      = UInt(32.W)
+  val tval       = UInt(32.W)
+  val interrupt  = Bool()
 }
 
 /** OoO core: M2 FE/BP/rename + M3 ROB/CSR/trap + IntALU/IQ/PRF/LSQ/Mul/Div backend. */
@@ -38,6 +58,7 @@ class Core(
     val commitOk       = Output(Bool())
     val commitPc       = Output(Vec(c.commitWidth, Valid(UInt(32.W))))
     val commitTrace    = Output(Vec(c.commitWidth, Valid(new CommitTrace)))
+    val trapTrace      = Output(Valid(new TrapTrace))
     val recoveryStart  = Input(Valid(new Bundle {
       val target       = UInt(32.W)
       val gh           = UInt(c.historyBits.W)
@@ -387,15 +408,31 @@ class Core(
 
   for (i <- 0 until c.commitWidth) {
     val cm = rob.io.commit(i)
+    val st = lsq.io.commitStore(i)
     prf.io.read(4 + i).addr := cm.bits.prd
     io.commitPc(i).valid    := cm.valid
     io.commitPc(i).bits     := cm.bits.pc
     io.commitTrace(i).valid      := cm.valid
     io.commitTrace(i).bits.pc    := cm.bits.pc
+    io.commitTrace(i).bits.inst  := cm.bits.inst
     io.commitTrace(i).bits.rd    := cm.bits.lrd
     io.commitTrace(i).bits.rdVal := Mux(cm.bits.lrd =/= 0.U, prf.io.read(4 + i).data, 0.U)
+    io.commitTrace(i).bits.mem.valid      := st.valid
+    io.commitTrace(i).bits.mem.bits.addr  := st.bits.addr
+    io.commitTrace(i).bits.mem.bits.write := true.B
+    io.commitTrace(i).bits.mem.bits.bytes := st.bits.bytes
+    io.commitTrace(i).bits.mem.bits.data  := st.bits.data
   }
   io.commitOk := rob.io.commit.map(_.valid).reduce(_ || _)
+
+  // Trap does not retire: separate Valid beside commit slots (Lab TrapRetire.trap).
+  io.trapTrace.valid           := takeTrap
+  io.trapTrace.bits.pc         := Mux(takeIrq, lastCommitPc, rob.io.trapPc)
+  io.trapTrace.bits.inst       := Mux(takeIrq, 0.U, rob.io.trapInst)
+  io.trapTrace.bits.nextPc     := csr.io.trap.handler_pc
+  io.trapTrace.bits.cause := Mux(takeIrq, csr.io.irq.mcause, rob.io.trapCause.pad(32))
+  io.trapTrace.bits.tval       := 0.U
+  io.trapTrace.bits.interrupt  := takeIrq
 }
 
 class CoreTop(

@@ -58,6 +58,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     val headBusy  = Output(Bool())
     val trapValid = Output(Bool())
     val trapPc    = Output(UInt(32.W))
+    val trapInst  = Output(UInt(32.W))
     val trapCause = Output(UInt(5.W))
     val trapTag   = Output(UInt(c.robTagBits.W))
     /** Drop the trapping head without commit (D-075); emits undo for its rename if hasRd. */
@@ -199,6 +200,7 @@ class Rob(implicit c: CoreConfig) extends Module {
   // Do not gate on flushTag: Core drives flush from trapValid (would comb-loop).
   io.trapValid := headReady && headE.exception
   io.trapPc    := headE.pc
+  io.trapInst  := headE.inst
   io.trapCause := headE.cause
   io.trapTag   := headTag
 
