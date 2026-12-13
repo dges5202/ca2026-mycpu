@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "student": "Q36141105",
+ "email": "dges5202@gmail.com",
+ "head": "3852597e8d6c7acf303ea41d3b6bf6e5b5b6b899",
+ "base": "2e43be6ffa94941bcd53cbde82c51c3d54d3b9e5",
+ "upstream": "ddd3c480ef7bfac6c2c27e16811d5a9ae24f64bd",
+ "files": [
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteChecker.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteMaster.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteSlave.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteXbar.scala",
+  "5-soc/src/main/scala/mycpu/soc/Vga.scala"
+ ],
+ "change_sha256": "3a8438960388163c9e5a85fffd02e5ed034268b8a806aa7f741817e4243252f9",
+ "questions": [
+  {
+   "file": "5-soc/src/main/scala/mycpu/soc/Axi4LiteXbar.scala",
+   "line": 127,
+   "exercise": "5.3",
+   "quote": "  io.master.b.bits.resp := Mux(w_none, unmapped_resp, Mux1H(w_sel, io.slaves.map(_.b.bits.resp)))",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "1.It have to decide by w_none. If we don't consider that, we don't know whether the AW hit any slave? Is that a unmap? 2. If we write a similar way. It will connect two different conditions. Such as we use aw_hit to decide. It's the bool that aw control. it's the cycle right now. But what B require is the memoried w_sel and w_none."
+  },
+  {
+   "file": "5-soc/src/main/scala/mycpu/soc/Vga.scala",
+   "line": 182,
+   "exercise": "5.6",
+   "quote": "      when(v === (VTotal - 1).U){",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "1.Because the VGA is Row major, so when the whole row is filled with pixel, will go to next row. And when it comes to the last row,  such as h  == HTotal  - 1, v == VTotal - 1, then goes to next pixel. So follow the rule, it will make h + 1, v + 1. But both of (h,v) equal to VTotal and HTotal. So if we go to  a new frame, we have to make h == 0 and v == 0. 2.I think the make check-vga will go wrong. Because it require the fill up frame. If that line is wrong, it might can't get fill up frame or beyond frame."
+  }
+ ],
+ "answered_at": "2026-12-13T08:10:13+0800"
+}
