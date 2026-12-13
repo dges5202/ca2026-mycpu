@@ -528,4 +528,74 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       assert(dut.io.replayCountLoadMiss.peek().litValue == 0, "latency-0 must not count LoadMiss")
     }
   }
+
+  it should "issue dependent loads back to back via speculative wakeup (D-078)" in {
+    // Pointer chase: mem[0x1100] = 0x1100; eight `lw x1,0(x1)` each depend on the previous one.
+    val mem = Array.fill(0x200)(0)
+    mem(0x101) = 0x11
+    val prog = Seq(BigInt("000010b7", 16), BigInt("10008093", 16)) ++ // lui x1,1; addi x1,x1,0x100
+      Seq.fill(8)(BigInt("0000a083", 16)) ++ Seq.fill(6)(BigInt("00000013", 16))
+    simulate(new Core(CoreConfig.RsdMatched, Some(prog), dmemInit = Some((BigInt(0x1000), mem.toSeq)))) { dut =>
+      idleCore(dut)
+      val loadCommitCycle = scala.collection.mutable.Map.empty[BigInt, Int]
+      for (cyc <- 0 until 120 if loadCommitCycle.size < 8) {
+        dut.clock.step()
+        for (i <- 0 until c.commitWidth) {
+          val tr = dut.io.commitTrace(i)
+          if (tr.valid.peek().litToBoolean) {
+            val pc = tr.bits.pc.peek().litValue
+            if (pc >= 0x1008 && pc <= 0x1024) {
+              assert(tr.bits.rdVal.peek().litValue == 0x1100, s"lw @ $pc got wrong value")
+              loadCommitCycle(pc) = cyc
+            }
+          }
+        }
+      }
+      assert(loadCommitCycle.size == 8, s"only ${loadCommitCycle.size} loads committed")
+      val span = loadCommitCycle(0x1024) - loadCommitCycle(0x1008)
+      // Non-speculative wakeup needs 2 cycles per dependent load (span >= 14).
+      assert(span <= 10, s"8 chained loads took $span cycles between first and last commit")
+      assert(dut.io.replayCountLoadMiss.peek().litValue == 0)
+    }
+  }
+
+  it should "recover an ordering violation from the load and learn it in the predictor (D-015)" in {
+    // Store address comes from a 3-mul chain, so the younger lw to the same address runs ahead on
+    // the first iteration (violation). The predictor then makes the same lw wait: one violation total.
+    val prog = Seq(
+      "00001137", // 0x1000 lui x2,1
+      "10010113", // 0x1004 addi x2,x2,0x100   -> 0x1100
+      "00100493", // 0x1008 addi x9,x0,1
+      "07700293", // 0x100c addi x5,x0,0x77
+      "00200313", // 0x1010 addi x6,x0,2
+      "029101b3", // 0x1014 mul x3,x2,x9
+      "029181b3", // 0x1018 mul x3,x3,x9
+      "029181b3", // 0x101c mul x3,x3,x9
+      "0051a023", // 0x1020 sw x5,0(x3)
+      "00012203", // 0x1024 lw x4,0(x2)
+      "00128293", // 0x1028 addi x5,x5,1
+      "fff30313", // 0x102c addi x6,x6,-1
+      "fe0312e3", // 0x1030 bne x6,x0,0x1014
+      "00000013",
+      "00000013",
+      "00000013",
+      "00000013"
+    ).map(BigInt(_, 16))
+    simulate(new Core(CoreConfig.RsdMatched, Some(prog), dmemInit = Some((BigInt(0x1000), Seq.fill(0x200)(0))))) {
+      dut =>
+        idleCore(dut)
+        val lwVals = ArrayBuffer.empty[BigInt]
+        for (_ <- 0 until 300 if lwVals.size < 2) {
+          dut.clock.step()
+          for (i <- 0 until c.commitWidth) {
+            val tr = dut.io.commitTrace(i)
+            if (tr.valid.peek().litToBoolean && tr.bits.pc.peek().litValue == 0x1024) {
+              lwVals += tr.bits.rdVal.peek().litValue
+            }
+          }
+        }
+        assert(lwVals.toSeq == Seq(BigInt(0x77), BigInt(0x78)), s"lw x4 commits: $lwVals")
+        assert(dut.io.violationCount.peek().litValue == 1, s"violations: ${dut.io.violationCount.peek().litValue}")
+    }
+  }
 }

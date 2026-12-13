@@ -83,7 +83,7 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 **Exit criteria**
 
 - [x] Issue classes documented (RSD-matched: 2 int, 1 complex, 1 load, 1 store; no FP) — `docs/09-module-spec.md` / ADR-0004
-- [x] Speculative wakeup of load dependents; **replay scheme stated** (ADR-0004 / D-011); `replayCountLoadMiss`
+- [x] Speculative wakeup of load dependents; **replay scheme stated** (ADR-0004 / D-011; timing fixed by ADR-0005 / D-078); `replayCountLoadMiss`
 - [x] Pipelined mul + iterative div (T2-style) with handshake
 - [x] ChiselSim: load miss + dependent chain + replay (`CoreExecSpec`, IdealDMem latency)
 
@@ -97,9 +97,9 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 
 **Exit criteria**
 
-- [ ] LQ/SQ sizes parameterized; byte-wise STL forwarding + partial overlap
-- [ ] Younger loads vs unknown older stores; violation detect + recover
-- [ ] Dependence predictor table (RSD-like) parameterized
+- [x] LQ/SQ sizes parameterized; byte-wise STL forwarding + partial overlap (`LsqSpec`)
+- [x] Younger loads vs unknown older stores; violation detect + recover from the load (D-015, ADR-0005; `LsqSpec`, `CoreExecSpec`)
+- [x] Dependence predictor table (RSD-like) parameterized (`mdpEntries`, ADR-0005; `CoreExecSpec`)
 - [ ] I$ / D$ params; RSD-matched policies; MSHRs
 - [ ] UART/CLINT/SimCtrl uncached, non-speculative, ROB-head only
 - [ ] `fence.i` + `jit` / ACT4 Zifencei path identified

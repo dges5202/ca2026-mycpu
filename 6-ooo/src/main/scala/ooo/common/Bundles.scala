@@ -49,6 +49,7 @@ class MicroOp(implicit c: CoreConfig) extends Bundle {
   val stalePrd  = UInt(c.prfIdxBits.W)
   val isComplex = Bool() // RV32M (mul/div): issues only on the complex port (issue port 0)
   val isDivOp   = Bool() // RV32M div/rem
+  val mdpWait   = Bool() // dependence predictor: load waits for all older store addresses (D-015)
 }
 
 class Redirect extends Bundle {

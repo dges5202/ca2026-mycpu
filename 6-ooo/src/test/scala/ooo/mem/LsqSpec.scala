@@ -3,27 +3,39 @@ package ooo.mem
 
 import chisel3._
 import chisel3.simulator.scalatest.ChiselSim
+import chisel3.util.Valid
 import ooo.config.CoreConfig
 import org.scalatest.flatspec.AnyFlatSpec
 
-class LsqHarness(implicit c: CoreConfig) extends Module {
+class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
   val lsq  = Module(new Lsq)
-  val dmem = Module(new IdealDMem(sizeBytes = 4096, baseAddr = 0x1000))
+  val dmem = Module(new IdealDMem(sizeBytes = 4096, baseAddr = 0x1000, readLatencyCycles = readLatency))
   val io   = IO(new Bundle {
-    val storeEnq  = Input(Vec(c.renameWidth, chisel3.util.Valid(UInt(c.robTagBits.W))))
-    val storeExec = Input(Vec(2, chisel3.util.Valid(new StoreExecReq)))
-    val loadExec  = Input(Vec(2, chisel3.util.Valid(new LoadExecReq)))
-    val loadResp  = Output(chisel3.util.Valid(new LoadResp))
-    val commit    = Input(Vec(c.commitWidth, chisel3.util.Valid(new ooo.common.CommitRecord)))
-    val flushTag  = Input(chisel3.util.Valid(UInt(c.robTagBits.W)))
+    val storeEnq    = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
+    val loadEnq     = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
+    val storeExec   = Input(Vec(2, Valid(new StoreExecReq)))
+    val storeDone   = Output(Vec(2, Valid(UInt(c.robTagBits.W))))
+    val specKill    = Input(Valid(UInt(c.robTagBits.W)))
+    val loadExec    = Input(Vec(2, Valid(new LoadExecReq)))
+    val holdStart   = Input(Bool())
+    val replayReset = Input(Vec(2, Valid(UInt(c.robTagBits.W))))
+    val loadResp    = Output(Valid(new LoadResp))
+    val violation   = Output(Valid(new LsqViolation))
+    val commit      = Input(Vec(c.commitWidth, Valid(new ooo.common.CommitRecord)))
+    val flushTag    = Input(Valid(UInt(c.robTagBits.W)))
   })
   lsq.io.storeEnq    := io.storeEnq
+  lsq.io.loadEnq     := io.loadEnq
   lsq.io.storeExec   := io.storeExec
+  io.storeDone       := lsq.io.storeDone
+  lsq.io.specKill    := io.specKill
   lsq.io.loadExec    := io.loadExec
+  lsq.io.holdStart   := io.holdStart
+  lsq.io.replayReset := io.replayReset
   io.loadResp        := lsq.io.loadResp
+  io.violation       := lsq.io.violation
   lsq.io.commit      := io.commit
   lsq.io.flushTag    := io.flushTag
-  lsq.io.flushKeepSq := false.B
   dmem.io.read       <> lsq.io.dmemRead
   dmem.io.write      <> lsq.io.dmemWrite
 }
@@ -35,6 +47,8 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
     for (i <- 0 until c.renameWidth) {
       dut.io.storeEnq(i).valid.poke(false.B)
       dut.io.storeEnq(i).bits.poke(0.U)
+      dut.io.loadEnq(i).valid.poke(false.B)
+      dut.io.loadEnq(i).bits.poke(0.U)
     }
     for (p <- 0 until 2) {
       dut.io.storeExec(p).valid.poke(false.B)
@@ -43,12 +57,9 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       dut.io.storeExec(p).bits.data.poke(0.U)
       dut.io.storeExec(p).bits.size.poke(0.U)
       dut.io.loadExec(p).valid.poke(false.B)
-      dut.io.loadExec(p).bits.robTag.poke(0.U)
-      dut.io.loadExec(p).bits.prd.poke(0.U)
-      dut.io.loadExec(p).bits.hasRd.poke(false.B)
-      dut.io.loadExec(p).bits.addr.poke(0.U)
-      dut.io.loadExec(p).bits.size.poke(0.U)
-      dut.io.loadExec(p).bits.unsigned.poke(false.B)
+      dut.io.loadExec(p).bits.poke(0.U.asTypeOf(new LoadExecReq))
+      dut.io.replayReset(p).valid.poke(false.B)
+      dut.io.replayReset(p).bits.poke(0.U)
     }
     for (i <- 0 until c.commitWidth) {
       dut.io.commit(i).valid.poke(false.B)
@@ -56,80 +67,238 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
     }
     dut.io.flushTag.valid.poke(false.B)
     dut.io.flushTag.bits.poke(0.U)
+    dut.io.specKill.valid.poke(false.B)
+    dut.io.specKill.bits.poke(0.U)
+    dut.io.holdStart.poke(false.B)
   }
 
-  "Lsq" should "forward byte-wise with partial overlap (sw then sb then lw) and stall on unknown older store" in {
+  private def enqStore(dut: LsqHarness, lane: Int, tag: Int): Unit = {
+    dut.io.storeEnq(lane).valid.poke(true.B)
+    dut.io.storeEnq(lane).bits.poke(tag.U)
+  }
+
+  private def enqLoad(dut: LsqHarness, lane: Int, tag: Int): Unit = {
+    dut.io.loadEnq(lane).valid.poke(true.B)
+    dut.io.loadEnq(lane).bits.poke(tag.U)
+  }
+
+  private def execStore(dut: LsqHarness, p: Int, tag: Int, addr: Int, data: BigInt, size: Int): Unit = {
+    dut.io.storeExec(p).valid.poke(true.B)
+    dut.io.storeExec(p).bits.robTag.poke(tag.U)
+    dut.io.storeExec(p).bits.addr.poke(addr.U)
+    dut.io.storeExec(p).bits.data.poke(data.U)
+    dut.io.storeExec(p).bits.size.poke(size.U)
+  }
+
+  private def execLoad(
+      dut: LsqHarness,
+      p: Int,
+      tag: Int,
+      addr: Int,
+      size: Int,
+      prd: Int,
+      mdpWait: Boolean = false,
+      unsigned: Boolean = false,
+      pc: Long = 0
+  ): Unit = {
+    dut.io.loadExec(p).valid.poke(true.B)
+    dut.io.loadExec(p).bits.robTag.poke(tag.U)
+    dut.io.loadExec(p).bits.prd.poke(prd.U)
+    dut.io.loadExec(p).bits.hasRd.poke(true.B)
+    dut.io.loadExec(p).bits.addr.poke(addr.U)
+    dut.io.loadExec(p).bits.size.poke(size.U)
+    dut.io.loadExec(p).bits.unsigned.poke(unsigned.B)
+    dut.io.loadExec(p).bits.mdpWait.poke(mdpWait.B)
+    dut.io.loadExec(p).bits.pc.poke(pc.U)
+  }
+
+  "Lsq" should "forward byte-wise with partial overlap (sw then sb then lw) and hold a predicted load behind unknown stores" in {
     simulate(new LsqHarness) { dut =>
       idle(dut)
       dut.clock.step()
 
-      // Dispatch 2 stores: robTag 1 (sw @ 0x1100), robTag 2 (sb @ 0x1101)
-      dut.io.storeEnq(0).valid.poke(true.B)
-      dut.io.storeEnq(0).bits.poke(1.U)
-      dut.io.storeEnq(1).valid.poke(true.B)
-      dut.io.storeEnq(1).bits.poke(2.U)
+      // Dispatch stores 1 (sw @ 0x1100), 2 (sb @ 0x1101), then load 3
+      enqStore(dut, 0, 1)
+      enqStore(dut, 1, 2)
+      dut.clock.step()
+      idle(dut)
+      enqLoad(dut, 0, 3)
       dut.clock.step()
       idle(dut)
 
-      // Load robTag 3 (lw @ 0x1100) arrives while stores have unknown addr -> must wait
-      dut.io.loadExec(0).valid.poke(true.B)
-      dut.io.loadExec(0).bits.robTag.poke(3.U)
-      dut.io.loadExec(0).bits.prd.poke(35.U)
-      dut.io.loadExec(0).bits.hasRd.poke(true.B)
-      dut.io.loadExec(0).bits.addr.poke(0x1100.U)
-      dut.io.loadExec(0).bits.size.poke(2.U) // word
-      dut.io.loadExec(0).bits.unsigned.poke(false.B)
+      // Load 3 is predicted dependent: waits while stores 1 and 2 have no address
+      execLoad(dut, 0, 3, 0x1100, 2, 35, mdpWait = true)
       dut.clock.step()
       idle(dut)
-
-      // Still blocked because store 1 & 2 have !addrValid
       dut.io.loadResp.valid.expect(false.B)
 
-      // Execute both stores: sw 0x11223344 @ 0x1100, sb 0xaa @ 0x1101
-      dut.io.storeExec(0).valid.poke(true.B)
-      dut.io.storeExec(0).bits.robTag.poke(1.U)
-      dut.io.storeExec(0).bits.addr.poke(0x1100.U)
-      dut.io.storeExec(0).bits.data.poke(0x11223344L.U)
-      dut.io.storeExec(0).bits.size.poke(2.U)
-
-      dut.io.storeExec(1).valid.poke(true.B)
-      dut.io.storeExec(1).bits.robTag.poke(2.U)
-      dut.io.storeExec(1).bits.addr.poke(0x1101.U)
-      dut.io.storeExec(1).bits.data.poke(0xaa.U)
-      dut.io.storeExec(1).bits.size.poke(0.U)
+      execStore(dut, 0, 1, 0x1100, BigInt(0x11223344L), 2)
+      execStore(dut, 1, 2, 0x1101, 0xaa, 0)
       dut.clock.step()
       idle(dut)
+      // Stage cycle: stores apply (ROB completion); the load is still blocked this cycle
+      dut.io.storeDone(0).valid.expect(true.B)
+      dut.io.storeDone(0).bits.expect(1.U)
+      dut.io.storeDone(1).valid.expect(true.B)
+      dut.io.loadResp.valid.expect(false.B)
+      dut.clock.step()
 
-      // Now load 3 wakes up and gets byte-wise merged 0x1122aa44!
       dut.io.loadResp.valid.expect(true.B)
       dut.io.loadResp.bits.robTag.expect(3.U)
       dut.io.loadResp.bits.prd.expect(35.U)
       dut.io.loadResp.bits.data.expect(0x1122aa44L.U)
+      dut.io.violation.valid.expect(false.B)
       dut.clock.step()
 
-      // Commit store 1 & 2 -> drain to DMem
+      // Commit 1, 2, then 3; stores drain to DMem
       dut.io.commit(0).valid.poke(true.B)
       dut.io.commit(0).bits.robTag.poke(1.U)
       dut.io.commit(1).valid.poke(true.B)
       dut.io.commit(1).bits.robTag.poke(2.U)
       dut.clock.step()
       idle(dut)
-      dut.clock.step() // drain store 1
-      dut.clock.step() // drain store 2
+      dut.io.commit(0).valid.poke(true.B)
+      dut.io.commit(0).bits.robTag.poke(3.U)
+      dut.clock.step()
+      idle(dut)
+      dut.clock.step()
 
-      // New load robTag 5 (lb signed @ 0x1101) reads 0xaa from DMem -> sign-extended 0xffffffaa
-      dut.io.loadExec(0).valid.poke(true.B)
-      dut.io.loadExec(0).bits.robTag.poke(5.U)
-      dut.io.loadExec(0).bits.prd.poke(36.U)
-      dut.io.loadExec(0).bits.hasRd.poke(true.B)
-      dut.io.loadExec(0).bits.addr.poke(0x1101.U)
-      dut.io.loadExec(0).bits.size.poke(0.U)
-      dut.io.loadExec(0).bits.unsigned.poke(false.B)
+      // Load 5 (lb signed @ 0x1101) reads 0xaa from DMem -> 0xffffffaa
+      enqLoad(dut, 0, 5)
+      dut.clock.step()
+      idle(dut)
+      execLoad(dut, 0, 5, 0x1101, 0, 36)
+      dut.clock.step()
+      idle(dut)
+      dut.io.loadResp.valid.expect(true.B)
+      dut.io.loadResp.bits.data.expect(0xffffffaaL.U)
+    }
+  }
+
+  it should "let an unpredicted load pass an unknown store and report the ordering violation" in {
+    simulate(new LsqHarness) { dut =>
+      idle(dut)
+      dut.clock.step()
+      enqStore(dut, 0, 1)
+      enqLoad(dut, 1, 2)
       dut.clock.step()
       idle(dut)
 
+      // Load 2 @ 0x1200 runs ahead of store 1 (address unknown) and reads 0 from memory
+      execLoad(dut, 0, 2, 0x1200, 2, 40, pc = 0x80000010L)
+      dut.clock.step()
+      idle(dut)
       dut.io.loadResp.valid.expect(true.B)
-      dut.io.loadResp.bits.data.expect(0xffffffaaL.U)
+      dut.io.loadResp.bits.data.expect(0.U)
+      dut.clock.step()
+
+      // Store 1 writes 0x1202 (byte): overlaps the word load -> violation on load 2
+      execStore(dut, 0, 1, 0x1202, 0x5a, 0)
+      dut.clock.step()
+      idle(dut)
+      dut.io.violation.valid.expect(true.B)
+      dut.io.violation.bits.robTag.expect(2.U)
+      dut.io.violation.bits.pc.expect(0x80000010L.U)
+    }
+  }
+
+  it should "not report a violation for a non-overlapping store" in {
+    simulate(new LsqHarness) { dut =>
+      idle(dut)
+      dut.clock.step()
+      enqStore(dut, 0, 1)
+      enqLoad(dut, 1, 2)
+      dut.clock.step()
+      idle(dut)
+      execLoad(dut, 0, 2, 0x1200, 1, 40) // half @ 0x1200..0x1201
+      dut.clock.step()
+      idle(dut)
+      dut.io.loadResp.valid.expect(true.B)
+      dut.clock.step()
+      execStore(dut, 0, 1, 0x1202, 0x5a, 1) // half @ 0x1202..0x1203
+      dut.clock.step()
+      idle(dut)
+      dut.io.storeDone(0).valid.expect(true.B)
+      dut.io.violation.valid.expect(false.B)
+    }
+  }
+
+  it should "cancel a staged store with specKill (no completion, address stays unknown)" in {
+    simulate(new LsqHarness) { dut =>
+      idle(dut)
+      dut.clock.step()
+      enqStore(dut, 0, 4)
+      enqLoad(dut, 1, 5)
+      dut.clock.step()
+      idle(dut)
+      execStore(dut, 0, 4, 0x1300, 0x77, 0)
+      dut.clock.step()
+      idle(dut)
+      dut.io.specKill.valid.poke(true.B)
+      dut.io.specKill.bits.poke(3.U) // store 4 is younger than the missed load 3
+      dut.io.storeDone(0).valid.expect(false.B)
+      dut.clock.step()
+      idle(dut)
+
+      // A predicted load behind it still waits (address unknown)
+      execLoad(dut, 0, 5, 0x1300, 0, 41, mdpWait = true)
+      dut.clock.step()
+      idle(dut)
+      dut.io.loadResp.valid.expect(false.B)
+      dut.clock.step()
+      dut.io.loadResp.valid.expect(false.B)
+    }
+  }
+
+  it should "drop the response of an in-flight read whose load was flushed" in {
+    simulate(new LsqHarness(readLatency = 3)) { dut =>
+      idle(dut)
+      dut.clock.step()
+      // Memory word @ 0x1400 = 0xcafe via a committed store
+      enqStore(dut, 0, 1)
+      dut.clock.step()
+      idle(dut)
+      execStore(dut, 0, 1, 0x1400, 0xcafe, 2)
+      dut.clock.step()
+      idle(dut)
+      dut.clock.step()
+      dut.io.commit(0).valid.poke(true.B)
+      dut.io.commit(0).bits.robTag.poke(1.U)
+      dut.clock.step()
+      idle(dut)
+      dut.clock.step()
+
+      // Load 2 @ 0x1000 (value 0) starts a 3-cycle read, then is flushed
+      enqLoad(dut, 0, 2)
+      dut.clock.step()
+      idle(dut)
+      execLoad(dut, 0, 2, 0x1000, 2, 42)
+      dut.clock.step()
+      idle(dut) // read starts this cycle
+      dut.clock.step()
+      dut.io.flushTag.valid.poke(true.B)
+      dut.io.flushTag.bits.poke(1.U)
+      dut.clock.step()
+      idle(dut)
+
+      // Load 2 re-dispatched with the same tag, now @ 0x1400
+      enqLoad(dut, 0, 2)
+      dut.clock.step()
+      idle(dut)
+      execLoad(dut, 0, 2, 0x1400, 2, 43)
+      dut.clock.step()
+      idle(dut)
+
+      var seen = false
+      for (_ <- 0 until 12) {
+        if (dut.io.loadResp.valid.peek().litToBoolean) {
+          dut.io.loadResp.bits.prd.expect(43.U)
+          dut.io.loadResp.bits.data.expect(0xcafe.U)
+          seen = true
+        }
+        dut.clock.step()
+      }
+      assert(seen, "re-issued load never responded")
     }
   }
 }

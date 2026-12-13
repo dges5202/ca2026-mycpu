@@ -19,6 +19,8 @@ class IssueQueue(val issuePorts: Int = 2)(implicit c: CoreConfig) extends Module
     val divReady   = Input(Bool()) // divider idle (state only, no flush term)
     /** Serialize ops (CSR/mret/wfi/fence) may issue only at ROB head (D-075). */
     val robHeadTag = Input(UInt(c.robTagBits.W))
+    /** Issue nothing this cycle (load-miss squash cycle, D-078). Must be register-driven. */
+    val issueBlock = Input(Bool())
     val count      = Output(UInt(log2Ceil(c.iqEntries + 1).W))
   })
 
@@ -35,7 +37,7 @@ class IssueQueue(val issuePorts: Int = 2)(implicit c: CoreConfig) extends Module
     val r1  = !e.hasRs1 || e.prs1 === 0.U || io.readyMask(e.prs1)
     val r2  = !e.hasRs2 || e.prs2 === 0.U || io.readyMask(e.prs2)
     val atHead = !e.serialize || e.robTag === io.robHeadTag
-    valids(i) && r1 && r2 && atHead
+    valids(i) && r1 && r2 && atHead && !io.issueBlock
   })
 
   // Select up to issuePorts ready entries

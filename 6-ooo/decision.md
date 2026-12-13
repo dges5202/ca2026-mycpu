@@ -1143,3 +1143,35 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: decided by the student.
 - Affects: `vendor/mycpu-lab3/`, `ooo.common.MemMap`, `ooo.soc.Axi4Lite`, `docs/07-lab3-reuse-by-milestone.md`,
   `PROGRESS.md`.
+
+## D-077: M5 order (LSQ first) and memory/device path over AXI4-Lite now
+
+- Date: 2026-12-13
+- Status: Decided
+- Area: RTL / M5
+- Options considered: order (a) LSQ violation + dependence predictor, then devices / `fence.i`, then caches;
+  (b) devices first; (c) caches first. Bus: (1) direct MMIO decode inside `Core` first, AXI later;
+  (2) adapt the T5 AXI4-Lite Master/Xbar (D-076 vendor seeds) now, with D$ and devices on AXI.
+- Decision: order (a); bus (2).
+- Reason: not stated (student picked the options).
+- Proposed by / decided by: options listed by the AI; decided by the student.
+- Affects: M5 slices in `MILESTONES.md`; `Lsq`, `Core`; later `ooo.soc` AXI wiring.
+
+## D-078: Make load wakeup truly speculative (fixes D-064 regression)
+
+- Date: 2026-12-13
+- Status: Decided
+- Area: RTL / M4–M5
+- Context: full riscv-tests co-sim after D-064 was 44/48 (`sw`, `sh`, `ld_st` time out; `sb` wrong value).
+  Cause: the D-064 "speculative" ready was set at issue+1, the same cycle as the real load writeback, so no
+  dependent was ever woken early; but spurious "misses" (load blocked by an unknown older store, or losing
+  LQ arbitration) ran a replay path that cleared `addrValid` of younger stores that are never re-issued,
+  age-flushed mul/div ops outside the replay set, and used a history that stopped recording after 20 issues.
+- Options considered: (1) keep the timing, fix the replay bugs; (2) true speculation: wake at the issue cycle,
+  PRF bypass from the load port, squash window that covers everything issued before the clear takes effect;
+  (3) disable replay until the D$ exists.
+- Decision: (2).
+- Reason: not stated (student picked the option).
+- Proposed by / decided by: problem found and options listed by the AI; decided by the student.
+- Affects: `Core`, `ReplayQueue`, `Lsq`, `PhysicalRegFile`, `IssueQueue`, `MulUnit`, `Divider`, `Rob`;
+  ADR-0005 (supersedes the timing part of ADR-0004).

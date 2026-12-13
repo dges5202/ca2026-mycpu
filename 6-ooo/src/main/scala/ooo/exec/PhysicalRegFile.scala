@@ -19,14 +19,21 @@ class PrfWritePort(implicit c: CoreConfig) extends Bundle {
 /** Parameterized Physical Register File with scoreboard ready bits.
   * Physical register 0 is hardwired to 0 and always ready.
   * Architectural registers 0..31 start ready at reset.
+  * `bypassWrites` lists write ports forwarded to same-cycle reads when `bypass` is false
+  * (only ports whose data does not depend on this cycle's reads, or a loop forms).
   */
-class PhysicalRegFile(val readPorts: Int, val writePorts: Int, val bypass: Boolean = true)(implicit c: CoreConfig) extends Module {
+class PhysicalRegFile(
+    val readPorts: Int,
+    val writePorts: Int,
+    val bypass: Boolean = true,
+    val bypassWrites: Seq[Int] = Nil
+)(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val read       = Vec(readPorts, new PrfReadPort)
     val write      = Vec(writePorts, new PrfWritePort)
     // Scoreboard: clear on dispatch (new prd allocated), set on writeback
     val allocClear = Input(Vec(c.renameWidth, Valid(UInt(c.prfIdxBits.W))))
-    /** Speculative ready set (load hit assumption, D-064); no data write. */
+    /** Speculative ready set (load hit assumption, D-078); no data write. */
     val specSet    = Input(Vec(2, Valid(UInt(c.prfIdxBits.W))))
     /** Force clear ready (load miss before real WB; replayed writers). */
     val forceClear = Input(Vec(c.renameWidth + 2, Valid(UInt(c.prfIdxBits.W))))
@@ -43,10 +50,9 @@ class PhysicalRegFile(val readPorts: Int, val writePorts: Int, val bypass: Boole
   for (r <- 0 until readPorts) {
     val addr = io.read(r).addr
     var d    = Mux(addr === 0.U, 0.U(32.W), regs(addr))
-    if (bypass) {
-      for (w <- 0 until writePorts) {
-        d = Mux(io.write(w).en && io.write(w).addr === addr && addr =/= 0.U, io.write(w).data, d)
-      }
+    val fwd = if (bypass) 0 until writePorts else bypassWrites
+    for (w <- fwd) {
+      d = Mux(io.write(w).en && io.write(w).addr === addr && addr =/= 0.U, io.write(w).data, d)
     }
     io.read(r).data := d
   }
