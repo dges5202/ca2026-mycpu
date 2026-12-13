@@ -7,7 +7,7 @@ import ooo.commit.{RecoveryManager, Rob, RobComplete}
 import ooo.common.{AgeTag, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.csr.{CsrFile, CsrOp, CycleStatus, HpmClassifier, Trap}
-import ooo.exec.{Divider, IntAlu, IssueQueue, MulUnit, PhysicalRegFile}
+import ooo.exec.{Divider, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, ReplayQueue}
 import ooo.frontend.{Frontend, IdealICache}
 import ooo.mem.{IdealDMem, Lsq}
 
@@ -38,12 +38,13 @@ class TrapTrace extends Bundle {
   val interrupt  = Bool()
 }
 
-/** OoO core: M2 FE/BP/rename + M3 ROB/CSR/trap + IntALU/IQ/PRF/LSQ/Mul/Div backend. */
+/** OoO core: M2 FE/BP/rename + M3 ROB/CSR/trap + IntALU/IQ/PRF/LSQ/Mul/Div + load replay. */
 class Core(
     val conf: CoreConfig = CoreConfig.RsdMatched,
     val imemWords: Option[Seq[BigInt]] = None,
     val imemBase: Option[BigInt] = None,
-    val dmemInit: Option[(BigInt, Seq[Int])] = None
+    val dmemInit: Option[(BigInt, Seq[Int])] = None,
+    val dmemReadLatency: Int = 0
 ) extends Module {
   implicit val c: CoreConfig = conf
 
@@ -74,6 +75,7 @@ class Core(
     val minstret       = Output(UInt(64.W))
     val handlerPc      = Output(UInt(32.W))
     val irqValid       = Output(Bool())
+    val replayCountLoadMiss = Output(UInt(32.W))
   })
 
   val frontend = Module(new Frontend)
@@ -83,13 +85,16 @@ class Core(
   val hpm      = Module(new HpmClassifier)
   val prf      = Module(new PhysicalRegFile(readPorts = 4 + c.commitWidth, writePorts = 5, bypass = false))
   val iq       = Module(new IssueQueue(issuePorts = 2))
+  val replayQ  = Module(new ReplayQueue)
   val alus     = Seq.fill(2)(Module(new IntAlu))
   val lsq      = Module(new Lsq)
   val mul      = Module(new MulUnit)
   val div      = Module(new Divider)
   val dmem     = dmemInit match {
-    case Some((base, bytes)) => Module(new IdealDMem(sizeBytes = 8192, baseAddr = base, initBytes = bytes))
-    case None                => Module(new IdealDMem(sizeBytes = 8192, baseAddr = conf.resetPc))
+    case Some((base, bytes)) =>
+      Module(new IdealDMem(sizeBytes = 8192, baseAddr = base, initBytes = bytes, readLatencyCycles = dmemReadLatency))
+    case None =>
+      Module(new IdealDMem(sizeBytes = 8192, baseAddr = conf.resetPc, readLatencyCycles = dmemReadLatency))
   }
 
   imemWords match {
@@ -130,9 +135,14 @@ class Core(
     )
   )
 
+  val loadMissFlush = Wire(Bool())
+  val loadMissTag   = Wire(UInt(c.robTagBits.W))
+  loadMissFlush := false.B
+  loadMissTag   := 0.U
+
   val backStall =
     !rob.io.enqReady || !iq.io.enqReady || !lsq.io.sqReady || !lsq.io.lqReady ||
-      exMispValid || takeTrap || mretRedir
+      exMispValid || takeTrap || mretRedir || replayQ.io.busy || loadMissFlush
   frontend.io.active   := io.active && !recovery.io.busy
   frontend.io.redirect := feRedirect
   frontend.io.stall    := io.stall || recovery.io.busy || backStall
@@ -152,7 +162,7 @@ class Core(
   frontend.io.rasRestore.bits  := Mux(recovery.io.rasRestore.valid, recovery.io.rasRestore.bits, exMispRas)
 
   val dispReady =
-    !recovery.io.busy && !exMispValid && !takeTrap && !mretRedir &&
+    !recovery.io.busy && !exMispValid && !takeTrap && !mretRedir && !replayQ.io.busy && !loadMissFlush &&
       rob.io.enqReady && iq.io.enqReady && lsq.io.sqReady && lsq.io.lqReady
 
   for (i <- 0 until c.renameWidth) {
@@ -173,9 +183,14 @@ class Core(
     val iqOp = Wire(new MicroOp)
     iqOp := u
     iqOp.robTag := rob.io.enqTags(i)
-    // Decode-time traps do not enter the IQ (D-075).
-    iq.io.enq(i).valid := v && !isTrapUop
-    iq.io.enq(i).bits  := iqOp
+    // Replay steals IQ enq ports while draining (D-064).
+    when(replayQ.io.busy) {
+      iq.io.enq(i).valid := replayQ.io.deq(i).valid
+      iq.io.enq(i).bits  := replayQ.io.deq(i).bits
+    }.otherwise {
+      iq.io.enq(i).valid := v && !isTrapUop
+      iq.io.enq(i).bits  := iqOp
+    }
 
     val isStore = u.inst(6, 0) === "b0100011".U
     lsq.io.storeEnq(i).valid := v && isStore && !isTrapUop
@@ -184,6 +199,7 @@ class Core(
     prf.io.allocClear(i).valid := v && u.hasRd
     prf.io.allocClear(i).bits  := u.prd
   }
+  replayQ.io.deqReady := replayQ.io.busy && iq.io.enqReady
 
   val misp0 = iq.io.issue(0).valid && !iq.io.issue(0).bits.serialize && alus(0).io.out.mispredict
   val misp1 = iq.io.issue(1).valid && !iq.io.issue(1).bits.serialize && alus(1).io.out.mispredict
@@ -220,15 +236,32 @@ class Core(
       exMispValid                -> exMispTag
     )
   )
+  // Load-miss does not flush IQ (non-issued younger stay); only LSQ/mul/div + ReplayQueue.
   iq.io.flushTag.valid  := flushValid || takeIrq
-  iq.io.flushTag.bits   := Mux(takeIrq, rob.io.headTag, flushTag) // IRQ with empty ROB: bits unused
+  iq.io.flushTag.bits   := Mux(takeIrq, rob.io.headTag, flushTag)
   rob.io.flushTag.valid := flushValid
   rob.io.flushTag.bits  := flushTag
 
-  lsq.io.commit   := rob.io.commit
-  lsq.io.flushTag := rob.io.flushTag
-  dmem.io.read    <> lsq.io.dmemRead
-  dmem.io.write   <> lsq.io.dmemWrite
+  lsq.io.commit      := rob.io.commit
+  lsq.io.flushTag.valid := flushValid || loadMissFlush
+  lsq.io.flushTag.bits  := Mux(loadMissFlush, loadMissTag, flushTag)
+  lsq.io.flushKeepSq := loadMissFlush
+  dmem.io.read       <> lsq.io.dmemRead
+  dmem.io.write      <> lsq.io.dmemWrite
+
+  // Default PRF scoreboard extras / ROB rebusy (overridden on miss / replay deq)
+  for (i <- 0 until 2) {
+    prf.io.specSet(i).valid := false.B
+    prf.io.specSet(i).bits  := 0.U
+  }
+  for (i <- 0 until prf.io.forceClear.length) {
+    prf.io.forceClear(i).valid := false.B
+    prf.io.forceClear(i).bits  := 0.U
+  }
+  for (i <- 0 until c.renameWidth) {
+    rob.io.rebusy(i).valid := false.B
+    rob.io.rebusy(i).bits  := 0.U
+  }
 
   for (i <- 0 until rob.io.complete.length) {
     rob.io.complete(i).valid := false.B
@@ -325,6 +358,81 @@ class Core(
     )
   }
 
+  // ---- Speculative load wakeup + miss replay (D-064 / ADR-0004) ----
+  // Push every non-serialize issue into ReplayQueue history.
+  for (p <- 0 until 2) {
+    val iss = iq.io.issue(p)
+    replayQ.io.push(p).valid := iss.valid && !iss.bits.serialize
+    replayQ.io.push(p).bits  := iss.bits
+  }
+
+  // Track load issue → assumed-hit cycle is RegNext (latency 1).
+  val specPend   = RegInit(false.B)
+  val specTag    = Reg(UInt(c.robTagBits.W))
+  val specPrd    = Reg(UInt(c.prfIdxBits.W))
+  val specHasRd  = RegInit(false.B)
+  val loadIss0   = iq.io.issue(0).valid && iq.io.issue(0).bits.inst(6, 0) === "b0000011".U
+  val loadIss1   = iq.io.issue(1).valid && iq.io.issue(1).bits.inst(6, 0) === "b0000011".U
+  val loadIss    = loadIss0 || loadIss1
+  val loadIssTag = Mux(loadIss0, iq.io.issue(0).bits.robTag, iq.io.issue(1).bits.robTag)
+  val loadIssPrd = Mux(loadIss0, iq.io.issue(0).bits.prd, iq.io.issue(1).bits.prd)
+  val loadIssRd  = Mux(loadIss0, iq.io.issue(0).bits.hasRd, iq.io.issue(1).bits.hasRd)
+
+  when(loadIss && !specPend && !replayQ.io.busy) {
+    specPend  := true.B
+    specTag   := loadIssTag
+    specPrd   := loadIssPrd
+    specHasRd := loadIssRd
+  }
+
+  val specHitCycle = specPend
+  // Compare against loadResp only for hit/miss detect — do not feed flushTag from this
+  // combinationally (LSQ loadResp depends on flushTag → cycle).
+  val loadHitNow =
+    lsq.io.loadResp.valid && lsq.io.loadResp.bits.robTag === specTag
+  val loadMissDetect = specHitCycle && !loadHitNow && !flushValid
+  val missTagHold    = RegEnable(specTag, loadMissDetect)
+  val missPrdHold    = RegEnable(specPrd, loadMissDetect)
+  val missHasRdHold  = RegEnable(specHasRd, loadMissDetect)
+  val loadMissPulse  = RegNext(loadMissDetect, false.B)
+
+  when(specHitCycle) {
+    when(loadHitNow || loadMissDetect) {
+      specPend := false.B
+    }
+  }
+
+  // Speculative ready at assumed-hit cycle; cleared on registered miss pulse.
+  prf.io.specSet(0).valid := specHitCycle && specHasRd && !loadMissDetect
+  prf.io.specSet(0).bits  := specPrd
+  when(loadMissPulse && missHasRdHold) {
+    prf.io.forceClear(0).valid := true.B
+    prf.io.forceClear(0).bits  := missPrdHold
+  }
+
+  loadMissFlush := loadMissPulse
+  loadMissTag   := missTagHold
+  replayQ.io.missValid := loadMissPulse
+  replayQ.io.missTag   := missTagHold
+
+  val replayCount = RegInit(0.U(32.W))
+  when(loadMissPulse) {
+    replayCount := replayCount + replayQ.io.replayFireCount
+  }
+  io.replayCountLoadMiss := replayCount
+
+  // While draining replay: rebusy ROB tags and clear their PRF ready.
+  for (i <- 0 until c.renameWidth) {
+    when(replayQ.io.deq(i).valid && replayQ.io.deqReady) {
+      rob.io.rebusy(i).valid := true.B
+      rob.io.rebusy(i).bits  := replayQ.io.deq(i).bits.robTag
+      when(replayQ.io.deq(i).bits.hasRd) {
+        prf.io.forceClear(i + 2).valid := true.B
+        prf.io.forceClear(i + 2).bits  := replayQ.io.deq(i).bits.prd
+      }
+    }
+  }
+
   // Load completion -> PRF writeback + ROB complete
   prf.io.write(2).en   := lsq.io.loadResp.valid && lsq.io.loadResp.bits.hasRd
   prf.io.write(2).addr := lsq.io.loadResp.bits.prd
@@ -336,6 +444,10 @@ class Core(
   rob.io.complete(2).bits.cause     := 0.U
 
   val iss0 = iq.io.issue(0)
+  val pipeFlush = Wire(Valid(UInt(c.robTagBits.W)))
+  pipeFlush.valid := flushValid || loadMissFlush
+  pipeFlush.bits  := Mux(loadMissFlush, loadMissTag, flushTag)
+
   mul.io.in.valid          := iss0.valid && iss0.bits.isComplex && !iss0.bits.isDivOp
   mul.io.in.bits.robTag    := iss0.bits.robTag
   mul.io.in.bits.prd       := iss0.bits.prd
@@ -343,7 +455,7 @@ class Core(
   mul.io.in.bits.op        := iss0.bits.inst(13, 12)
   mul.io.in.bits.a         := prf.io.read(0).data
   mul.io.in.bits.b         := prf.io.read(1).data
-  mul.io.flushTag          := rob.io.flushTag
+  mul.io.flushTag          := pipeFlush
   prf.io.write(3).en       := mul.io.out.valid && mul.io.out.bits.hasRd
   prf.io.write(3).addr     := mul.io.out.bits.prd
   prf.io.write(3).data     := mul.io.out.bits.data
@@ -359,7 +471,7 @@ class Core(
   div.io.req.bits.op       := iss0.bits.inst(13, 12)
   div.io.req.bits.a        := prf.io.read(0).data
   div.io.req.bits.b        := prf.io.read(1).data
-  div.io.flushTag          := rob.io.flushTag
+  div.io.flushTag          := pipeFlush
   prf.io.write(4).en       := div.io.resp.valid && div.io.resp.bits.hasRd
   prf.io.write(4).addr     := div.io.resp.bits.prd
   prf.io.write(4).data     := div.io.resp.bits.data

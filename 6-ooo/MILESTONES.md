@@ -82,10 +82,10 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 
 **Exit criteria**
 
-- [ ] Issue classes documented (RSD-matched: 2 int, 1 complex, 1 load, 1 store; no FP)
-- [ ] Speculative wakeup of load dependents; **replay scheme stated**; replays counted by cause
-- [ ] Pipelined mul + iterative div (T2-style) with handshake
-- [ ] ChiselSim: load miss + dependent chain + replay
+- [x] Issue classes documented (RSD-matched: 2 int, 1 complex, 1 load, 1 store; no FP) — `docs/09-module-spec.md` / ADR-0004
+- [x] Speculative wakeup of load dependents; **replay scheme stated** (ADR-0004 / D-011); `replayCountLoadMiss`
+- [x] Pipelined mul + iterative div (T2-style) with handshake
+- [x] ChiselSim: load miss + dependent chain + replay (`CoreExecSpec`, IdealDMem latency)
 
 **Lab3 seeds:** `Multiplier.scala` ([D-013](decision.md) 3-stage), `Divider.scala` ([D-017](decision.md) at M4)
 

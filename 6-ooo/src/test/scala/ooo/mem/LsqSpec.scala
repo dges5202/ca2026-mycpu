@@ -17,14 +17,15 @@ class LsqHarness(implicit c: CoreConfig) extends Module {
     val commit    = Input(Vec(c.commitWidth, chisel3.util.Valid(new ooo.common.CommitRecord)))
     val flushTag  = Input(chisel3.util.Valid(UInt(c.robTagBits.W)))
   })
-  lsq.io.storeEnq  := io.storeEnq
-  lsq.io.storeExec := io.storeExec
-  lsq.io.loadExec  := io.loadExec
-  io.loadResp      := lsq.io.loadResp
-  lsq.io.commit    := io.commit
-  lsq.io.flushTag  := io.flushTag
-  dmem.io.read     <> lsq.io.dmemRead
-  dmem.io.write    <> lsq.io.dmemWrite
+  lsq.io.storeEnq    := io.storeEnq
+  lsq.io.storeExec   := io.storeExec
+  lsq.io.loadExec    := io.loadExec
+  io.loadResp        := lsq.io.loadResp
+  lsq.io.commit      := io.commit
+  lsq.io.flushTag    := io.flushTag
+  lsq.io.flushKeepSq := false.B
+  dmem.io.read       <> lsq.io.dmemRead
+  dmem.io.write      <> lsq.io.dmemWrite
 }
 
 class LsqSpec extends AnyFlatSpec with ChiselSim {

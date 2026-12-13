@@ -45,8 +45,13 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
       dut.io.complete(i).bits.cause.poke(0.U)
     }
 
-  private def idleTrap(dut: Rob): Unit =
+  private def idleTrap(dut: Rob): Unit = {
     dut.io.trapDrop.poke(false.B)
+    for (i <- 0 until c.renameWidth) {
+      dut.io.rebusy(i).valid.poke(false.B)
+      dut.io.rebusy(i).bits.poke(0.U)
+    }
+  }
 
   behavior of "AgeTag ordering"
 

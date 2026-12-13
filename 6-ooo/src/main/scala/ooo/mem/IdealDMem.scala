@@ -4,9 +4,14 @@ package ooo.mem
 import chisel3._
 import chisel3.util._
 
+/** Data-memory read: addr in; data out. When [[IdealDMem]] uses delayed reads,
+  * `respValid` is high only when `data` matches the outstanding request.
+  */
 class DMemReadPort extends Bundle {
-  val addr = Input(UInt(32.W))
-  val data = Output(UInt(32.W)) // 4 bytes starting at addr (little-endian)
+  val addr      = Input(UInt(32.W))
+  val reqValid  = Input(Bool()) // latch a new request when delayed; ignored if latency 0
+  val data      = Output(UInt(32.W)) // 4 bytes starting at addr (little-endian)
+  val respValid = Output(Bool())
 }
 
 class DMemWritePort extends Bundle {
@@ -17,15 +22,19 @@ class DMemWritePort extends Bundle {
 }
 
 /** Ideal byte-addressable data memory for early M3/M4 verification.
-  * Word-backed (fast Verilator elaboration) with 0-cycle combinational 4-byte read
-  * (any byte alignment) and 1-cycle synchronous byte/half/word write.
+  * Word-backed with 4-byte little-endian reads (any alignment) and 1-cycle writes.
+  *
+  * @param readLatencyCycles 0 = combinational read (`respValid` always true);
+  *   N>0 = single outstanding pipelined read, data Valid after N cycles (D-064 test miss model).
   */
 class IdealDMem(
     val sizeBytes: Int = 8192,
     val baseAddr: BigInt = 0x80000000L,
-    val initBytes: Seq[Int] = Seq.empty
+    val initBytes: Seq[Int] = Seq.empty,
+    val readLatencyCycles: Int = 0
 ) extends Module {
   require(isPow2(sizeBytes) && sizeBytes >= 16)
+  require(readLatencyCycles >= 0)
   val io = IO(new Bundle {
     val read  = new DMemReadPort
     val write = new DMemWritePort
@@ -42,14 +51,41 @@ class IdealDMem(
   }
   val mem = RegInit(VecInit(initWords))
 
-  // Combinational 4-byte read at arbitrary byte offset
-  val rOff  = io.read.addr - baseAddr.U
-  val rwIdx = rOff(wIdxBit + 1, 2)
-  val rBo   = rOff(1, 0)
-  val w0    = mem(rwIdx)
-  val w1    = mem((rwIdx + 1.U)(wIdxBit - 1, 0))
-  val cat64 = Cat(w1, w0)
-  io.read.data := (cat64 >> (rBo << 3))(31, 0)
+  def readWord(addr: UInt): UInt = {
+    val rOff  = addr - baseAddr.U
+    val rwIdx = rOff(wIdxBit + 1, 2)
+    val rBo   = rOff(1, 0)
+    val w0    = mem(rwIdx)
+    val w1    = mem((rwIdx + 1.U)(wIdxBit - 1, 0))
+    val cat64 = Cat(w1, w0)
+    (cat64 >> (rBo << 3))(31, 0)
+  }
+
+  if (readLatencyCycles == 0) {
+    io.read.data      := readWord(io.read.addr)
+    io.read.respValid := true.B
+  } else {
+    val busy    = RegInit(false.B)
+    val count   = RegInit(0.U(log2Ceil(readLatencyCycles + 1).W))
+    val savedAddr = Reg(UInt(32.W))
+    val respPulse = WireDefault(false.B)
+
+    when(busy) {
+      when(count === (readLatencyCycles - 1).U) {
+        busy      := false.B
+        respPulse := true.B
+      }.otherwise {
+        count := count + 1.U
+      }
+    }.elsewhen(io.read.reqValid) {
+      busy      := true.B
+      count     := 0.U
+      savedAddr := io.read.addr
+    }
+
+    io.read.respValid := respPulse
+    io.read.data      := Mux(respPulse, readWord(savedAddr), 0.U)
+  }
 
   // Synchronous byte/half/word write (supports aligned accesses; riscv-tests rv32ui are aligned)
   val wOff  = io.write.addr - baseAddr.U

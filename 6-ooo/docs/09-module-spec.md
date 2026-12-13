@@ -36,6 +36,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - `UndoRecord`: `valid(1)`, `lrd(5)`, `stalePrd(prfIdxBits)`, `prd(prfIdxBits)`.
 - `CommitRecord`: `valid(1)`, `pc(32)`, `inst(32)`, `robTag(robTagBits)`, `lrd(5)`, `prd(prfIdxBits)`, `freeStale(1)`, `stalePrd(prfIdxBits)`.
 - `CommitTrace` / `TrapTrace` (in `Core.scala`): commit = `pc`/`inst`/`rd`/`rdVal` + optional `mem{addr,write,bytes,data}`; trap = Valid `pc`/`inst`/`nextPc`/`cause`/`tval`/`interrupt` (does not retire).
+- Issue classes (RSD-matched, M4): 2 int ALU, 1 complex (mul/div on port 0), 1 load + 1 store (AGU on the two issue ports).
 - `LineMemPort(lineBytes)`: `req: Decoupled(addr)`, `resp: Valid(data, fault)`.
 - `MemMap` (D-076): Lab/D12 MMIO bases (`clint`/`uart`/`simCtrl`/`ram`); D12 default register offsets.
 - `AgeTag`: wrap-bit age comparison (`apply`, `wrapBit`, `index`, `isOlder`, `isYoungerOrEq`). Combinational (0 cycles).
@@ -186,14 +187,22 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 ## 8. Memory / LSQ (`ooo.mem`)
 
 ### `IdealDMem` (`src/main/scala/ooo/mem/IdealDMem.scala`)
-- **Role:** Parameterized byte-addressable RAM (`sizeBytes`, `baseAddr`, optional `initBytes`) for M3–M4 verification.
-- **I/O:** `read(addr → 4-byte little-endian data)`, `write(en, addr, data, size: 0=B/1=H/2=W)`.
-- **Cycle / Latency:** **0 cycles** read (combinational); **1 cycle** synchronous write.
+- **Role:** Ideal D-mem for M3/M4. `readLatencyCycles=0` (default): combinational read. `N>0`: single outstanding pipelined read (D-064 miss model).
+- **I/O:** `read{addr,reqValid,data,respValid}`, `write{en,addr,data,size}`.
+- **Cycle / Latency:** read **0** or **N**; write **1**.
 
 ### `Lsq` (`src/main/scala/ooo/mem/Lsq.scala`)
-- **Role:** Parameterized Store Queue (`c.sqEntries`) + Load Queue (`c.lqEntries`). Stores allocate in program order at dispatch, fill addr/data at execute, mark committed at `Rob.commit`, and drain non-speculatively at `sqHead` to `IdealDMem` (1/cycle). Loads stall in LQ while any older SQ entry has `!addrValid`, then read 4 bytes from `IdealDMem` and apply **byte-wise oldest-to-newest SQ forwarding** (handles full & partial overlap). `flushTag` squashes uncommitted younger SQ entries and younger LQ entries. `commitStore` CAM-peeks SQ by commit `robTag` same cycle for `CommitTrace.mem`.
-- **I/O:** `storeEnq(renameWidth)`, `sqReady`, `storeExec(2)`, `loadExec(2)`, `lqReady`, `loadResp`, `commit(commitWidth)`, `commitStore(commitWidth)`, `flushTag`, `dmemRead`, `dmemWrite`.
-- **Cycle / Latency:** **1 cycle** load enqueue-to-response (if no unknown older store); **1 cycle** store commit-to-drain; **0 cycles** `commitStore` peek; **1 cycle** flush.
+- **Role:** Parameterized Store Queue (`c.sqEntries`) + Load Queue (`c.lqEntries`). Stores allocate in program order at dispatch, fill addr/data at execute, mark committed at `Rob.commit`, and drain non-speculatively at `sqHead` to `IdealDMem` (1/cycle). Loads stall in LQ while any older SQ entry has `!addrValid`, then wait for `dmemRead.respValid` and apply **byte-wise oldest-to-newest SQ forwarding**. `flushKeepSq` (load-miss): clear younger SQ `addrValid` + kill younger LQ; keep SQ allocations. `commitStore` CAM-peeks SQ by commit `robTag`.
+- **I/O:** `storeEnq`, `sqReady`, `storeExec(2)`, `loadExec(2)`, `lqReady`, `loadResp`, `commit`, `commitStore`, `flushTag`, `flushKeepSq`, `dmemRead`, `dmemWrite`.
+- **Cycle / Latency:** load enqueue-to-resp = **1 + memLatency**; store commit-to-drain **1**; `commitStore` **0**.
+
+### `ReplayQueue` (`src/main/scala/ooo/exec/ReplayQueue.scala`) — D-064 / ADR-0004
+- **Role:** History of issued `MicroOp`s (`replayEntries`). On load miss, compact younger-than-load uops and re-enq to IQ at `renameWidth`/cycle.
+- **I/O:** `push(2)`, `missValid`/`missTag`, `deq(renameWidth)`, `deqReady`, `busy`, `replayFireCount`.
+- **Cycle / Latency:** push **1**; miss compact **0**; drain **ceil(nYounger / renameWidth)**.
+
+### Speculative load wakeup (in `Core`)
+- Assumed hit latency **1** after load issue: PRF `specSet` on hit path; miss pulse registered next cycle → LSQ/mul/div flush (not ROB walk), `ReplayQueue` drain, ROB `rebusy`, `replayCountLoadMiss`.
 
 ---
 
@@ -201,7 +210,6 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 | Module | Target Milestone | Planned Role & Latency |
 |---|---|---|
-| **Speculative Load Wakeup + Replay** | M4 | Replay scheme (to be recorded in ADR) + per-cause replay counters. |
 | **Non-blocking I$ / D$ + MSHRs** | M5 | RSD-matched cache geometry & fixed-latency memory model for M6 fair comparison. |
 | **Devices (UART / CLINT / SimCtrl)** | M5 | Uncached, non-speculative, ROB-head only (Lab 3 seeds in `vendor/mycpu-lab3/`). |
 | **Kanata Tracer** | M6 | Emit Kanata log viewable in Konata for both MyCPU and RSD. |

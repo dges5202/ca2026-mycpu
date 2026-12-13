@@ -314,4 +314,99 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       assert(ok, "mret did not resume at mepc 0x1014 with addi x3,99")
     }
   }
+
+  it should "replay dependents on load miss (D-064) and still commit correct values" in {
+    // Mem at 0x1100 = 0x00000007. Program:
+    //   lui x2,1; addi x2,x2,0x100 -> 0x1100
+    //   lw  x1,0(x2); addi x3,x1,1; addi x4,x0,9
+    val mem = Array.fill(0x200)(0)
+    mem(0x100) = 0x07
+    mem(0x101) = 0x00
+    mem(0x102) = 0x00
+    mem(0x103) = 0x00
+    val prog = Seq(
+      BigInt("00001137", 16),
+      BigInt("10010113", 16),
+      BigInt("00012083", 16), // lw x1, 0(x2)
+      BigInt("00108193", 16), // addi x3, x1, 1 -> 8
+      BigInt("00900213", 16), // addi x4, x0, 9
+      BigInt("00000013", 16),
+      BigInt("00000013", 16),
+      BigInt("00000013", 16)
+    )
+    simulate(
+      new Core(
+        CoreConfig.RsdMatched,
+        Some(prog),
+        dmemInit = Some((BigInt(0x1000), mem.toSeq)),
+        dmemReadLatency = 5
+      )
+    ) { dut =>
+      idleCore(dut)
+      var gotX3 = false
+      var gotX4 = false
+      for (_ <- 0 until 200 if !(gotX3 && gotX4)) {
+        dut.clock.step()
+        for (i <- 0 until c.commitWidth) {
+          val tr = dut.io.commitTrace(i)
+          if (tr.valid.peek().litToBoolean) {
+            val pc = tr.bits.pc.peek().litValue
+            val rd = tr.bits.rd.peek().litValue.toInt
+            val v  = tr.bits.rdVal.peek().litValue
+            if (pc == 0x100c && rd == 3) {
+              assert(v == 8, s"dependent addi x3 got $v after miss replay")
+              gotX3 = true
+            }
+            if (pc == 0x1010 && rd == 4) {
+              assert(v == 9, s"younger addi x4 got $v")
+              gotX4 = true
+            }
+          }
+        }
+      }
+      assert(gotX3 && gotX4, s"miss-replay commits missing x3=$gotX3 x4=$gotX4")
+      assert(
+        dut.io.replayCountLoadMiss.peek().litValue > 0,
+        "expected LoadMiss replay counter > 0"
+      )
+    }
+  }
+
+  it should "not spuriously replay when dmemReadLatency=0" in {
+    val mem = Array.fill(0x200)(0)
+    mem(0x100) = 0x05
+    val prog = Seq(
+      BigInt("00001137", 16),
+      BigInt("10010113", 16),
+      BigInt("00012083", 16),
+      BigInt("00108193", 16),
+      BigInt("00000013", 16),
+      BigInt("00000013", 16)
+    )
+    simulate(
+      new Core(
+        CoreConfig.RsdMatched,
+        Some(prog),
+        dmemInit = Some((BigInt(0x1000), mem.toSeq)),
+        dmemReadLatency = 0
+      )
+    ) { dut =>
+      idleCore(dut)
+      var done = false
+      for (_ <- 0 until 80 if !done) {
+        dut.clock.step()
+        for (i <- 0 until c.commitWidth) {
+          val tr = dut.io.commitTrace(i)
+          if (tr.valid.peek().litToBoolean &&
+              tr.bits.pc.peek().litValue == 0x100c &&
+              tr.bits.rd.peek().litValue == 3) {
+            assert(tr.bits.rdVal.peek().litValue == 6)
+            done = true
+          }
+        }
+      }
+      assert(done, "lw+addi did not commit")
+      assert(dut.io.replayCountLoadMiss.peek().litValue == 0, "latency-0 must not count LoadMiss")
+    }
+  }
 }

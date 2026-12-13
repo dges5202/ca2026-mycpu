@@ -26,6 +26,10 @@ class PhysicalRegFile(val readPorts: Int, val writePorts: Int, val bypass: Boole
     val write      = Vec(writePorts, new PrfWritePort)
     // Scoreboard: clear on dispatch (new prd allocated), set on writeback
     val allocClear = Input(Vec(c.renameWidth, Valid(UInt(c.prfIdxBits.W))))
+    /** Speculative ready set (load hit assumption, D-064); no data write. */
+    val specSet    = Input(Vec(2, Valid(UInt(c.prfIdxBits.W))))
+    /** Force clear ready (load miss before real WB; replayed writers). */
+    val forceClear = Input(Vec(c.renameWidth + 2, Valid(UInt(c.prfIdxBits.W))))
     val readyMask  = Output(UInt(c.physRegs.W))
   })
 
@@ -53,6 +57,16 @@ class PhysicalRegFile(val readPorts: Int, val writePorts: Int, val bypass: Boole
     val clr = io.allocClear(i)
     val clrMask = ~(1.U(c.physRegs.W) << clr.bits)(c.physRegs - 1, 0)
     nextReady = Mux(clr.valid && clr.bits =/= 0.U, nextReady & clrMask, nextReady)
+  }
+  for (i <- 0 until io.forceClear.length) {
+    val clr = io.forceClear(i)
+    val clrMask = ~(1.U(c.physRegs.W) << clr.bits)(c.physRegs - 1, 0)
+    nextReady = Mux(clr.valid && clr.bits =/= 0.U, nextReady & clrMask, nextReady)
+  }
+  for (i <- 0 until 2) {
+    val s = io.specSet(i)
+    val setMask = (1.U(c.physRegs.W) << s.bits)(c.physRegs - 1, 0)
+    nextReady = Mux(s.valid && s.bits =/= 0.U, nextReady | setMask, nextReady)
   }
   for (w <- 0 until writePorts) {
     val wp = io.write(w)

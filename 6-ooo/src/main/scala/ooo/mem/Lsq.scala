@@ -58,29 +58,25 @@ class CommitStorePeek extends Bundle {
 
 /** Parameterized Load/Store Queue with byte-wise store-to-load forwarding
   * (including partial overlap) and non-speculative in-order store drain.
+  * Supports delayed IdealDMem reads via `respValid` (D-064).
   */
 class Lsq(implicit c: CoreConfig) extends Module {
   require(isPow2(c.sqEntries) && isPow2(c.lqEntries))
   val sqIdxBits = log2Ceil(c.sqEntries)
+  val lqIdxBits = log2Ceil(c.lqEntries)
 
   val io = IO(new Bundle {
-    // Allocate SQ entries at dispatch (in program order)
     val storeEnq  = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
     val sqReady   = Output(Bool())
-    // Store address + data from AGU/EX
     val storeExec = Input(Vec(2, Valid(new StoreExecReq)))
-    // Load request from AGU/EX -> buffered in LQ until older stores have addrValid
     val loadExec  = Input(Vec(2, Valid(new LoadExecReq)))
     val lqReady   = Output(Bool())
-    // Completed load response (1/cycle)
     val loadResp  = Output(Valid(new LoadResp))
-    // Commit notifications (marks matching SQ entries committed)
     val commit    = Input(Vec(c.commitWidth, Valid(new CommitRecord)))
-    /** Combinational peek: store payload for each commit slot's robTag (if any). */
     val commitStore = Output(Vec(c.commitWidth, Valid(new CommitStorePeek)))
-    // Flush strictly younger than flushTag
     val flushTag  = Input(Valid(UInt(c.robTagBits.W)))
-    // Memory interface
+    /** When set with flushTag: kill younger LQ / clear SQ addrValid; keep SQ allocations (load-miss replay). */
+    val flushKeepSq = Input(Bool())
     val dmemRead  = Flipped(new DMemReadPort)
     val dmemWrite = Flipped(new DMemWritePort)
   })
@@ -93,7 +89,6 @@ class Lsq(implicit c: CoreConfig) extends Module {
   val sqCount = PopCount(VecInit(sq.map(_.valid)).asUInt)
   io.sqReady := (sqCount <= (c.sqEntries - c.renameWidth).U) && !io.flushTag.valid
 
-  // Enqueue new stores at sqTail
   var sTail = sqTail
   for (i <- 0 until c.renameWidth) {
     val doEnq = io.storeEnq(i).valid && io.sqReady
@@ -108,7 +103,6 @@ class Lsq(implicit c: CoreConfig) extends Module {
   }
   sqTail := sTail
 
-  // Fill store address/data on execute
   for (p <- 0 until 2) {
     val se = io.storeExec(p)
     when(se.valid) {
@@ -123,7 +117,6 @@ class Lsq(implicit c: CoreConfig) extends Module {
     }
   }
 
-  // Mark committed stores + same-cycle peek for commitTrace
   for (s <- 0 until c.commitWidth) {
     val cm = io.commit(s)
     val hit = Wire(Vec(c.sqEntries, Bool()))
@@ -152,7 +145,6 @@ class Lsq(implicit c: CoreConfig) extends Module {
     }
   }
 
-  // Drain oldest committed store at sqHead to DMem
   val headStore = sq(sqHead)
   val doDrain   = headStore.valid && headStore.committed && headStore.addrValid
   io.dmemWrite.en   := doDrain
@@ -164,28 +156,35 @@ class Lsq(implicit c: CoreConfig) extends Module {
     sqHead           := sqHead + 1.U
   }
 
-  // Flush uncommitted younger stores (rewind sqTail past squashed entries)
   when(io.flushTag.valid) {
     for (i <- 0 until c.sqEntries) {
-      when(sq(i).valid && !sq(i).committed && AgeTag.isOlder(io.flushTag.bits, sq(i).robTag, c.robTagBits)) {
-        sq(i).valid := false.B
+      val younger = sq(i).valid && !sq(i).committed && AgeTag.isOlder(io.flushTag.bits, sq(i).robTag, c.robTagBits)
+      when(younger) {
+        when(io.flushKeepSq) {
+          sq(i).addrValid := false.B
+        }.otherwise {
+          sq(i).valid := false.B
+        }
       }
     }
-    // Recompute sqTail as head + count of surviving entries
-    val surviving = PopCount(VecInit((0 until c.sqEntries).map { i =>
-      sq(i).valid && (sq(i).committed || !AgeTag.isOlder(io.flushTag.bits, sq(i).robTag, c.robTagBits))
-    }).asUInt)
-    val nextHead = Mux(doDrain, sqHead + 1.U, sqHead)
-    val adjSurv  = Mux(doDrain, surviving - 1.U, surviving)
-    sqTail := nextHead + adjSurv(sqIdxBits - 1, 0)
+    when(!io.flushKeepSq) {
+      val surviving = PopCount(VecInit((0 until c.sqEntries).map { i =>
+        sq(i).valid && (sq(i).committed || !AgeTag.isOlder(io.flushTag.bits, sq(i).robTag, c.robTagBits))
+      }).asUInt)
+      val nextHead = Mux(doDrain, sqHead + 1.U, sqHead)
+      val adjSurv  = Mux(doDrain, surviving - 1.U, surviving)
+      sqTail := nextHead + adjSurv(sqIdxBits - 1, 0)
+    }
   }
 
-  // ---- Load Queue (unordered buffer) ----
+  // ---- Load Queue ----
   val lq = RegInit(VecInit(Seq.fill(c.lqEntries)(0.U.asTypeOf(new LqEntry))))
   val lqCount = PopCount(VecInit(lq.map(_.valid)).asUInt)
   io.lqReady := (lqCount <= (c.lqEntries - 2).U) && !io.flushTag.valid
 
-  // Check for each LQ entry whether all older SQ entries have addrValid
+  val waitValid = RegInit(false.B)
+  val waitIdx   = RegInit(0.U(lqIdxBits.W))
+
   val lqReadyVec = VecInit((0 until c.lqEntries).map { li =>
     val le = lq(li)
     val blockedByStore = VecInit((0 until c.sqEntries).map { si =>
@@ -193,25 +192,47 @@ class Lsq(implicit c: CoreConfig) extends Module {
       val isOlder = se.committed || AgeTag.isOlder(se.robTag, le.robTag, c.robTagBits)
       se.valid && isOlder && !se.addrValid
     }).asUInt.orR
-    le.valid && !blockedByStore && !io.flushTag.valid
+    le.valid && !blockedByStore && !io.flushTag.valid && !(waitValid && waitIdx === li.U)
   })
 
   val hasReadyLoad = lqReadyVec.asUInt.orR
   val pickIdx      = PriorityEncoder(lqReadyVec)
-  val pickLoad     = lq(pickIdx)
+  val canStart     = hasReadyLoad && !waitValid
 
-  io.dmemRead.addr := pickLoad.addr
-  val memWord      = io.dmemRead.data
+  val activeIdx  = Mux(waitValid, waitIdx, pickIdx)
+  val activeLoad = lq(activeIdx)
 
-  // Byte-wise oldest-to-newest SQ forwarding (handles partial overlap!)
+  io.dmemRead.addr     := activeLoad.addr
+  io.dmemRead.reqValid := canStart || waitValid
+
+  // Latency 0: respValid same cycle as canStart. Latency N: after waitValid.
+  val respFire = io.dmemRead.respValid && (waitValid || canStart)
+  val respIdx  = Mux(waitValid, waitIdx, pickIdx)
+  val respLoad = lq(respIdx)
+  val memWord  = io.dmemRead.data
+
+  when(canStart && !io.dmemRead.respValid) {
+    waitValid := true.B
+    waitIdx   := pickIdx
+  }
+  when(waitValid && io.dmemRead.respValid) {
+    waitValid := false.B
+  }
+  when(io.flushTag.valid && waitValid) {
+    val waiting = lq(waitIdx)
+    when(AgeTag.isOlder(io.flushTag.bits, waiting.robTag, c.robTagBits)) {
+      waitValid := false.B
+    }
+  }
+
   val fwdBytes = Wire(Vec(4, UInt(8.W)))
   for (b <- 0 until 4) {
-    val byteAddr = pickLoad.addr + b.U
+    val byteAddr = respLoad.addr + b.U
     var curByte  = memWord(8 * (b + 1) - 1, 8 * b)
     for (step <- 0 until c.sqEntries) {
       val si      = (sqHead + step.U)(sqIdxBits - 1, 0)
       val se      = sq(si)
-      val isOlder = se.committed || AgeTag.isOlder(se.robTag, pickLoad.robTag, c.robTagBits)
+      val isOlder = se.committed || AgeTag.isOlder(se.robTag, respLoad.robTag, c.robTagBits)
       val nBytes  = MuxLookup(se.size, 1.U(3.W))(Seq(0.U -> 1.U, 1.U -> 2.U, 2.U -> 4.U))
       val diff    = byteAddr - se.addr
       val hit     = se.valid && se.addrValid && isOlder && (diff < nBytes)
@@ -229,21 +250,20 @@ class Lsq(implicit c: CoreConfig) extends Module {
   }
 
   val rawWord = Cat(fwdBytes(3), fwdBytes(2), fwdBytes(1), fwdBytes(0))
-  val extData = MuxLookup(pickLoad.size, rawWord)(
+  val extData = MuxLookup(respLoad.size, rawWord)(
     Seq(
-      0.U -> Mux(pickLoad.unsigned, Cat(0.U(24.W), rawWord(7, 0)), Cat(Fill(24, rawWord(7)), rawWord(7, 0))),
-      1.U -> Mux(pickLoad.unsigned, Cat(0.U(16.W), rawWord(15, 0)), Cat(Fill(16, rawWord(15)), rawWord(15, 0))),
+      0.U -> Mux(respLoad.unsigned, Cat(0.U(24.W), rawWord(7, 0)), Cat(Fill(24, rawWord(7)), rawWord(7, 0))),
+      1.U -> Mux(respLoad.unsigned, Cat(0.U(16.W), rawWord(15, 0)), Cat(Fill(16, rawWord(15)), rawWord(15, 0))),
       2.U -> rawWord
     )
   )
 
-  io.loadResp.valid       := hasReadyLoad
-  io.loadResp.bits.robTag := pickLoad.robTag
-  io.loadResp.bits.prd    := pickLoad.prd
-  io.loadResp.bits.hasRd  := pickLoad.hasRd
+  io.loadResp.valid       := respFire
+  io.loadResp.bits.robTag := respLoad.robTag
+  io.loadResp.bits.prd    := respLoad.prd
+  io.loadResp.bits.hasRd  := respLoad.hasRd
   io.loadResp.bits.data   := extData
 
-  // Free slot selection for incoming loadExec (up to 2/cycle)
   val lqEnqMask = Wire(Vec(2, UInt(c.lqEntries.W)))
   var lqFree    = ~VecInit(lq.map(_.valid)).asUInt
   for (p <- 0 until 2) {
@@ -255,10 +275,9 @@ class Lsq(implicit c: CoreConfig) extends Module {
     lqFree        = lqFree & ~lqEnqMask(p)
   }
 
-  // Update LQ entries
   for (i <- 0 until c.lqEntries) {
     val isYounger = io.flushTag.valid && lq(i).valid && AgeTag.isOlder(io.flushTag.bits, lq(i).robTag, c.robTagBits)
-    val isDone    = hasReadyLoad && (pickIdx === i.U)
+    val isDone    = respFire && (respIdx === i.U)
     val enq0      = lqEnqMask(0)(i)
     val enq1      = lqEnqMask(1)(i)
     when(isYounger || isDone) {
