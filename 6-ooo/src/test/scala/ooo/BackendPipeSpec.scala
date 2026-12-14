@@ -34,10 +34,11 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
 
   private case class Commit(pc: Long, rd: Int, value: Long)
 
-  /** Reference model: RV32IM without CSRs, instructions at 0x1000, data memory separate. */
+  /** Reference model: RV32IM with one CSR (`mscratch`), instructions at 0x1000, data memory separate. */
   private def reference(prog: Seq[BigInt], mem0: Seq[Int], memBase: Int): Seq[Commit] = {
     val mem = mem0.toArray
     val x   = Array.fill(32)(0)
+    var mscratch = 0
     val out = ArrayBuffer.empty[Commit]
     var pc  = 0x1000
     def u(v: Int): Long = v.toLong & 0xffffffffL
@@ -77,6 +78,15 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
             case 6 => if (bv == 0) a else if (ovf) 0 else a % bv
             case 7 => if (bv == 0) a else (u(a) % u(bv)).toInt
           })
+        case 0x73 =>
+          require((w >>> 20) == 0x340, "the model only has mscratch")
+          wr = Some(mscratch)
+          val src = if (f3 >= 4) (w >> 15) & 31 else a
+          mscratch = f3 & 3 match {
+            case 1 => src
+            case 2 => mscratch | src
+            case 3 => mscratch & ~src
+          }
         case 0x33 => wr = Some(alu(bv, sub = (f7 & 0x20) != 0, sra = (f7 & 0x20) != 0))
         case 0x03 =>
           val ad = a + immI - memBase
@@ -111,7 +121,7 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     out.toSeq
   }
 
-  private case class Run(cycleOf: Map[Long, Int], flushHits: BigInt, replays: BigInt, violations: BigInt, cycles: Int)
+  private case class Run(cycleOf: Map[Long, Int], issued: Set[Int], flushHits: BigInt, replays: BigInt, violations: BigInt, cycles: Int)
 
   /** Run `prog` at 0x1000 and compare every commit with the reference model. */
   private def run(prog: Seq[BigInt], mem: Seq[Int] = Seq.fill(0x200)(0), latency: Int = 0): Run = {
@@ -131,6 +141,7 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
       dut.io.meip.poke(false.B)
       dut.io.recoveryStart.valid.poke(false.B)
       val cycleOf = scala.collection.mutable.Map.empty[Long, Int]
+      val issued  = scala.collection.mutable.Set.empty[Int]
       var hits    = BigInt(0)
       var idx     = 0
       var cyc     = 0
@@ -139,6 +150,7 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
         dut.clock.step()
         cyc += 1
         hits |= dut.io.flushHit.peek().litValue
+        issued += dut.io.issued.peek().litValue.toInt
         for (i <- 0 until c.commitWidth if idx < gold.size) {
           val t = dut.io.commitTrace(i)
           if (t.valid.peek().litToBoolean) {
@@ -153,6 +165,7 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
       assert(idx == gold.size, s"no commit for 400 cycles: $idx / ${gold.size} done at cycle $cyc, latency $latency")
       res = Run(
         cycleOf.toMap,
+        issued.toSet,
         hits,
         dut.io.replayCountLoadMiss.peek().litValue,
         dut.io.violationCount.peek().litValue,
@@ -202,6 +215,22 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     assert(res.cycles > 0)
   }
 
+  it should "issue on all five lanes in one cycle when independent ops of every class are ready" in {
+    // All ops wait for the divide, so they become ready together.
+    val prog = Seq(lui(16, 1), i(0x100, 16, 0, 16), i(3, 0, 0, 2), i(1, 0, 0, 3)) ++ Seq(
+      r(1, 3, 16, 5, 1),      // divu x1,x16,x3 (= x16)
+      i(1, 1, 0, 4),          // addi
+      i(2, 1, 0, 5),          // addi
+      r(1, 2, 1, 0, 6),       // mul
+      i(0, 1, 2, 7, 0x03),    // lw
+      s(8, 2, 1, 2),          // sw, another address
+      i(3, 1, 0, 8),
+      i(4, 1, 0, 9)
+    )
+    val res = run(prog, rndMem)
+    assert(res.issued.contains(0x1f), s"lane masks seen: ${res.issued.toSeq.sorted.map(_.toBinaryString)}")
+  }
+
   // Random programs: loads and stores to a few overlapping addresses, store addresses that depend on
   // loads, mul/div, and forward branches on loaded values (the predictor is untrained, so taken
   // branches mispredict).
@@ -214,7 +243,7 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     for (k <- 1 to 12) out += i(g.nextInt(4096) - 2048, 0, 0, k)
     def addrReg = if (g.nextInt(3) == 0) ptr else base
     while (out.size < n) {
-      g.nextInt(20) match {
+      g.nextInt(21) match {
         case 0 | 1 | 2 | 3 | 4 =>
           val f3 = g.nextInt(8)
           out += r(if ((f3 == 0 || f3 == 5) && g.nextBoolean()) 0x20 else 0, reg, reg, f3, reg)
@@ -233,6 +262,8 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
           val t = 18
           out += r(1, 0, reg, 0, t)
           out += r(0, t, base, 0, ptr)
+        case 20 => // CSR on the load lane, while younger loads may run
+          out += i(0x340, reg, Seq(1, 2, 3, 5, 6, 7)(g.nextInt(6)), reg, 0x73)
       }
     }
     out.toSeq ++ Seq.fill(8)(nop)

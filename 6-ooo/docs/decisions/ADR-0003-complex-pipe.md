@@ -1,5 +1,6 @@
 # ADR-0003: Complex (RV32M) pipe: 3-stage multiplier + early-termination divider on issue port 0
 
+- Issue routing replaced by the complex lane of [ADR-0007](ADR-0007-issue-lanes.md)
 - Status: Accepted (routing [D-060](../../decision.md), divider [D-059](../../decision.md), writeback port 4 [D-062](../../decision.md))
 - Date: 2026-12-09
 - Milestone: M4

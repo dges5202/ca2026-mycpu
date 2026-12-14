@@ -32,7 +32,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
   }
 
   "IssueQueue" should "issue ready younger op out of order and wake older op later" in {
-    simulate(new IssueQueue(issuePorts = 2)) { dut =>
+    simulate(new IssueQueue) { dut =>
       zeroEnq(dut)
       // Only p0..p31 ready; p32 NOT ready
       val maskInit = (BigInt(1) << 32) - 1
@@ -79,7 +79,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
   }
 
   it should "squash younger entries on flushTag while preserving older entries" in {
-    simulate(new IssueQueue(issuePorts = 2)) { dut =>
+    simulate(new IssueQueue) { dut =>
       zeroEnq(dut)
       val maskInit = (BigInt(1) << 32) - 1
       dut.io.readyMask.poke(maskInit.U)
@@ -117,6 +117,59 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       dut.io.issue(0).valid.expect(true.B)
       dut.io.issue(0).bits.pc.expect(0x2000.U)
       dut.io.issue(1).valid.expect(false.B)
+    }
+  }
+
+  private val AddInst   = BigInt(0x33)
+  private val LoadInst  = BigInt(0x2003)
+  private val StoreInst = BigInt(0x2023)
+
+  private def put(dut: IssueQueue, k: Int, tag: Int, inst: BigInt, complex: Boolean = false, div: Boolean = false,
+      serialize: Boolean = false): Unit = {
+    dut.io.enq(k).valid.poke(true.B)
+    dut.io.enq(k).bits.inst.poke(inst.U)
+    dut.io.enq(k).bits.robTag.poke(tag.U)
+    dut.io.enq(k).bits.isComplex.poke(complex.B)
+    dut.io.enq(k).bits.isDivOp.poke(div.B)
+    dut.io.enq(k).bits.serialize.poke(serialize.B)
+    dut.io.enq(k).bits.hasRs1.poke(true.B)
+    dut.io.enq(k).bits.prs1.poke(32.U) // all wait for p32
+  }
+
+  private def expectLanes(dut: IssueQueue, tags: (Int, Int)*): Unit = {
+    val want = tags.toMap
+    for (l <- 0 until c.issueWidth) {
+      dut.io.issue(l).valid.expect(want.contains(l).B, s"lane $l")
+      want.get(l).foreach(t => dut.io.issue(l).bits.robTag.expect(t.U, s"lane $l"))
+    }
+  }
+
+  it should "issue every class on its own lane in one cycle (D-079 slice 00c)" in {
+    simulate(new IssueQueue) { dut =>
+      zeroEnq(dut)
+      dut.io.enq.foreach { e => e.bits.serialize.poke(false.B); e.bits.isComplex.poke(false.B); e.bits.isDivOp.poke(false.B) }
+      val ready0 = (BigInt(1) << 32) - 1
+      dut.io.readyMask.poke(ready0.U)
+      dut.clock.step()
+      put(dut, 0, 1, LoadInst); put(dut, 1, 2, AddInst); dut.clock.step()
+      put(dut, 0, 3, AddInst, complex = true, div = true); put(dut, 1, 4, StoreInst); dut.clock.step()
+      put(dut, 0, 5, AddInst); put(dut, 1, 6, AddInst); dut.clock.step()
+      put(dut, 0, 7, AddInst, complex = true); put(dut, 1, 8, BigInt(0x73), serialize = true); dut.clock.step()
+      zeroEnq(dut)
+      expectLanes(dut)
+      dut.io.readyMask.poke((ready0 | (BigInt(1) << 32)).U)
+      dut.io.robHeadTag.poke(1.U)
+      dut.io.divReady.poke(false.B)
+      // Two int, the mul (the divide waits for the divider), the load, the store.
+      expectLanes(dut, 0 -> 2, 1 -> 5, c.complexLane -> 7, c.loadLane -> 1, c.storeLane -> 4)
+      dut.clock.step()
+      expectLanes(dut, 0 -> 6) // the serialize op is not at the ROB head yet
+      dut.clock.step()
+      dut.io.robHeadTag.poke(8.U)
+      dut.io.divReady.poke(true.B)
+      expectLanes(dut, c.complexLane -> 3, c.loadLane -> 8) // serialize ops use the load lane
+      dut.clock.step()
+      dut.io.count.expect(0.U)
     }
   }
 }

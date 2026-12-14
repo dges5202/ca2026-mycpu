@@ -6,15 +6,17 @@ import chisel3.util._
 import ooo.common.{AgeTag, MicroOp}
 import ooo.config.CoreConfig
 
-/** Parameterized Issue Queue (wakeup from PRF readyMask + same-cycle wbTags,
-  * multi-port priority select, age-tag flush).
+/** Parameterized unified Issue Queue (wakeup from PRF readyMask, age-tag flush).
+  *
+  * One select per class, each lowest index first, as RSD `SelectLogic`: int (`intIssueWidth` grants),
+  * complex, load, store. `issue` is indexed by lane (`CoreConfig.complexLane` and so on).
   */
-class IssueQueue(val issuePorts: Int = 2)(implicit c: CoreConfig) extends Module {
+class IssueQueue(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val enq        = Input(Vec(c.renameWidth, Valid(new MicroOp)))
     val enqReady   = Output(Bool())
     val readyMask  = Input(UInt(c.physRegs.W))
-    val issue      = Output(Vec(issuePorts, Valid(new MicroOp)))
+    val issue      = Output(Vec(c.issueWidth, Valid(new MicroOp)))
     val flushTag   = Input(Valid(UInt(c.robTagBits.W)))
     val divReady   = Input(Bool()) // divider idle (state only, no flush term)
     /** Serialize ops (CSR/mret/wfi/fence) may issue only at ROB head (D-075). */
@@ -40,24 +42,23 @@ class IssueQueue(val issuePorts: Int = 2)(implicit c: CoreConfig) extends Module
     valids(i) && r1 && r2 && atHead && !io.issueBlock
   })
 
-  // Select up to issuePorts ready entries
-  val pickedMask = Wire(Vec(issuePorts, UInt(c.iqEntries.W)))
-  var availMask  = readyVec.asUInt
-  // Complex (RV32M) ops may only issue on port 0 (complexIssueWidth = 1, D-058).
-  // Divides additionally wait until the divider is idle (D-059).
-  val complexMask = VecInit((0 until c.iqEntries).map(i => entries(i).isComplex)).asUInt
-  val divMask     = VecInit((0 until c.iqEntries).map(i => entries(i).isDivOp)).asUInt
-  val divBlock    = Mux(io.divReady, 0.U(c.iqEntries.W), divMask)
-  for (p <- 0 until issuePorts) {
-    val cand   = if (p == 0) availMask & ~divBlock else availMask & ~complexMask
-    val hasAny = cand.orR
-    val idx    = PriorityEncoder(cand)
-    val oneHot = UIntToOH(idx, c.iqEntries)
-    pickedMask(p)     := Mux(hasAny, oneHot, 0.U(c.iqEntries.W))
-    io.issue(p).valid := hasAny
-    io.issue(p).bits  := entries(idx)
-    availMask          = availMask & ~pickedMask(p)
+  // Select: one picker per class. The classes are disjoint, so the pickers do not interact.
+  val pickedMask = Wire(Vec(c.issueWidth, UInt(c.iqEntries.W)))
+  def pick(firstLane: Int, grants: Int, inClass: MicroOp => Bool): Unit = {
+    var req = VecInit((0 until c.iqEntries).map(i => readyVec(i) && inClass(entries(i)))).asUInt
+    for (lane <- firstLane until firstLane + grants) {
+      val idx = PriorityEncoder(req)
+      pickedMask(lane)     := Mux(req.orR, UIntToOH(idx, c.iqEntries), 0.U(c.iqEntries.W))
+      io.issue(lane).valid := req.orR
+      io.issue(lane).bits  := entries(idx)
+      req                   = req & ~pickedMask(lane)
+    }
   }
+  pick(0, c.intIssueWidth, _.onIntLane)
+  // Divides additionally wait until the divider is idle (D-059).
+  pick(c.complexLane, c.complexIssueWidth, u => u.isComplex && (io.divReady || !u.isDivOp))
+  pick(c.loadLane, c.loadIssueWidth, _.onLoadLane)
+  pick(c.storeLane, c.storeIssueWidth, _.isStore)
   val issuedAny = pickedMask.reduce(_ | _)
 
   // Free slot selection for enq (up to renameWidth)

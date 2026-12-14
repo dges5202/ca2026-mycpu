@@ -71,8 +71,7 @@ from its select to the earliest select of a dependent.
   RSD does for dependents of a running divide.
 - RSD starts one recovery at a time (`unableToStartRecovery`). Ours can take an older flush during a ROB walk
   (`Rob`, RobSpec).
-- The two issue ports still carry every class. Dedicated ports are slice 00c. Until then a second load selected
-  in the same cycle is not woken early.
+- At the time of this ADR two issue ports carried every class; [ADR-0007](ADR-0007-issue-lanes.md) adds the lanes.
 
 ## Consequences
 

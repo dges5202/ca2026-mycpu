@@ -13,9 +13,10 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
   val io   = IO(new Bundle {
     val storeEnq    = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
     val loadEnq     = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
-    val storeExec   = Input(Vec(2, Valid(new StoreExecReq)))
-    val storeDone   = Output(Vec(2, Valid(UInt(c.robTagBits.W))))
-    val loadExec    = Input(Vec(2, Valid(new LoadExecReq)))
+    val storeExec   = Input(Vec(c.storeIssueWidth, Valid(new StoreExecReq)))
+    val storeDone   = Output(Vec(c.storeIssueWidth, Valid(UInt(c.robTagBits.W))))
+    val loadExec    = Input(Vec(c.loadIssueWidth, Valid(new LoadExecReq)))
+    val respHold    = Input(Bool())
     val loadResp    = Output(Valid(new LoadResp))
     val violation   = Output(Valid(new LsqViolation))
     val commit      = Input(Vec(c.commitWidth, Valid(new ooo.common.CommitRecord)))
@@ -26,6 +27,7 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
   lsq.io.storeExec   := io.storeExec
   io.storeDone       := lsq.io.storeDone
   lsq.io.loadExec    := io.loadExec
+  lsq.io.respHold    := io.respHold
   io.loadResp        := lsq.io.loadResp
   io.violation       := lsq.io.violation
   lsq.io.commit      := io.commit
@@ -35,7 +37,8 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
 }
 
 class LsqSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched
+  // Two ports of each kind, so that the width parameters are tested too.
+  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(loadIssueWidth = 2, storeIssueWidth = 2)
 
   private def idle(dut: LsqHarness): Unit = {
     for (i <- 0 until c.renameWidth) {

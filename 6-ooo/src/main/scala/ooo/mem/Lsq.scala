@@ -92,9 +92,12 @@ class Lsq(implicit c: CoreConfig) extends Module {
     val sqReady     = Output(Bool())
     val loadEnq     = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
     val lqReady     = Output(Bool())
-    val storeExec   = Input(Vec(2, Valid(new StoreExecReq)))
-    val storeDone   = Output(Vec(2, Valid(UInt(c.robTagBits.W))))
-    val loadExec    = Input(Vec(2, Valid(new LoadExecReq)))
+    val storeExec   = Input(Vec(c.storeIssueWidth, Valid(new StoreExecReq)))
+    val storeDone   = Output(Vec(c.storeIssueWidth, Valid(UInt(c.robTagBits.W))))
+    val loadExec    = Input(Vec(c.loadIssueWidth, Valid(new LoadExecReq)))
+    /** A CSR op is in MT on the load pipe: return no load this cycle (register-driven). A read that
+      * ends in this cycle is not taken, and its load reads again. */
+    val respHold    = Input(Bool())
     val loadResp    = Output(Valid(new LoadResp))
     val violation   = Output(Valid(new LsqViolation))
     val commit      = Input(Vec(c.commitWidth, Valid(new CommitRecord)))
@@ -132,16 +135,16 @@ class Lsq(implicit c: CoreConfig) extends Module {
   sqTail := sTail
 
   // EX -> MT stage register; the store applies to the SQ in MT.
-  val stg  = Reg(Vec(2, new StoreExecReq))
-  val stgV = RegInit(VecInit(Seq.fill(2)(false.B)))
-  for (p <- 0 until 2) {
+  val stg  = Reg(Vec(c.storeIssueWidth, new StoreExecReq))
+  val stgV = RegInit(VecInit(Seq.fill(c.storeIssueWidth)(false.B)))
+  for (p <- 0 until c.storeIssueWidth) {
     stg(p)  := io.storeExec(p).bits
     stgV(p) := io.storeExec(p).valid && !killedNow(io.storeExec(p).bits.robTag)
   }
-  val applyV = VecInit((0 until 2).map { p =>
+  val applyV = VecInit((0 until c.storeIssueWidth).map { p =>
     stgV(p) && !killedNow(stg(p).robTag)
   })
-  for (p <- 0 until 2) {
+  for (p <- 0 until c.storeIssueWidth) {
     io.storeDone(p).valid := applyV(p)
     io.storeDone(p).bits  := stg(p).robTag
     when(applyV(p)) {
@@ -231,7 +234,7 @@ class Lsq(implicit c: CoreConfig) extends Module {
   })
 
   val pickIdx  = PriorityEncoder(lqStartVec)
-  val canStart = lqStartVec.asUInt.orR && !waitValid
+  val canStart = lqStartVec.asUInt.orR && !waitValid && !io.respHold
 
   val activeIdx  = Mux(waitValid, waitIdx, pickIdx)
   val activeLoad = lq(activeIdx)
@@ -240,7 +243,7 @@ class Lsq(implicit c: CoreConfig) extends Module {
   io.dmemRead.reqValid := canStart || waitValid
 
   // Latency 0: respValid same cycle as canStart. Latency N: after waitValid.
-  val respFire = io.dmemRead.respValid && (canStart || (waitValid && !waitDead))
+  val respFire = io.dmemRead.respValid && !io.respHold && (canStart || (waitValid && !waitDead))
   val respIdx  = activeIdx
   val respLoad = activeLoad
   val memWord  = io.dmemRead.data
@@ -300,7 +303,7 @@ class Lsq(implicit c: CoreConfig) extends Module {
   val violVec = VecInit((0 until c.lqEntries).map { li =>
     val le      = lq(li)
     val hasData = le.done || (respFire && respIdx === li.U)
-    val hitAny = VecInit((0 until 2).map { p =>
+    val hitAny = VecInit((0 until c.storeIssueWidth).map { p =>
       val st      = stg(p)
       val sEnd    = st.addr +& nBytes(st.size)
       val lEnd    = le.addr +& nBytes(le.size)
@@ -339,7 +342,7 @@ class Lsq(implicit c: CoreConfig) extends Module {
       e.robTag := io.loadEnq(PriorityEncoder(allocHits)).bits
       lq(i) := e
     }
-    for (p <- 0 until 2) {
+    for (p <- 0 until c.loadIssueWidth) {
       val le = io.loadExec(p)
       when(le.valid && !killedNow(le.bits.robTag) && lq(i).valid && lq(i).robTag === le.bits.robTag) {
         lq(i).addrValid := true.B

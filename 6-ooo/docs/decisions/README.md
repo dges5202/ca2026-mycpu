@@ -30,3 +30,4 @@ Name files `ADR-NNNN-short-title.md`.
 | [ADR-0004](ADR-0004-load-wakeup-replay.md) | Speculative load wakeup + squash-all-issued-after replay | Superseded by ADR-0005 (timing) and ADR-0006 (replay) |
 | [ADR-0005](ADR-0005-true-spec-wakeup-and-ordering.md) | True speculative wakeup, 1-cycle squash window, ordering-violation recovery + RSD dependence predictor | Accepted (D-078, D-015, D-077); wakeup timing and replay superseded by ADR-0006 |
 | [ADR-0006](ADR-0006-backend-stages-valid-bit-replay.md) | Back-end stages, wakeup by known latency, replay of uops with invalid operands | Accepted (D-016, D-019, D-020, D-087) |
+| [ADR-0007](ADR-0007-issue-lanes.md) | One issue lane per execution pipe | Accepted (D-079) |

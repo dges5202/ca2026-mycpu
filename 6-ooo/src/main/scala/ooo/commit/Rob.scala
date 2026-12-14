@@ -43,8 +43,8 @@ class RobEntry(implicit c: CoreConfig) extends Bundle {
 class Rob(implicit c: CoreConfig) extends Module {
   require(isPow2(c.robEntries))
   val idxBits = log2Ceil(c.robEntries)
-  // ALU ports, load, mul, div, plus 2 store-apply ports (D-078)
-  val nCmp    = c.intIssueWidth + c.complexIssueWidth + 2 + 2
+  // int lanes, load lane, mul, div, store lane
+  val nCmp    = c.intIssueWidth + c.loadIssueWidth + 2 + c.storeIssueWidth
 
   val io = IO(new Bundle {
     val enq       = Input(Vec(c.renameWidth, Valid(new RobEnq)))

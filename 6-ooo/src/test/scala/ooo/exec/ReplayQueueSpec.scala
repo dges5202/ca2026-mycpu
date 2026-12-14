@@ -38,7 +38,7 @@ class ReplayQueueSpec extends AnyFlatSpec with ChiselSim {
   }
 
   "ReplayQueue" should "hold the head for a pending load and then replay groups in order with their spacing" in {
-    simulate(new ReplayQueue) { dut =>
+    simulate(new ReplayQueue(lanes = 2)) { dut =>
       idle(dut)
       dut.clock.step()
       val pend = BigInt(1) << 40
@@ -74,7 +74,7 @@ class ReplayQueueSpec extends AnyFlatSpec with ChiselSim {
   }
 
   it should "drop flushed uops in place and remove an empty group without issuing" in {
-    simulate(new ReplayQueue) { dut =>
+    simulate(new ReplayQueue(lanes = 2)) { dut =>
       idle(dut)
       dut.clock.step()
       val pend = BigInt(1) << 40
@@ -102,7 +102,7 @@ class ReplayQueueSpec extends AnyFlatSpec with ChiselSim {
   }
 
   it should "raise almostFull while the groups in flight still fit" in {
-    simulate(new ReplayQueue) { dut =>
+    simulate(new ReplayQueue(lanes = 2)) { dut =>
       idle(dut)
       dut.clock.step()
       for (i <- 0 until 8) {

@@ -24,9 +24,9 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | IQ wakeup | dependency matrix | **CAM tag** | **no** | D-009 intentional |
 | IQ select policy | interleaved picker | lowest index first (interleaved planned) | **not yet** | D-023; fix in D-079 slice 00e |
 | Flush / age | head–tail range | wrap-bit age tag | equiv | D-021 / D-022 |
-| Int issue pipes | 2 | 2, shared with load / store / complex | **not yet** | D-079 slice 00c |
-| Complex (mul/div) | 1 | 1 unit, issues through int port 0 | **not yet** | mul 3-stage (D-013); div early termination (D-059); D-079 slice 00c |
-| Load / store pipes | 1 / 1 | no dedicated ports yet (1 / 1 planned) | **not yet** | D-079 slice 00c |
+| Int issue pipes | 2 | 2 | yes | own lanes since slice 00c ([ADR-0007](decisions/ADR-0007-issue-lanes.md)) |
+| Complex (mul/div) | 1 | 1 | yes | mul 3-stage (D-013); div early termination (D-059) |
+| Load / store pipes | 1 / 1 | 1 / 1 | yes | CSR, `mret`, `wfi`, fence use the load lane, as in RSD |
 | Pipeline stages | IS, RR, EX, WB (mem adds MT, MA) | back end the same; front end not split yet | **partly** | D-016; 00a done ([ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md)), front end is D-079 slice 00d |
 | FP / Zba / Zicond / Zicfilp | off | off | yes | freeze |
 | gshare PHT | 2048 × 2-bit | 2048 × 2-bit | yes | hist 10 (D-027) |
@@ -35,7 +35,7 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | RAS recovery | RSD: none | **full snapshot** | **no** | D-012 / D-027 intentional |
 | Mem dep table | 1024 by load PC | 1024 | yes | |
 | Bypass | int EX, int WB, mem MA, mem WB | the same four | yes | none from complex; full bypass optional (D-020) |
-| Wakeup timing | int 1, mem 3, complex 5 | int 1, mem 3, complex 5 | yes | D-019; divider wakes on done. A second load selected in the same cycle is not woken early until slice 00c |
+| Wakeup timing | int 1, mem 3, complex 5 | int 1, mem 3, complex 5 | yes | D-019; divider wakes on done. |
 
 ## Cannot match / intentional differs
 

@@ -59,6 +59,12 @@ case class CoreConfig(
   require(predictor == "gshare" || predictor == "tage")
   require(selectPolicy == "rsdInterleaved" || selectPolicy == "oldestFirst")
 
+  /** Issue lanes, in this order: int, complex, load, store (RSD `ISSUE_WIDTH`). */
+  def issueWidth: Int  = intIssueWidth + complexIssueWidth + loadIssueWidth + storeIssueWidth
+  def complexLane: Int = intIssueWidth
+  def loadLane: Int    = complexLane + complexIssueWidth
+  def storeLane: Int   = loadLane + loadIssueWidth
+
   def robTagBits: Int = log2Ceil(robEntries) + 1 // wrap bit (D-021)
   def iqTagBits: Int  = log2Ceil(iqEntries)
   def lqTagBits: Int  = log2Ceil(lqEntries) + 1

@@ -47,9 +47,15 @@ class MicroOp(implicit c: CoreConfig) extends Bundle {
   val prs2      = UInt(c.prfIdxBits.W)
   val prd       = UInt(c.prfIdxBits.W)
   val stalePrd  = UInt(c.prfIdxBits.W)
-  val isComplex = Bool() // RV32M (mul/div): issues only on the complex port (issue port 0)
+  val isComplex = Bool() // RV32M (mul/div): issues only on the complex lane
   val isDivOp   = Bool() // RV32M div/rem
   val mdpWait   = Bool() // dependence predictor: load waits for all older store addresses (D-015)
+
+  // Issue class (D-079 slice 00c). Serialize ops (CSR, mret, wfi, fence) use the load lane, as in RSD.
+  def isLoad: Bool     = inst(6, 0) === "b0000011".U
+  def isStore: Bool    = inst(6, 0) === "b0100011".U
+  def onLoadLane: Bool = isLoad || serialize
+  def onIntLane: Bool  = !isComplex && !isStore && !onLoadLane
 }
 
 class Redirect extends Bundle {

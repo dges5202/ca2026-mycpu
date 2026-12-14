@@ -16,21 +16,22 @@ import ooo.config.CoreConfig
   *   - the head waits while one of its sources is the destination of a load that is still waiting for
   *     its data (`pendingMask`); everything behind it waits too.
   * Flushed uops are dropped in place; a group with none left is removed without using an issue slot.
+  * A uop is replayed on the lane it was recorded from, so its class still fits.
   *
   * @param inflight groups that can still arrive once `almostFull` is raised (IS, RR, EX, record)
   */
-class ReplayQueue(val inflight: Int = 4, val maxInterval: Int = 5)(implicit c: CoreConfig) extends Module {
+class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 5)(implicit c: CoreConfig) extends Module {
   private val n       = c.replayEntries
   require(n > inflight + 1)
   private val idxBits = log2Ceil(n)
   private val ivBits  = log2Ceil(maxInterval + 1)
 
   val io = IO(new Bundle {
-    val push        = Input(Vec(2, Valid(new MicroOp)))
+    val push        = Input(Vec(lanes, Valid(new MicroOp)))
     val flush       = Input(Valid(UInt(c.robTagBits.W)))
     /** Physical registers whose load missed and has not returned data yet. */
     val pendingMask = Input(UInt(c.physRegs.W))
-    val pop         = Output(Vec(2, Valid(new MicroOp)))
+    val pop         = Output(Vec(lanes, Valid(new MicroOp)))
     /** A group is issued this cycle: the IQ must not issue. Register-driven. */
     val popFire     = Output(Bool())
     /** The IQ must not issue: the groups in flight could fill the queue. Register-driven. */
@@ -45,8 +46,8 @@ class ReplayQueue(val inflight: Int = 4, val maxInterval: Int = 5)(implicit c: C
   def inc(a: UInt): UInt    = Mux(a === (n - 1).U, 0.U, a + 1.U)
   def satInc(a: UInt): UInt = Mux(a === maxInterval.U, a, a + 1.U)
 
-  val uops     = Reg(Vec(n, Vec(2, new MicroOp)))
-  val uopV     = RegInit(VecInit(Seq.fill(n)(VecInit(Seq.fill(2)(false.B)))))
+  val uops     = Reg(Vec(n, Vec(lanes, new MicroOp)))
+  val uopV     = RegInit(VecInit(Seq.fill(n)(VecInit(Seq.fill(lanes)(false.B)))))
   val interval = Reg(Vec(n, UInt(ivBits.W)))
   val head     = RegInit(0.U(idxBits.W))
   val tail     = RegInit(0.U(idxBits.W))
@@ -59,21 +60,21 @@ class ReplayQueue(val inflight: Int = 4, val maxInterval: Int = 5)(implicit c: C
       (u.hasRs2 && u.prs2 =/= 0.U && io.pendingMask(u.prs2))
 
   val headLive = uopV(head).asUInt.orR
-  val headWait = (0 until 2).map(k => uopV(head)(k) && waits(uops(head)(k))).reduce(_ || _)
+  val headWait = (0 until lanes).map(k => uopV(head)(k) && waits(uops(head)(k))).reduce(_ || _)
   val remove   = count =/= 0.U && (!headLive || (sinceOut >= interval(head) && !headWait))
 
   io.popFire := remove && headLive
-  for (k <- 0 until 2) {
+  for (k <- 0 until lanes) {
     io.pop(k).valid := io.popFire && uopV(head)(k)
     io.pop(k).bits  := uops(head)(k)
   }
   io.almostFull := count >= (n - inflight).U
   io.hasDiv := (0 until n)
-    .map(i => (0 until 2).map(k => uopV(i)(k) && uops(i)(k).isDivOp).reduce(_ || _))
+    .map(i => (0 until lanes).map(k => uopV(i)(k) && uops(i)(k).isDivOp).reduce(_ || _))
     .reduce(_ || _)
   io.count := count
 
-  for (i <- 0 until n; k <- 0 until 2) {
+  for (i <- 0 until n; k <- 0 until lanes) {
     when(killed(uops(i)(k).robTag)) {
       uopV(i)(k) := false.B
     }
@@ -85,7 +86,7 @@ class ReplayQueue(val inflight: Int = 4, val maxInterval: Int = 5)(implicit c: C
 
   val doPush = io.push.map(_.valid).reduce(_ || _)
   when(doPush) {
-    for (k <- 0 until 2) {
+    for (k <- 0 until lanes) {
       uops(tail)(k) := io.push(k).bits
       uopV(tail)(k) := io.push(k).valid
     }
