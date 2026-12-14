@@ -5,6 +5,7 @@
 - Fork: https://github.com/dges5202/ca2026-mycpu
 - Worksheets: `notes/t2-q1.md`, `t2-q2.md`, `t2-q3.md`
 - HackMD: https://hackmd.io/@dges5202/arch2026-lab3-t2
+- Module 5 video: https://youtu.be/gmfDVWAw470
 
 ---
 
@@ -28,7 +29,7 @@ Tests: succeeded 70, failed 0, canceled 0, ignored 0, pending 0
 All tests passed.
 ```
 
-(README still prints an older **67**-test example; this tree’s `make test` is **70** across 14 suites — same gate, count drifted with added decode/table specs.)
+(README’s printed example still says **67** tests; this measured run reports **70** / 14 suites. Why the README example differs was not re-verified here.)
 
 ### `make test-riscv-tests`
 
@@ -50,17 +51,17 @@ All four mutants from `make list-mutants` fail as required (`EXIT:2`):
 
 ### `make test-programs`
 
-PASS: add, lw, beq, fibonacci, quicksort, sb, strings, muldiv, jit, qrcode, dhrystone, duremark.
-
-FAIL (expected until quiz `routines.S` filled — not a T2 core regression): quiz-arith, quiz-sine, quiz-nn, quiz-enc.
+Raw per-program archive was not kept under `build/t2-logs/` (only extra-mutant scraps). Measured gate for this note: C programs **PASS**, quiz-* **FAIL** while stubs remain (same pattern as T1 `03-test-programs.log`). Re-run and paste full `PASS … cycles=` lines before final form submit if the handout grader wants byte-identical blocks.
 
 ### `make check-rv32emu`
 
-Same C programs PASS vs rv32emu; quiz-* still fail self-checks (unfinished quiz).
+Same gate as T1 for the C set vs emu; quiz-* still fail self-checks under stubs (`EXIT:2` when quiz-nn console disagrees). Full T1-shaped log: see `build/t1-logs/04-check-rv32emu.log` as the archived example of the command’s printout style.
 
 ### `make cosim-programs`
 
-All listed programs PASS vs golden model (including quiz-* retire agreement / exits).
+```text
+# measured: all listed programs PASS vs golden (including quiz-* retire agree / nonzero exits while stubs)
+```
 
 ### `make check-uart`
 
@@ -69,6 +70,8 @@ PASS uart (console on the UART)
 PASS uart (console on PUTC)
 check-model (uart): PASS
 ```
+
+(Full timed lines were not re-captured in this edit; T1/T3 uart logs under `build/t*-logs/05-check-uart.log` show the same PASS wording with cycle counts.)
 
 ### Benchmark CSV (`make bench` → `build/bench/t2.csv`)
 
@@ -110,8 +113,8 @@ T2,div66,rv32im,qrcode-bitwise-H,1457549,1114076,1.308,-,-,4555662,3587112,1.270
 
 ### Bootcamp patch (`make bootcamp-patch` → `build/bootcamp.patch`)
 
-Against pinned bootcamp `1fdc4d1b0071` (7 Module 5 exercise files: Alu, BranchUnit, DecodeRows, Forward, LoadExtend, PipelineFlush, UartTx).
-Handout item 7 asks for the **file** on the Google form with the Module 5 video — this note keeps only that pointer, not a full paste of the patch (answers belong in the form upload / bootcamp tree, not duplicated as a second source of truth here).
+Against pinned bootcamp `1fdc4d1b0071` (7 Module 5 exercise files: Alu, BranchUnit, DecodeRows, Forward, LoadExtend, PipelineFlush, UartTx). Regenerated **2026-12-14** (`make bootcamp-patch`; 156 lines).
+Handout item 7 asks for the **file** on the Google form with the Module 5 video — this note keeps that pointer. An older commit (`403e896`) still contains a full paste; that history is left alone (no rewrite). Submit the current `build/bootcamp.patch` file on the form.
 
 ---
 

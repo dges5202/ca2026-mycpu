@@ -93,6 +93,17 @@ PASS uart (console on PUTC): 62 bytes echoed in order, cycles=12397 instret=6377
 check-model (uart): PASS
 ```
 
+### `make check-rv32emu` (`build/t5-verify/13-rv32emu.log`)
+
+User-class programs vs rv32emu (console + exit). Non-quiz **PASS** (add/lw/beq/fibonacci/quicksort/sb/strings/muldiv/jit/qrcode/dhrystone/duremark/hazards/q2-jalr). Quiz stubs PASS the emu gate with their nonzero exits.
+
+```text
+FAIL q3-minstret: exit code 214, rv32emu has 0
+sim: exit code 214 is outside 0..63, the range of programs
+```
+
+Honesty: T4’s `q3-minstret` (CSR `csrr` loop) still exits **214** on the T5 SoC harness vs emu in this log — not a T5 RTL blank failure; tracked separately from SoC bring-up. All other listed user programs matched.
+
 ### `make cosim-programs` (non-quiz)
 
 All listed non-quiz programs (including `vgatest`) agree record-by-record with the golden model (exit 0), e.g.:
@@ -102,13 +113,17 @@ PASS fibonacci / quicksort / sb / strings / muldiv / jit / qrcode /
      dhrystone / duremark / ecall / perf / irqtrap / vgatest
 ```
 
-### `make check-vga` / `check-shell`
+### `make check-vga` / `check-qr` / `check-shell`
 
 ```text
 PASS vgatest-1 / nyancat-1: equals the golden frame
 MUTANT VGA_SHIFT=1: differs from golden (as required)
 OK   check-vga
+```
 
+`check-qr` once failed in the verify script with `uv: command not found` (host tool missing). Re-covered under `check-shell`:
+
+```text
 PASS console on PUTC / UART (239 lines expected text)
 PASS qr-classic / qr-logo-text decode + golden frame; nyancat-1
 OK   check-shell
@@ -119,6 +134,10 @@ OK   check-shell
 ```text
 LINT SimTop.sv: no warnings
 ```
+
+### Bootcamp patch (`make bootcamp-patch` → `build/bootcamp.patch`)
+
+Against pinned bootcamp `1fdc4d1b0071` (7 Module 5 files). Regenerated **2026-12-14** (156 lines). Submit the file on the Google form with https://youtu.be/gmfDVWAw470 — not pasted here.
 
 ---
 
@@ -177,11 +196,23 @@ Vs T4: same `instret` on these builds, but T5 pays **hpm6/hpm7** for AXI I/D wai
 - Bug symptom: interconnect / SocBus specs failed when AW and W needed to fire together.
 - Fix idea: `w.ready` must follow whether the **write is known** (`w_known`), not “no write” (`w_none`). Otherwise W stalls forever while AW waits on W.
 - After the change, unit bus + SocBus random traffic PASS (`build/t5-verify/02-unit-bus.log`).
+- Related measured path (Q3 PUTC write, `build/t5-q3/putc.fst`):
+
+| Cycle | High | Notes |
+|-------|------|-------|
+| 0 | `aw.valid`/`aw.ready`, `w.valid`/`w.ready`, `b.ready` | `b.valid=0` |
+| 1 | device sees request (`MemPortSlave` regs) | AW/W ready low; `b.valid=0` |
+| 2 | `b.valid`/`b.ready` | write completes |
 
 ### Exercise 5.6 / 5.7 (`Vga` — vertical wrap + pixel fetch)
 
 - Wrap the visible/scan counters with **`VTotal`** (full frame including blanking), not `VVisible` alone; otherwise vertical timing never completes a frame correctly.
 - Pixel fetch uses the documented shift/index APIs so framebuffer words land on the right lane; `check-vga` golden frames and `VGA_SHIFT=1` mutant then behave as required.
+- Evidence: `check-vga` PASS on `vgatest`/`nyancat`; shift mutant must **differ** (`build/t5-verify/15-vga-qr.log` / shell).
+
+### Extra bus evidence (Q2 `RAM_WAIT=1`)
+
+From `build/t5-q2/hazards.fst`: D-master load AR→R gap **2** cycles with `w=1`. See [`notes/t5-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t5-q2.md).
 
 ---
 
