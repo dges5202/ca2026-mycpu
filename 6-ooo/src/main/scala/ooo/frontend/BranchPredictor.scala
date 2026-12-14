@@ -13,6 +13,7 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val lookupPc   = Input(Vec(n, UInt(32.W)))
     val lookupEn   = Input(Vec(n, Bool()))
+    val lookupFire = Input(Bool()) // the group leaves fetch this cycle: shift the history once
     val predValid  = Output(Vec(n, Bool()))
     val predTaken  = Output(Vec(n, Bool()))
     val predTarget = Output(Vec(n, UInt(32.W)))
@@ -61,7 +62,7 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
       .foldLeft(false.B)(_ || _)
     tables.io.hit(i) && tables.io.isCond(i) && !olderCond
   })
-  tables.io.ghSpecValid := specOh.asUInt.orR
+  tables.io.ghSpecValid := io.lookupFire && specOh.asUInt.orR
   tables.io.ghSpecTaken := Mux1H(specOh, tables.io.predTaken)
   tables.io.ghRestore   := io.ghRestore
   tables.io.updValid    := io.updValid

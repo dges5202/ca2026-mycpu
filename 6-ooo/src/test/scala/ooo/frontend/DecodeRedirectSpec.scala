@@ -30,6 +30,8 @@ class DecodeRedirectSpec extends AnyFlatSpec with ChiselSim {
       dut.io.in(1).valid.poke(true.B)
       dut.io.redirect.valid.expect(true.B)
       dut.io.redirect.target.expect(0x1200.U)
+      dut.io.out(0).predTaken.expect(true.B)
+      dut.io.out(0).predTarget.expect(0x1200.U) // execute must not recover again
       dut.io.kill(1).expect(true.B)
     }
   }

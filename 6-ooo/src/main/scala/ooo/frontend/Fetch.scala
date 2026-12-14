@@ -6,7 +6,11 @@ import chisel3.util._
 import ooo.common.{FetchedInst, LineMemPort, Redirect}
 import ooo.config.CoreConfig
 
-/** Line-based fetch: up to `fetchWidth` words from one I$ line (`fetchCrossLine=false`). */
+/** Line-based fetch: up to `fetchWidth` words from one I$ line (`fetchCrossLine=false`).
+  *
+  * The next-PC selection and the I$ request are RSD's NextPC stage; the line buffer is its Fetch stage.
+  * A redirect selects the request address in its own cycle, so the target is in the buffer one cycle later.
+  */
 class Fetch(implicit c: CoreConfig) extends Module {
   val wpl   = c.wordsPerLine
   val depth = 2
@@ -36,37 +40,33 @@ class Fetch(implicit c: CoreConfig) extends Module {
 
   val flush    = io.redirect.valid
   val inFlight = outstanding + req.fire.asUInt - resp.valid.asUInt
-  val keep     = resp.valid && !flush && dropping === 0.U
+  // Responses come back in order, so one that arrives while older requests are outstanding is theirs.
+  // On a redirect those are all wrong path; only the request made in this cycle is kept.
+  val respOld = resp.valid && outstanding =/= 0.U
+  val keep    = resp.valid && dropping === 0.U && !(flush && respOld)
 
   val bufValid = RegInit(false.B)
   val bufData  = Reg(UInt((c.icacheLineBytes * 8).W))
   val bufFault = RegInit(false.B)
   val bufPc    = RegInit(c.resetPc.U(32.W))
 
-  req.valid := io.active && outstanding < depth.U && (!bufValid || io.deq.fire)
+  req.valid := io.active && outstanding < depth.U && (!bufValid || io.deq.fire || flush)
 
-  when(flush) {
-    bufValid    := false.B
-    pc          := io.redirect.target
-    outstanding := inFlight
-    dropping    := inFlight
-  }.otherwise {
-    when(keep) {
-      bufValid := true.B
-      bufData  := resp.bits.data
-      bufFault := resp.bits.fault
-      bufPc    := fetchPc
-    }.elsewhen(io.deq.fire) {
-      bufValid := false.B
-    }
-
-    when(resp.valid && dropping =/= 0.U) {
-      dropping := dropping - 1.U
-    }
-    when(req.fire || resp.valid) {
-      outstanding := inFlight
-    }
+  when(keep) {
+    bufValid := true.B
+    bufData  := resp.bits.data
+    bufFault := resp.bits.fault
+    bufPc    := fetchPc
+  }.elsewhen(io.deq.fire || flush) {
+    bufValid := false.B
   }
+  when(flush) {
+    pc       := io.redirect.target
+    dropping := outstanding - respOld.asUInt
+  }.elsewhen(resp.valid && dropping =/= 0.U) {
+    dropping := dropping - 1.U
+  }
+  outstanding := inFlight
 
   val startOff = bufPc(c.lineOffsetBits - 1, 2)
   val words    = Wire(Vec(wpl, UInt(32.W)))
@@ -106,7 +106,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
     (0 until c.fetchWidth).reverse.map(i => (outGroup(i).valid, outGroup(i).bits.pc))
   )
   val deqNextPc = Mux(takenOh.asUInt.orR, Mux1H(takenOh, io.predTarget), lastPc + 4.U)
-  fetchPc := Mux(io.deq.fire, deqNextPc, pc)
+  fetchPc := Mux(flush, io.redirect.target, Mux(io.deq.fire, deqNextPc, pc))
 
   when(!flush && io.deq.fire) {
     pc := deqNextPc

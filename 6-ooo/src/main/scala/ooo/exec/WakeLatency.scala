@@ -24,5 +24,11 @@ object StageHit {
   val MA  = 5
   val MWB = 6
   val REC = 7
-  val n   = 8
+  // Front end: fetch, predecode, decode, rename, dispatch
+  val IF  = 8
+  val PD  = 9
+  val ID  = 10
+  val RN  = 11
+  val DS  = 12
+  val n   = 13
 }

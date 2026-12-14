@@ -3,17 +3,35 @@ package ooo.frontend
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{CommitRecord, LineMemPort, MicroOp, RasSnapshot, Redirect, UndoRecord}
+import ooo.common.{CommitRecord, FetchedInst, LineMemPort, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.rename.RenameStage
 
-/** M2: line fetch → dual-slot BP → decode (+ RAS/jal redirect) → rename. */
+/** One fetched slot with its prediction (RSD `PreDecodeStageRegPath`). */
+class PredictedInst(implicit c: CoreConfig) extends Bundle {
+  val inst       = new FetchedInst
+  val predTaken  = Bool()
+  val predTarget = UInt(32.W)
+  val predValid  = Bool()
+  val ghSnap     = UInt(c.historyBits.W)
+}
+
+/** Front-end stages as RSD (D-016, ADR-0008): NextPC | Fetch | PreDecode | Decode | Rename.
+  *
+  *  - NP: next-PC selection and I$ request (in `Fetch`).
+  *  - IF: line buffer, branch prediction, history shift.
+  *  - PD: instruction decode.
+  *  - ID: jal / return / false-hit check and RAS. A correction is registered and acts in RN.
+  *  - RN: rename; `out` allocates the ROB and LSQ entries in `Core`, which holds the dispatch stage.
+  *
+  * Central control (D-024): when RN cannot allocate, every stage holds. `redirect` empties all stages.
+  */
 class Frontend(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val imem     = new LineMemPort(c.icacheLineBytes)
     val active   = Input(Bool())
     val redirect = Input(new Redirect) // external (EX mispredict / recovery)
-    val stall    = Input(Bool())
+    val stall    = Input(Bool()) // the back end cannot take the group in RN
     val out      = Output(Vec(c.renameWidth, new MicroOp))
     val undo     = Input(Vec(c.renameWidth, new UndoRecord))
     val commit   = Input(Vec(c.commitWidth, Valid(new CommitRecord)))
@@ -27,6 +45,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val bpUpdPhtPrev = Input(UInt(2.W))
     val ghRestore  = Input(Valid(UInt(c.historyBits.W)))
     val rasRestore = Input(Valid(new RasSnapshot))
+    /** Test visibility: IF, PD, ID, RN hold an instruction (bit 0 = IF). */
+    val occupied   = Output(UInt(4.W))
   })
 
   val fetch    = Module(new Fetch)
@@ -35,24 +55,38 @@ class Frontend(implicit c: CoreConfig) extends Module {
   val decoders = Seq.fill(c.renameWidth)(Module(new Decode))
   val decRedir = Module(new DecodeRedirect)
 
-  // Merge external redirect with decode redirect (external wins)
+  // Stage registers. The valid bit of ID and RN slots is `MicroOp.valid`.
+  val pdV     = RegInit(VecInit(Seq.fill(c.fetchWidth)(false.B)))
+  val pdI     = Reg(Vec(c.fetchWidth, new PredictedInst))
+  val idU     = RegInit(VecInit(Seq.fill(c.renameWidth)(0.U.asTypeOf(new MicroOp))))
+  val rnU     = RegInit(VecInit(Seq.fill(c.renameWidth)(0.U.asTypeOf(new MicroOp))))
+  val rnRedir = RegInit(0.U.asTypeOf(new Redirect)) // correction found in ID by the group now in RN
+
+  // ==== Stall and clear ====
+  val clear    = io.redirect.valid
+  val rnAny    = rnU.map(_.valid).reduce(_ || _)
+  val stall    = rnAny && (!rename.io.ready || io.stall)
+  val decFire  = rnRedir.valid && !stall // waits with its group, as RSD: an RN stall wins over the flush
+  val clearUp  = clear || decFire        // empties IF, PD and ID
+  io.occupied := Cat(rnAny, idU.map(_.valid).reduce(_ || _), pdV.asUInt.orR, fetch.io.deq.valid)
+
   val fetchRedir = Wire(new Redirect)
-  fetchRedir.valid  := io.redirect.valid || decRedir.io.redirect.valid
-  fetchRedir.target := Mux(io.redirect.valid, io.redirect.target, decRedir.io.redirect.target)
-  io.decodeRedirect := decRedir.io.redirect
+  fetchRedir.valid  := clearUp
+  fetchRedir.target := Mux(clear, io.redirect.target, rnRedir.target)
+  io.decodeRedirect.valid  := decFire && !clear
+  io.decodeRedirect.target := rnRedir.target
 
-  fetch.io.imem     <> io.imem
-  fetch.io.active   := io.active
-  fetch.io.redirect := fetchRedir
+  fetch.io.imem      <> io.imem
+  fetch.io.active    := io.active
+  fetch.io.redirect  := fetchRedir
+  fetch.io.deq.ready := !stall
 
-  val lookupEn = Wire(Vec(c.fetchWidth, Bool()))
-  val lookupPc = Wire(Vec(c.fetchWidth, UInt(32.W)))
+  // ==== IF: prediction ====
   for (i <- 0 until c.fetchWidth) {
-    lookupEn(i) := fetch.io.deq.valid && fetch.io.deq.bits(i).valid
-    lookupPc(i) := fetch.io.deq.bits(i).bits.pc
+    bp.io.lookupEn(i) := fetch.io.deq.valid && fetch.io.deq.bits(i).valid
+    bp.io.lookupPc(i) := fetch.io.deq.bits(i).bits.pc
   }
-  bp.io.lookupPc := lookupPc
-  bp.io.lookupEn := lookupEn
+  bp.io.lookupFire    := fetch.io.deq.fire
   fetch.io.predTaken  := bp.io.predTaken
   fetch.io.predTarget := bp.io.predTarget
 
@@ -66,55 +100,66 @@ class Frontend(implicit c: CoreConfig) extends Module {
   bp.io.updPhtIdx  := io.bpUpdPhtIdx
   bp.io.updPhtPrev := io.bpUpdPhtPrev
 
-  val rasPush = Wire(Valid(UInt(32.W)))
-  val rasPop  = Wire(Bool())
-  rasPush.valid := false.B
-  rasPush.bits  := 0.U
-  rasPop        := false.B
-  bp.io.rasPush := rasPush
-  bp.io.rasPop  := rasPop
-
-  val decoded = Wire(Vec(c.renameWidth, new MicroOp))
-  for (i <- 0 until c.renameWidth) {
-    decoders(i).io.in.valid := fetch.io.deq.valid && fetch.io.deq.bits(i).valid
-    decoders(i).io.in.bits  := fetch.io.deq.bits(i).bits
-    val d = Wire(new MicroOp)
-    d := decoders(i).io.out
-    d.predTaken  := bp.io.predTaken(i)
-    d.predTarget := bp.io.predTarget(i)
-    d.predValid  := bp.io.predValid(i)
-    d.ghSnap     := bp.io.ghSnap
-    d.rasSnap    := bp.io.rasSnap
-    decoded(i) := d
+  when(!stall) {
+    for (i <- 0 until c.fetchWidth) {
+      pdV(i)            := fetch.io.deq.valid && fetch.io.deq.bits(i).valid
+      pdI(i).inst       := fetch.io.deq.bits(i).bits
+      pdI(i).predTaken  := bp.io.predTaken(i)
+      pdI(i).predTarget := bp.io.predTarget(i)
+      pdI(i).predValid  := bp.io.predValid(i)
+      pdI(i).ghSnap     := bp.io.ghSnap
+    }
   }
 
-  decRedir.io.in      := decoded
-  decRedir.io.fire    := fetch.io.deq.fire
-  decRedir.io.rasPeek := bp.io.rasPeek
+  // ==== PD: decode ====
+  for (i <- 0 until c.renameWidth) {
+    decoders(i).io.in.valid := pdV(i)
+    decoders(i).io.in.bits  := pdI(i).inst
+    when(!stall) {
+      idU(i)            := decoders(i).io.out
+      idU(i).predTaken  := pdI(i).predTaken
+      idU(i).predTarget := pdI(i).predTarget
+      idU(i).predValid  := pdI(i).predValid
+      idU(i).ghSnap     := pdI(i).ghSnap
+    }
+  }
 
+  // ==== ID: correct the prediction, update the RAS ====
+  val idFire = !stall && !clearUp
+  decRedir.io.in      := idU
+  decRedir.io.fire    := idFire
+  decRedir.io.rasPeek := bp.io.rasPeek
   val afterKill = Wire(Vec(c.renameWidth, new MicroOp))
   for (i <- 0 until c.renameWidth) {
-    afterKill(i)       := decoded(i)
-    afterKill(i).valid := decoded(i).valid && !decRedir.io.kill(i)
+    afterKill(i)         := decRedir.io.out(i)
+    afterKill(i).valid   := idU(i).valid && !decRedir.io.kill(i)
+    afterKill(i).rasSnap := bp.io.rasSnap
   }
 
-  // Speculative RAS: oldest surviving call/return in the fetch group (incl. slot 1, D-073)
-  val callOh = VecInit(afterKill.map(u => u.valid && u.isCall))
-  val retOh  = VecInit(afterKill.map(u => u.valid && u.isReturn))
-  val callSel = PriorityEncoderOH(callOh.asUInt)
-  val retSel  = PriorityEncoderOH(retOh.asUInt)
-  when(fetch.io.deq.fire && callOh.asUInt.orR) {
-    rasPush.valid := true.B
-    rasPush.bits  := Mux1H(callSel, afterKill.map(_.pc)) + 4.U
-  }
-  when(fetch.io.deq.fire && retOh.asUInt.orR && !callOh.asUInt.orR) {
-    rasPop := true.B
+  // Speculative RAS: oldest surviving call/return in the group (incl. slot 1, D-073). A group that a
+  // correction clears does not touch the RAS (RSD updates it there; RAS recovery is our difference, D-012).
+  val callOh = VecInit(afterKill.map(u => u.valid && u.isCall)).asUInt
+  val retOh  = VecInit(afterKill.map(u => u.valid && u.isReturn)).asUInt
+  bp.io.rasPush.valid := idFire && callOh.orR
+  bp.io.rasPush.bits  := Mux1H(PriorityEncoderOH(callOh), afterKill.map(_.pc)) + 4.U
+  bp.io.rasPop        := idFire && retOh.orR && !callOh.orR
+
+  when(!stall) {
+    rnU     := afterKill
+    rnRedir := decRedir.io.redirect
   }
 
-  rename.io.in       := afterKill
-  rename.io.stall    := io.stall
-  rename.io.undo     := io.undo
-  rename.io.commit   := io.commit
-  fetch.io.deq.ready := rename.io.ready && !io.stall
-  io.out             := rename.io.out
+  // ==== RN ====
+  rename.io.in     := rnU
+  rename.io.stall  := io.stall || clear
+  rename.io.undo   := io.undo
+  rename.io.commit := io.commit
+  io.out           := rename.io.out
+
+  when(clearUp) {
+    pdV.foreach(_ := false.B)
+    idU.foreach(_.valid := false.B)
+    rnU.foreach(_.valid := false.B)
+    rnRedir.valid := false.B
+  }
 }

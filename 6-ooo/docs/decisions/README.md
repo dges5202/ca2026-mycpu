@@ -31,3 +31,4 @@ Name files `ADR-NNNN-short-title.md`.
 | [ADR-0005](ADR-0005-true-spec-wakeup-and-ordering.md) | True speculative wakeup, 1-cycle squash window, ordering-violation recovery + RSD dependence predictor | Accepted (D-078, D-015, D-077); wakeup timing and replay superseded by ADR-0006 |
 | [ADR-0006](ADR-0006-backend-stages-valid-bit-replay.md) | Back-end stages, wakeup by known latency, replay of uops with invalid operands | Accepted (D-016, D-019, D-020, D-087) |
 | [ADR-0007](ADR-0007-issue-lanes.md) | One issue lane per execution pipe | Accepted (D-079) |
+| [ADR-0008](ADR-0008-frontend-stages.md) | Front-end stages | Accepted (D-016, D-024, D-079) |

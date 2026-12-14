@@ -27,7 +27,8 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | Int issue pipes | 2 | 2 | yes | own lanes since slice 00c ([ADR-0007](decisions/ADR-0007-issue-lanes.md)) |
 | Complex (mul/div) | 1 | 1 | yes | mul 3-stage (D-013); div early termination (D-059) |
 | Load / store pipes | 1 / 1 | 1 / 1 | yes | CSR, `mret`, `wfi`, fence use the load lane, as in RSD |
-| Pipeline stages | IS, RR, EX, WB (mem adds MT, MA) | back end the same; front end not split yet | **partly** | D-016; 00a done ([ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md)), front end is D-079 slice 00d |
+| Pipeline stages | NP IF PD ID RN DS SC, then IS, RR, EX, WB (mem adds MT, MA) | the same | yes | D-016; [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md), [ADR-0008](decisions/ADR-0008-frontend-stages.md). Penalties not yet measured on both cores with one probe |
+| Serialized ops (CSR, fence) | rename waits for an empty ROB, what follows is refetched | wait in the IQ for the ROB head | **no** | found 2026-12-15 (ADR-0008); D-075. Not decided whether to copy |
 | FP / Zba / Zicond / Zicfilp | off | off | yes | freeze |
 | gshare PHT | 2048 × 2-bit | 2048 × 2-bit | yes | hist 10 (D-027) |
 | BTB | 1024, partial tag | 1024, partial tag | yes | RSD-matched copies RSD; improvements later |

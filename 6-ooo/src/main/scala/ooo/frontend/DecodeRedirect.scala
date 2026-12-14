@@ -6,12 +6,17 @@ import chisel3.util._
 import ooo.common.{MicroOp, Redirect}
 import ooo.config.CoreConfig
 
-/** RSD-matched decode corrections: jal target, return via RAS, false BTB hit. */
+/** RSD-matched decode corrections: jal target, return via RAS, false BTB hit.
+  *
+  * The corrected slot leaves with the new prediction (RSD `brPredOut`); otherwise execute would compare
+  * the result with the old one and recover a second time.
+  */
 class DecodeRedirect(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val in       = Input(Vec(c.renameWidth, new MicroOp))
     val fire     = Input(Bool()) // group accepted this cycle
     val rasPeek  = Input(UInt(32.W))
+    val out      = Output(Vec(c.renameWidth, new MicroOp)) // `in` with the corrected prediction
     val redirect = Output(new Redirect)
     val kill     = Output(Vec(c.renameWidth, Bool())) // younger after redirecting slot
   })
@@ -53,5 +58,10 @@ class DecodeRedirect(implicit c: CoreConfig) extends Module {
 
   for (i <- 0 until c.renameWidth) {
     io.kill(i) := (any && (i.U > first)) || blocked(i)
+    io.out(i)  := io.in(i)
+    when(any && i.U === first) {
+      io.out(i).predTaken  := true.B
+      io.out(i).predTarget := tgt(i)
+    }
   }
 }

@@ -101,15 +101,9 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
       dut.clock.step(1)
       dut.io.redirect.valid.poke(false.B)
 
-      var got2 = false
-      for (_ <- 0 until 12 if !got2) {
-        dut.clock.step(1)
-        if (dut.io.deq.valid.peek().litToBoolean &&
-            dut.io.deq.bits(0).bits.pc.peek().litValue == 0x1008) {
-          got2 = true
-        }
-      }
-      assert(got2)
+      // The request for the target goes out in the redirect cycle (RSD NextPCStage).
+      dut.io.deq.valid.expect(true.B)
+      dut.io.deq.bits(0).bits.pc.expect(0x1008.U)
     }
   }
 
@@ -176,6 +170,137 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
         }
       }
       assert(sawRetRedirect, "return at 0x1014 must DecodeRedirect to RAS return addr 0x1008")
+    }
+  }
+
+  behavior of "Frontend stages (ADR-0008)"
+
+  private class Bench(words: Seq[BigInt]) extends Module {
+    val io = IO(new Bundle {
+      val stall    = Input(Bool())
+      val redirect = Input(new Redirect)
+      val train    = Input(Bool()) // BTB and PHT: conditional branch at 0x1000, taken to 0x1000
+      val out      = Output(Vec(c.renameWidth, new MicroOp))
+    })
+    val mem = Module(new IdealICache(words, 0x1000))
+    val fe  = Module(new Frontend)
+    fe.io.imem <> mem.io
+    fe.io.active   := !io.train
+    fe.io.stall    := io.stall
+    fe.io.redirect := io.redirect
+    fe.io.undo.foreach(_ := 0.U.asTypeOf(new UndoRecord))
+    // Commit in the cycle after rename, so that the free list never runs empty.
+    for (i <- 0 until c.commitWidth) {
+      val r = Wire(new CommitRecord)
+      r := 0.U.asTypeOf(new CommitRecord)
+      r.lrd       := fe.io.out(i).lrd
+      r.prd       := fe.io.out(i).prd
+      r.stalePrd  := fe.io.out(i).stalePrd
+      r.freeStale := fe.io.out(i).hasRd
+      fe.io.commit(i).valid := RegNext(fe.io.out(i).valid, false.B)
+      fe.io.commit(i).bits  := RegNext(r)
+    }
+    fe.io.bpUpdValid   := io.train
+    fe.io.bpUpdPc      := 0x1000.U
+    fe.io.bpUpdTarget  := 0x1000.U
+    fe.io.bpUpdTaken   := true.B
+    fe.io.bpUpdIsCond  := true.B
+    fe.io.bpUpdPhtIdx  := 0.U
+    fe.io.bpUpdPhtPrev := 2.U
+    fe.io.ghRestore.valid  := false.B
+    fe.io.ghRestore.bits   := 0.U
+    fe.io.rasRestore.valid := false.B
+    fe.io.rasRestore.bits  := 0.U.asTypeOf(new RasSnapshot)
+    io.out := fe.io.out
+  }
+
+  /** PCs that leave rename, with the cycle they leave in. */
+  private def follow(dut: Bench, n: Int, stall: Int => Boolean): Seq[(Long, Int)] = {
+    val got = scala.collection.mutable.ArrayBuffer.empty[(Long, Int)]
+    var cyc = 0
+    while (got.size < n && cyc < 60 * n) {
+      dut.io.stall.poke(stall(cyc).B)
+      for (o <- dut.io.out if o.valid.peek().litToBoolean) got += ((o.pc.peek().litValue.toLong, cyc))
+      dut.clock.step()
+      cyc += 1
+    }
+    got.take(n).toSeq
+  }
+
+  private def start(dut: Bench): Unit = {
+    dut.io.stall.poke(false.B)
+    dut.io.redirect.valid.poke(false.B)
+    dut.io.redirect.target.poke(0.U)
+    dut.io.train.poke(false.B)
+  }
+
+  // A loop through jal, a call and two returns.
+  private val callLoop = Seq(
+    BigInt("010000ef", 16), // 0x1000 jal ra, 0x1010
+    BigInt("ffdff06f", 16), // 0x1004 jal x0, 0x1000
+    nop, nop,
+    addi,                   // 0x1010
+    ret,                    // 0x1014
+    nop, nop
+  )
+  private val callLoopPcs = Seq(0x1000L, 0x1010L, 0x1014L, 0x1004L)
+
+  it should "follow the same path under random stalls, with corrections waiting in rename" in {
+    val rnd = new scala.util.Random(7)
+    simulate(new Bench(callLoop)) { dut =>
+      start(dut)
+      val got = follow(dut, 200, _ => rnd.nextInt(3) == 0).map(_._1)
+      assert(got == Seq.tabulate(200)(i => callLoopPcs(i % 4)))
+    }
+  }
+
+  it should "lose 3 cycles on a decode correction, as RSD's stages do" in {
+    simulate(new Bench(callLoop)) { dut =>
+      start(dut)
+      val got = follow(dut, 40, _ => false).drop(8)
+      // jal -> its target, and ret -> its target: ID, then RN + NP, IF, PD, ID.
+      val gaps = got.zip(got.tail).collect { case ((a, ca), (_, cb)) if a != 0x1010 => cb - ca }
+      assert(gaps.forall(_ == 4), gaps)
+    }
+  }
+
+  it should "put the target of a redirect into rename 4 cycles later, whatever it was doing" in {
+    val rnd = new scala.util.Random(11)
+    simulate(new Bench(callLoop)) { dut =>
+      start(dut)
+      for (_ <- 0 until 40) {
+        follow(dut, 1 + rnd.nextInt(6), _ => rnd.nextInt(3) == 0)
+        dut.io.stall.poke(rnd.nextBoolean().B)
+        dut.io.redirect.valid.poke(true.B)
+        dut.io.redirect.target.poke(0x1010.U)
+        assert(!dut.io.out.exists(_.valid.peek().litToBoolean), "rename must not run during a redirect")
+        dut.clock.step()
+        dut.io.redirect.valid.poke(false.B)
+        val (pc, cyc) = follow(dut, 1, _ => false).head
+        assert(pc == 0x1010 && cyc == 3, s"pc ${pc.toHexString} after ${cyc + 1} cycles")
+      }
+    }
+  }
+
+  it should "shift the global history once per branch while the front end stalls" in {
+    val rnd = new scala.util.Random(3)
+    simulate(new Bench(Seq(BigInt("00000063", 16), nop, nop, nop))) { dut => // beq x0, x0, 0
+      start(dut)
+      dut.io.train.poke(true.B)
+      dut.clock.step()
+      dut.io.train.poke(false.B)
+      val snaps = scala.collection.mutable.ArrayBuffer.empty[BigInt]
+      var cyc   = 0
+      while (snaps.size < 8 && cyc < 200) {
+        dut.io.stall.poke((rnd.nextInt(3) != 0).B)
+        if (dut.io.out(0).valid.peek().litToBoolean) {
+          dut.io.out(0).predTaken.expect(true.B)
+          snaps += dut.io.out(0).ghSnap.peek().litValue
+        }
+        dut.clock.step()
+        cyc += 1
+      }
+      assert(snaps.toSeq == Seq.tabulate(8)(i => (BigInt(1) << i) - 1))
     }
   }
 }

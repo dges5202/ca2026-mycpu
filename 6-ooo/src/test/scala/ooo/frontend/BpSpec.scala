@@ -85,6 +85,7 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
   it should "look up two PCs with shared GH" in {
     simulate(new BranchPredictor) { dut =>
       dut.io.lookupEn.foreach(_.poke(false.B))
+      dut.io.lookupFire.poke(false.B)
       dut.io.lookupPc.foreach(_.poke(0.U))
       dut.io.ghRestore.valid.poke(false.B)
       dut.io.ghRestore.bits.poke(0.U)

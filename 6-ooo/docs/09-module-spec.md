@@ -8,16 +8,18 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 | Stage | Modules | Latency | Notes |
 |---|---|---|---|
-| **IF** (Fetch) | `Fetch`, `IdealICache` | **1 cycle** (0-cycle ideal I$ + 1-cycle fetch buffer) | Line-based, no cross-line (`fetchCrossLine=false`), drops in-flight on redirect |
-| **ID + BP + Ren** | `BranchPredictor`, `Decode`, `DecodeRedirect`, `RenameStage` | **0 cycles** (combinational from `Fetch.deq` to `Frontend.out`) | 2-wide decode, RAS push/pop, decode-time jal/RAS redirect, intra-group RAT bypass |
-| **Disp** (Dispatch) | `Rob.enq`, `IssueQueue.enq`, `Lsq.storeEnq/loadEnq`, `PhysicalRegFile.allocClear`, dependence-predictor read | **1 cycle** (registered into ROB & IQ on clock edge) | Stalls frontend if `!rob.enqReady \|\| !iq.enqReady \|\| exMispValid` |
+| **NP → IF** | `Fetch`, `IdealICache`, `BranchPredictor` | **1 cycle** | NP: next PC and I$ request (combinational ideal I$). IF: line buffer, prediction, history shift. A redirect is requested in its own cycle ([ADR-0008](decisions/ADR-0008-frontend-stages.md)) |
+| **PD** | `Decode` | **1 cycle** | |
+| **ID** | `DecodeRedirect`, RAS in `BranchPredictor` | **1 cycle** | jal / return / false-hit correction, registered, acts from RN |
+| **RN** (Rename) | `RenameStage`, `Rob.enq`, `Lsq.storeEnq/loadEnq`, `PhysicalRegFile.allocClear`, dependence-predictor read | **1 cycle** | The only stage that stalls; NP to RN then hold (D-024) |
+| **DS** (Dispatch) | `IssueQueue.enq` | **1 cycle** | Never stalls; RN counts this group as already in the IQ |
 | **SC** (select) | `IssueQueue.issue`, `ReplayQueue.pop`, `PhysicalRegFile.wake` | **1 cycle** | 5 lanes: int 0, int 1, complex, load (also CSR / `mret` / `wfi` / fence), store ([ADR-0007](decisions/ADR-0007-issue-lanes.md)); the replay queue has priority |
 | **IS → RR → EX** | stage registers in `Core`; `PhysicalRegFile.read` + bypass (int EX, int WB, mem MA, mem WB; D-020) in RR; `IntAlu` + AGU + CSR / `mret` in EX | **1 cycle each** | A uop with an invalid operand does nothing in EX and goes to the replay queue (D-087) |
 | **After EX** | int: WB. mem: MT (`Lsq`), MA, WB. mul: EX2, EX3, WB. div: `Divider`, then WB | ALU **1**, mem **3**, mul **3**, div data-dependent | PRF write + ROB complete in WB; 5 PRF write ports (2 int, 1 load, 1 mul on port 3, 1 div on port 4, D-061). Cycle table: [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md) |
 | **CM** (Commit) | `Rob.commit`, `FreeList.free`, `CommitMap`, `CsrFile` | **1 cycle** (in-order up to 2/cycle) | Exception between slots commits older only; serialize runs solo at head; CSR/`mret`/`wfi`/fence execute at issue-when-head (D-075) |
 | **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` + GH/RAS restore | **1 + ceil(younger / renameWidth) cycles** | Mispredict reported in WB, flush + redirect 1 cycle later (5 cycles after select) with RAS/GH restore (D-073); trap/IRQ → `handler_pc` + `trapDrop` + flush younger (D-075); `bpUpd*` still tied off |
 
-**Minimum fetch-to-commit latency (empty pipe, 1 ALU instruction):** IF → Disp → SC → IS → RR → EX → WB → CM.  
+**Minimum fetch-to-commit latency (empty pipe, 1 ALU instruction):** NP → IF → PD → ID → RN → DS → SC → IS → RR → EX → WB → CM.  
 **Dependent select distance:** ALU 1 (back to back), load hit 3, mul 5 cycles (`WakeLatency`, the RSD values).
 
 ---
@@ -57,7 +59,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** **0 cycles** (combinational response on `req.fire`). Returns `fault=true` if `lineAddr < base` or out of range.
 
 ### `Fetch` (`src/main/scala/ooo/frontend/Fetch.scala`)
-- **Role:** Line-based fetch unit (`depth=2` outstanding requests, no cross-line fetch). Packs up to `fetchWidth` words from one cache line; kills younger slots after a predicted-taken branch; drops in-flight responses on redirect.
+- **Role:** Line-based fetch unit (`depth=2` outstanding requests, no cross-line fetch). Packs up to `fetchWidth` words from one cache line; kills younger slots after a predicted-taken branch; drops in-flight responses on redirect and requests the target in the same cycle.
 - **I/O:**
   - `imem`: `LineMemPort(c.icacheLineBytes)`
   - `active`: `Input(Bool)`
@@ -77,21 +79,21 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
   - `Ras`: 4-entry return address stack with full `RasSnapshot` save/restore (`c.rasRestore`, D-012/D-027).
   - `BranchPredictor`: wraps `BpTables` + `Ras`; speculatively updates GH on oldest conditional hit.
 - **I/O (`BranchPredictor`):**
-  - Lookup: `lookupEn(fetchWidth)`, `lookupPc(fetchWidth)` → `predTaken`, `predTarget`, `predValid`, `ghSnap`, `rasSnap`, `rasPeek`.
+  - Lookup: `lookupEn(fetchWidth)`, `lookupPc(fetchWidth)`, `lookupFire` (the group leaves IF: shift GH) → `predTaken`, `predTarget`, `predValid`, `ghSnap`, `rasSnap`, `rasPeek`.
   - Speculative RAS: `rasPush(Valid(UInt(32)))`, `rasPop(Bool)`.
   - Update / Restore: `updValid/updPc/updTarget/updTaken/updIsCond/updPhtIdx/updPhtPrev`, `ghRestore`, `rasRestore`.
 - **Cycle / Latency:** **0 cycles** lookup (combinational); **1 cycle** state update (registered PHT/BTB/GH/RAS).
 
 ### `DecodeRedirect` (`src/main/scala/ooo/frontend/DecodeRedirect.scala`)
 - **Role:** Decode-time branch correction for `jal` target mismatch, `return` (RAS peek) mismatch, and false BTB hit on non-control instructions (excludes `isReturn`). Kills younger slots in the same fetch group. An unpredicted `jalr` (`isJalr && !predTaken`) blocks younger slots: they neither redirect nor rename, because their path is wrong until EX resolves the `jalr` (D-066, provisional).
-- **I/O:** `in: Vec(fetchWidth, MicroOp)`, `fire: Bool`, `rasPeek: UInt(32)` → `out: Vec(fetchWidth, MicroOp)`, `redirect: Redirect`.
+- **I/O:** `in: Vec(fetchWidth, MicroOp)`, `fire: Bool`, `rasPeek: UInt(32)` → `out: Vec(fetchWidth, MicroOp)` (the corrected slot carries the new prediction), `redirect: Redirect`, `kill`.
 - **Cycle / Latency:** **0 cycles** (combinational).
 
 ### `Frontend` (`src/main/scala/ooo/frontend/Frontend.scala`)
-- **Role:** Top-level front-end wrapper connecting `Fetch` → `BranchPredictor` → `Decode` × `fetchWidth` → `DecodeRedirect` → `RenameStage`.
-- **I/O:** `imem`, `active`, `redirect`, `stall`, `undo(renameWidth)`, `commit(commitWidth)`, BP update/restore ports → `out: Vec(renameWidth, MicroOp)`.
-- **Cycle / Latency:** **1 cycle** (`Fetch` register stage; decode/redirect/rename are combinational into dispatch).
-- **Notes (D-073):** each renamed uop carries `rasSnap` from `BranchPredictor` (same timing as `ghSnap`). Speculative RAS push/pop uses the **oldest surviving** call/return in the fetch group (slot 0 or slot 1), not only slot 0.
+- **Role:** The stages NP to RN: `Fetch` + `BranchPredictor` | `Decode` × `fetchWidth` | `DecodeRedirect` + RAS | `RenameStage`, with the registers between them, the common stall and the two flushes (`redirect`: all stages; decode correction: IF, PD, ID).
+- **I/O:** `imem`, `active`, `redirect`, `stall`, `undo(renameWidth)`, `commit(commitWidth)`, BP update/restore ports → `out: Vec(renameWidth, MicroOp)`, `decodeRedirect`, `occupied` (test visibility).
+- **Cycle / Latency:** redirect to `out`: **4 cycles**; decode correction: **3 cycles** lost (ADR-0008).
+- **Notes (D-073):** each renamed uop carries `rasSnap`, taken in ID before the group's own push or pop (`ghSnap` is taken in IF). Speculative RAS push/pop uses the **oldest surviving** call/return in the fetch group (slot 0 or slot 1), not only slot 0.
 
 ---
 
@@ -211,7 +213,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Replay (D-087):** `ready` is not taken back on a miss. Dependents read `valid = false` in RR, do nothing in EX and go to `ReplayQueue`; their own result stays invalid, which carries the miss further. The missed load stays in the LQ and completes by itself. `replayCountLoadMiss` counts recorded uops.
 - **`flushHit`** (Core output, one bit per stage, `StageHit`): a flush dropped a uop in that stage this cycle; for test coverage. **`issued`**: lanes the IQ issues on this cycle.
 - **Violation (D-015):** `Lsq.violation` is registered; next cycle (unless an older mispredict / trap / `mret` wins) flush with `flushTag = load.robTag - 1`, restore the load's `ghSnap`/`rasSnap`, re-fetch from its PC. `violationCount` counts recoveries.
-- **Dependence predictor:** `mdpEntries` sticky bits indexed by `PC[log2(mdpEntries)+1:2]` (RSD `MemoryDependencyPredictor`), set when a violation is registered, read at dispatch into `MicroOp.mdpWait`.
+- **Dependence predictor:** `mdpEntries` sticky bits indexed by `PC[log2(mdpEntries)+1:2]` (RSD `MemoryDependencyPredictor`), set when a violation is registered, read in RN into `MicroOp.mdpWait`.
 
 ---
 

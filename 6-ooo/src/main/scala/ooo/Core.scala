@@ -191,8 +191,14 @@ class Core(
     )
   )
 
+  // RN allocates ROB, LQ, SQ and physical registers; DS writes the IQ one cycle later and never stalls
+  // (RSD RenameStage / DispatchStage). RN therefore counts the group in DS as already in the IQ.
+  val dsV    = RegInit(VecInit(Seq.fill(c.renameWidth)(false.B)))
+  val dsU    = Reg(Vec(c.renameWidth, new MicroOp))
+  val iqRoom = iq.io.count +& PopCount(dsV) <= (c.iqEntries - c.renameWidth).U
+
   val backStall =
-    !rob.io.enqReady || !iq.io.enqReady || !lsq.io.sqReady || !lsq.io.lqReady ||
+    !rob.io.enqReady || !iqRoom || !lsq.io.sqReady || !lsq.io.lqReady ||
       exMispValid || violValid || takeTrap || mretRedir
   frontend.io.active   := io.active && !recovery.io.busy
   frontend.io.redirect := feRedirect
@@ -222,7 +228,7 @@ class Core(
 
   val dispReady =
     !recovery.io.busy && !exMispValid && !violValid && !takeTrap && !mretRedir &&
-      rob.io.enqReady && iq.io.enqReady && lsq.io.sqReady && lsq.io.lqReady
+      rob.io.enqReady && iqRoom && lsq.io.sqReady && lsq.io.lqReady
 
   // Memory dependence predictor (RSD MemoryDependencyPredictor): one sticky bit per PC[11:2],
   // set on a violation, cleared only by reset. A predicted load waits for all older store addresses.
@@ -256,9 +262,11 @@ class Core(
     val iqOp = Wire(new MicroOp)
     iqOp := u
     iqOp.robTag := rob.io.enqTags(i)
-    iqOp.mdpWait := mdp(mdpIdx(u.pc))
-    iq.io.enq(i).valid := v && !isTrapUop
-    iq.io.enq(i).bits  := iqOp
+    iqOp.mdpWait := mdp(mdpIdx(u.pc)) // read in RN, used in DS, as RSD
+    dsV(i) := v && !isTrapUop
+    dsU(i) := iqOp
+    iq.io.enq(i).valid := dsV(i) && !killed(dsU(i).robTag)
+    iq.io.enq(i).bits  := dsU(i)
 
     lsq.io.storeEnq(i).valid := v && u.isStore && !isTrapUop
     lsq.io.storeEnq(i).bits  := rob.io.enqTags(i)
@@ -268,6 +276,7 @@ class Core(
     prf.io.allocClear(i).valid := v && u.hasRd
     prf.io.allocClear(i).bits  := u.prd
   }
+  assert(!iq.io.enq.map(_.valid).reduce(_ || _) || iq.io.enqReady, "DS found the IQ full")
   iq.io.readyMask  := prf.io.readyMask
   iq.io.robHeadTag := rob.io.headTag
 
@@ -605,7 +614,8 @@ class Core(
       maV && killed(maR.robTag),
       mwV && killed(mwR.robTag),
       anyLane(p => recV(p) && killed(recU(p).robTag))
-    )
+    ) ++ (0 until 4).map(s => feRedirect.valid && frontend.io.occupied(s)) :+
+      (0 until c.renameWidth).map(i => dsV(i) && killed(dsU(i).robTag)).reduce(_ || _)
   ).asUInt
 
   // ---- CsrFile trap / retire / IRQ lines ----

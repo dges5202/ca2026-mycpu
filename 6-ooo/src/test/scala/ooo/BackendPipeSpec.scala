@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import scala.collection.mutable.ArrayBuffer
 import scala.util.Random
 
-/** Back-end pipeline timing and recovery (PROGRESS item 00, ADR-0006). */
+/** Pipeline timing and recovery of the whole core (PROGRESS item 00, ADR-0006 to ADR-0008). */
 class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
   implicit val c: CoreConfig = CoreConfig.RsdMatched
 
@@ -28,6 +28,12 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
           (m(off, 4, 1) << 8) | (m(off, 11, 11) << 7) | 0x63
       )
     def lui(rd: Int, imm20: Int): BigInt = BigInt((imm20.toLong << 12) | (rd.toLong << 7) | 0x37)
+    def jal(off: Int, rd: Int): BigInt =
+      BigInt(
+        (m(off, 20, 20) << 31) | (m(off, 10, 1) << 21) | (m(off, 11, 11) << 20) | (m(off, 19, 12) << 12) |
+          (rd.toLong << 7) | 0x6f
+      )
+    def jalr(imm: Int, rs1: Int, rd: Int): BigInt = i(imm, rs1, 0, rd, 0x67)
     val nop: BigInt = BigInt(0x13)
   }
   import Asm._
@@ -101,6 +107,13 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
         case 0x23 =>
           val ad = a + (((w >> 25) << 5) | rd) - memBase
           for (k <- 0 until (1 << f3)) mem(ad + k) = (bv >> (8 * k)) & 0xff
+        case 0x6f =>
+          val off = ((w >> 31) << 20) | (w & 0xff000) | (((w >> 20) & 1) << 11) | (((w >> 21) & 0x3ff) << 1)
+          wr = Some(pc + 4)
+          next = pc + off
+        case 0x67 =>
+          wr = Some(pc + 4)
+          next = (a + immI) & ~1
         case 0x63 =>
           val off = ((w >> 31) << 12) | (((w >> 7) & 1) << 11) | (((w >> 25) & 0x3f) << 5) | (((w >> 8) & 0xf) << 1)
           val t = f3 match {
@@ -231,6 +244,24 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     assert(res.issued.contains(0x1f), s"lane masks seen: ${res.issued.toSeq.sorted.map(_.toBinaryString)}")
   }
 
+  it should "lose 3 cycles per jal, which decode corrects (the predictor is untrained)" in {
+    val prog = Seq.fill(8)(nop) ++ Seq.fill(12)(Seq(jal(8, 0), nop)).flatten
+    val res  = run(prog)
+    val at   = (0 until 12).map(k => res.cycleOf(0x1020L + 8 * k))
+    assert(at.zip(at.tail).forall { case (a, b) => b - a == 4 }, at)
+  }
+
+  it should "take the penalty of the stage table for a mispredicted branch" in {
+    // A taken branch, alone in its group. Recovery is 5 cycles after its select; from there
+    // NP (same cycle), IF, PD, ID, RN, DS, SC: 11 cycles from select to select. By then 6 groups behind
+    // the branch were renamed, and undoing them takes 6 cycles, which keeps RN waiting for 3 more.
+    val prog = Seq.fill(32)(nop) ++ Seq(b(8, 0, 0, 0), nop, nop, nop)
+    val res  = run(prog)
+    val d    = res.cycleOf(0x1088L) - res.cycleOf(0x1080L)
+    info(s"branch to target, commit to commit: $d cycles")
+    assert(d == 11 + 3)
+  }
+
   // Random programs: loads and stores to a few overlapping addresses, store addresses that depend on
   // loads, mul/div, and forward branches on loaded values (the predictor is untrained, so taken
   // branches mispredict).
@@ -238,12 +269,13 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     val g    = new Random(seed)
     val base = 16
     val ptr  = 17 // equals x16, but its producer chain depends on a load
-    def reg  = 1 + g.nextInt(12)
+    def reg  = 2 + g.nextInt(11)
     val out  = ArrayBuffer[BigInt](lui(base, 1), i(0x100, base, 0, base), i(0, base, 0, ptr))
     for (k <- 1 to 12) out += i(g.nextInt(4096) - 2048, 0, 0, k)
+    var lastBranch = -100 // a branch must not jump into the middle of a call sequence
     def addrReg = if (g.nextInt(3) == 0) ptr else base
     while (out.size < n) {
-      g.nextInt(21) match {
+      g.nextInt(23) match {
         case 0 | 1 | 2 | 3 | 4 =>
           val f3 = g.nextInt(8)
           out += r(if ((f3 == 0 || f3 == 5) && g.nextBoolean()) 0x20 else 0, reg, reg, f3, reg)
@@ -256,7 +288,16 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
         case 14 | 15 | 16 =>
           val f3 = g.nextInt(3)
           out += s(g.nextInt(16 >> f3) << f3, reg, addrReg, f3)
+        case 21 | 22 if out.size - lastBranch < 8 => out += nop
+        case 21 => // call a function behind the return point, return, jump over it
+          out += jal(8, 1)
+          out += jal(12, 0)
+          out += i(g.nextInt(64), reg, 0, reg)
+          out += jalr(0, 1, 0)
+        case 22 => out += jal(4 + 4 * g.nextInt(4), reg) // forward over ops that do not jump
+          out ++= Seq.fill(3)(i(g.nextInt(64), reg, 0, reg))
         case 17 | 18 =>
+          lastBranch = out.size
           out += b(8 + 4 * g.nextInt(6), reg, reg, Seq(0, 1, 4, 5, 6, 7)(g.nextInt(6)))
         case 19 => // ptr = base + (reg & 0), through a multiply
           val t = 18
@@ -284,7 +325,8 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     }
     val missing = Seq(
       "IS" -> StageHit.IS, "RR" -> StageHit.RR, "EX" -> StageHit.EX, "WB" -> StageHit.WB,
-      "MT" -> StageHit.MT, "MA" -> StageHit.MA, "memWB" -> StageHit.MWB, "record" -> StageHit.REC
+      "MT" -> StageHit.MT, "MA" -> StageHit.MA, "memWB" -> StageHit.MWB, "record" -> StageHit.REC,
+      "IF" -> StageHit.IF, "PD" -> StageHit.PD, "ID" -> StageHit.ID, "RN" -> StageHit.RN, "DS" -> StageHit.DS
     ).collect { case (name, bit) if !hits.testBit(bit) => name }
     assert(missing.isEmpty, "stages never hit by a flush")
     assert(violations > 0, "no ordering violation was exercised")

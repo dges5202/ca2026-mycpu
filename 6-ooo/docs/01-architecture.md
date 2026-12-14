@@ -135,8 +135,8 @@ flowchart LR
 | 1 | NextPC | 用 BTB / 預測器 / RAS 算下一個 PC | `NextPCStage` |
 | 2 | Fetch | 讀 I$；RSD-matched 不跨 line（8B line 從第二個 word 開始只拿到 1 條） | `FetchStage` |
 | 3 | Decode | 解碼；CSR、`fence.i`、`mret`、`wfi` 標成「要在 ROB head 才做」 | `PreDecode` + `Decode` |
-| 4 | Rename | 查 RenameMap、從 FreeList 拿新實體暫存器，處理同一組內的相依 | `RenameStage` |
-| 5 | Dispatch | 放進 ROB、IQ、LQ/SQ；任一個滿了就停 | `DispatchStage` |
+| 4 | Rename | 查 RenameMap、從 FreeList 拿新實體暫存器，處理同一組內的相依；在 ROB、LQ/SQ 配置 entry。任一個（含 IQ）滿了就停 | `RenameStage` |
+| 5 | Dispatch | 寫進 IQ，不會停 | `DispatchStage` |
 | 6 | Schedule | IQ wakeup + select | `ScheduleStage` |
 | 7 | Issue / RegRead | 讀 PRF，加 bypass | `*IssueStage` + `*RegisterReadStage` |
 | 8 | Execute | ALU / MUL / DIV / AGU + D$ | `*ExecutionStage`、`MemoryAccessStage` |
