@@ -12,13 +12,13 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 | **ID + BP + Ren** | `BranchPredictor`, `Decode`, `DecodeRedirect`, `RenameStage` | **0 cycles** (combinational from `Fetch.deq` to `Frontend.out`) | 2-wide decode, RAS push/pop, decode-time jal/RAS redirect, intra-group RAT bypass |
 | **Disp** (Dispatch) | `Rob.enq`, `IssueQueue.enq`, `Lsq.storeEnq/loadEnq`, `PhysicalRegFile.allocClear`, dependence-predictor read | **1 cycle** (registered into ROB & IQ on clock edge) | Stalls frontend if `!rob.enqReady \|\| !iq.enqReady \|\| exMispValid` |
 | **SC** (select) | `IssueQueue.issue`, `ReplayQueue.pop`, `PhysicalRegFile.wake` | **1 cycle** | 2 shared issue ports until slice 00c; RV32M only on port 0 (D-060); the replay queue has priority |
-| **IS → RR → EX** | stage registers in `Core`; `PhysicalRegFile.read` in RR; `IntAlu` + AGU + CSR / `mret` in EX | **1 cycle each** | A uop with an invalid operand does nothing in EX and goes to the replay queue (D-087) |
+| **IS → RR → EX** | stage registers in `Core`; `PhysicalRegFile.read` + bypass (int EX, int WB, mem MA, mem WB; D-020) in RR; `IntAlu` + AGU + CSR / `mret` in EX | **1 cycle each** | A uop with an invalid operand does nothing in EX and goes to the replay queue (D-087) |
 | **After EX** | int: WB. mem: MT (`Lsq`), MA, WB. mul: EX2, EX3, WB. div: `Divider`, then WB | ALU **1**, mem **3**, mul **3**, div data-dependent | PRF write + ROB complete in WB; 5 PRF write ports (2 int, 1 load, 1 mul on port 3, 1 div on port 4, D-061). Cycle table: [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md) |
 | **CM** (Commit) | `Rob.commit`, `FreeList.free`, `CommitMap`, `CsrFile` | **1 cycle** (in-order up to 2/cycle) | Exception between slots commits older only; serialize runs solo at head; CSR/`mret`/`wfi`/fence execute at issue-when-head (D-075) |
 | **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` + GH/RAS restore | **1 + ceil(younger / renameWidth) cycles** | Mispredict reported in WB, flush + redirect 1 cycle later (5 cycles after select) with RAS/GH restore (D-073); trap/IRQ → `handler_pc` + `trapDrop` + flush younger (D-075); `bpUpd*` still tied off |
 
 **Minimum fetch-to-commit latency (empty pipe, 1 ALU instruction):** IF → Disp → SC → IS → RR → EX → WB → CM.  
-**Dependent select distance (00a, no bypass yet):** ALU 3, load hit 5, mul 5 cycles (`WakeLatency`). Slice 00b adds the bypass and lowers them to 1 / 3 / 5.
+**Dependent select distance:** ALU 1 (back to back), load hit 3, mul 5 cycles (`WakeLatency`, the RSD values).
 
 ---
 
@@ -123,7 +123,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ### `PhysicalRegFile` (`src/main/scala/ooo/exec/PhysicalRegFile.scala`)
 - **Role:** Parameterized `c.physRegs` × 32-bit register file (`p0` hardwired to 0) with two bits per register (`p0..p31` set at reset): `ready`, the scheduler's view, may be set early by `wake`; `valid` is set only by a write. A uop that reads `valid = false` is replayed (ADR-0006).
-- **Parameters:** `readPorts`, `writePorts`, `bypass: Boolean = true` (`false` in `Core`), `wakePorts` (5 in `Core`: 2 int, 1 load hit, 1 mul, 1 load response).
+- **Parameters:** `readPorts`, `writePorts`, `bypass: Boolean = true` (`false` in `Core`, which has its own bypass in RR), `wakePorts` (5 in `Core`: 2 int, 1 load hit, 1 mul, 1 load response).
 - **I/O:** `read` (data + `valid`), `write`, `allocClear`, `wake` → `readyMask`. Order per cycle: `allocClear`, then `wake`, then writes.
 - **Cycle / Latency:** **0 cycles** read; **1 cycle** write + scoreboard update (`readyMask` visible next cycle).
 

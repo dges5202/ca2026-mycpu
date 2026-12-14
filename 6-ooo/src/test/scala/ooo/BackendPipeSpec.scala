@@ -173,12 +173,33 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     r.cycleOf(0x1008L + 4 * (n - 1)) - r.cycleOf(0x1008L)
   }
 
-  "Back end" should "issue dependent ALU ops at the documented distance" in {
-    assert(chainSpan(i(1, 1, 0, 1), 12) == 11 * 3) // addi x1,x1,1
+  "Back end" should "run a chain of dependent ALU ops at 1 per cycle (D-019)" in {
+    assert(chainSpan(i(1, 1, 0, 1), 24) == 23) // addi x1,x1,1
   }
 
-  it should "issue dependent multiplies at the documented distance" in {
+  it should "issue dependent multiplies 5 cycles apart (no bypass from complex, D-020)" in {
     assert(chainSpan(r(1, 1, 1, 0, 1), 8) == 7 * 5) // mul x1,x1,x1
+  }
+
+  it should "read the right operand at every producer-consumer distance" in {
+    // For each producer class, a consumer 1 to 8 instructions behind it, with independent ops between
+    // them, so the value comes from each bypass source and from the PRF. `run` checks the values.
+    val producers = Seq(
+      i(5, 2, 0, 3),          // addi x3,x2,5
+      i(0, 16, 2, 3, 0x03),   // lw x3,0(x16)
+      r(1, 2, 2, 0, 3),       // mul x3,x2,x2
+      r(1, 2, 16, 5, 3)       // divu x3,x16,x2
+    )
+    val prog = ArrayBuffer[BigInt](lui(16, 1), i(0x100, 16, 0, 16), i(7, 0, 0, 2))
+    for (pr <- producers; d <- 1 to 8) {
+      prog += pr
+      for (k <- 1 until d) prog += i(k, 2, 0, 8 + k)
+      prog += r(0, 3, 3, 0, 4) // add x4,x3,x3
+      prog += s(4, 4, 16, 2)   // sw x4,4(x16)
+      prog += i(1, 2, 0, 2)    // change the producer's input
+    }
+    val res = run(prog.toSeq, rndMem)
+    assert(res.cycles > 0)
   }
 
   // Random programs: loads and stores to a few overlapping addresses, store addresses that depend on

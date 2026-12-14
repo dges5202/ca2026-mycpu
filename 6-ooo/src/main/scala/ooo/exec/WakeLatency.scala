@@ -3,12 +3,14 @@ package ooo.exec
 
 /** Cycles from a producer's select to the earliest select of a dependent (D-019, ADR-0006).
   *
-  * Without bypass a dependent may read the PRF (RR, two cycles after its select) only in the cycle
-  * after the producer's WB: int WB is select + 4, mem and complex WB are select + 6.
+  * RSD `SchedulerTypes.sv`: ISSUE_QUEUE_INT_LATENCY = 1, _MEM_LATENCY = 3, _COMPLEX_LATENCY = 3 + 2.
+  * A dependent reads its operands in RR, two cycles after its select. It then finds an int result in
+  * EX (select + 3) and a load result in MA (select + 5). The complex pipe has no bypass (D-020), so
+  * its dependents wait for the PRF write in WB (select + 6).
   */
 object WakeLatency {
-  val Alu     = 3
-  val Mem     = 5
+  val Alu     = 1
+  val Mem     = 3
   val Complex = 5
 }
 

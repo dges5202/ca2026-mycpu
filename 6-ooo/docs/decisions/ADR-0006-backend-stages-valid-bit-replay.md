@@ -80,6 +80,11 @@ from its select to the earliest select of a dependent.
   `MulUnit` and `Divider`, and the replay path through the IQ enqueue ports. Dispatch no longer stalls on a replay.
 - Independent uops issued after a missed load complete normally.
 - IPC on the small tests is lower than at `32c7560`, as D-079 expects: that pipeline was shorter than RSD's.
+  Cycles summed over the 48 co-sim tests (13705 commits): 11810 at `32c7560`, 24835 after 00a, 21183 after 00b.
+  The predictor is not trained yet (D-073), so recovery cost dominates. Probe on five tests: `beq` has 30
+  mispredicts in both versions and costs 268 more cycles, about 9 each; 5 fit the later recovery, the rest fits a
+  longer ROB walk over the extra wrong-path uops (inferred, not measured separately). `ld_st` has 193 ordering
+  violations in both versions, about 13 more cycles each. Not yet compared with RSD on the same probe (item 00).
 - `replayCountLoadMiss` counts uops recorded for replay; one uop can be counted more than once.
 
 ## Alternatives considered

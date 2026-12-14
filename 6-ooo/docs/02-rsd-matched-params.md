@@ -34,8 +34,8 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | RAS depth | 4 | 4 | yes | |
 | RAS recovery | RSD: none | **full snapshot** | **no** | D-012 / D-027 intentional |
 | Mem dep table | 1024 by load PC | 1024 | yes | |
-| Bypass | int EX, int WB, mem MA, mem WB | none yet | **not yet** | D-020; D-079 slice 00b |
-| Wakeup timing | int 1, mem 3, complex 5 | int 3, mem 5, complex 5 until the bypass exists | **not yet** | D-019; D-079 slice 00b |
+| Bypass | int EX, int WB, mem MA, mem WB | the same four | yes | none from complex; full bypass optional (D-020) |
+| Wakeup timing | int 1, mem 3, complex 5 | int 1, mem 3, complex 5 | yes | D-019; divider wakes on done. A second load selected in the same cycle is not woken early until slice 00c |
 
 ## Cannot match / intentional differs
 

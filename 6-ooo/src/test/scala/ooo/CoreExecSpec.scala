@@ -553,8 +553,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       }
       assert(loadCommitCycle.size == 8, s"only ${loadCommitCycle.size} loads committed")
       val span = loadCommitCycle(0x1024) - loadCommitCycle(0x1008)
-      // 5 cycles from one load's select to the next without bypass (ADR-0006).
-      assert(span == 35, s"8 chained loads took $span cycles between first and last commit")
+      // 3 cycles from one load's select to the next: RSD ISSUE_QUEUE_MEM_LATENCY (ADR-0006).
+      assert(span == 21, s"8 chained loads took $span cycles between first and last commit")
       assert(dut.io.replayCountLoadMiss.peek().litValue == 0)
     }
   }

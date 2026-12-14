@@ -7,7 +7,7 @@ import ooo.commit.{RecoveryManager, Rob, RobComplete}
 import ooo.common.{AgeTag, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.csr.{CsrFile, CsrOp, CycleStatus, HpmClassifier, Trap}
-import ooo.exec.{Divider, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, ReplayQueue, StageHit, WakeLatency}
+import ooo.exec.{Divider, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
 import ooo.frontend.{Frontend, IdealICache}
 import ooo.mem.{IdealDMem, Lsq, LsqViolation}
 
@@ -566,18 +566,27 @@ class Core(
   rob.io.complete(4).bits.exception := false.B
   rob.io.complete(4).bits.cause     := 0.U
 
-  // ==== RR: read the PRF ====
+  // ==== RR: read the PRF, or take a result that is still in the pipe ====
+  // Sources as RSD `BypassController` (D-020): int EX, int WB, mem MA, mem WB; none from complex.
+  // (valid, prd, data). Only real data is offered, so a miss falls through to the PRF `valid` bit.
+  val bypass: Seq[(Bool, UInt, UInt)] =
+    (0 until 2).map(p => (exWen(p), exU(p).prd, exData(p))) ++
+      (0 until 2).map(p => (wbV(p) && wbWen(p), wbU(p).prd, wbData(p))) ++
+      Seq((maV && maR.hasRd, maR.prd, maR.data), (mwV && mwR.hasRd, mwR.prd, mwR.data))
+  def operand(port: PrfReadPort, prs: UInt): (UInt, Bool) = {
+    port.addr := prs
+    val hit = VecInit(bypass.map { case (v, prd, _) => v && prd === prs && prs =/= 0.U })
+    (Mux(hit.asUInt.orR, Mux1H(hit, bypass.map(_._3)), port.data), port.valid || hit.asUInt.orR)
+  }
   for (p <- 0 until 2) {
-    val u  = rrU(p)
-    val r1 = prf.io.read(2 * p)
-    val r2 = prf.io.read(2 * p + 1)
-    r1.addr := u.prs1
-    r2.addr := u.prs2
+    val u        = rrU(p)
+    val (a, aOk) = operand(prf.io.read(2 * p), u.prs1)
+    val (b, bOk) = operand(prf.io.read(2 * p + 1), u.prs2)
     exV(p)  := rrV(p) && !killed(u.robTag)
     exU(p)  := u
-    exA(p)  := r1.data
-    exB(p)  := r2.data
-    exOk(p) := (!u.hasRs1 || r1.valid) && (!u.hasRs2 || r2.valid)
+    exA(p)  := a
+    exB(p)  := b
+    exOk(p) := (!u.hasRs1 || aOk) && (!u.hasRs2 || bOk)
   }
 
   io.flushHit := VecInit(
