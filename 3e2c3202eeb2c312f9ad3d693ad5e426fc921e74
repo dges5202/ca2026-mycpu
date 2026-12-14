@@ -1,0 +1,55 @@
+{
+ "schema": 2,
+ "student": "Q36141105",
+ "email": "dges5202@gmail.com",
+ "head": "3e2c3202eeb2c312f9ad3d693ad5e426fc921e74",
+ "base": "96d8206c30c370161fa6698bdb3d6cb570855bd6",
+ "upstream": "f6c3ecaace1e825b2f5c93c25f03b35ae5e1f594",
+ "files": [
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/CPU.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/DataBus.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionFetch.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/WriteBack.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Execute.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/Clint.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Hazard.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Stage.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteChecker.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteMaster.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteSlave.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteXbar.scala",
+  "5-soc/src/main/scala/mycpu/soc/Vga.scala",
+  "software/programs/quiz-arith/routines.S",
+  "software/programs/quiz-enc/routines.S"
+ ],
+ "change_sha256": "fec0fc4e33104f8ec46fce6510c3755febc4c98f1d74299fd24de71a76e4ccf8",
+ "questions": [
+  {
+   "file": "1-single-cycle/src/main/scala/mycpu/singlecycle/WriteBack.scala",
+   "line": 42,
+   "exercise": "1.8",
+   "quote": "      RdSource.Link -> io.pc_plus4",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "1.Because when the input signal is Link, it means the instruction is jal or jalr. then writen register is where the instruction jump back. So it will be pc_plus4. Not next_pc or other. 2.If the input is Link and output is next_pc. It seems great, But it will meet some problem. The next_pc value is the next instruction memory address. So it might be far away. If the return address is next_pc, it can't come back. 3. Jal and jalr will be broken. Because the come back address is false."
+  },
+  {
+   "file": "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala",
+   "line": 421,
+   "exercise": "3.2",
+   "quote": "    mcause_code := Mux(io.trap.interrupt, irq_cause, io.trap.cause)",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "1.Let's see the real signal. When io.trap.interrupt is 1, it means it might be timer MTIP and so on. So it will return the irq_cause to mcause_code. 2.The reason why we can't change the value. It's because if there are ecall, if we change the two value, the CPU will consider the reason make CPU is MTIP, not ecall. the decision will go wrong.  3.CsrProbesSpec, it will check the ecall and timer interrupt. So if this is wrong, it will get wrong massage"
+  }
+ ],
+ "answered_at": "2026-12-15T05:28:46+0800"
+}
