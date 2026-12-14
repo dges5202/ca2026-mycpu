@@ -1175,3 +1175,146 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: problem found and options listed by the AI; decided by the student.
 - Affects: `Core`, `ReplayQueue`, `Lsq`, `PhysicalRegFile`, `IssueQueue`, `MulUnit`, `Divider`, `Rob`;
   ADR-0005 (supersedes the timing part of ADR-0004).
+
+## D-079: Split the pipeline and add the issue ports before devices and caches (revises D-077's order)
+
+- Date: 2026-12-14
+- Status: Decided
+- Area: RTL / M4-M5 order
+- Context: Claude Code compared the RTL with the decisions by reading source (commit `32c7560`). Issue, register
+  read, ALU and writeback are combinational in one cycle; decode, branch prediction and rename share another
+  (D-016 asks for RSD's stage split). All ops share 2 issue ports instead of 2 int + 1 complex + 1 load + 1 store.
+- Options considered: (a) split the pipeline and add the issue ports first, then devices and caches;
+  (b) keep D-077's order and do devices next.
+- Decision: (a).
+- Reason: student: 「先切好了 這樣不用重新調」 (replay, bypass and flush timing depend on pipeline length, so
+  splitting after the caches would mean retuning them).
+- Proposed by / decided by: problem, options and recommendation by Claude Code; decided by the student.
+- Affects: `Core`, `IssueQueue`, `PhysicalRegFile`, `ReplayQueue`, `Lsq`, `MulUnit`, `Divider`, `Frontend`;
+  ADR-0005 timing; D-077 order (its AXI choice is unchanged). Implements D-016, D-019, D-020, D-023.
+
+## D-080: Caches use a 64-bit memory port, not AXI4-Lite (revises D-077's bus choice for the caches)
+
+- Date: 2026-12-14
+- Status: Decided
+- Area: RTL / M5 / comparison
+- Context: spec, Method, "Memory timing": one 64-bit entry per access on both cores; MyCPU runs in a core-level
+  Verilator harness with a 64-bit memory port, "not in the T5 AXI4-Lite system-on-chip". D-077 put the D$ and
+  devices on AXI4-Lite.
+- Options considered: (a) caches on a 64-bit memory port, AXI4-Lite at most for devices; (b) keep D-077.
+- Decision: (a).
+- Reason: not stated by the student (「1.可以 改」); Claude Code's reason was the spec text above.
+- Proposed by / decided by: conflict found and recommended by Claude Code; decided by the student.
+- Not decided: whether devices stay on AXI4-Lite. D-077 still says yes for devices.
+- Affects: I$/D$ refill and write-back, harness, `docs/ooo-harness.md` (to be written), D-077.
+
+## D-081: Also build T2's fixed iterative divider as a separate unit and compare
+
+- Date: 2026-12-14
+- Status: Decided
+- Area: RTL / comparison
+- Context: the spec says "T2's iterative divider behind a handshake"; D-059 chose an early-termination divider.
+  RSD v1.2.0 instantiates `QuickDivider` (`ExecUnit/DividerUnit.sv`), which shortens its iteration count.
+- Options considered: ask the instructor about the early-termination divider; build both and compare.
+- Decision: build the other divider as an independent unit and compare the two later.
+- Reason: student: 「除法器 我們可以獨立做一個?就是到時候做比較 這個應該可以」.
+- Proposed by / decided by: conflict found by Claude Code; building both proposed and decided by the student.
+- Not decided: which divider `RsdMatched` and the best configuration use. Until then the core keeps D-059's.
+- Affects: `Divider`, `CoreConfig.divEarlyOut` (exists, read by no RTL today), M4, attribution. D-059 stands.
+
+## D-082: Repository layout and Vivado version are not raised with the instructor now
+
+- Date: 2026-12-14
+- Status: Deferred
+- Area: process
+- Context: the spec names a `6-ooo/` task directory with Makefile targets (D-025 chose a standalone repository)
+  and says the instructor fixes the Vivado version (D-006 chose 2024.2).
+- Options considered: email the instructor now; handle it later.
+- Decision: handle later; no email now.
+- Reason: student: 「獨立專案這個是小事吧 這感覺不是很重要 Vivado這個我感覺也不重要 可以之後再處理」.
+- Proposed by / decided by: question raised by Claude Code; deferred by the student.
+- Reminder (Claude Code): the spec says requirements may not change without the instructor's approval, so confirm
+  the Vivado version before the M9 synthesis runs and the layout before delivery (M10).
+- Affects: M9, M10; D-006 and D-025 unchanged.
+
+## D-083: `RsdMatched` uses the early-termination divider; T2's divider is the comparison (resolves D-081's open point)
+
+- Date: 2026-12-14
+- Status: Decided
+- Area: RTL / comparison
+- Options considered: `RsdMatched` with the early-termination divider (D-059), or with T2's fixed iterative divider.
+- Decision: early-termination in `RsdMatched`; T2's fixed divider is the comparison unit.
+- Reason: student agreed with Claude Code's suggestion (「可以 我也是這樣想」), which was that RSD itself uses a
+  shortened-iteration divider (`QuickDivider`), so this keeps the comparison fair.
+- Proposed by / decided by: suggested by Claude Code; decided by the student.
+- Not decided: the divider of the best configuration.
+- Affects: `CoreConfig.divEarlyOut` (true for `RsdMatched`), `docs/02-rsd-matched-params.md`, PROGRESS item 02.
+
+## D-084: Two phases: match RSD first, then ablation and module replacement; keep an ideas list
+
+- Date: 2026-12-14
+- Status: Decided
+- Area: process / comparison
+- Context: discussion of overriding prediction and of techniques from current x86 cores. None of those techniques
+  was chosen for implementation.
+- Decision: (1) first bring `RsdMatched` level with RSD, then run ablation experiments and swap modules;
+  (2) update the documents to say so; (3) record the discussed techniques as ideas, in `docs/10-ideas.md`.
+- Reason: student: 「所以這個可以寫在想法 可能的作法處? 我們目前是要先打平RSD 那我們可能要改我們的文件
+  先讓我們達成打平RSD 然後後面再做消融實驗與模組置換?」.
+- Proposed by / decided by: phase order by the student; consistent with D-070.
+- Not decided: what counts as "level" with RSD.
+- Affects: `MILESTONES.md` (phases; M6, M7), `docs/10-ideas.md`, `PROGRESS.md`.
+
+## D-085: "Level with RSD" means within 5% IPC (resolves D-084's open point)
+
+- Date: 2026-12-14
+- Status: Decided
+- Area: comparison / M6
+- Options considered: within 5% per workload with larger gaps explained; identical numbers (not recommended:
+  layout noise is about 2%, D-044, and some differences from RSD are intentional).
+- Decision: 5%. Larger gaps must be explained.
+- Reason: student: 「可以 這個我覺得老師應該也會同意 就是5%好了?」. The instructor has not been asked.
+- Proposed by / decided by: 5% suggested by Claude Code; decided by the student.
+- How it is applied (Claude Code's reading, correct with a new entry if wrong): relative IPC difference of
+  `RsdMatched` vs RSD default, faster or slower, for CoreMark, Dhrystone and the Embench geometric mean. This is an
+  internal gate for leaving phase 1; the spec still asks to explain **each** difference, also below 5%.
+- Affects: M6 exit criteria.
+
+## D-086: Oldest-first select is reserved for the student to write by hand, after matching RSD
+
+- Date: 2026-12-14
+- Status: Decided
+- Area: process / RTL ownership
+- Context: student: 「打算等到我們打平之後 我想要手改一部分? 來試試看? 或是在結案之後 我在往後練習 向後手寫
+  而且我還要讓我自己可以完全掌握這裏面的模組」.
+- Decision (plan proposed by Claude Code, student: 「好啊 寫進去」):
+  1. Until `RsdMatched` is level with RSD: Cursor implements; the student aims to understand each module.
+  2. After that: the student writes the oldest-first select (D-022 age matrix, D-023) by hand. AI tools do not
+     implement it; they may explain, review and run tests.
+  3. If parity comes too late for the 2027-01-19 deadline, step 2 moves to after the project.
+  4. After the project (outside this repo's deliverables): the student rewrites modules from scratch, suggested order
+     FreeList, RenameMap, IssueQueue, ROB, LSQ, suggested language SystemVerilog, checked with the existing tests.
+- Not affected: RSD's interleaved picker for `RsdMatched` (PROGRESS item 00e) stays with Cursor.
+- Reason: the student wants full command of the modules; also for job interviews.
+- Proposed by / decided by: the student raised hand-writing; module, order and language suggested by Claude Code;
+  accepted by the student.
+- Affects: `PROGRESS.md`, `docs/10-ideas.md` (I-10), M7.
+
+## D-087: Replay only uops with invalid operands, as RSD really does (supersedes D-011)
+
+- Date: 2026-12-14
+- Status: Decided
+- Area: RTL
+- Context: D-011 chose "replay everything issued after the load, as RSD does". Reading the RSD v1.2.0 source for
+  slice 00b showed that RSD does not do that: results carry a valid bit, and only uops that received invalid data
+  (and the load itself) enter the replay queue (`IntegerRegisterWriteStage.sv:148`,
+  `intRecordEntry = update && !regValid`; the complex and memory pipes do the same). The wrong description came
+  from Claude Code's option list in D-011; the HackMD spec words it the same way.
+- Options considered: (A) as the RSD source: a valid bit travels with the data, only affected uops are replayed;
+  (B) keep D-011's squash-all, allowed by the spec, and mark it as a difference in `docs/02`.
+- Decision: (A) (student: 「A」).
+- Reason: not stated. Claude Code's recommendation listed: it matches RSD, and in a deeper pipeline squash-all would
+  also re-run many independent uops.
+- Proposed by / decided by: problem found, options and recommendation by Claude Code; decided by the student.
+- Affects: `ReplayQueue`, `PhysicalRegFile`, `Core`, `Lsq`, `Rob`; ADR-0006 (supersedes the replay parts of
+  ADR-0004 and ADR-0005); `docs/01-architecture.md` replay text.

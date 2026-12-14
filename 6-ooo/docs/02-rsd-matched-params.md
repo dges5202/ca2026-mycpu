@@ -22,19 +22,20 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | Physical regs | 64 | 64 | yes | unified PRF (D-007); Reg(Vec) first (D-026) |
 | Replay queue | 20 | 20 | yes | |
 | IQ wakeup | dependency matrix | **CAM tag** | **no** | D-009 intentional |
-| IQ select policy | interleaved picker | same for RSD-matched | yes | Oldest-first optional (D-023) |
+| IQ select policy | interleaved picker | lowest index first (interleaved planned) | **not yet** | D-023; fix in D-079 slice 00e |
 | Flush / age | head–tail range | wrap-bit age tag | equiv | D-021 / D-022 |
-| Int issue pipes | 2 | 2 | yes | |
-| Complex (mul/div) | 1 | 1 | yes | mul 3-stage (D-013); div TBD (D-017) |
-| Load / store pipes | 1 / 1 | 1 / 1 | yes | |
+| Int issue pipes | 2 | 2, shared with load / store / complex | **not yet** | D-079 slice 00c |
+| Complex (mul/div) | 1 | 1 unit, issues through int port 0 | **not yet** | mul 3-stage (D-013); div early termination (D-059); D-079 slice 00c |
+| Load / store pipes | 1 / 1 | no dedicated ports yet (1 / 1 planned) | **not yet** | D-079 slice 00c |
+| Pipeline stages | IS, RR, EX, WB (mem adds MT, MA) | issue to writeback in 1 cycle | **not yet** | D-016; D-079 slices 00a, 00d |
 | FP / Zba / Zicond / Zicfilp | off | off | yes | freeze |
 | gshare PHT | 2048 × 2-bit | 2048 × 2-bit | yes | hist 10 (D-027) |
 | BTB | 1024, partial tag | 1024, partial tag | yes | RSD-matched copies RSD; improvements later |
 | RAS depth | 4 | 4 | yes | |
 | RAS recovery | RSD: none | **full snapshot** | **no** | D-012 / D-027 intentional |
 | Mem dep table | 1024 by load PC | 1024 | yes | |
-| Bypass | RSD scope | RSD scope | yes | full bypass optional (D-020) |
-| Wakeup timing | RSD | back-to-back + bypass | yes | D-019 |
+| Bypass | RSD scope | load port only (RSD scope planned) | **not yet** | full bypass optional (D-020) |
+| Wakeup timing | RSD | back-to-back only because issue to WB is 1 cycle | **not yet** | D-019; D-079 slice 00b |
 
 ## Cannot match / intentional differs
 
@@ -43,7 +44,7 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | IQ wakeup | CAM vs RSD `ProducerMatrix` ([D-009](../decision.md)) |
 | RAS recovery | Whole-RAS snapshot ([D-012](../decision.md)); RSD does not restore |
 | Post-matched BP | Fetch-time RAS etc. only in non-`RsdMatched` configs after M6 measure ([D-028](../decision.md), leaderboard) |
-| Divider microarch | Early-out vs fixed latency deferred ([D-017](../decision.md)) |
+| Divider microarch | Both shorten the iteration count (RSD `QuickDivider`; ours D-059 / [D-083](../decision.md)), but cycle counts per operand are not checked equal yet |
 
 ## Measurement alignment checklist
 

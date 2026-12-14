@@ -3,6 +3,16 @@
 Exit a milestone only when its **exit criteria** are checked.  
 Do not start sweeps (M7) before RSD-matched comparison (M6).
 
+**Two phases ([D-084](decision.md)):**
+
+| Phase | Milestones | Aim |
+|-------|------------|-----|
+| 1. Match RSD | M0-M6 | `RsdMatched` copies RSD's structure and is measured fairly against it |
+| 2. Beat RSD | M7 | Ablation: swap one module or size at a time, then combine; ideas in [`docs/10-ideas.md`](docs/10-ideas.md) |
+| Finish | M8-M10 | Verification, synthesis cost, report |
+
+No improvement from phase 2 goes into `RsdMatched`.
+
 Legend: **P0** must ship · **P1** strongly expected · **P2** optional extension in spec
 
 **Lab 3 seeds:** finished T1–T3 copies live in [`vendor/mycpu-lab3/`](vendor/mycpu-lab3/).  
@@ -119,6 +129,9 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 - [ ] Fixed memory delay (RSD fluctuation range 1); MyCPU same; miss latency stated
 - [ ] Timed regions: committed PC streams match (Kanata)
 - [ ] CoreMark (IPC only), Dhrystone, Embench subset running on both
+- [ ] Pipeline split, issue ports and select policy as in RSD (D-079); no "not yet" left in `docs/02-rsd-matched-params.md`
+- [ ] Branch predictor training on (deferred by D-073; ask the student before turning it on) and the remaining RSD mismatches fixed (PROGRESS item 0c)
+- [ ] `RsdMatched` vs RSD per workload, within 5% IPC, faster or slower, on CoreMark, Dhrystone and the Embench geo-mean (D-085); larger gaps explained before M7, and every difference explained in the report (spec)
 - [ ] Tables checked into `comparison/` (even if MyCPU loses)
 
 **Lab3 seeds:** `hpm-events.md` / `HpmEvents` (extend); co-sim helpers from M3
@@ -129,10 +142,11 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 
 ## M7 — Beat RSD + attribution · P0
 
-**Goal:** Best config geo-mean IPC > RSD default; attribution from RSD-matched.
+**Goal:** one best config, chosen by CoreMark IPC alone and committed before the other suites run, beats RSD default on each of CoreMark, Dhrystone and Embench (geo-mean); attribution from RSD-matched.
 
 **Exit criteria**
 
+- [ ] Each experiment = `RsdMatched` + one named change, then the combination and the interaction
 - [ ] Sweeps: TAGE @ same storage; fetch across lines; width; window; combination
 - [ ] Per-workload IPC + geo-mean per suite
 - [ ] Explanations for RSD-matched wins/losses

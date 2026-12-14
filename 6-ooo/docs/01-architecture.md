@@ -63,10 +63,11 @@ flowchart LR
 
   subgraph MEM["記憶體"]
     LD <--> LQ["LoadQueue 16"]
-    ST <--> SQ["StoreQueue 16"]
-    SQ -- "forwarding" --> LD
+    ST -- "寫入 store 位址 + 資料" --> SQ["StoreQueue 16"]
+    SQ -- "store-to-load forwarding<br/>（還沒寫進 D$ 的資料）" --> LD
     LD <--> DC["D$ 4KiB 2-way WB<br/>2 MSHR, non-blocking"]
     SQ -- "commit 後寫入" --> DC
+    DC -. "D$ miss → 該 load 之後發射的指令全部 replay<br/>（D-011，ReplayQueue 20）" .-> IQ
     MDP["記憶體相依預測表 1024"] -.-> IQ
     ST -. "store 位址比對已執行的較新 load" .-> LQ
     LQ -. "違規 → 更新預測表" .-> MDP
@@ -80,12 +81,22 @@ flowchart LR
   LQ -. "順序違規 → 從該 load flush（D-015）" .-> ROB
   ROB --> CM["Commit 2-wide<br/>精確例外 / CSR / 裝置"]
   CM --> CMAP["CommitMap"]
-  WB -. "分支猜錯 → flush + 重導 PC" .-> NPC
+  WB -. "分支猜錯 → 重導 PC + 還原 GH / RAS" .-> NPC
+  WB -. "分支猜錯 → 清掉較新的指令" .-> ROB
+  ROB -. "ROB walk → 還原 RenameMap + FreeList（D-008）" .-> R
   CM -. "例外 / 中斷 / 順序違規 → flush + 重導 PC" .-> NPC
   DC <--> BUS["64-bit 匯流排 + 固定延遲記憶體"]
   F <--> BUS
   CM --> DEV["UART / CLINT / SimCtrl<br/>只在 ROB head 存取"]
 ```
+
+圖上三條容易看混的路徑：
+
+- **寫入 store 資料**（Store pipe → StoreQueue）和 **store-to-load forwarding**（StoreQueue → Load pipe）是兩件事：
+  前者是 store 把位址和資料放進佇列，後者是較新的 load 直接拿還沒寫進 D$ 的資料。
+- **推測喚醒和 replay 是一對**：IQ 先假設 load 會 hit 就喚醒相依指令（D-019、D-011），D$ miss 時把該 load 之後
+  發射的指令全部重送（squash-all，D-011），不只相依的那幾條。
+- **分支猜錯要還原的不只 PC**：分支歷史和 RAS 用快照還原，RenameMap 和 FreeList 用 ROB walk 還原（D-008，不是 checkpoint）。
 
 純文字版（HackMD 或不支援 mermaid 時用）：
 
@@ -100,7 +111,7 @@ flowchart LR
         |
     [Dispatch] -----------------> ROB (64) ---------> [Commit x2] -> CommitMap, CSR, devices
         |          \                ^                      |
-        v           +-> LQ(16)/SQ(16)                       +-- mispredict / trap -> flush, redirect NextPC
+        v           +-> LQ(16)/SQ(16)                       +-- trap / ordering violation -> flush, redirect NextPC
    IssueQueue (16)  <--- wakeup tags ---+
         | select                         |
      [RegRead] <- PRF (64)               |
@@ -111,6 +122,10 @@ flowchart LR
   +-----+-----+--------+  |      |       |
         [Writeback] ------+------+-------+
                           D$ (4KiB, 2-way, WB, 2 MSHR) <-> 64-bit memory
+
+ Mispredict (from Writeback): flush younger, redirect NextPC, restore GH + RAS, ROB walk -> RenameMap + FreeList
+ D$ miss: replay everything issued after the load (squash-all) -> IssueQueue
+ Store pipe -> SQ: write address + data;  SQ -> Load pipe: store-to-load forwarding
 ```
 
 ## 3. 管線階段（照 RSD 切，深度之後是參數）
