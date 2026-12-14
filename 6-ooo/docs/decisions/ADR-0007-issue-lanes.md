@@ -47,13 +47,16 @@ RSD v1.2.0 has five lanes: `ISSUE_WIDTH` = 2 int + 1 complex + 1 load + 1 store 
 - Co-sim 48/48. Cycles summed over the 48 co-sim tests: 21183 after 00b, 19531 after 00c (IPC 0.65 to 0.70). `ld_st` gains most (4526 to 2921); `sb` loses (682 to 802), with 20 ordering violations instead of 11, since loads now get ahead of stores more often.
 
 - Slice 00e: Co-sim 48/48. Cycles summed over the 48 co-sim tests: 21011 after 00d, 22773 after 00e (IPC 0.65 to 0.60). Largest losses: `xor` 483 to 619, `ld_st` 3121 to 3853, `and` 482 to 589.
-- **Known difference:** the picker goes by entry number, so it matters which entry a uop gets. RSD takes entries from a
-  free list in the order they were released (`IssueQueue.sv`, `MultiWidthFreeList`); ours takes the lowest free ones.
-  Not changed here: it is allocation, not select.
-  Probe on ten tests (not committed, releases without RSD's delays): 7926 cycles after 00d, 9246 after 00e, 9499 after
-  00e with a first-in, first-out free list. `xor` gets faster (619 to 517), `ld_st` slower (3853 to 4269). The order of
-  entries is therefore not what costs the cycles in these tests; the split into halves is. It does matter in single cases:
-  the `par` kernel of the latency probe (`docs/02`) takes 35 cycles, and 16 with that free list.
+- **Entry allocation (D-088).** The picker goes by entry number, so it matters which entry a uop gets. As in RSD
+  (`IssueQueue.sv`, `MultiWidthFreeList`), entries come from a first-in, first-out free list:
+  - an issued entry returns one cycle after its select, in lane order;
+  - flushed entries return two per cycle, in index order, over the whole queue (8 cycles). Rename goes on 10 cycles
+    after the recovery cycle, or after the ROB walk if that takes longer.
+  - Before, uops took the lowest free entries: new uops were then picked before old ones, and 32 ALU ops that wait for
+    one result took 35 cycles (`par` kernel, `docs/02`).
+  - Differences: RSD resets the list to 0, 1, 2, ... after a recovery from commit (trap, `mret`); ours returns the
+    entries in the same way as after a mispredict. RSD pops at RN, ours in DS, in the same order.
+- FIFO free list: Co-sim 48/48. Cycles summed over the 48 co-sim tests: 22773 after 00e, 24162 with it (IPC 0.60 to 0.57). Tests with many mispredicts (untrained predictor, D-073) lose 10 to 17%; `xor` and `and` gain (619 to 550, 589 to 537).
 
 ## Alternatives considered
 

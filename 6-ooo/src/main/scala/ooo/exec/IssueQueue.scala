@@ -14,6 +14,10 @@ import ooo.config.CoreConfig
   * Select policy "rsdInterleaved" (D-023, RSD `InterleavedPicker`): with G grants, grant g looks only at
   * the entries g, g + G, g + 2G, ... and takes the lowest index. Two ready uops in entries of the same
   * group therefore do not issue together, even if another grant finds nothing.
+  *
+  * Entries come from a first-in, first-out free list (D-088, RSD `IssueQueue` / `MultiWidthFreeList`), so a
+  * freed entry is reused last. An issued entry returns one cycle after its select. The entries of a flush
+  * return two per cycle, in index order, over the whole queue; `renameHold` keeps rename waiting meanwhile.
   */
 class IssueQueue(implicit c: CoreConfig) extends Module {
   require(
@@ -32,15 +36,32 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     val robHeadTag = Input(UInt(c.robTagBits.W))
     /** Issue nothing: the replay queue issues, or is almost full (ADR-0006). Register-driven. */
     val issueBlock = Input(Bool())
+    /** Entries not in the free list: occupied, or on their way back to it. */
     val count      = Output(UInt(log2Ceil(c.iqEntries + 1).W))
+    /** Flushed entries are returning to the free list: rename must wait. Starts after the flush cycle. */
+    val renameHold = Output(Bool())
   })
 
   val valids  = RegInit(VecInit(Seq.fill(c.iqEntries)(false.B)))
   val entries = Reg(Vec(c.iqEntries, new MicroOp))
 
-  val usedCount = PopCount(valids)
-  io.count    := usedCount
-  io.enqReady := (usedCount <= (c.iqEntries - c.renameWidth).U) && !io.flushTag.valid
+  // Free list. Pointers wrap by themselves, so the size must be a power of two.
+  require(isPow2(c.iqEntries) && c.iqEntries >= 2)
+  val idxBits   = log2Ceil(c.iqEntries)
+  val freeList  = RegInit(VecInit.tabulate(c.iqEntries)(_.U(idxBits.W)))
+  val freeHead  = RegInit(0.U(idxBits.W))
+  val freeTail  = RegInit(0.U(idxBits.W))
+  val freeCount = RegInit(c.iqEntries.U(log2Ceil(c.iqEntries + 1).W))
+
+  // Return of flushed entries: `retCycles` cycles, then one more for RSD's way out of the recovery phase.
+  val retWidth  = 2 // RSD ISSUE_QUEUE_RETURN_INDEX_WIDTH
+  val retCycles = c.iqEntries / retWidth
+  val retLeft   = RegInit(0.U(log2Ceil(retCycles + 2).W))
+  val retMask   = RegInit(0.U(c.iqEntries.W)) // flushed entries that are not back yet
+
+  io.count      := c.iqEntries.U - freeCount
+  io.renameHold := retLeft =/= 0.U
+  io.enqReady   := freeCount >= c.renameWidth.U && !io.flushTag.valid && !io.renameHold
 
   // Readiness per entry
   val readyVec = VecInit((0 until c.iqEntries).map { i =>
@@ -72,28 +93,60 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   pick(c.storeLane, c.storeIssueWidth, _.isStore)
   val issuedAny = pickedMask.reduce(_ | _)
 
-  // Free slot selection for enq (up to renameWidth)
+  // Allocation: the next entries of the free list, in order.
   val enqSlotMask = Wire(Vec(c.renameWidth, UInt(c.iqEntries.W)))
-  var freeMask    = ~valids.asUInt
+  var popCount    = 0.U(log2Ceil(c.renameWidth + 1).W)
   for (k <- 0 until c.renameWidth) {
-    val doEnq  = io.enq(k).valid && io.enqReady
-    val idx    = PriorityEncoder(freeMask)
-    val oneHot = UIntToOH(idx, c.iqEntries)
-    enqSlotMask(k) := Mux(doEnq, oneHot, 0.U(c.iqEntries.W))
-    freeMask        = freeMask & ~enqSlotMask(k)
+    val doEnq = io.enq(k).valid && io.enqReady
+    enqSlotMask(k) := Mux(doEnq, UIntToOH(freeList(freeHead + popCount), c.iqEntries), 0.U(c.iqEntries.W))
+    popCount        = popCount + doEnq
+  }
+
+  // Release: entries issued in the last cycle, by lane, then returned ones. An entry that is issued and
+  // flushed in the same cycle returns with the flushed ones.
+  val younger = VecInit((0 until c.iqEntries).map { i =>
+    io.flushTag.valid && valids(i) && AgeTag.isOlder(io.flushTag.bits, entries(i).robTag, c.robTagBits)
+  }).asUInt
+  val retNow  = Wire(Vec(retWidth, UInt(c.iqEntries.W)))
+  val retBase = (retCycles + 1).U - retLeft // 0, 1, ... while returning
+  for (j <- 0 until retWidth) {
+    val sel = VecInit((0 until c.iqEntries).map(i =>
+      if (i % retWidth == j) retLeft > 1.U && retBase === (i / retWidth).U else false.B)).asUInt
+    retNow(j) := retMask & sel
+  }
+  val released = pickedMask.map { m =>
+    val r = RegInit(0.U(c.iqEntries.W))
+    r := m & ~younger
+    r
+  } ++ retNow
+
+  var pushCount = 0.U(log2Ceil(released.size + 1).W)
+  for (m <- released) {
+    when(m.orR) { freeList(freeTail + pushCount) := OHToUInt(m) }
+    pushCount = pushCount + m.orR
+  }
+  freeHead  := freeHead + popCount
+  freeTail  := freeTail + pushCount
+  freeCount := freeCount + pushCount - popCount
+  assert(freeCount +& pushCount <= c.iqEntries.U, "IQ entry released twice")
+
+  retMask := (retMask & ~retNow.reduce(_ | _)) | younger
+  when(io.flushTag.valid) {
+    retLeft := (retCycles + 1).U // an older flush during a return starts over with what is left
+  }.elsewhen(io.renameHold) {
+    retLeft := retLeft - 1.U
   }
 
   // Update entries
   for (i <- 0 until c.iqEntries) {
-    val isYounger = io.flushTag.valid && valids(i) && AgeTag.isOlder(io.flushTag.bits, entries(i).robTag, c.robTagBits)
-    val isIssued  = issuedAny(i)
+    val isIssued = issuedAny(i)
 
     // Check if any enq lane targets slot i
     val enqHits = VecInit((0 until c.renameWidth).map(k => enqSlotMask(k)(i)))
     val enqHit  = enqHits.asUInt.orR
     val enqLane = PriorityEncoder(enqHits)
 
-    when(isYounger || isIssued) {
+    when(younger(i) || isIssued) {
       valids(i) := false.B
     }.elsewhen(enqHit) {
       valids(i)  := true.B

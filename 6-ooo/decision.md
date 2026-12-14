@@ -1318,3 +1318,33 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: problem found, options and recommendation by Claude Code; decided by the student.
 - Affects: `ReplayQueue`, `PhysicalRegFile`, `Core`, `Lsq`, `Rob`; ADR-0006 (supersedes the replay parts of
   ADR-0004 and ADR-0005); `docs/01-architecture.md` replay text.
+
+## D-088: IQ entries come from a first-in, first-out free list, as in RSD
+
+- Date: 2026-12-15
+- Status: Decided
+- Area: RTL
+- Context: slice 00e and the latency probe showed that our IQ gives new uops the lowest free entries, while RSD uses a
+  free list in release order. With the interleaved picker this changes what is selected, and old uops can starve.
+- Options considered: copy RSD's free list (recommended by Claude Code; stated cost: about 3% more cycles in an
+  earlier probe on ten tests); keep the lowest free entry and record the difference.
+- Decision: copy RSD first; experiments with it may come later (student: 「好 先改 先對齊 然後可以之後再考慮實驗?」).
+- Reason: to align with RSD first.
+- Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
+- How it is applied (Claude Code's reading, correct with a new entry if wrong): "align" includes how RSD returns
+  entries. After a flush they go back two per cycle for 8 cycles, and rename waits for that. This makes a mispredict
+  in a nearly empty pipeline slower than before.
+- Affects: `IssueQueue`, `Core` (rename stall), ADR-0007, `docs/02`, `docs/10-ideas.md` (I-12).
+
+## D-089: CSR and fence keep waiting in the IQ; RSD's rename stall is not copied for now
+
+- Date: 2026-12-15
+- Status: Decided
+- Area: RTL
+- Context: RSD stops rename at a CSR op or fence until the ROB is empty and refetches what follows it. Ours waits in
+  the IQ for the ROB head (D-075) and lets younger uops go on. Same probe: 21 cycles on RSD, 9 on ours.
+- Options considered: copy RSD; keep ours (recommended by Claude Code: CSR ops are rare, and copying only costs cycles).
+- Decision: keep ours for now (student: 「也先不改」).
+- Reason: not stated.
+- Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
+- Affects: `docs/02` (stays a known difference), ADR-0008.

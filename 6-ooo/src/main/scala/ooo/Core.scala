@@ -198,7 +198,7 @@ class Core(
   val iqRoom = iq.io.count +& PopCount(dsV) <= (c.iqEntries - c.renameWidth).U
 
   val backStall =
-    !rob.io.enqReady || !iqRoom || !lsq.io.sqReady || !lsq.io.lqReady ||
+    !rob.io.enqReady || !iqRoom || iq.io.renameHold || !lsq.io.sqReady || !lsq.io.lqReady ||
       exMispValid || violValid || takeTrap || mretRedir
   frontend.io.active   := io.active && !recovery.io.busy
   frontend.io.redirect := feRedirect
@@ -228,7 +228,7 @@ class Core(
 
   val dispReady =
     !recovery.io.busy && !exMispValid && !violValid && !takeTrap && !mretRedir &&
-      rob.io.enqReady && iqRoom && lsq.io.sqReady && lsq.io.lqReady
+      rob.io.enqReady && iqRoom && !iq.io.renameHold && lsq.io.sqReady && lsq.io.lqReady
 
   // Memory dependence predictor (RSD MemoryDependencyPredictor): one sticky bit per PC[11:2],
   // set on a violation, cleared only by reset. A predicted load waits for all older store addresses.

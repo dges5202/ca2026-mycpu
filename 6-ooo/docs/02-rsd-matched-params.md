@@ -23,13 +23,13 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | Replay queue | 20 | 20 | yes | valid bit, only uops with invalid data replay ([D-087](../decision.md)); our missed load waits in the LQ instead of being replayed itself (ADR-0006) |
 | IQ wakeup | dependency matrix | **CAM tag** | **no** | D-009 intentional |
 | IQ select policy | interleaved picker | the same | yes | D-023, slice 00e ([ADR-0007](decisions/ADR-0007-issue-lanes.md)) |
-| IQ entry allocation | free list, in release order | lowest free entry | **no** | affects which int lane a uop gets, and can starve old uops (latency probe below, `par`) |
+| IQ entry allocation | free list, in release order; flushed entries return 2 per cycle, rename waits | the same | yes | D-088 ([ADR-0007](decisions/ADR-0007-issue-lanes.md)) |
 | Flush / age | head–tail range | wrap-bit age tag | equiv | D-021 / D-022 |
 | Int issue pipes | 2 | 2 | yes | own lanes since slice 00c ([ADR-0007](decisions/ADR-0007-issue-lanes.md)) |
 | Complex (mul/div) | 1 | 1 | yes | mul 3-stage (D-013); div early termination (D-059) |
 | Load / store pipes | 1 / 1 | 1 / 1 | yes | CSR, `mret`, `wfi`, fence use the load lane, as in RSD |
 | Pipeline stages | NP IF PD ID RN DS SC, then IS, RR, EX, WB (mem adds MT, MA) | the same | yes | D-016; [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md), [ADR-0008](decisions/ADR-0008-frontend-stages.md). Measured on both cores: see the latency probe below |
-| Serialized ops (CSR, fence) | rename waits for an empty ROB, what follows is refetched | wait in the IQ for the ROB head | **no** | found 2026-12-15 (ADR-0008); D-075. Not decided whether to copy |
+| Serialized ops (CSR, fence) | rename waits for an empty ROB, what follows is refetched | wait in the IQ for the ROB head | **no** | found 2026-12-15 (ADR-0008); D-075; kept for now, D-089 |
 | FP / Zba / Zicond / Zicfilp | off | off | yes | freeze |
 | gshare PHT | 2048 × 2-bit | 2048 × 2-bit | yes | hist 10 (D-027) |
 | BTB | 1024, partial tag | 1024, partial tag | yes | RSD-matched copies RSD; improvements later |
@@ -48,7 +48,7 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | Post-matched BP | Fetch-time RAS etc. only in non-`RsdMatched` configs after M6 measure ([D-028](../decision.md), leaderboard) |
 | Divider microarch | Both shorten the iteration count (RSD `QuickDivider`; ours D-059 / [D-083](../decision.md)), but not the same way: RSD iterates over the significant bits of the dividend, ours over the length of the quotient, so ours is never much slower and often faster (probe below) |
 
-## Latency probe (2026-12-15)
+## Latency probe (2026-12-15, after D-088)
 
 The same program (`verif/probe/latency.S`) on RSD's Verilator model and on MyCPU, commit cycles, cache hits only.
 Run it with `sbt "testOnly *LatencyProbeSpec"`. Both cores must commit the same PCs as Spike.
@@ -62,11 +62,11 @@ Run it with `sbt "testOnly *LatencyProbeSpec"`. Both cores must commit the same 
 | `jal` | jal without BTB entry to its target | 4 | 4 | |
 | `mispfull` | operand of a mispredicted branch to its target, window full of wrong path | 42 | 40 | both wait for the ROB walk |
 | `viol` | operand of a store to the violating load, window full | 45 | 43 | both wait for the ROB walk |
-| `misp` | as `mispfull`, empty pipeline | 23 | 16 | RSD's recovery also waits until the IQ has returned its 16 entries, 2 per cycle (6 cycles of rename stall here), and its target then waited 5 cycles in the IQ |
+| `misp` | as `mispfull`, empty pipeline | 23 | 18 | RSD's target waited 5 cycles in the IQ (entry order). Rename goes on 10 cycles after the recovery on both (D-088; 16 in total before) |
 | `div1` | divide to divide, 1-bit quotient, dividend 1 | 8 | 7 | divider (D-083) |
 | `div16` | divide to divide, 16-bit quotient, 31-bit dividend | 38 | 22 | divider (D-083) |
 | `csr` | ALU, CSR read, ALU | 21 | 9 | serialized ops, see the table above |
-| `par` | 32 ALU ops that wait for one result | 27 | 35 | not a fixed latency: depends on IQ entry order. RSD gave 17 in another layout of the probe. Ours gives 16 with a first-in, first-out free list (not committed): the lowest free entries go to new uops, which are then picked before the old ones |
+| `par` | 32 ALU ops that wait for one result | 27 | 15 | not a fixed latency: depends on which entries are free. RSD gave 17 in another layout of the probe; ours took 35 before D-088 |
 
 ## Measurement alignment checklist
 

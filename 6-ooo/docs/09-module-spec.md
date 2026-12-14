@@ -134,6 +134,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Parameters:** the `*IssueWidth` fields of `CoreConfig`.
 - **I/O:** `enq(renameWidth)`, `enqReady`, `readyMask`, `flushTag`, `divReady`, `robHeadTag`, `issueBlock` (register-driven: the replay queue issues or is almost full, ADR-0006) → `issue(issueWidth)`, indexed by lane, `count`.
 - **Cycle / Latency:** **1 cycle** enqueue-to-issue (registered entries); **0 cycles** select from stored entries; **1 cycle** flush take-effect.
+- **Entries (D-088):** first-in, first-out free list, as RSD. Issued entries return one cycle after select; flushed ones two per cycle for 8 cycles while `renameHold` stops RN. `count` includes entries on their way back.
 
 ### `MulUnit` (`src/main/scala/ooo/exec/MulUnit.scala`)
 - **Role:** Fully pipelined RV32M multiplier (MUL/MULH/MULHSU/MULHU), `c.mulStages = 3` (D-013). Ops younger than `flushTag` are killed in every stage.

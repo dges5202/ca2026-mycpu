@@ -37,15 +37,15 @@ register between each of them.
 | Event | Cost |
 |---|---|
 | jal or return corrected in ID | target leaves RN 4 cycles after the jump instead of 1 |
-| mispredicted branch | select of the branch to select of the target: 11 cycles (5 to the recovery, 6 back to SC), plus any wait for the ROB walk |
+| mispredicted branch | select of the branch to select of the target: 11 cycles (5 to the recovery, 6 back to SC), plus the wait until RN may go on: 10 cycles after the recovery (D-088, 6 more than without it), or later if the ROB walk takes longer |
 
 ## Differences from RSD
 
 - A group that a decode correction clears does not touch the RAS. In RSD the group right behind it still updates the
   RAS. RAS recovery is our intended difference (D-012).
 - RSD stops rename at a serialized instruction (CSR, fence) until the ROB is empty and refetches what follows
-  it. Ours waits in the IQ until it is the ROB head, and younger instructions go on (D-075). Not decided yet
-  whether `RsdMatched` should copy this.
+  it. Ours waits in the IQ until it is the ROB head, and younger instructions go on (D-075). Kept for now
+  (D-089).
 - BTB, PHT and dependence predictor are still registers with combinational read. The dependence predictor is now read
   one stage before its use, so it can become a block RAM; BTB and PHT need their address from NP first (M9).
 

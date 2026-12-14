@@ -67,14 +67,16 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       // Still waiting on p32
       dut.io.issue(0).valid.expect(false.B)
       dut.io.issue(1).valid.expect(false.B)
-      dut.io.count.expect(1.U)
+      dut.io.count.expect(2.U) // an issued entry returns one cycle later
 
       // Wake up p32
       dut.io.readyMask.poke((maskInit | (BigInt(1) << 32)).U)
       dut.io.issue(0).valid.expect(true.B)
       dut.io.issue(0).bits.pc.expect(0x1000.U)
+      dut.io.count.expect(2.U)
       dut.clock.step()
-
+      dut.io.count.expect(1.U)
+      dut.clock.step()
       dut.io.count.expect(0.U)
     }
   }
@@ -111,7 +113,12 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       dut.clock.step()
 
       dut.io.flushTag.valid.poke(false.B)
+      // Return of flushed entries: 8 cycles, two entries each, and one more until rename may go on.
+      dut.io.count.expect(2.U)
+      dut.clock.step()
       dut.io.count.expect(1.U)
+      for (_ <- 1 until 9) { dut.io.renameHold.expect(true.B); dut.clock.step() }
+      dut.io.renameHold.expect(false.B)
 
       // Wake p32 -> only 0x2000 issues
       dut.io.readyMask.poke((maskInit | (BigInt(1) << 32)).U)
@@ -170,7 +177,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       dut.io.robHeadTag.poke(8.U)
       dut.io.divReady.poke(true.B)
       expectLanes(dut, c.complexLane -> 3, c.loadLane -> 8) // serialize ops use the load lane
-      dut.clock.step()
+      dut.clock.step(2)
       dut.io.count.expect(0.U)
     }
   }
@@ -179,28 +186,41 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
   private def interleavedPick(req: Seq[Boolean], grants: Int): Seq[Option[Int]] =
     (0 until grants).map(p => (p until req.size by grants).find(req(_)))
 
-  it should "select as RSD's pickers on random contents (D-023)" in {
+  it should "select and allocate as RSD on random contents and flushes (D-023, D-088)" in {
     val rnd = new scala.util.Random(5)
     simulate(new IssueQueue) { dut =>
       zeroEnq(dut)
+      val tags     = 1 << c.robTagBits
       val slots    = Array.fill[Option[(Int, Int, Int)]](c.iqEntries)(None) // (tag, class, source register)
+      val free     = scala.collection.mutable.Queue.from(0 until c.iqEntries)
+      var issued   = Seq.empty[Int] // issued in the last cycle
+      val flushed  = scala.collection.mutable.Set.empty[Int] // not yet back in the free list
+      var retCycle = -1 // cycle of the return of flushed entries, -1: none
       var tag      = 0
-      var conflict = 0 // cycles in which two int uops were ready, but only in one half of the queue
-      for (_ <- 0 until 1500) {
+      var conflict, reflush = 0
+      def age(t: Int) = (tag - t + tags) % tags
+      for (_ <- 0 until 4000) {
         zeroEnq(dut)
-        val mask = BigInt(64, rnd) | 1
+        val old  = slots.flatten.exists(e => age(e._1) > c.robEntries - 8) // keep all tags within one ROB
+        val mask = if (old) (BigInt(1) << c.physRegs) - 1 else (BigInt(64, rnd) & BigInt(64, rnd)) | 1
         dut.io.readyMask.poke(mask.U)
         val ready = slots.map(_.exists(e => mask.testBit(e._3)))
         def req(cls: Int) = slots.indices.map(i => ready(i) && slots(i).get._2 == cls)
         val want = interleavedPick(req(0), c.intIssueWidth) ++ (1 to 3).flatMap(k => interleavedPick(req(k), 1))
         if (req(0).count(identity) >= 2 && want.take(c.intIssueWidth).exists(_.isEmpty)) conflict += 1
 
-        // New uops take the lowest free entries (our allocation, not RSD's free list).
-        val free = slots.indices.filter(slots(_).isEmpty)
-        val room = free.size >= c.renameWidth
+        val live  = slots.flatten.map(_._1).toSeq
+        val flush = if (live.nonEmpty && rnd.nextInt(25) == 0) Some(live(rnd.nextInt(live.size))) else None
+        flush.foreach { t => dut.io.flushTag.valid.poke(true.B); dut.io.flushTag.bits.poke(t.U) }
+        val kill = slots.indices.filter(i => flush.exists(t => slots(i).exists(e => age(e._1) < age(t))))
+        if (flush.isDefined && retCycle >= 0) reflush += 1
+
+        val room = free.size >= c.renameWidth && flush.isEmpty && retCycle < 0
         dut.io.enqReady.expect(room.B)
+        dut.io.renameHold.expect((retCycle >= 0).B)
+        dut.io.count.expect((c.iqEntries - free.size).U)
         val news = if (!room) Nil else Seq.fill(rnd.nextInt(c.renameWidth + 1)) {
-          tag = (tag + 1) % c.robEntries
+          tag = (tag + 1) % tags
           (tag, Seq(0, 0, 0, 1, 2, 3)(rnd.nextInt(6)), 1 + rnd.nextInt(c.physRegs - 1))
         }
         for (((t, cls, prs), k) <- news.zipWithIndex) {
@@ -209,10 +229,17 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
         }
         expectLanes(dut, want.zipWithIndex.collect { case (Some(i), lane) => lane -> slots(i).get._1 }: _*)
         dut.clock.step()
-        want.flatten.foreach(i => slots(i) = None)
-        news.zip(free).foreach { case (e, i) => slots(i) = Some(e) }
+
+        news.foreach(e => slots(free.dequeue()) = Some(e))
+        free ++= issued
+        if (retCycle >= 0) for (i <- 2 * retCycle until 2 * retCycle + 2 if flushed.remove(i)) free += i
+        issued = want.flatten.filterNot(kill.contains)
+        (want.flatten ++ kill).foreach(i => slots(i) = None)
+        flushed ++= kill
+        retCycle = if (flush.isDefined) 0 else if (retCycle < 0 || retCycle == c.iqEntries / 2) -1 else retCycle + 1
       }
       assert(conflict > 0, "never saw two ready int uops in the same half")
+      assert(reflush > 0, "never saw a flush during the return of flushed entries")
     }
   }
 }

@@ -253,13 +253,15 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
 
   it should "take the penalty of the stage table for a mispredicted branch" in {
     // A taken branch, alone in its group. Recovery is 5 cycles after its select; from there
-    // NP (same cycle), IF, PD, ID, RN, DS, SC: 11 cycles from select to select. By then 6 groups behind
-    // the branch were renamed, and undoing them takes 6 cycles, which keeps RN waiting for 3 more.
+    // NP (same cycle), IF, PD, ID, RN, DS, SC: 11 cycles from select to select. The flushed IQ entries return
+    // in 8 cycles and RN goes on 10 cycles after the recovery instead of 4 (D-088), which costs 6 more. Undoing
+    // the renamed groups behind the branch is done by then. The branch commits one cycle later after its
+    // select than the target does, so commit to commit is one less.
     val prog = Seq.fill(32)(nop) ++ Seq(b(8, 0, 0, 0), nop, nop, nop)
     val res  = run(prog)
     val d    = res.cycleOf(0x1088L) - res.cycleOf(0x1080L)
     info(s"branch to target, commit to commit: $d cycles")
-    assert(d == 11 + 3)
+    assert(d == 11 + 6 - 1)
   }
 
   // Random programs: loads and stores to a few overlapping addresses, store addresses that depend on
