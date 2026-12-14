@@ -52,7 +52,8 @@ RSD v1.2.0 has five lanes: `ISSUE_WIDTH` = 2 int + 1 complex + 1 load + 1 store 
   Not changed here: it is allocation, not select.
   Probe on ten tests (not committed, releases without RSD's delays): 7926 cycles after 00d, 9246 after 00e, 9499 after
   00e with a first-in, first-out free list. `xor` gets faster (619 to 517), `ld_st` slower (3853 to 4269). The order of
-  entries is therefore not what costs the cycles; the split into halves is.
+  entries is therefore not what costs the cycles in these tests; the split into halves is. It does matter in single cases:
+  the `par` kernel of the latency probe (`docs/02`) takes 35 cycles, and 16 with that free list.
 
 ## Alternatives considered
 
