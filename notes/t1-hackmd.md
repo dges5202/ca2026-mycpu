@@ -56,13 +56,48 @@ All tests passed.
 
 ### `make test-programs`
 
-PASS: add, lw, beq, fibonacci, quicksort, sb, strings, muldiv, jit, qrcode, dhrystone, duremark.
+```text
+PASS add (exit 0, 1 lines, cycles=570 instret=570)
+PASS lw (exit 0, 1 lines, cycles=355 instret=355)
+PASS beq (exit 0, 1 lines, cycles=211 instret=211)
+PASS fibonacci (exit 0, 6 lines, cycles=2554443 instret=2554443)
+PASS quicksort (exit 0, 2 lines, cycles=31237 instret=31237)
+PASS sb (exit 0, 11 lines, cycles=22097 instret=22097)
+PASS strings (exit 0, 9 lines, cycles=33624 instret=33624)
+PASS muldiv (exit 0, 31 lines, cycles=578296 instret=578296)
+PASS jit (exit 42, 1 lines, cycles=932 instret=932)
+PASS qrcode (exit 0, 132 lines, cycles=5569372 instret=5569372)
+PASS dhrystone (exit 0, 17 lines, cycles=276699 instret=276699)
+PASS duremark (exit 0, 7 lines, cycles=1940413 instret=1940413)
+FAIL quiz-arith: console output differs from programs/quiz-arith/expected.txt
+FAIL quiz-sine: console output differs from programs/quiz-sine/expected.txt
+FAIL quiz-nn: console output differs from programs/quiz-nn/expected.txt
+FAIL quiz-enc: console output differs from programs/quiz-enc/expected.txt
+```
 
-FAIL (expected until quiz `routines.S` filled): quiz-arith, quiz-sine, quiz-nn, quiz-enc.
+(Quiz FAIL while `routines.S` stubs remain; full diff tails in `build/t1-logs/03-test-programs.log`.)
 
 ### `make check-rv32emu`
 
-User programs PASS vs rv32emu. Quiz stubs: arith/sine/enc match nonzero exits; **quiz-nn** console differs from rv32emu while stubs remain (`EXIT:2` overall). Cosim still agrees on quiz-nn retire path (below).
+```text
+PASS add (exit 0, a0 0, 1 lines, cycles=570 instret=570)
+PASS lw (exit 0, a0 0, 1 lines, cycles=355 instret=355)
+PASS beq (exit 0, a0 0, 1 lines, cycles=211 instret=211)
+PASS fibonacci (exit 0, a0 0, 6 lines, cycles=2554443 instret=2554443)
+PASS quicksort (exit 0, a0 0, 2 lines, cycles=31237 instret=31237)
+PASS sb (exit 0, a0 0, 11 lines, cycles=22097 instret=22097)
+PASS strings (exit 0, a0 0, 9 lines, cycles=33624 instret=33624)
+PASS muldiv (exit 0, a0 0, 31 lines, cycles=578296 instret=578296)
+PASS jit (exit 42, a0 42, 1 lines, cycles=932 instret=932)
+PASS qrcode (exit 0, a0 0, 132 lines, cycles=5569372 instret=5569372)
+PASS dhrystone (exit 0, a0 0, 17 lines, cycles=276699 instret=276699)
+PASS duremark (exit 0, a0 0, 7 lines, cycles=1940413 instret=1940413)
+PASS quiz-arith (exit 6, a0 6, 7 lines, cycles=4571267 instret=4571267)
+PASS quiz-sine (exit 4, a0 4, 5 lines, cycles=5889583 instret=5889583)
+FAIL quiz-nn: console output differs from rv32emu
+PASS quiz-enc (exit 10, a0 10, 11 lines, cycles=4642162 instret=4642162)
+EXIT:2
+```
 
 ### `make check-uart`
 
@@ -82,6 +117,10 @@ PASS strings: 33624 records in 33624 cycles, exit 0
 PASS jit: 932 records in 932 cycles, exit 42
 PASS quiz-arith / quiz-sine / quiz-nn / quiz-enc (retire agree; nonzero exits while stubs)
 ```
+
+### Bootcamp patch (`make bootcamp-patch` → `build/bootcamp.patch`)
+
+Against pinned bootcamp `1fdc4d1b0071` (7 Module 5 exercise files: Alu, BranchUnit, DecodeRows, Forward, LoadExtend, PipelineFlush, UartTx). Regenerated **2026-12-14** (`make bootcamp-patch`; 156 lines). Submit the **file** on the Google form with the Module 5 video (https://youtu.be/gmfDVWAw470) — this note only points at it (no full paste).
 
 ### Benchmark CSV (`make bench` → `build/bench/t1.csv`)
 
@@ -113,6 +152,16 @@ T1,single-cycle,rv32i,qrcode-bitwise-H,1972512,1972503,1.000,-,-,5951223,5951223
 
 **How it showed up:** `T1DecodeSpec` (`JALR` expects `rd_source = Link`) fails first while the planted line remains. Cosim / programs that use `jalr` to save a return address then disagree on `rd` (e.g. `ra`) against the golden model. Commit `b9a337d` records the fix with the two planted bugs.
 
+**Retire-log after the fix** (link write on `jal`, return on `jalr`; from `build/t3-q1/q1.retire`, same decode path):
+
+```text
+pc=8000002c inst=285010ef next=80001ab0 rd=1 val=80000030   # jal: ra <- pc+4
+…
+pc=80001abc inst=00008067 next=80000030 rd=0 val=00000000   # jalr x0, …: return, no rd write
+```
+
+If `jal`/`jalr` used `RdSource.Alu`, `rd=1` would not be `pc+4` and cosim would mismatch on `ra` before any later call returns.
+
 **Fix** ([`InstructionDecode.scala` @ `5f1f127`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala)):
 
 ```scala
@@ -139,7 +188,10 @@ io.redirect.valid    := transfers && !io.target_misaligned
 - JALR clears bit 0 of the target.
 - Misaligned target → exception path, `redirect.valid` stays low.
 
-**Evidence:** `HaltSpec` / execute suites require misaligned jump/branch to halt with Misaligned without linking; taken branches update PC only through a valid redirect when the instruction commits. Public `make test` included those suites and passed.
+**Evidence:**
+
+- Suite: `HaltSpec` / execute suites require a misaligned jump/branch to halt with Misaligned **without** taking `redirect` (so `redirect.valid` must stay low when `target_misaligned`). Public `make test` (60) includes those suites.
+- Retire-log (taken control transfer): a `jal` line shows `next=` equal to the jump target and `rd=1` holding the link (excerpt under §3.0). A misaligned case does not appear as a clean `next=` redirect in a healthy run — it shows as halt cause Misaligned in the suite / sim halt line instead.
 
 ### 3.2 Exercise 1.7 — find the bug: DataBus when a device is busy
 
@@ -179,7 +231,7 @@ pc=80000194 ... mem=- ... halt=5
 
 This is **1.6/1.7 integration evidence** for unmapped addresses; the planted line itself was the busy-hit mux above.
 
-**Retire-log walk (own words):** after the `addi` that sets `sp`, the next retired line is the faulting `sw` at `pc=80000194` with `halt=5` and `mem=-` — no store record — so the core never completed a device handshake on that address. The prior line’s `rd=2 val=803fffe0` is the stack pointer that made `__stack_top`-relative stores land past 64 KiB RAM.
+**Retire-log walk:** after the `addi` that sets `sp`, the next retired line is the faulting `sw` at `pc=80000194` with `halt=5` and `mem=-` — no store record — so the core never completed a device handshake on that address. The prior line’s `rd=2 val=803fffe0` is the stack pointer that made `__stack_top`-relative stores land past 64 KiB RAM. (Busy-hit planted bug itself is caught by `DecodeMapSpec` as above; this log is the unmapped `.otherwise` path of the same DataBus.)
 
 ---
 
@@ -249,13 +301,14 @@ Why `perf: cycles` and `perf: instret` differ by 1: retire-log on LOOPS=800 show
 
 ## 5. AI-use disclosure
 
-- **Mode:** AI-assisted (**Cursor** and **Claude**) for tooling, debug, translation, and drafting English note prose from measured logs / screenshots; blanks / find-the-bug / predictions / `make review` answers were student-owned.
+- **Mode:** AI-assisted (**Cursor** and **Claude**) for tooling, log packaging, and English wording. Blanks / find-the-bug / predictions / `make review` answers were student-owned.
+- **Wording process (check with course staff if needed under handout § AI rules):** some explanation paragraphs were first written in Chinese by the student, then Claude translated/polished to English; numbers were checked against the student’s own runs. GTKWave screenshots were taken by the student; AI only helped open/zoom the dump, not invent signal values.
 - **Use log:**
 
 | Task | Affected part | What AI produced / how handled | Decisions kept by student |
 |------|---------------|--------------------------------|---------------------------|
-| T1 | public-log capture, HackMD packaging | Cursor ran tests and packaged CSV/log tables; Claude helped draft/translate some explanation paragraphs — student checked numbers against own runs | RTL blanks, 1.3/1.7 fixes, Q predictions |
-| T1 | §3 evidence | Cursor helped structure retire-log / decode-spec citations | Which exercises to highlight |
+| T1 | public-log capture, note packaging | Cursor ran tests and pasted measured CSV/log tables; Claude translated/polished some English prose from student Chinese drafts | RTL blanks, 1.3/1.7 fixes, Q predictions |
+| T1 | §3 evidence | Cursor helped lay out retire-log / decode-spec citations | Which exercises to highlight |
 
 ---
 

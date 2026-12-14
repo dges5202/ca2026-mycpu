@@ -55,11 +55,27 @@ All tests passed.
 ### `make test-programs`
 
 ```text
-PASS add / lw / beq / fibonacci / quicksort / sb / strings / muldiv / jit / qrcode
-PASS dhrystone / duremark / ecall / irqtrap / irqtrap-div / perf / q3work
-FAIL quiz-arith / quiz-sine / quiz-nn / quiz-enc   # stubs (deferred)
-# headline cycles/instret: irqtrap 35528/31550; irqtrap-div 145330/40552;
-#   perf 17028/12846; q3work 14903/11639
+PASS add (exit 0, 1 lines, cycles=573 instret=573)
+PASS lw (exit 0, 1 lines, cycles=358 instret=358)
+PASS beq (exit 0, 1 lines, cycles=214 instret=214)
+PASS fibonacci (exit 0, 6 lines, cycles=2552643 instret=2552643)
+PASS quicksort (exit 0, 2 lines, cycles=26153 instret=25609)
+PASS sb (exit 0, 11 lines, cycles=14664 instret=10040)
+PASS strings (exit 0, 9 lines, cycles=13605 instret=8573)
+PASS muldiv (exit 0, 31 lines, cycles=176923 instret=92357)
+PASS jit (exit 42, 1 lines, cycles=795 instret=795)
+PASS qrcode (exit 0, 132 lines, cycles=3722192 instret=3215286)
+PASS dhrystone (exit 0, 17 lines, cycles=276147 instret=272951)
+PASS duremark (exit 0, 7 lines, cycles=945691 instret=940863)
+PASS ecall (exit 0, 8 lines, cycles=4889 instret=4745)
+PASS irqtrap (exit 0, 4 lines, cycles=35528 instret=31550)
+PASS irqtrap-div (exit 0, 4 lines, cycles=145330 instret=40552)
+PASS perf (exit 0, 4 lines, cycles=17028 instret=12846)
+PASS q3work (exit 0, 4 lines, cycles=14903 instret=11639)
+FAIL quiz-arith: console output differs from programs/quiz-arith/expected.txt
+FAIL quiz-sine: console output differs from programs/quiz-sine/expected.txt
+FAIL quiz-nn: console output differs from programs/quiz-nn/expected.txt
+FAIL quiz-enc: console output differs from programs/quiz-enc/expected.txt
 ```
 
 ### `make check-rv32emu`
@@ -160,7 +176,7 @@ T3,div66,rv32im_zicsr,qrcode-bitwise-H,1457547,1114075,1.308,-,-,4581846,3597192
 
 ### Bootcamp patch
 
-`make bootcamp-patch` → `build/bootcamp.patch` (7 files vs pin `1fdc4d1b0071`). Submit with Module 5 video on the course form.
+`make bootcamp-patch` → `build/bootcamp.patch` (7 files vs pin `1fdc4d1b0071`; regenerated 2026-12-14, 156 lines). Submit the file with Module 5 video on the course form (not pasted here).
 
 ---
 
@@ -232,7 +248,7 @@ Partition: `1863 − 503 = 1360 = event1`. Moving freeze one instruction later: 
 
 ## 4. Two exercises (retire-log walk)
 
-Evidence: `build/t3-q1/q1.retire` from `irqtrap-div` (`DIV_LATENCY=34`, `TICK_DIVISOR=1`). Cycle numbers below match [`notes/t3-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q1.md) (first MTI take **855**). Rebuilding cycles from the same log by summing `idle` then +1 per record can land on **856** for that trap line — off-by-one from when the idle bucket is attributed; the worksheet uses the take-at-boundary numbering (**855**).
+Evidence: `build/t3-q1/q1.retire` from `irqtrap-div` (`DIV_LATENCY=34`, `TICK_DIVISOR=1`). Cycle numbers below match [`notes/t3-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q1.md) and the Q1 table above (first MTI take **855**; FST half-cycle note in §3 Q1).
 
 ### 3.10 / Q1 — interrupt on `divu` (precise take + kill)
 
@@ -318,5 +334,5 @@ Whole-run `cycles − instret = 104778` is mostly event-1 divider idles (**10322
 | Task | Affected part | What AI produced / how handled | Decisions kept by student |
 |------|---------------|--------------------------------|---------------------------|
 | T3 | RTL bring-up | Concept / debug discussion; student wrote blanks | CSR / CLINT / take_interrupt / WFI |
-| T3 | Q1–Q3 | Pasted student prediction text; ran measure sims | Predictions, PERIOD, q3work loop |
+| T3 | Q1–Q3 | Copied student prediction files **verbatim** into the note (no AI edits to pred text); ran measure sims | Predictions, PERIOD, q3work loop |
 | T3 | public logs + note | Ran make targets; filled log tables; Claude review called out Q3 same-commit miss | Which evidence to keep; honesty note on Q3 |

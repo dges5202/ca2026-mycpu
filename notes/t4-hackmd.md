@@ -119,7 +119,13 @@ All three variants (`mycpu-t4-stall`, `mycpu-t4-forward`, `mycpu-t4-earlybranch`
 
 ---
 
-## 4. Benchmarks (`make bench` → `build/bench/t4.csv`)
+## 4. Bootcamp patch (`make bootcamp-patch` → `build/bootcamp.patch`)
+
+Against pinned bootcamp `1fdc4d1b0071` (7 Module 5 files). Regenerated **2026-12-14** (`make bootcamp-patch`; 156 lines). Submit the file on the Google form with https://youtu.be/gmfDVWAw470 — not pasted here.
+
+---
+
+## 5. Benchmarks (`make bench` → `build/bench/t4.csv`)
 
 60 rows (10 workloads × 3 variants × 2 builds); `hpm_cycles - hpm_instret = hpm1 + hpm4 + hpm5 + hpm6 + hpm7 + hpm8` holds in every row.
 
@@ -142,7 +148,7 @@ Key `rv32im_zicsr` rows from `build/bench/t4.csv`:
 
 ---
 
-## 5. Exercises explained (at least two, with own waveform / `+retire-log`)
+## 6. Exercises explained (at least two, with own waveform / `+retire-log`)
 
 ### Exercise 4.2 (`Hazard.scala` — `Stall` vs `Forward` on `ALU-nop-JALR`)
 
@@ -179,7 +185,7 @@ pc=80000050 inst=006383b3 next=80000054 rd=7 val=00000016 mem=- csr=- trap=- hal
 
 ---
 
-## 6. Questions (predict first, push, then measure)
+## 7. Questions (predict first, push, then measure)
 
 Commit log (`git log --format='%h %ad %s' -- notes/t4-q*.md`):
 
@@ -228,7 +234,7 @@ d720c61 Thu Dec 10 06:11:37 2026 +0800 Add Q1 measurement and comparison
 
 ---
 
-## 7. AI usage disclosure
+## 8. AI usage disclosure
 
 - **Mode:** AI-assisted (**Cursor**) for test harness runs, log packaging, HackMD sync, and formatting; student owns all RTL blanks (4.1–4.8), `make review` answers, Q1–Q3 predictions and comparisons, and the `q2-jalr` / `q3-minstret` assembly programs.
 - **Use log:**
