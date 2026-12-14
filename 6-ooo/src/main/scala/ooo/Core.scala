@@ -7,7 +7,7 @@ import ooo.commit.{RecoveryManager, Rob, RobComplete}
 import ooo.common.{AgeTag, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.csr.{CsrFile, CsrOp, CycleStatus, HpmClassifier, Trap}
-import ooo.exec.{Divider, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, ReplayQueue}
+import ooo.exec.{Divider, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, ReplayQueue, StageHit, WakeLatency}
 import ooo.frontend.{Frontend, IdealICache}
 import ooo.mem.{IdealDMem, Lsq, LsqViolation}
 
@@ -79,6 +79,8 @@ class Core(
     val irqValid       = Output(Bool())
     val replayCountLoadMiss = Output(UInt(32.W))
     val violationCount      = Output(UInt(32.W))
+    /** Test visibility: a flush squashed a live uop in this stage (bits in `StageHit`). */
+    val flushHit            = Output(UInt(StageHit.n.W))
   })
 
   val frontend = Module(new Frontend)
@@ -86,7 +88,7 @@ class Core(
   val rob      = Module(new Rob)
   val csr      = Module(new CsrFile(conf.resetPc.toLong))
   val hpm      = Module(new HpmClassifier)
-  val prf      = Module(new PhysicalRegFile(readPorts = 4 + c.commitWidth, writePorts = 5, bypass = false, bypassWrites = Seq(2)))
+  val prf      = Module(new PhysicalRegFile(readPorts = 4 + c.commitWidth, writePorts = 5, bypass = false, wakePorts = 5))
   val iq       = Module(new IssueQueue(issuePorts = 2))
   val replayQ  = Module(new ReplayQueue)
   val alus     = Seq.fill(2)(Module(new IntAlu))
@@ -114,11 +116,25 @@ class Core(
   recovery.io.start  := io.recoveryStart
   recovery.io.undoIn := io.recoveryUndoIn
 
-  val exMispValid  = Wire(Bool())
-  val exMispTag    = Wire(UInt(c.robTagBits.W))
-  val exMispTarget = Wire(UInt(32.W))
-  val exMispGh     = Wire(UInt(c.historyBits.W))
-  val exMispRas    = Wire(new RasSnapshot)
+  // Mispredict being acted on this cycle: computed in EX, reported from WB, recovered in the cycle
+  // after WB (RSD `IntegerRegisterWriteStage` -> `RecoveryManager` PHASE_RECOVER_0).
+  val exMispValid  = RegInit(false.B)
+  val exMispTag    = Reg(UInt(c.robTagBits.W))
+  val exMispTarget = Reg(UInt(32.W))
+  val exMispGh     = Reg(UInt(c.historyBits.W))
+  val exMispRas    = Reg(new RasSnapshot)
+
+  // Back-end stages of the two issue ports: SC (select) -> IS -> RR -> EX, then by class
+  // int WB; mem MT, MA, WB; complex EX2, EX3, WB (D-016, RSD *BackEnd).
+  val isV  = RegInit(VecInit(Seq.fill(2)(false.B)))
+  val isU  = Reg(Vec(2, new MicroOp))
+  val rrV  = RegInit(VecInit(Seq.fill(2)(false.B)))
+  val rrU  = Reg(Vec(2, new MicroOp))
+  val exV  = RegInit(VecInit(Seq.fill(2)(false.B)))
+  val exU  = Reg(Vec(2, new MicroOp))
+  val exA  = Reg(Vec(2, UInt(32.W)))
+  val exB  = Reg(Vec(2, UInt(32.W)))
+  val exOk = Reg(Vec(2, Bool())) // both operands hold real data; otherwise the uop is replayed
 
   val flushValid  = Wire(Bool())
   val flushTag    = Wire(UInt(c.robTagBits.W))
@@ -128,10 +144,18 @@ class Core(
   val mretRedir   = Wire(Bool())
   val mretTarget  = Wire(UInt(32.W))
 
-  // Ordering violation (D-015): registered from the LSQ, acted on the next cycle by re-fetching
+  // Squash test for a uop in a pipeline stage: strictly younger than this cycle's flush point.
+  def killed(tag: UInt): Bool = flushValid && AgeTag.isOlder(flushTag, tag, c.robTagBits)
+
+  // Ordering violation (D-015): found in MT, carried through MA and WB, acted on in the cycle after WB
+  // (RSD reports it from MemoryRegisterWriteStage and recovers in the next cycle) by re-fetching
   // from the violating load. An older mispredict / trap / mret in that cycle wins (it kills the load).
-  val violReg   = RegNext(lsq.io.violation.valid && !(flushValid && AgeTag.isOlder(flushTag, lsq.io.violation.bits.robTag, c.robTagBits)), false.B)
-  val violInfo  = RegEnable(lsq.io.violation.bits, lsq.io.violation.valid)
+  val violMaV   = RegNext(lsq.io.violation.valid && !killed(lsq.io.violation.bits.robTag), false.B)
+  val violMa    = RegNext(lsq.io.violation.bits)
+  val violWbV   = RegNext(violMaV && !killed(violMa.robTag), false.B)
+  val violWb    = RegNext(violMa)
+  val violReg   = RegNext(violWbV && !killed(violWb.robTag), false.B)
+  val violInfo  = RegNext(violWb)
   val violValid =
     violReg && !io.redirect.valid && !recovery.io.redirect.valid && !takeTrap && !mretRedir &&
       !(exMispValid && AgeTag.isOlder(exMispTag, violInfo.robTag, c.robTagBits))
@@ -153,7 +177,7 @@ class Core(
 
   val backStall =
     !rob.io.enqReady || !iq.io.enqReady || !lsq.io.sqReady || !lsq.io.lqReady ||
-      exMispValid || violValid || takeTrap || mretRedir || replayQ.io.busy
+      exMispValid || violValid || takeTrap || mretRedir
   frontend.io.active   := io.active && !recovery.io.busy
   frontend.io.redirect := feRedirect
   frontend.io.stall    := io.stall || recovery.io.busy || backStall
@@ -181,7 +205,7 @@ class Core(
   )
 
   val dispReady =
-    !recovery.io.busy && !exMispValid && !violValid && !takeTrap && !mretRedir && !replayQ.io.busy &&
+    !recovery.io.busy && !exMispValid && !violValid && !takeTrap && !mretRedir &&
       rob.io.enqReady && iq.io.enqReady && lsq.io.sqReady && lsq.io.lqReady
 
   // Memory dependence predictor (RSD MemoryDependencyPredictor): one sticky bit per PC[11:2],
@@ -217,14 +241,8 @@ class Core(
     iqOp := u
     iqOp.robTag := rob.io.enqTags(i)
     iqOp.mdpWait := mdp(mdpIdx(u.pc))
-    // Replay steals IQ enq ports while draining (D-064).
-    when(replayQ.io.busy) {
-      iq.io.enq(i).valid := replayQ.io.deq(i).valid
-      iq.io.enq(i).bits  := replayQ.io.deq(i).bits
-    }.otherwise {
-      iq.io.enq(i).valid := v && !isTrapUop
-      iq.io.enq(i).bits  := iqOp
-    }
+    iq.io.enq(i).valid := v && !isTrapUop
+    iq.io.enq(i).bits  := iqOp
 
     val isStore = u.inst(6, 0) === "b0100011".U
     val isLoad  = u.inst(6, 0) === "b0000011".U
@@ -236,21 +254,8 @@ class Core(
     prf.io.allocClear(i).valid := v && u.hasRd
     prf.io.allocClear(i).bits  := u.prd
   }
-  replayQ.io.deqReady := replayQ.io.busy && iq.io.enqReady
-
-  val misp0 = iq.io.issue(0).valid && !iq.io.issue(0).bits.serialize && alus(0).io.out.mispredict
-  val misp1 = iq.io.issue(1).valid && !iq.io.issue(1).bits.serialize && alus(1).io.out.mispredict
-  val use0  = misp0 && (!misp1 || AgeTag.isOlder(iq.io.issue(0).bits.robTag, iq.io.issue(1).bits.robTag, c.robTagBits))
-  // Do not gate mispredict on takeTrap / takeIrq (combinational cycles). Priority is in feRedirect.
-  exMispValid  := misp0 || misp1
-  exMispTag    := Mux(use0, iq.io.issue(0).bits.robTag, iq.io.issue(1).bits.robTag)
-  exMispTarget := Mux(use0, alus(0).io.out.target, alus(1).io.out.target)
-  exMispGh     := Mux(use0, iq.io.issue(0).bits.ghSnap, iq.io.issue(1).bits.ghSnap)
-  exMispRas    := Mux(use0, iq.io.issue(0).bits.rasSnap, iq.io.issue(1).bits.rasSnap)
-
   iq.io.readyMask  := prf.io.readyMask
   iq.io.robHeadTag := rob.io.headTag
-  iq.io.divReady   := div.io.req.ready
 
   // Exception trap at ROB head (D-075)
   takeExcTrap := rob.io.trapValid
@@ -266,9 +271,9 @@ class Core(
       recovery.io.redirect.valid -> 0.U,
       takeExcTrap                -> rob.io.trapTag,
       mretRedir                  -> Mux(
-        iq.io.issue(0).valid && iq.io.issue(0).bits.isMret,
-        iq.io.issue(0).bits.robTag,
-        iq.io.issue(1).bits.robTag
+        exV(0) && exU(0).isMret,
+        exU(0).robTag,
+        exU(1).robTag
       ),
       violValid                  -> violFlushTag,
       exMispValid                -> exMispTag
@@ -284,20 +289,6 @@ class Core(
   lsq.io.flushTag.bits  := flushTag
   dmem.io.read       <> lsq.io.dmemRead
   dmem.io.write      <> lsq.io.dmemWrite
-
-  // Default PRF scoreboard extras / ROB rebusy (overridden on miss / replay deq)
-  for (i <- 0 until 2) {
-    prf.io.specSet(i).valid := false.B
-    prf.io.specSet(i).bits  := 0.U
-  }
-  for (i <- 0 until prf.io.forceClear.length) {
-    prf.io.forceClear(i).valid := false.B
-    prf.io.forceClear(i).bits  := 0.U
-  }
-  for (i <- 0 until c.renameWidth) {
-    rob.io.rebusy(i).valid := false.B
-    rob.io.rebusy(i).bits  := 0.U
-  }
 
   for (i <- 0 until rob.io.complete.length) {
     rob.io.complete(i).valid := false.B
@@ -315,51 +306,117 @@ class Core(
   mretRedir                    := false.B
   mretTarget                   := csr.io.mret.pc
 
+  def isLoadOp(u: MicroOp): Bool  = u.inst(6, 0) === "b0000011".U
+  def isStoreOp(u: MicroOp): Bool = u.inst(6, 0) === "b0100011".U
+  def anyOf(f: Int => Bool): Bool = (0 until 2).map(f).reduce(_ || _)
+
+  // ==== SC: select. The replay queue has priority over the IQ (RSD `replay` overrides IS). ====
+  iq.io.issueBlock := replayQ.io.popFire || replayQ.io.almostFull
   for (p <- 0 until 2) {
-    val iss    = iq.io.issue(p)
-    val opc    = iss.bits.inst(6, 0)
-    val funct3 = iss.bits.inst(14, 12)
-    val isLoad  = opc === "b0000011".U
-    val isStore = opc === "b0100011".U
-    val immI    = Cat(Fill(20, iss.bits.inst(31)), iss.bits.inst(31, 20))
-    val immS    = Cat(Fill(20, iss.bits.inst(31)), iss.bits.inst(31, 25), iss.bits.inst(11, 7))
+    val scV = Mux(replayQ.io.popFire, replayQ.io.pop(p).valid, iq.io.issue(p).valid)
+    val scU = Mux(replayQ.io.popFire, replayQ.io.pop(p).bits, iq.io.issue(p).bits)
+    // ==== IS, RR ====
+    isV(p) := scV && !killed(scU.robTag)
+    isU(p) := scU
+    rrV(p) := isV(p) && !killed(isU(p).robTag)
+    rrU(p) := isU(p)
+  }
 
-    prf.io.read(2 * p).addr     := iss.bits.prs1
-    prf.io.read(2 * p + 1).addr := iss.bits.prs2
-    val rs1Val = prf.io.read(2 * p).data
-    val rs2Val = prf.io.read(2 * p + 1).data
+  // ---- Wakeup by known latency, from the IQ select (replayed uops woke their dependents before) ----
+  // Delay a wakeup so that a dependent can be selected `latency` cycles after its producer.
+  def wakeAfter(latency: Int, valid: Bool, u: MicroOp): Valid[UInt] = {
+    var v   = valid && u.hasRd
+    var prd = u.prd
+    var tag = u.robTag
+    for (_ <- 1 until latency) {
+      v = RegNext(v && !killed(tag), false.B)
+      prd = RegNext(prd)
+      tag = RegNext(tag)
+    }
+    val w = Wire(Valid(UInt(c.prfIdxBits.W)))
+    w.valid := v
+    w.bits  := prd
+    w
+  }
+  for (p <- 0 until 2) {
+    val u = iq.io.issue(p)
+    val isInt = u.valid && !u.bits.isComplex && !isLoadOp(u.bits) && !isStoreOp(u.bits)
+    prf.io.wake(p) := wakeAfter(WakeLatency.Alu, isInt, u.bits)
+  }
+  // One load per cycle is woken as if it hits (port 0 first). Others, and loads that the dependence
+  // predictor holds, wake their dependents when the data returns.
+  val ldTrack = VecInit(iq.io.issue.map(u => u.valid && isLoadOp(u.bits) && !u.bits.mdpWait))
+  prf.io.wake(2) := wakeAfter(
+    WakeLatency.Mem,
+    ldTrack.asUInt.orR,
+    Mux(ldTrack(0), iq.io.issue(0).bits, iq.io.issue(1).bits)
+  )
+  val iss0 = iq.io.issue(0)
+  prf.io.wake(3) := wakeAfter(
+    WakeLatency.Complex,
+    iss0.valid && iss0.bits.isComplex && !iss0.bits.isDivOp,
+    iss0.bits
+  )
+  val ldResp = lsq.io.loadResp
+  prf.io.wake(4).valid := ldResp.valid && ldResp.bits.hasRd
+  prf.io.wake(4).bits  := ldResp.bits.prd
 
-    alus(p).io.pc         := iss.bits.pc
-    alus(p).io.inst       := iss.bits.inst
-    alus(p).io.rs1Val     := rs1Val
-    alus(p).io.rs2Val     := rs2Val
-    alus(p).io.predTaken  := iss.bits.predTaken
-    alus(p).io.predTarget := iss.bits.predTarget
+  val recV     = RegInit(VecInit(Seq.fill(2)(false.B))) // uops with an invalid operand, after EX
+  val recU     = Reg(Vec(2, new MicroOp))
+  val wbV      = RegInit(VecInit(Seq.fill(2)(false.B)))
+  val wbU      = Reg(Vec(2, new MicroOp))
+  val wbWen    = Reg(Vec(2, Bool()))
+  val wbData   = Reg(Vec(2, UInt(32.W)))
+  val wbExc    = Reg(Vec(2, Bool()))
+  val wbCause  = Reg(Vec(2, UInt(5.W)))
+  val wbMisp   = Reg(Vec(2, Bool()))
+  val wbTarget = Reg(Vec(2, UInt(32.W)))
+  val mtLdV    = RegInit(VecInit(Seq.fill(2)(false.B))) // loads in MT, to detect a miss
+  val mtLdU    = Reg(Vec(2, new MicroOp))
+  val exWen    = Wire(Vec(2, Bool()))
+  val exData   = Wire(Vec(2, UInt(32.W)))
 
-    lsq.io.loadExec(p).valid         := iss.valid && isLoad && !iss.bits.serialize
-    lsq.io.loadExec(p).bits.robTag   := iss.bits.robTag
-    lsq.io.loadExec(p).bits.prd      := iss.bits.prd
-    lsq.io.loadExec(p).bits.hasRd    := iss.bits.hasRd
-    lsq.io.loadExec(p).bits.addr     := rs1Val + immI
+  for (p <- 0 until 2) {
+    // ==== EX ====
+    val u       = exU(p)
+    val go      = exV(p) && exOk(p)
+    val funct3  = u.inst(14, 12)
+    val isLoad  = isLoadOp(u)
+    val isStore = isStoreOp(u)
+    val immI    = Cat(Fill(20, u.inst(31)), u.inst(31, 20))
+    val immS    = Cat(Fill(20, u.inst(31)), u.inst(31, 25), u.inst(11, 7))
+
+    alus(p).io.pc         := u.pc
+    alus(p).io.inst       := u.inst
+    alus(p).io.rs1Val     := exA(p)
+    alus(p).io.rs2Val     := exB(p)
+    alus(p).io.predTaken  := u.predTaken
+    alus(p).io.predTarget := u.predTarget
+
+    lsq.io.loadExec(p).valid         := go && isLoad
+    lsq.io.loadExec(p).bits.robTag   := u.robTag
+    lsq.io.loadExec(p).bits.prd      := u.prd
+    lsq.io.loadExec(p).bits.hasRd    := u.hasRd
+    lsq.io.loadExec(p).bits.addr     := exA(p) + immI
     lsq.io.loadExec(p).bits.size     := funct3(1, 0)
     lsq.io.loadExec(p).bits.unsigned := funct3(2)
-    lsq.io.loadExec(p).bits.mdpWait  := iss.bits.mdpWait
-    lsq.io.loadExec(p).bits.pc       := iss.bits.pc
-    lsq.io.loadExec(p).bits.ghSnap   := iss.bits.ghSnap
-    lsq.io.loadExec(p).bits.rasSnap  := iss.bits.rasSnap
+    lsq.io.loadExec(p).bits.mdpWait  := u.mdpWait
+    lsq.io.loadExec(p).bits.pc       := u.pc
+    lsq.io.loadExec(p).bits.ghSnap   := u.ghSnap
+    lsq.io.loadExec(p).bits.rasSnap  := u.rasSnap
 
-    lsq.io.storeExec(p).valid       := iss.valid && isStore && !iss.bits.serialize
-    lsq.io.storeExec(p).bits.robTag := iss.bits.robTag
-    lsq.io.storeExec(p).bits.addr   := rs1Val + immS
-    lsq.io.storeExec(p).bits.data   := rs2Val
+    lsq.io.storeExec(p).valid       := go && isStore
+    lsq.io.storeExec(p).bits.robTag := u.robTag
+    lsq.io.storeExec(p).bits.addr   := exA(p) + immS
+    lsq.io.storeExec(p).bits.data   := exB(p)
     lsq.io.storeExec(p).bits.size   := funct3(1, 0)
 
-    val ser = iss.valid && iss.bits.serialize
-    val doCsr = ser && iss.bits.isCsr
-    val doMret = ser && iss.bits.isMret
-    val doWfi = ser && iss.bits.isWfi
-    val doFence = ser && iss.bits.isFence
-    val doSerNop = doWfi || doFence // wfi without IRQ retires as nop (D-075)
+    // Serialize ops were selected at the ROB head, so nothing older can flush or poison them.
+    val ser    = exV(p) && u.serialize
+    val doCsr  = ser && u.isCsr
+    val doMret = ser && u.isMret
+    val serNop = ser && (u.isWfi || u.isFence) // wfi without IRQ retires as nop (D-075)
+    assert(!(ser && !exOk(p)), "a serialize op read an invalid operand")
 
     when(doCsr) {
       csr.io.csr.cmd.valid := true.B
@@ -367,182 +424,174 @@ class Core(
         Seq(1.U -> CsrOp.Rw, 2.U -> CsrOp.Rs, 3.U -> CsrOp.Rc)
       )
       csr.io.csr.cmd.bits.imm      := funct3(2)
-      csr.io.csr.cmd.bits.addr     := iss.bits.inst(31, 20)
-      csr.io.csr.cmd.bits.rs1      := iss.bits.inst(19, 15)
-      csr.io.csr.cmd.bits.rs1_data := rs1Val
+      csr.io.csr.cmd.bits.addr     := u.inst(31, 20)
+      csr.io.csr.cmd.bits.rs1      := u.inst(19, 15)
+      csr.io.csr.cmd.bits.rs1_data := exA(p)
     }
     when(doMret) {
       csr.io.mret.valid := true.B
       mretRedir         := true.B
       mretTarget        := csr.io.mret.pc
     }
-    // WFI with pending wake: take interrupt instead of retiring (handled via takeIrq when ROB drains).
-    // While WFI is at head it still completes as nop unless we convert to trap — keep nop (D-075).
 
     val csrIllegal = doCsr && csr.io.csr.illegal
-    // Stores complete when they apply to the SQ (lsq.storeDone), one cycle after issue.
-    val aluLike =
-      iss.valid && !isLoad && !isStore && !iss.bits.isComplex && !ser
-    val serComplete = ser && (doCsr || doMret || doSerNop)
+    val aluLike    = go && !isLoad && !isStore && !u.isComplex && !u.serialize
+    exWen(p)  := (aluLike || (doCsr && !csrIllegal)) && u.hasRd
+    exData(p) := Mux(doCsr, csr.io.csr.rdata, alus(p).io.out.rdVal)
 
-    prf.io.write(p).en   := (aluLike && iss.bits.hasRd) || (doCsr && iss.bits.hasRd && !csrIllegal)
-    prf.io.write(p).addr := iss.bits.prd
-    prf.io.write(p).data := Mux(doCsr, csr.io.csr.rdata, alus(p).io.out.rdVal)
+    // ==== int WB ====
+    wbV(p)      := (aluLike || doCsr || doMret || serNop) && !killed(u.robTag)
+    wbU(p)      := u
+    wbWen(p)    := exWen(p)
+    wbData(p)   := exData(p)
+    wbExc(p)    := csrIllegal || (aluLike && u.fault)
+    wbCause(p)  := Mux(csrIllegal, Trap.Illegal.U(5.W), Mux(u.fault, u.cause, 0.U))
+    wbMisp(p)   := aluLike && alus(p).io.out.mispredict
+    wbTarget(p) := alus(p).io.out.target
 
-    rob.io.complete(p).valid          := aluLike || serComplete
-    rob.io.complete(p).bits.robTag    := iss.bits.robTag
-    rob.io.complete(p).bits.exception := csrIllegal || (aluLike && iss.bits.fault)
-    rob.io.complete(p).bits.cause := Mux(
-      csrIllegal,
-      Trap.Illegal.U(5.W),
-      Mux(iss.bits.fault, iss.bits.cause, 0.U)
-    )
-  }
+    prf.io.write(p).en   := wbV(p) && wbWen(p)
+    prf.io.write(p).addr := wbU(p).prd
+    prf.io.write(p).data := wbData(p)
 
-  // ---- Speculative load wakeup + miss replay (D-078 / ADR-0005) ----
-  // A tracked load issued at t sets its prd ready for t+1 (dependents read the value through the
-  // PRF bypass from the load write port). If it has no response at t+1, the miss is registered:
-  // at t+2 the IQ and LQ start nothing, and the uops issued at t+1 younger than the load are
-  // squashed (ROB re-busy, PRF ready cleared, staged stores / mul / div killed) and re-enqueued.
-  val missPulse = RegInit(false.B)
-  val missTag   = Reg(UInt(c.robTagBits.W))
-  val missPrd   = Reg(UInt(c.prfIdxBits.W))
-  val missHasRd = RegInit(false.B)
-  val missAct   = missPulse && !(flushValid && AgeTag.isOlder(flushTag, missTag, c.robTagBits))
+    rob.io.complete(p).valid          := wbV(p)
+    rob.io.complete(p).bits.robTag    := wbU(p).robTag
+    rob.io.complete(p).bits.exception := wbExc(p)
+    rob.io.complete(p).bits.cause     := wbCause(p)
 
-  iq.io.issueBlock  := missPulse || replayQ.io.almostFull
-  lsq.io.holdStart  := missPulse
-  lsq.io.specKill.valid := missAct
-  lsq.io.specKill.bits  := missTag
+    // ==== Record for replay: same cycle for every class, so groups stay in issue order ====
+    recV(p) := exV(p) && !exOk(p) && !killed(u.robTag)
+    recU(p) := u
+    replayQ.io.push(p).valid := recV(p) && !killed(recU(p).robTag)
+    replayQ.io.push(p).bits  := recU(p)
 
-  // A mispredicting suspect already redirected fetch to its (possibly wrong) target, so its replay
-  // must compare against that path.
-  for (p <- 0 until 2) {
-    val iss    = iq.io.issue(p)
-    val pushed = Wire(new MicroOp)
-    pushed := iss.bits
-    when(alus(p).io.out.mispredict) {
-      pushed.predTaken  := alus(p).io.out.taken
-      pushed.predTarget := alus(p).io.out.target
-    }
-    replayQ.io.push(p).valid := iss.valid && !iss.bits.serialize
-    replayQ.io.push(p).bits  := pushed
+    mtLdV(p) := go && isLoad && !killed(u.robTag)
+    mtLdU(p) := u
   }
   replayQ.io.flush.valid := flushValid
   replayQ.io.flush.bits  := flushTag
 
-  val isLoadOp  = (u: MicroOp) => u.inst(6, 0) === "b0000011".U
-  val ldTrack   = VecInit((0 until 2).map { p =>
-    val iss = iq.io.issue(p)
-    iss.valid && isLoadOp(iss.bits) && !iss.bits.serialize && !iss.bits.mdpWait
-  })
-  val trackSel  = Mux(ldTrack(0), iq.io.issue(0).bits, iq.io.issue(1).bits)
-  val tracked   = ldTrack.asUInt.orR
-  prf.io.specSet(0).valid := tracked && trackSel.hasRd
-  prf.io.specSet(0).bits  := trackSel.prd
+  // ---- Mispredict: the oldest one in WB, acted on in the next cycle ----
+  val misp    = VecInit((0 until 2).map(p => wbV(p) && wbMisp(p)))
+  val misp0   = misp(0) && (!misp(1) || AgeTag.isOlder(wbU(0).robTag, wbU(1).robTag, c.robTagBits))
+  val mispU   = Mux(misp0, wbU(0), wbU(1))
+  exMispValid  := misp.asUInt.orR && !killed(mispU.robTag)
+  exMispTag    := mispU.robTag
+  exMispTarget := Mux(misp0, wbTarget(0), wbTarget(1))
+  exMispGh     := mispU.ghSnap
+  exMispRas    := mispU.rasSnap
 
-  val specPend  = RegNext(tracked, false.B)
-  val specTag   = RegEnable(trackSel.robTag, tracked)
-  val specPrd   = RegEnable(trackSel.prd, tracked)
-  val specHasRd = RegEnable(trackSel.hasRd, tracked)
-
-  val loadHitNow    = lsq.io.loadResp.valid && lsq.io.loadResp.bits.robTag === specTag
-  val specKilled    = flushValid && AgeTag.isOlder(flushTag, specTag, c.robTagBits)
-  val specIsSuspect = missPulse && AgeTag.isOlder(missTag, specTag, c.robTagBits)
-  val loadMissDetect = specPend && !loadHitNow && !specKilled && !specIsSuspect
-  missPulse := loadMissDetect
-  when(loadMissDetect) {
-    missTag   := specTag
-    missPrd   := specPrd
-    missHasRd := specHasRd
-  }
-
-  when(missAct && missHasRd) {
-    prf.io.forceClear(0).valid := true.B
-    prf.io.forceClear(0).bits  := missPrd
-  }
-  replayQ.io.missValid := missAct
-  replayQ.io.missTag   := missTag
-
-  mul.io.killTag.valid := false.B
-  mul.io.killTag.bits  := 0.U
-  div.io.killTag.valid := false.B
-  div.io.killTag.bits  := 0.U
-  for (k <- 0 until 2) {
-    val sus = replayQ.io.suspects(k)
-    rob.io.rebusy(k).valid := sus.valid
-    rob.io.rebusy(k).bits  := sus.bits.robTag
-    prf.io.forceClear(k + 2).valid := sus.valid && sus.bits.hasRd
-    prf.io.forceClear(k + 2).bits  := sus.bits.prd
-    lsq.io.replayReset(k).valid := sus.valid && isLoadOp(sus.bits)
-    lsq.io.replayReset(k).bits  := sus.bits.robTag
-    when(sus.valid && sus.bits.isComplex) {
-      mul.io.killTag.valid := true.B
-      mul.io.killTag.bits  := sus.bits.robTag
-      div.io.killTag.valid := true.B
-      div.io.killTag.bits  := sus.bits.robTag
-    }
-  }
-
-  val replayCount = RegInit(0.U(32.W))
-  when(missAct) {
-    replayCount := replayCount + replayQ.io.replayFireCount
-  }
-  io.replayCountLoadMiss := replayCount
-
-  // Load completion -> PRF writeback + ROB complete
-  prf.io.write(2).en   := lsq.io.loadResp.valid && lsq.io.loadResp.bits.hasRd
-  prf.io.write(2).addr := lsq.io.loadResp.bits.prd
-  prf.io.write(2).data := lsq.io.loadResp.bits.data
-
-  rob.io.complete(2).valid          := lsq.io.loadResp.valid
-  rob.io.complete(2).bits.robTag    := lsq.io.loadResp.bits.robTag
+  // ==== Memory pipe: MT (LSQ read / store apply), MA, WB ====
+  val maV = RegNext(ldResp.valid && !killed(ldResp.bits.robTag), false.B)
+  val maR = RegNext(ldResp.bits)
+  val mwV = RegNext(maV && !killed(maR.robTag), false.B)
+  val mwR = RegNext(maR)
+  prf.io.write(2).en                := mwV && mwR.hasRd
+  prf.io.write(2).addr              := mwR.prd
+  prf.io.write(2).data              := mwR.data
+  rob.io.complete(2).valid          := mwV
+  rob.io.complete(2).bits.robTag    := mwR.robTag
   rob.io.complete(2).bits.exception := false.B
   rob.io.complete(2).bits.cause     := 0.U
 
   for (p <- 0 until 2) {
-    rob.io.complete(5 + p).valid          := lsq.io.storeDone(p).valid
-    rob.io.complete(5 + p).bits.robTag    := lsq.io.storeDone(p).bits
+    val st   = lsq.io.storeDone(p) // already gated by this cycle's flush
+    val maSV = RegNext(st.valid, false.B)
+    val maST = RegNext(st.bits)
+    val wbSV = RegNext(maSV && !killed(maST), false.B)
+    val wbST = RegNext(maST)
+    rob.io.complete(5 + p).valid          := wbSV
+    rob.io.complete(5 + p).bits.robTag    := wbST
     rob.io.complete(5 + p).bits.exception := false.B
     rob.io.complete(5 + p).bits.cause     := 0.U
   }
 
-  val iss0 = iq.io.issue(0)
+  // A load in MT without data this cycle missed. It stays in the LQ and completes on its own; its
+  // dependents in the replay queue wait for it there (as RSD does for a running divide).
+  val pendingLd = RegInit(0.U(c.physRegs.W))
+  def prdBit(en: Bool, prd: UInt): UInt = Mux(en, UIntToOH(prd, c.physRegs), 0.U(c.physRegs.W))
+  val pendClr = (prf.io.allocClear.map(a => prdBit(a.valid, a.bits)) :+
+    prdBit(ldResp.valid && ldResp.bits.hasRd, ldResp.bits.prd)).reduce(_ | _)
+  val pendSet = (0 until 2).map { p =>
+    val hit = ldResp.valid && ldResp.bits.robTag === mtLdU(p).robTag
+    prdBit(mtLdV(p) && mtLdU(p).hasRd && !hit && !killed(mtLdU(p).robTag), mtLdU(p).prd)
+  }.reduce(_ | _)
+  pendingLd              := (pendingLd & ~pendClr) | pendSet
+  replayQ.io.pendingMask := pendingLd
+
+  val replayCount = RegInit(0.U(32.W))
+  replayCount            := replayCount + PopCount(replayQ.io.push.map(_.valid))
+  io.replayCountLoadMiss := replayCount
+
+  // ==== Complex pipe: mul EX1..EX3 then WB; the divider writes back when done (D-019) ====
   val pipeFlush = Wire(Valid(UInt(c.robTagBits.W)))
   pipeFlush.valid := flushValid
   pipeFlush.bits  := flushTag
 
-  mul.io.in.valid          := iss0.valid && iss0.bits.isComplex && !iss0.bits.isDivOp
-  mul.io.in.bits.robTag    := iss0.bits.robTag
-  mul.io.in.bits.prd       := iss0.bits.prd
-  mul.io.in.bits.hasRd     := iss0.bits.hasRd
-  mul.io.in.bits.op        := iss0.bits.inst(13, 12)
-  mul.io.in.bits.a         := prf.io.read(0).data
-  mul.io.in.bits.b         := prf.io.read(1).data
-  mul.io.flushTag          := pipeFlush
-  prf.io.write(3).en       := mul.io.out.valid && mul.io.out.bits.hasRd
-  prf.io.write(3).addr     := mul.io.out.bits.prd
-  prf.io.write(3).data     := mul.io.out.bits.data
+  val cx = exU(0)
+  mul.io.in.valid                   := exV(0) && exOk(0) && cx.isComplex && !cx.isDivOp
+  mul.io.in.bits.robTag             := cx.robTag
+  mul.io.in.bits.prd                := cx.prd
+  mul.io.in.bits.hasRd              := cx.hasRd
+  mul.io.in.bits.op                 := cx.inst(13, 12)
+  mul.io.in.bits.a                  := exA(0)
+  mul.io.in.bits.b                  := exB(0)
+  mul.io.flushTag                   := pipeFlush
+  prf.io.write(3).en                := mul.io.out.valid && mul.io.out.bits.hasRd
+  prf.io.write(3).addr              := mul.io.out.bits.prd
+  prf.io.write(3).data              := mul.io.out.bits.data
   rob.io.complete(3).valid          := mul.io.out.valid
   rob.io.complete(3).bits.robTag    := mul.io.out.bits.robTag
   rob.io.complete(3).bits.exception := false.B
   rob.io.complete(3).bits.cause     := 0.U
 
-  div.io.req.valid         := iss0.valid && iss0.bits.isDivOp
-  div.io.req.bits.robTag   := iss0.bits.robTag
-  div.io.req.bits.prd      := iss0.bits.prd
-  div.io.req.bits.hasRd    := iss0.bits.hasRd
-  div.io.req.bits.op       := iss0.bits.inst(13, 12)
-  div.io.req.bits.a        := prf.io.read(0).data
-  div.io.req.bits.b        := prf.io.read(1).data
-  div.io.flushTag          := pipeFlush
-  prf.io.write(4).en       := div.io.resp.valid && div.io.resp.bits.hasRd
-  prf.io.write(4).addr     := div.io.resp.bits.prd
-  prf.io.write(4).data     := div.io.resp.bits.data
+  // At most one divide exists between select and the divider (RSD reserves the divider at select).
+  iq.io.divReady := div.io.req.ready && !replayQ.io.hasDiv && !anyOf { p =>
+    (isV(p) && isU(p).isDivOp) || (rrV(p) && rrU(p).isDivOp) ||
+    (exV(p) && exU(p).isDivOp) || (recV(p) && recU(p).isDivOp)
+  }
+  div.io.req.valid                  := exV(0) && exOk(0) && cx.isDivOp
+  div.io.req.bits.robTag            := cx.robTag
+  div.io.req.bits.prd               := cx.prd
+  div.io.req.bits.hasRd             := cx.hasRd
+  div.io.req.bits.op                := cx.inst(13, 12)
+  div.io.req.bits.a                 := exA(0)
+  div.io.req.bits.b                 := exB(0)
+  div.io.flushTag                   := pipeFlush
+  assert(!(div.io.req.valid && !div.io.req.ready), "a divide reached EX while the divider was busy")
+  prf.io.write(4).en                := div.io.resp.valid && div.io.resp.bits.hasRd
+  prf.io.write(4).addr              := div.io.resp.bits.prd
+  prf.io.write(4).data              := div.io.resp.bits.data
   rob.io.complete(4).valid          := div.io.resp.valid
   rob.io.complete(4).bits.robTag    := div.io.resp.bits.robTag
   rob.io.complete(4).bits.exception := false.B
   rob.io.complete(4).bits.cause     := 0.U
+
+  // ==== RR: read the PRF ====
+  for (p <- 0 until 2) {
+    val u  = rrU(p)
+    val r1 = prf.io.read(2 * p)
+    val r2 = prf.io.read(2 * p + 1)
+    r1.addr := u.prs1
+    r2.addr := u.prs2
+    exV(p)  := rrV(p) && !killed(u.robTag)
+    exU(p)  := u
+    exA(p)  := r1.data
+    exB(p)  := r2.data
+    exOk(p) := (!u.hasRs1 || r1.valid) && (!u.hasRs2 || r2.valid)
+  }
+
+  io.flushHit := VecInit(
+    Seq(
+      anyOf(p => isV(p) && killed(isU(p).robTag)),
+      anyOf(p => rrV(p) && killed(rrU(p).robTag)),
+      anyOf(p => exV(p) && killed(exU(p).robTag)),
+      anyOf(p => wbV(p) && killed(wbU(p).robTag)),
+      anyOf(p => mtLdV(p) && killed(mtLdU(p).robTag)),
+      maV && killed(maR.robTag),
+      mwV && killed(mwR.robTag),
+      anyOf(p => recV(p) && killed(recU(p).robTag))
+    )
+  ).asUInt
 
   // ---- CsrFile trap / retire / IRQ lines ----
   val nRetire = PopCount(VecInit(rob.io.commit.map(_.valid)).asUInt)

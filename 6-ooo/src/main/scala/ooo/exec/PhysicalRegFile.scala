@@ -8,6 +8,8 @@ import ooo.config.CoreConfig
 class PrfReadPort(implicit c: CoreConfig) extends Bundle {
   val addr = Input(UInt(c.prfIdxBits.W))
   val data = Output(UInt(32.W))
+  /** The register holds its value: false from allocation until its first write (ADR-0006). */
+  val valid = Output(Bool())
 }
 
 class PrfWritePort(implicit c: CoreConfig) extends Bundle {
@@ -19,24 +21,23 @@ class PrfWritePort(implicit c: CoreConfig) extends Bundle {
 /** Parameterized Physical Register File with scoreboard ready bits.
   * Physical register 0 is hardwired to 0 and always ready.
   * Architectural registers 0..31 start ready at reset.
-  * `bypassWrites` lists write ports forwarded to same-cycle reads when `bypass` is false
-  * (only ports whose data does not depend on this cycle's reads, or a loop forms).
+  * Two bits per register: `ready` is the scheduler's view and may be set early through `wake`, before
+  * the data exists; `valid` is true only once the register has been written. A consumer woken for
+  * data that did not arrive reads `valid = false` and is replayed (ADR-0006).
   */
 class PhysicalRegFile(
     val readPorts: Int,
     val writePorts: Int,
     val bypass: Boolean = true,
-    val bypassWrites: Seq[Int] = Nil
+    val wakePorts: Int = 2
 )(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val read       = Vec(readPorts, new PrfReadPort)
     val write      = Vec(writePorts, new PrfWritePort)
     // Scoreboard: clear on dispatch (new prd allocated), set on writeback
     val allocClear = Input(Vec(c.renameWidth, Valid(UInt(c.prfIdxBits.W))))
-    /** Speculative ready set (load hit assumption, D-078); no data write. */
-    val specSet    = Input(Vec(2, Valid(UInt(c.prfIdxBits.W))))
-    /** Force clear ready (load miss before real WB; replayed writers). */
-    val forceClear = Input(Vec(c.renameWidth + 2, Valid(UInt(c.prfIdxBits.W))))
+    /** Set `ready` without writing data (wakeup by known latency, D-019). */
+    val wake       = Input(Vec(wakePorts, Valid(UInt(c.prfIdxBits.W))))
     val readyMask  = Output(UInt(c.physRegs.W))
   })
 
@@ -46,31 +47,34 @@ class PhysicalRegFile(
   val initReady = ((BigInt(1) << c.archRegs) - 1).U(c.physRegs.W)
   val ready     = RegInit(initReady)
 
+  val valid     = RegInit(initReady)
+
   // Combinational read (optional same-cycle write bypass)
   for (r <- 0 until readPorts) {
     val addr = io.read(r).addr
     var d    = Mux(addr === 0.U, 0.U(32.W), regs(addr))
-    val fwd = if (bypass) 0 until writePorts else bypassWrites
+    var v    = valid(addr)
+    val fwd = if (bypass) 0 until writePorts else Nil
     for (w <- fwd) {
-      d = Mux(io.write(w).en && io.write(w).addr === addr && addr =/= 0.U, io.write(w).data, d)
+      val hit = io.write(w).en && io.write(w).addr === addr && addr =/= 0.U
+      d = Mux(hit, io.write(w).data, d)
+      v = v || hit
     }
-    io.read(r).data := d
+    io.read(r).data  := d
+    io.read(r).valid := v
   }
 
   // Synchronous write + scoreboard update
   var nextReady = ready
+  var nextValid = valid
   for (i <- 0 until c.renameWidth) {
     val clr = io.allocClear(i)
     val clrMask = ~(1.U(c.physRegs.W) << clr.bits)(c.physRegs - 1, 0)
     nextReady = Mux(clr.valid && clr.bits =/= 0.U, nextReady & clrMask, nextReady)
+    nextValid = Mux(clr.valid && clr.bits =/= 0.U, nextValid & clrMask, nextValid)
   }
-  for (i <- 0 until io.forceClear.length) {
-    val clr = io.forceClear(i)
-    val clrMask = ~(1.U(c.physRegs.W) << clr.bits)(c.physRegs - 1, 0)
-    nextReady = Mux(clr.valid && clr.bits =/= 0.U, nextReady & clrMask, nextReady)
-  }
-  for (i <- 0 until 2) {
-    val s = io.specSet(i)
+  for (i <- 0 until wakePorts) {
+    val s = io.wake(i)
     val setMask = (1.U(c.physRegs.W) << s.bits)(c.physRegs - 1, 0)
     nextReady = Mux(s.valid && s.bits =/= 0.U, nextReady | setMask, nextReady)
   }
@@ -81,7 +85,9 @@ class PhysicalRegFile(
     }
     val setMask = (1.U(c.physRegs.W) << wp.addr)(c.physRegs - 1, 0)
     nextReady = Mux(wp.en && wp.addr =/= 0.U, nextReady | setMask, nextReady)
+    nextValid = Mux(wp.en && wp.addr =/= 0.U, nextValid | setMask, nextValid)
   }
   ready := nextReady | 1.U(c.physRegs.W) // p0 always ready
+  valid := nextValid | 1.U(c.physRegs.W)
   io.readyMask := ready
 }

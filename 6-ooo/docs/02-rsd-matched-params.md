@@ -20,22 +20,22 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | Load queue | 16 | 16 | yes | |
 | Store queue | 16 | 16 | yes | |
 | Physical regs | 64 | 64 | yes | unified PRF (D-007); Reg(Vec) first (D-026) |
-| Replay queue | 20 | 20 | yes | |
+| Replay queue | 20 | 20 | yes | valid bit, only uops with invalid data replay ([D-087](../decision.md)); our missed load waits in the LQ instead of being replayed itself (ADR-0006) |
 | IQ wakeup | dependency matrix | **CAM tag** | **no** | D-009 intentional |
 | IQ select policy | interleaved picker | lowest index first (interleaved planned) | **not yet** | D-023; fix in D-079 slice 00e |
 | Flush / age | head–tail range | wrap-bit age tag | equiv | D-021 / D-022 |
 | Int issue pipes | 2 | 2, shared with load / store / complex | **not yet** | D-079 slice 00c |
 | Complex (mul/div) | 1 | 1 unit, issues through int port 0 | **not yet** | mul 3-stage (D-013); div early termination (D-059); D-079 slice 00c |
 | Load / store pipes | 1 / 1 | no dedicated ports yet (1 / 1 planned) | **not yet** | D-079 slice 00c |
-| Pipeline stages | IS, RR, EX, WB (mem adds MT, MA) | issue to writeback in 1 cycle | **not yet** | D-016; D-079 slices 00a, 00d |
+| Pipeline stages | IS, RR, EX, WB (mem adds MT, MA) | back end the same; front end not split yet | **partly** | D-016; 00a done ([ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md)), front end is D-079 slice 00d |
 | FP / Zba / Zicond / Zicfilp | off | off | yes | freeze |
 | gshare PHT | 2048 × 2-bit | 2048 × 2-bit | yes | hist 10 (D-027) |
 | BTB | 1024, partial tag | 1024, partial tag | yes | RSD-matched copies RSD; improvements later |
 | RAS depth | 4 | 4 | yes | |
 | RAS recovery | RSD: none | **full snapshot** | **no** | D-012 / D-027 intentional |
 | Mem dep table | 1024 by load PC | 1024 | yes | |
-| Bypass | RSD scope | load port only (RSD scope planned) | **not yet** | full bypass optional (D-020) |
-| Wakeup timing | RSD | back-to-back only because issue to WB is 1 cycle | **not yet** | D-019; D-079 slice 00b |
+| Bypass | int EX, int WB, mem MA, mem WB | none yet | **not yet** | D-020; D-079 slice 00b |
+| Wakeup timing | int 1, mem 3, complex 5 | int 3, mem 5, complex 5 until the bypass exists | **not yet** | D-019; D-079 slice 00b |
 
 ## Cannot match / intentional differs
 

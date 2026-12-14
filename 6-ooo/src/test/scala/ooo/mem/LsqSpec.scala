@@ -15,10 +15,7 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
     val loadEnq     = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
     val storeExec   = Input(Vec(2, Valid(new StoreExecReq)))
     val storeDone   = Output(Vec(2, Valid(UInt(c.robTagBits.W))))
-    val specKill    = Input(Valid(UInt(c.robTagBits.W)))
     val loadExec    = Input(Vec(2, Valid(new LoadExecReq)))
-    val holdStart   = Input(Bool())
-    val replayReset = Input(Vec(2, Valid(UInt(c.robTagBits.W))))
     val loadResp    = Output(Valid(new LoadResp))
     val violation   = Output(Valid(new LsqViolation))
     val commit      = Input(Vec(c.commitWidth, Valid(new ooo.common.CommitRecord)))
@@ -28,10 +25,7 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
   lsq.io.loadEnq     := io.loadEnq
   lsq.io.storeExec   := io.storeExec
   io.storeDone       := lsq.io.storeDone
-  lsq.io.specKill    := io.specKill
   lsq.io.loadExec    := io.loadExec
-  lsq.io.holdStart   := io.holdStart
-  lsq.io.replayReset := io.replayReset
   io.loadResp        := lsq.io.loadResp
   io.violation       := lsq.io.violation
   lsq.io.commit      := io.commit
@@ -58,8 +52,6 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       dut.io.storeExec(p).bits.size.poke(0.U)
       dut.io.loadExec(p).valid.poke(false.B)
       dut.io.loadExec(p).bits.poke(0.U.asTypeOf(new LoadExecReq))
-      dut.io.replayReset(p).valid.poke(false.B)
-      dut.io.replayReset(p).bits.poke(0.U)
     }
     for (i <- 0 until c.commitWidth) {
       dut.io.commit(i).valid.poke(false.B)
@@ -67,9 +59,6 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
     }
     dut.io.flushTag.valid.poke(false.B)
     dut.io.flushTag.bits.poke(0.U)
-    dut.io.specKill.valid.poke(false.B)
-    dut.io.specKill.bits.poke(0.U)
-    dut.io.holdStart.poke(false.B)
   }
 
   private def enqStore(dut: LsqHarness, lane: Int, tag: Int): Unit = {
@@ -223,7 +212,7 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "cancel a staged store with specKill (no completion, address stays unknown)" in {
+  it should "cancel a staged store with a flush (no completion, address unknown after re-dispatch)" in {
     simulate(new LsqHarness) { dut =>
       idle(dut)
       dut.clock.step()
@@ -234,9 +223,13 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       execStore(dut, 0, 4, 0x1300, 0x77, 0)
       dut.clock.step()
       idle(dut)
-      dut.io.specKill.valid.poke(true.B)
-      dut.io.specKill.bits.poke(3.U) // store 4 is younger than the missed load 3
+      dut.io.flushTag.valid.poke(true.B)
+      dut.io.flushTag.bits.poke(3.U) // kills store 4 in its MT stage, and load 5
       dut.io.storeDone(0).valid.expect(false.B)
+      dut.clock.step()
+      idle(dut)
+      enqStore(dut, 0, 4)
+      enqLoad(dut, 1, 5)
       dut.clock.step()
       idle(dut)
 

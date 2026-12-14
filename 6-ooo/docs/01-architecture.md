@@ -67,7 +67,7 @@ flowchart LR
     SQ -- "store-to-load forwarding<br/>（還沒寫進 D$ 的資料）" --> LD
     LD <--> DC["D$ 4KiB 2-way WB<br/>2 MSHR, non-blocking"]
     SQ -- "commit 後寫入" --> DC
-    DC -. "D$ miss → 該 load 之後發射的指令全部 replay<br/>（D-011，ReplayQueue 20）" .-> IQ
+    DC -. "D$ miss → 拿到無效資料的指令 replay<br/>（D-087，ReplayQueue 20）" .-> IQ
     MDP["記憶體相依預測表 1024"] -.-> IQ
     ST -. "store 位址比對已執行的較新 load" .-> LQ
     LQ -. "違規 → 更新預測表" .-> MDP
@@ -94,8 +94,8 @@ flowchart LR
 
 - **寫入 store 資料**（Store pipe → StoreQueue）和 **store-to-load forwarding**（StoreQueue → Load pipe）是兩件事：
   前者是 store 把位址和資料放進佇列，後者是較新的 load 直接拿還沒寫進 D$ 的資料。
-- **推測喚醒和 replay 是一對**：IQ 先假設 load 會 hit 就喚醒相依指令（D-019、D-011），D$ miss 時把該 load 之後
-  發射的指令全部重送（squash-all，D-011），不只相依的那幾條。
+- **推測喚醒和 replay 是一對**：IQ 先假設 load 會 hit 就喚醒相依指令（D-019）。D$ miss 時，資料帶著「無效」
+  標記往下傳，只有拿到無效資料的指令（和它們的相依指令）進 ReplayQueue 重送（D-087）。
 - **分支猜錯要還原的不只 PC**：分支歷史和 RAS 用快照還原，RenameMap 和 FreeList 用 ROB walk 還原（D-008，不是 checkpoint）。
 
 純文字版（HackMD 或不支援 mermaid 時用）：
@@ -124,7 +124,7 @@ flowchart LR
                           D$ (4KiB, 2-way, WB, 2 MSHR) <-> 64-bit memory
 
  Mispredict (from Writeback): flush younger, redirect NextPC, restore GH + RAS, ROB walk -> RenameMap + FreeList
- D$ miss: replay everything issued after the load (squash-all) -> IssueQueue
+ D$ miss: uops that received invalid data -> ReplayQueue (20) -> issued again
  Store pipe -> SQ: write address + data;  SQ -> Load pipe: store-to-load forwarding
 ```
 
@@ -198,10 +198,9 @@ flowchart LR
 ### 4.6 Load 推測喚醒與 replay
 
 - 做什麼：load 發射時先假設 D$ 會 hit，提早叫醒用它結果的指令；若 miss，這些指令已經被發出去了，要「重來」。
-- 選項：(a) **selective replay**：只重放真正依賴這個 load 的指令（含依賴的依賴）；(b) **squash 全部**：把 load 之後發射的指令都重放（RSD 的做法，spec 有點名）。
-- RSD：(b)，加一個 20 格的 replay queue。
-- 建議：**(b)**，簡單且和 RSD 一致；replay 次數按原因計數（spec 要求）。
-- **已決定：全部重放（[D-011](../decision.md)）。** M4 前補 ADR。
+- 選項：(a) **selective replay**：只重放真正依賴這個 load 的指令（含依賴的依賴）；(b) **squash 全部**：把 load 之後發射的指令都重放。
+- RSD：20 格的 replay queue。原始碼裡結果帶一個 valid bit，只有拿到無效資料的指令會進 replay queue，接近 (a)；原本這裡寫 RSD 是 (b)，是錯的。
+- ~~已決定：全部重放（[D-011](../decision.md)）。~~ **改為照 RSD 原始碼（[D-087](../decision.md)）**，時序見 [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md)。replay 次數按原因計數（spec 要求）。
 
 ### 4.7 執行單元
 
@@ -257,7 +256,7 @@ flowchart LR
 | B | 猜錯恢復 | ROB walk / CommitMap 複製 / checkpoint | ROB walk，之後加 checkpoint 當改進 | 先 ROB walk（D-008） |
 | C | IQ wakeup | CAM tag / 相依矩陣 | CAM tag | CAM（D-009） |
 | D | IQ select | 最舊優先 / 位置優先 | 最舊優先 | 最舊優先（D-010）→ **改為參數（D-023）**：RSD-matched 用 RSD 的位置式交錯選擇（`InterleavedPicker`），最舊優先（年齡矩陣，D-022）列為改進項目 |
-| E | Load replay | selective / squash 全部 | squash 全部 | 全部重放（D-011） |
+| E | Load replay | selective / squash 全部 | squash 全部 | ~~全部重放（D-011）~~ → 只重放拿到無效資料的指令（D-087） |
 | F | RAS 還原 | 存 top pointer / 整個快照 | 存 top pointer + 頂端一格 | **整個快照**（D-012） |
 | G | 乘法器 / 除法器 | 乘法 2 / 3 級；除法固定 32 次 / 提早結束 | 乘法 3 級 | 乘法 3 級（D-013，RSD 也是 3）；除法傾向對齊、提早結束（D-014），但 MyCPU 現在是固定 32 次，延到 M4 再定（D-017）；RSD 的 `QuickDivider` 是提早結束 |
 | H | 違規恢復粒度 | 從 load 重來 / 從 store 後全部重來 | 從 load 重來 | 從 load 重來（D-015） |
@@ -330,7 +329,7 @@ flowchart LR
 - 問題：相依指令要不要背靠背執行（`add x1,..` 下一週期馬上 `add x2,x1,..`）。
   - (a) **背靠背**：producer 被 select 時，就依它的已知延遲（ALU 1 週期、MUL 3 週期）提早廣播 tag；consumer 下一週期被選中，在 RegRead / Execute 由 bypass 網路拿到剛算出的值，不必等寫進 PRF。
   - (b) **等寫回**：Writeback 寫進 PRF 後才廣播，consumer 再去 RegRead。實作簡單，但每個相依都多 2 到 3 週期空泡。
-- 注意：若要 (a)，廣播點必須在 **select/issue**，不能在 Writeback（等到 Writeback 才廣播，就一定是 (b)）。D-011 的 load 推測喚醒本來就是「發射時假設 hit、提早廣播」，所以 (a) 和既有決定是一致的。
+- 注意：若要 (a)，廣播點必須在 **select/issue**，不能在 Writeback（等到 Writeback 才廣播，就一定是 (b)）。load 推測喚醒本來就是「發射時假設 hit、提早廣播」，所以 (a) 和既有決定是一致的。
 - RSD：發射時依延遲提早喚醒（`WakeupPipelineRegister`，細節待讀）。
 - Claude 建議：(a)，否則 IPC 會明顯輸 RSD。
 - **學生決定：(a) 背靠背（D-019，2026-12-08）**。

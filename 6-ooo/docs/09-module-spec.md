@@ -11,12 +11,14 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 | **IF** (Fetch) | `Fetch`, `IdealICache` | **1 cycle** (0-cycle ideal I$ + 1-cycle fetch buffer) | Line-based, no cross-line (`fetchCrossLine=false`), drops in-flight on redirect |
 | **ID + BP + Ren** | `BranchPredictor`, `Decode`, `DecodeRedirect`, `RenameStage` | **0 cycles** (combinational from `Fetch.deq` to `Frontend.out`) | 2-wide decode, RAS push/pop, decode-time jal/RAS redirect, intra-group RAT bypass |
 | **Disp** (Dispatch) | `Rob.enq`, `IssueQueue.enq`, `Lsq.storeEnq/loadEnq`, `PhysicalRegFile.allocClear`, dependence-predictor read | **1 cycle** (registered into ROB & IQ on clock edge) | Stalls frontend if `!rob.enqReady \|\| !iq.enqReady \|\| exMispValid` |
-| **IS + RF + EX + WB** | `IssueQueue.issue`, `PhysicalRegFile.read`, `IntAlu`, `MulUnit` (3 cycles), `Divider` (2..34 cycles), `Lsq`, `PhysicalRegFile.write`, `Rob.complete` | **1 cycle** ALU; **2 cycles** Store (issue → SQ apply / ROB complete); Load: dependents issue **1 cycle** after the load (speculative wakeup + load-port bypass, D-078) | 2-wide IntALU + AGU; 5 PRF write ports (2 ALU + 1 Load + 1 Mul on port 3 + 1 Div on port 4, D-061); `PRF.bypass=false` in `Core` except the load port; RV32M issues only on port 0 (D-060) |
+| **SC** (select) | `IssueQueue.issue`, `ReplayQueue.pop`, `PhysicalRegFile.wake` | **1 cycle** | 2 shared issue ports until slice 00c; RV32M only on port 0 (D-060); the replay queue has priority |
+| **IS → RR → EX** | stage registers in `Core`; `PhysicalRegFile.read` in RR; `IntAlu` + AGU + CSR / `mret` in EX | **1 cycle each** | A uop with an invalid operand does nothing in EX and goes to the replay queue (D-087) |
+| **After EX** | int: WB. mem: MT (`Lsq`), MA, WB. mul: EX2, EX3, WB. div: `Divider`, then WB | ALU **1**, mem **3**, mul **3**, div data-dependent | PRF write + ROB complete in WB; 5 PRF write ports (2 int, 1 load, 1 mul on port 3, 1 div on port 4, D-061). Cycle table: [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md) |
 | **CM** (Commit) | `Rob.commit`, `FreeList.free`, `CommitMap`, `CsrFile` | **1 cycle** (in-order up to 2/cycle) | Exception between slots commits older only; serialize runs solo at head; CSR/`mret`/`wfi`/fence execute at issue-when-head (D-075) |
-| **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` + GH/RAS restore | **1 + ceil(younger / renameWidth) cycles** | EX mispredict → RAS/GH restore (D-073); trap/IRQ → `handler_pc` + `trapDrop` + flush younger (D-075); `bpUpd*` still tied off |
+| **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` + GH/RAS restore | **1 + ceil(younger / renameWidth) cycles** | Mispredict reported in WB, flush + redirect 1 cycle later (5 cycles after select) with RAS/GH restore (D-073); trap/IRQ → `handler_pc` + `trapDrop` + flush younger (D-075); `bpUpd*` still tied off |
 
-**Minimum fetch-to-commit latency (empty pipe, 1 instruction):** ~3 cycles (IF → Disp → EX/WB → CM).  
-**Back-to-back dependent ALU latency:** 1 cycle (writeback sets `PRF.readyMask` on clock edge; consumer wakes and issues next cycle).
+**Minimum fetch-to-commit latency (empty pipe, 1 ALU instruction):** IF → Disp → SC → IS → RR → EX → WB → CM.  
+**Dependent select distance (00a, no bypass yet):** ALU 3, load hit 5, mul 5 cycles (`WakeLatency`). Slice 00b adds the bypass and lowers them to 1 / 3 / 5.
 
 ---
 
@@ -120,30 +122,30 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 ## 5. Execute & Issue (`ooo.exec`)
 
 ### `PhysicalRegFile` (`src/main/scala/ooo/exec/PhysicalRegFile.scala`)
-- **Role:** Parameterized `c.physRegs` × 32-bit register file (`p0` hardwired to 0) + `readyMask` scoreboard (`p0..p31` ready at reset).
-- **Parameters:** `readPorts`, `writePorts`, `bypass: Boolean = true` (`false` in `Core` to prevent comb loop), `bypassWrites: Seq[Int]` (ports forwarded even when `bypass=false`; `Core` uses `Seq(2)`, the load port, for speculative wakeup, D-078).
-- **I/O:** `read`, `write`, `allocClear`, `specSet(2)` (D-078: set at load issue), `forceClear` (miss/replay suspects) → `readyMask`. Order per cycle: `allocClear`/`forceClear`, then `specSet`, then writes (a write wins over a clear).
+- **Role:** Parameterized `c.physRegs` × 32-bit register file (`p0` hardwired to 0) with two bits per register (`p0..p31` set at reset): `ready`, the scheduler's view, may be set early by `wake`; `valid` is set only by a write. A uop that reads `valid = false` is replayed (ADR-0006).
+- **Parameters:** `readPorts`, `writePorts`, `bypass: Boolean = true` (`false` in `Core`), `wakePorts` (5 in `Core`: 2 int, 1 load hit, 1 mul, 1 load response).
+- **I/O:** `read` (data + `valid`), `write`, `allocClear`, `wake` → `readyMask`. Order per cycle: `allocClear`, then `wake`, then writes.
 - **Cycle / Latency:** **0 cycles** read; **1 cycle** write + scoreboard update (`readyMask` visible next cycle).
 
 ### `IssueQueue` (`src/main/scala/ooo/exec/IssueQueue.scala`)
 - **Role:** Parameterized `c.iqEntries` unordered issue queue; wakes up from `PRF.readyMask`, priority-selects up to `issuePorts` ready ops per cycle, squashes younger ops on `flushTag`. Entries with `isComplex` (RV32M) issue only on port 0 (`complexIssueWidth = 1`, D-060). Divide entries on port 0 wait for `divReady` (D-059). **Serialize** ops issue only when `robTag === robHeadTag` (D-075).
 - **Parameters:** `issuePorts = 2`.
-- **I/O:** `enq(renameWidth)`, `enqReady`, `readyMask`, `flushTag`, `divReady`, `robHeadTag`, `issueBlock` (register-driven: load-miss squash cycle or replay drain almost full, D-078) → `issue(issuePorts)`, `count`.
+- **I/O:** `enq(renameWidth)`, `enqReady`, `readyMask`, `flushTag`, `divReady`, `robHeadTag`, `issueBlock` (register-driven: the replay queue issues or is almost full, ADR-0006) → `issue(issuePorts)`, `count`.
 - **Cycle / Latency:** **1 cycle** enqueue-to-issue (registered entries); **0 cycles** select from stored entries; **1 cycle** flush take-effect.
 
 ### `MulUnit` (`src/main/scala/ooo/exec/MulUnit.scala`)
 - **Role:** Fully pipelined RV32M multiplier (MUL/MULH/MULHSU/MULHU), `c.mulStages = 3` (D-013). Ops younger than `flushTag` are killed in every stage.
 - **Parameters:** `c.mulStages` (must be 3; `require`).
-- **I/O:** `in: Valid(MulReq(robTag, prd, hasRd, op = funct3[1:0], a, b))`, `flushTag: Valid(robTag)`, `killTag: Valid(robTag)` (exact-tag kill of a load-miss suspect, D-078) → `out: Valid(MulResp(robTag, prd, hasRd, data))`.
-- **Cycle / Latency:** **3 cycles** issue-to-result (operands → 64-bit product → selected half); throughput 1/cycle. Writes PRF port 3 and ROB complete slot 3 (`Core`).
+- **I/O:** `in: Valid(MulReq(robTag, prd, hasRd, op = funct3[1:0], a, b))`, `flushTag: Valid(robTag)` → `out: Valid(MulResp(robTag, prd, hasRd, data))`.
+- **Cycle / Latency:** **3 cycles** from the EX cycle to the result (operands → 64-bit product → selected half); throughput 1/cycle. Writes PRF port 3 and ROB complete slot 3 (`Core`).
 - **Notes:** Issue routing: RV32M only on issue port 0 (`isComplex`, D-060). `isDivOp` ops go to `Divider`, not here.
 
 ### `Divider` (`src/main/scala/ooo/exec/Divider.scala`)
 - **Role:** Early-termination (aligned) divider for DIV/DIVU/REM/REMU (D-059). Restoring radix-2, one quotient bit per cycle; leading zeros skipped (`s = bitlen(|x|) - bitlen(|y|)`, `s+1` iterations). Divide-by-zero / signed overflow / `|x| < |y|` finish in the setup cycle. Abandons the request in progress on a flush that kills it (no response).
 - **Parameters:** `CoreConfig` (tag/prd widths). Latency is data-dependent (not a parameter); `divEarlyOut` in `CoreConfig` is now unused by this unit (see D-059).
-- **I/O:** `req: Flipped(Decoupled(DivReq(robTag, prd, hasRd, op = funct3[1:0], a, b)))`, `flushTag: Valid(robTag)`, `killTag: Valid(robTag)` (exact-tag kill, D-078) → `resp: Valid(DivResp(robTag, prd, hasRd, data))`.
+- **I/O:** `req: Flipped(Decoupled(DivReq(robTag, prd, hasRd, op = funct3[1:0], a, b)))`, `flushTag: Valid(robTag)` → `resp: Valid(DivResp(robTag, prd, hasRd, data))`.
 - **Cycle / Latency:** fire in cycle 0; response in cycle **2** (special / `|x| < |y|`) or **3 + s** (`s` = bit-length difference, max **34** for `s = 31`). `req.ready` = idle state only (no flush term). Response goes to PRF write port 4 and ROB complete slot 4 (D-061, confirmed by D-062).
-- **Scheduling:** `IssueQueue.divReady` blocks divide ops from issuing on port 0 while the divider is busy; dependents wake through the PRF write (no fixed latency assumed).
+- **Scheduling:** `IssueQueue.divReady` lets a divide issue only when the divider is idle and no other divide is in IS, RR, EX or the replay queue; dependents wake through the PRF write (no fixed latency assumed).
 
 ### `IntAlu` (`src/main/scala/ooo/exec/IntAlu.scala`)
 - **Role:** Combinational RV32I ALU (ADD/SUB/SLT/SLTU/XOR/OR/AND/SLL/SRL/SRA, LUI, AUIPC) + branch comparator (BEQ/BNE/BLT/BGE/BLTU/BGEU) + JAL/JALR target + mispredict detection.
@@ -159,7 +161,6 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **I/O:**
   - `enq(renameWidth)`, `enqReady`, `enqTags(renameWidth)`
   - `complete(nCmp)`: 0–1 ALU ports, 2 load, 3 mul, 4 div, 5–6 store apply (D-078)
-  - `rebusy(renameWidth)`: load-miss suspects become busy again
   - `flushTag: Valid(robTag)` → `undoOut(renameWidth)`, `walkBusy`
   - `headTag` / `headValid` / `headPc` / `headBusy`
   - `commit(commitWidth)`, `trapValid/trapPc/trapCause/trapTag`, `trapDrop`, `count`
@@ -193,19 +194,21 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** read **0** or **N**; write **1**.
 
 ### `Lsq` (`src/main/scala/ooo/mem/Lsq.scala`) — M5, ADR-0005
-- **Role:** Parameterized Store Queue (`c.sqEntries`, circular, allocated at dispatch, drained in order after commit, 1/cycle) + Load Queue (`c.lqEntries`, allocated at dispatch, kept until commit). Stores go through a one-cycle stage: `storeExec` (issue) → stage → SQ update next cycle unless flushed or cancelled by `specKill`; that apply drives `storeDone` (ROB completion). Loads fill at issue (`loadExec`, by tag) and may start ahead of older stores with unknown addresses unless `mdpWait` (dependence predictor) is set; then they wait for all older store addresses. Data = memory word with **byte-wise oldest-to-newest SQ forwarding** (partial overlap, committed-not-drained stores included). `done` loads stay for ordering checks.
+- **Role:** Parameterized Store Queue (`c.sqEntries`, circular, allocated at dispatch, drained in order after commit, 1/cycle) + Load Queue (`c.lqEntries`, allocated at dispatch, kept until commit). Stores go through a one-cycle stage: `storeExec` (issue) → stage → SQ update next cycle unless flushed; that apply drives `storeDone` (ROB completion). Loads fill at issue (`loadExec`, by tag) and may start ahead of older stores with unknown addresses unless `mdpWait` (dependence predictor) is set; then they wait for all older store addresses. Data = memory word with **byte-wise oldest-to-newest SQ forwarding** (partial overlap, committed-not-drained stores included). `done` loads stay for ordering checks.
 - **Ordering violation (D-015):** when a store applies, any younger LQ entry with data (`done` or responding this cycle) with overlapping bytes is a violation; the oldest is reported on `violation` (tag, pc, `ghSnap`, `rasSnap`).
-- **Flush / replay:** `flushTag` invalidates younger LQ / uncommitted SQ entries; an in-flight read whose load was flushed is marked dead and its response dropped. LQ start is not gated by `flushTag` (keeps `loadResp` off the flush path for the PRF bypass). `holdStart` (register-driven) blocks new starts on the load-miss squash cycle; `replayReset` returns replayed loads to "not issued".
-- **I/O:** `storeEnq`, `sqReady`, `loadEnq`, `lqReady`, `storeExec(2)`, `storeDone(2)`, `specKill`, `loadExec(2)`, `holdStart`, `replayReset(2)`, `loadResp`, `violation`, `commit`, `commitStore`, `flushTag`, `dmemRead`, `dmemWrite`.
-- **Cycle / Latency:** load issue → start next cycle → resp after `memLatency` (0 = same cycle); store issue → SQ/ROB complete **1**; violation report **0** after apply (acted on by `Core` one cycle later); store commit-to-drain **1**; `commitStore` **0**.
+- **Flush / replay:** `flushTag` invalidates younger LQ / uncommitted SQ entries; an in-flight read whose load was flushed is marked dead and its response dropped. LQ start is not gated by `flushTag`.
+- **I/O:** `storeEnq`, `sqReady`, `loadEnq`, `lqReady`, `storeExec(2)`, `storeDone(2)`, `loadExec(2)`, `loadResp`, `violation`, `commit`, `commitStore`, `flushTag`, `dmemRead`, `dmemWrite`.
+- **Cycle / Latency:** load in EX → read in MT (next cycle) → resp after `memLatency` (0 = same cycle), then MA and WB in `Core`; store in EX → SQ update in MT, ROB complete in WB; violation report **0** after apply (acted on by `Core` one cycle later); store commit-to-drain **1**; `commitStore` **0**.
 
-### `ReplayQueue` (`src/main/scala/ooo/exec/ReplayQueue.scala`) — D-078 / ADR-0005
-- **Role:** Keeps the previous cycle's issued `MicroOp`s. On a registered load miss, those younger than the load are `suspects`; they are copied into a drain FIFO (`replayEntries` capacity) and re-enqueued into the IQ at `renameWidth`/cycle. Flushes drop younger suspects and drain entries.
-- **I/O:** `push(2)`, `flush`, `missValid`/`missTag`, `suspects(2)`, `deq(renameWidth)`, `deqReady`, `busy`, `almostFull`, `replayFireCount`.
-- **Cycle / Latency:** window **1** cycle; suspects **0** (same cycle as miss); drain from the next cycle, `ceil(n / renameWidth)`.
+### `ReplayQueue` (`src/main/scala/ooo/exec/ReplayQueue.scala`) — D-087 / ADR-0006
+- **Role:** Holds uops that reached EX with an invalid operand, one entry per cycle group (`replayEntries`), and issues them again straight into IS, in order, with the spacing they had (at most 5 cycles). The head waits while a source belongs to a load that has no data yet (`pendingMask`). Flushed uops are dropped in place.
+- **I/O:** `push(2)`, `flush`, `pendingMask` → `pop(2)`, `popFire`, `almostFull` (4 free groups left, the number that can still be in IS, RR, EX and record), `hasDiv`, `count`.
+- **Cycle / Latency:** recorded 1 cycle after EX; earliest pop in the next cycle.
 
-### Speculative load wakeup and violation recovery (in `Core`)
-- **Wakeup (D-078):** a tracked load (port 0 first, `!mdpWait`) sets its `prd` ready at issue (`specSet`); dependents issue next cycle and read the value through the PRF load-port bypass. No response at issue+1 → miss registered; at issue+2 the IQ and LQ start nothing, and the suspects get ROB `rebusy`, PRF `forceClear`, staged-store cancel, LQ `replayReset`, mul/div `killTag`, then IQ re-enqueue. A mispredicting suspect replays with its resolved direction/target as prediction. `replayCountLoadMiss` counts suspects.
+### Wakeup, replay and violation recovery (in `Core`)
+- **Wakeup (D-019):** from select, by latency (`WakeLatency`): int, one load per cycle assumed to hit (port 0 first, `!mdpWait`), mul. Divides, other loads and late loads wake when the result is known.
+- **Replay (D-087):** `ready` is not taken back on a miss. Dependents read `valid = false` in RR, do nothing in EX and go to `ReplayQueue`; their own result stays invalid, which carries the miss further. The missed load stays in the LQ and completes by itself. `replayCountLoadMiss` counts recorded uops.
+- **`flushHit`** (Core output, one bit per stage, `StageHit`): a flush dropped a uop in that stage this cycle; for test coverage.
 - **Violation (D-015):** `Lsq.violation` is registered; next cycle (unless an older mispredict / trap / `mret` wins) flush with `flushTag = load.robTag - 1`, restore the load's `ghSnap`/`rasSnap`, re-fetch from its PC. `violationCount` counts recoveries.
 - **Dependence predictor:** `mdpEntries` sticky bits indexed by `PC[log2(mdpEntries)+1:2]` (RSD `MemoryDependencyPredictor`), set when a violation is registered, read at dispatch into `MicroOp.mdpWait`.
 

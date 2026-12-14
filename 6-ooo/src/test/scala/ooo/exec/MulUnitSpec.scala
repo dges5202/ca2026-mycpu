@@ -37,8 +37,6 @@ class MulUnitSpec extends AnyFlatSpec with ChiselSim {
     dut.io.in.bits.b.poke(0.U)
     dut.io.flushTag.valid.poke(false.B)
     dut.io.flushTag.bits.poke(0.U)
-    dut.io.killTag.valid.poke(false.B)
-    dut.io.killTag.bits.poke(0.U)
   }
 
   "MulUnit" should "match the RV32M reference for all four ops, pipelined 1/cycle, latency 3" in {

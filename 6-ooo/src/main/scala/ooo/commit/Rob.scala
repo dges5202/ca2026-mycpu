@@ -51,8 +51,6 @@ class Rob(implicit c: CoreConfig) extends Module {
     val enqReady  = Output(Bool())
     val enqTags   = Output(Vec(c.renameWidth, UInt(c.robTagBits.W)))
     val complete  = Input(Vec(nCmp, Valid(new RobComplete)))
-    /** Mark already-complete entries busy again (load-miss replay, D-064). Does not free/kill. */
-    val rebusy    = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
     val flushTag  = Input(Valid(UInt(c.robTagBits.W))) // squash strictly younger
     val commit    = Output(Vec(c.commitWidth, Valid(new CommitRecord)))
     val headTag   = Output(UInt(c.robTagBits.W))
@@ -140,16 +138,6 @@ class Rob(implicit c: CoreConfig) extends Module {
           entries(idx).exception := true.B
           entries(idx).cause     := io.complete(p).bits.cause
         }
-      }
-    }
-  }
-
-  // ---- Rebusy (load-miss replay) ----
-  for (k <- 0 until c.renameWidth) {
-    when(io.rebusy(k).valid) {
-      val idx = AgeTag.index(io.rebusy(k).bits, c.robTagBits)
-      when(entries(idx).valid) {
-        entries(idx).busy := true.B
       }
     }
   }

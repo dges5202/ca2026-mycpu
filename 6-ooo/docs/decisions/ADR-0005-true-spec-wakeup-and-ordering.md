@@ -2,6 +2,9 @@
 
 - Status: Accepted ([D-078](../../decision.md), [D-015](../../decision.md), [D-077](../../decision.md));
   supersedes the timing and replay mechanics of [ADR-0004](ADR-0004-load-wakeup-replay.md)
+- Wakeup timing, squash window and replay superseded by
+  [ADR-0006](ADR-0006-backend-stages-valid-bit-replay.md) (D-087); the LQ, ordering-violation and
+  dependence-predictor parts still hold
 - Date: 2026-12-13
 - Milestone: M4 (fix) / M5
 

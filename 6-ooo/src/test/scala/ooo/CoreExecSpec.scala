@@ -529,7 +529,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "issue dependent loads back to back via speculative wakeup (D-078)" in {
+  it should "issue dependent loads at the hit latency via speculative wakeup (D-078)" in {
     // Pointer chase: mem[0x1100] = 0x1100; eight `lw x1,0(x1)` each depend on the previous one.
     val mem = Array.fill(0x200)(0)
     mem(0x101) = 0x11
@@ -553,8 +553,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       }
       assert(loadCommitCycle.size == 8, s"only ${loadCommitCycle.size} loads committed")
       val span = loadCommitCycle(0x1024) - loadCommitCycle(0x1008)
-      // Non-speculative wakeup needs 2 cycles per dependent load (span >= 14).
-      assert(span <= 10, s"8 chained loads took $span cycles between first and last commit")
+      // 5 cycles from one load's select to the next without bypass (ADR-0006).
+      assert(span == 35, s"8 chained loads took $span cycles between first and last commit")
       assert(dut.io.replayCountLoadMiss.peek().litValue == 0)
     }
   }

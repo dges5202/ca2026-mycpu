@@ -78,9 +78,9 @@ class CommitStorePeek extends Bundle {
   * in-order store drain after commit, loads that may run ahead of unknown older store addresses
   * unless the dependence predictor says wait, and ordering-violation detection (D-015).
   *
-  * Stores apply to the SQ one cycle after issue (`storeExec` -> stage -> SQ) so a load-miss squash
-  * can cancel them (`specKill`, D-078); the store's ROB completion comes from that apply
-  * (`storeDone`), so a violating load can never commit before its violation is reported.
+  * `storeExec` / `loadExec` are the EX stage (address ready). Stores apply to the SQ, and loads start
+  * their read, in the next cycle (MT, where RSD detects ordering violations). Ops with an invalid
+  * operand never reach the LSQ, so nothing here has to be undone on a replay (ADR-0006).
   */
 class Lsq(implicit c: CoreConfig) extends Module {
   require(isPow2(c.sqEntries) && isPow2(c.lqEntries))
@@ -94,13 +94,7 @@ class Lsq(implicit c: CoreConfig) extends Module {
     val lqReady     = Output(Bool())
     val storeExec   = Input(Vec(2, Valid(new StoreExecReq)))
     val storeDone   = Output(Vec(2, Valid(UInt(c.robTagBits.W))))
-    /** Cancel staged stores younger than this tag (load-miss suspects, D-078). */
-    val specKill    = Input(Valid(UInt(c.robTagBits.W)))
     val loadExec    = Input(Vec(2, Valid(new LoadExecReq)))
-    /** Start no new load this cycle (load-miss squash cycle, D-078). Must be register-driven. */
-    val holdStart   = Input(Bool())
-    /** Return these loads to "not issued" (replayed suspects, D-078). */
-    val replayReset = Input(Vec(2, Valid(UInt(c.robTagBits.W))))
     val loadResp    = Output(Valid(new LoadResp))
     val violation   = Output(Valid(new LsqViolation))
     val commit      = Input(Vec(c.commitWidth, Valid(new CommitRecord)))
@@ -137,7 +131,7 @@ class Lsq(implicit c: CoreConfig) extends Module {
   }
   sqTail := sTail
 
-  // Store stage: issue cycle -> apply next cycle.
+  // EX -> MT stage register; the store applies to the SQ in MT.
   val stg  = Reg(Vec(2, new StoreExecReq))
   val stgV = RegInit(VecInit(Seq.fill(2)(false.B)))
   for (p <- 0 until 2) {
@@ -145,8 +139,7 @@ class Lsq(implicit c: CoreConfig) extends Module {
     stgV(p) := io.storeExec(p).valid && !killedNow(io.storeExec(p).bits.robTag)
   }
   val applyV = VecInit((0 until 2).map { p =>
-    stgV(p) && !killedNow(stg(p).robTag) &&
-      !(io.specKill.valid && AgeTag.isOlder(io.specKill.bits, stg(p).robTag, c.robTagBits))
+    stgV(p) && !killedNow(stg(p).robTag)
   })
   for (p <- 0 until 2) {
     io.storeDone(p).valid := applyV(p)
@@ -225,8 +218,7 @@ class Lsq(implicit c: CoreConfig) extends Module {
   val waitDead  = RegInit(false.B) // in-flight read whose load was flushed: drop its response
   val waitIdx   = RegInit(0.U(lqIdxBits.W))
 
-  // Not gated by flushTag: loadResp feeds the PRF read bypass (D-078), so it must not depend on
-  // this cycle's flush. A response for a load flushed this cycle is harmless (its prd is dead).
+  // Not gated by flushTag: the core drops a response whose load is flushed in the same cycle.
   val lqStartVec = VecInit((0 until c.lqEntries).map { li =>
     val le = lq(li)
     val blockedByStore = VecInit((0 until c.sqEntries).map { si =>
@@ -239,7 +231,7 @@ class Lsq(implicit c: CoreConfig) extends Module {
   })
 
   val pickIdx  = PriorityEncoder(lqStartVec)
-  val canStart = lqStartVec.asUInt.orR && !waitValid && !io.holdStart
+  val canStart = lqStartVec.asUInt.orR && !waitValid
 
   val activeIdx  = Mux(waitValid, waitIdx, pickIdx)
   val activeLoad = lq(activeIdx)
@@ -365,12 +357,6 @@ class Lsq(implicit c: CoreConfig) extends Module {
     }
     when(respFire && respIdx === i.U) {
       lq(i).done := true.B
-    }
-    for (k <- 0 until 2) {
-      when(io.replayReset(k).valid && lq(i).valid && lq(i).robTag === io.replayReset(k).bits) {
-        lq(i).addrValid := false.B
-        lq(i).done      := false.B
-      }
     }
     for (s <- 0 until c.commitWidth) {
       when(io.commit(s).valid && lq(i).valid && lq(i).robTag === io.commit(s).bits.robTag) {

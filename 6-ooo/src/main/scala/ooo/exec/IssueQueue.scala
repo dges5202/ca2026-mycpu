@@ -19,7 +19,7 @@ class IssueQueue(val issuePorts: Int = 2)(implicit c: CoreConfig) extends Module
     val divReady   = Input(Bool()) // divider idle (state only, no flush term)
     /** Serialize ops (CSR/mret/wfi/fence) may issue only at ROB head (D-075). */
     val robHeadTag = Input(UInt(c.robTagBits.W))
-    /** Issue nothing this cycle (load-miss squash cycle, D-078). Must be register-driven. */
+    /** Issue nothing: the replay queue issues, or is almost full (ADR-0006). Register-driven. */
     val issueBlock = Input(Bool())
     val count      = Output(UInt(log2Ceil(c.iqEntries + 1).W))
   })

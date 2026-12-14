@@ -43,8 +43,6 @@ class Divider(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val req      = Flipped(Decoupled(new DivReq))
     val flushTag = Input(Valid(UInt(c.robTagBits.W)))
-    /** Kill exactly this op (load-miss suspect, D-078). */
-    val killTag  = Input(Valid(UInt(c.robTagBits.W)))
     val resp     = Output(Valid(new DivResp))
   })
 
@@ -74,8 +72,7 @@ class Divider(implicit c: CoreConfig) extends Module {
   def clz(v: UInt): UInt = PriorityEncoder(Reverse(v))
   val shift = clz(ymC) - clz(xmC) // bitlen(|x|) - bitlen(|y|), valid when |x| >= |y| != 0
 
-  val killRunning = (io.flushTag.valid && AgeTag.isOlder(io.flushTag.bits, rq.robTag, c.robTagBits)) ||
-    (io.killTag.valid && io.killTag.bits === rq.robTag)
+  val killRunning = io.flushTag.valid && AgeTag.isOlder(io.flushTag.bits, rq.robTag, c.robTagBits)
   val acceptKilled =
     io.flushTag.valid && AgeTag.isOlder(io.flushTag.bits, io.req.bits.robTag, c.robTagBits)
 

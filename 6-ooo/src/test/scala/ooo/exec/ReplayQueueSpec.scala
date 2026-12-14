@@ -10,87 +10,109 @@ import org.scalatest.flatspec.AnyFlatSpec
 class ReplayQueueSpec extends AnyFlatSpec with ChiselSim {
   implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(replayEntries = 8)
 
-  private def pokePush(dut: ReplayQueue, p: Int, tag: Int, valid: Boolean = true): Unit = {
-    dut.io.push(p).valid.poke(valid.B)
-    dut.io.push(p).bits.poke(0.U.asTypeOf(new MicroOp))
-    if (valid) {
-      dut.io.push(p).bits.valid.poke(true.B)
-      dut.io.push(p).bits.robTag.poke(tag.U)
-      dut.io.push(p).bits.pc.poke((0x1000 + tag * 4).U)
-    }
-  }
-
   private def idle(dut: ReplayQueue): Unit = {
-    dut.io.missValid.poke(false.B)
-    dut.io.missTag.poke(0.U)
-    dut.io.deqReady.poke(false.B)
     dut.io.flush.valid.poke(false.B)
     dut.io.flush.bits.poke(0.U)
-    pokePush(dut, 0, 0, false)
-    pokePush(dut, 1, 0, false)
-  }
-
-  "ReplayQueue" should "squash only last-cycle issues younger than the missed load" in {
-    simulate(new ReplayQueue) { dut =>
-      idle(dut)
-      dut.clock.step()
-
-      // Earlier issue (tag 5): not in the window
-      pokePush(dut, 0, 5)
-      dut.clock.step()
-      // Issue cycle t+1: tag 1 (older than load 2) and tag 3 (younger)
-      pokePush(dut, 0, 1)
-      pokePush(dut, 1, 3)
-      dut.clock.step()
-      idle(dut)
-
-      dut.io.missValid.poke(true.B)
-      dut.io.missTag.poke(2.U)
-      dut.io.suspects(0).valid.expect(false.B)
-      dut.io.suspects(1).valid.expect(true.B)
-      dut.io.suspects(1).bits.robTag.expect(3.U)
-      dut.io.replayFireCount.expect(1.U)
-      dut.clock.step()
-      idle(dut)
-
-      dut.io.busy.expect(true.B)
-      dut.io.deqReady.poke(true.B)
-      dut.io.deq(0).valid.expect(true.B)
-      dut.io.deq(0).bits.robTag.expect(3.U)
-      dut.io.deq(1).valid.expect(false.B)
-      dut.clock.step()
-      idle(dut)
-      dut.io.busy.expect(false.B)
+    dut.io.pendingMask.poke(0.U)
+    for (p <- 0 until 2) {
+      dut.io.push(p).valid.poke(false.B)
+      dut.io.push(p).bits.poke(0.U.asTypeOf(new MicroOp))
     }
   }
 
-  it should "drop flushed uops from the window and from the drain" in {
+  private def push(dut: ReplayQueue, p: Int, tag: Int, prs1: Int = 0, div: Boolean = false): Unit = {
+    dut.io.push(p).valid.poke(true.B)
+    dut.io.push(p).bits.poke(0.U.asTypeOf(new MicroOp))
+    dut.io.push(p).bits.robTag.poke(tag.U)
+    dut.io.push(p).bits.hasRs1.poke((prs1 != 0).B)
+    dut.io.push(p).bits.prs1.poke(prs1.U)
+    dut.io.push(p).bits.isDivOp.poke(div.B)
+  }
+
+  private def expectPop(dut: ReplayQueue, tags: Option[Int]*): Unit = {
+    dut.io.popFire.expect(tags.exists(_.isDefined).B)
+    for ((t, p) <- tags.zipWithIndex) {
+      dut.io.pop(p).valid.expect(t.isDefined.B)
+      t.foreach(x => dut.io.pop(p).bits.robTag.expect(x.U))
+    }
+  }
+
+  "ReplayQueue" should "hold the head for a pending load and then replay groups in order with their spacing" in {
     simulate(new ReplayQueue) { dut =>
       idle(dut)
       dut.clock.step()
-      pokePush(dut, 0, 3)
-      pokePush(dut, 1, 4)
+      val pend = BigInt(1) << 40
+      // Group A (tags 3, 4) reads p40; group B (tag 5) comes 3 cycles after it.
+      push(dut, 0, 3, prs1 = 40)
+      push(dut, 1, 4)
+      dut.io.pendingMask.poke(pend.U)
       dut.clock.step()
       idle(dut)
-      // Miss on load 2 while a flush kills everything younger than 3
-      dut.io.missValid.poke(true.B)
-      dut.io.missTag.poke(2.U)
+      dut.io.pendingMask.poke(pend.U)
+      expectPop(dut, None, None)
+      dut.clock.step(2)
+      push(dut, 1, 5)
+      dut.clock.step()
+      idle(dut)
+      dut.io.pendingMask.poke(pend.U)
+      for (_ <- 0 until 4) {
+        expectPop(dut, None, None) // B has no pending source but stays behind A
+        dut.clock.step()
+      }
+      dut.io.pendingMask.poke(0.U)
+      expectPop(dut, Some(3), Some(4))
+      dut.clock.step()
+      expectPop(dut, None, None)
+      dut.clock.step()
+      expectPop(dut, None, None)
+      dut.clock.step()
+      expectPop(dut, None, Some(5))
+      dut.clock.step()
+      expectPop(dut, None, None)
+      dut.io.count.expect(0.U)
+    }
+  }
+
+  it should "drop flushed uops in place and remove an empty group without issuing" in {
+    simulate(new ReplayQueue) { dut =>
+      idle(dut)
+      dut.clock.step()
+      val pend = BigInt(1) << 40
+      push(dut, 0, 2, prs1 = 40)
+      push(dut, 1, 6)
+      dut.io.pendingMask.poke(pend.U)
+      dut.clock.step()
+      push(dut, 0, 7, div = true)
+      dut.io.push(1).valid.poke(false.B)
+      dut.clock.step()
+      idle(dut)
+      dut.io.pendingMask.poke(pend.U)
+      dut.io.hasDiv.expect(true.B)
       dut.io.flush.valid.poke(true.B)
       dut.io.flush.bits.poke(3.U)
-      dut.io.suspects(0).valid.expect(true.B)
-      dut.io.suspects(1).valid.expect(false.B)
       dut.clock.step()
       idle(dut)
-      dut.io.busy.expect(true.B)
+      dut.io.hasDiv.expect(false.B)
+      expectPop(dut, Some(2), None)
+      dut.clock.step()
+      expectPop(dut, None, None)
+      dut.clock.step()
+      dut.io.count.expect(0.U)
+    }
+  }
 
-      // Flush before dequeue drops tag 3 too
-      dut.io.flush.valid.poke(true.B)
-      dut.io.flush.bits.poke(2.U)
-      dut.io.deqReady.poke(true.B)
-      dut.io.deq(0).valid.expect(false.B)
-      dut.clock.step()
+  it should "raise almostFull while the groups in flight still fit" in {
+    simulate(new ReplayQueue) { dut =>
       idle(dut)
-      dut.io.busy.expect(false.B)
+      dut.clock.step()
+      for (i <- 0 until 8) {
+        dut.io.almostFull.expect((i >= 8 - 4).B)
+        push(dut, 0, i + 1, prs1 = 40)
+        dut.io.pendingMask.poke((BigInt(1) << 40).U)
+        dut.clock.step()
+      }
+      dut.io.count.expect(8.U)
+      dut.io.almostFull.expect(true.B)
     }
   }
 }

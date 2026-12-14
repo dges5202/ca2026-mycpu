@@ -1,6 +1,8 @@
 # ADR-0004: Speculative load wakeup + squash-all-issued-after replay
 
 - Status: Accepted ([D-011](../../decision.md), [D-064](../../decision.md))
+- Superseded by [ADR-0005](ADR-0005-true-spec-wakeup-and-ordering.md) (timing) and
+  [ADR-0006](ADR-0006-backend-stages-valid-bit-replay.md) (replay scheme, D-087)
 - Date: 2026-12-13
 - Milestone: M4
 

@@ -23,7 +23,7 @@ class MulResp(implicit c: CoreConfig) extends Bundle {
 }
 
 /** Pipelined RV32M multiplier, 3 stages (D-013): operands -> 64-bit product -> selected half.
-  * Fully pipelined (1 op/cycle). Latency: result visible 3 cycles after the issue cycle.
+  * Fully pipelined (1 op/cycle). Latency: result visible 3 cycles after the `in` (EX) cycle.
   * Ops younger than `flushTag` are killed at every stage.
   */
 class MulUnit(implicit c: CoreConfig) extends Module {
@@ -31,14 +31,11 @@ class MulUnit(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val in       = Input(Valid(new MulReq))
     val flushTag = Input(Valid(UInt(c.robTagBits.W)))
-    /** Kill exactly this op (load-miss suspect, D-078); others in flight are kept. */
-    val killTag  = Input(Valid(UInt(c.robTagBits.W)))
     val out      = Output(Valid(new MulResp))
   })
 
   def killed(valid: Bool, tag: UInt): Bool =
-    valid && ((io.flushTag.valid && AgeTag.isOlder(io.flushTag.bits, tag, c.robTagBits)) ||
-      (io.killTag.valid && io.killTag.bits === tag))
+    valid && io.flushTag.valid && AgeTag.isOlder(io.flushTag.bits, tag, c.robTagBits)
 
   // Stage 1 registers: 33-bit sign/zero-extended operands + op
   val s1Valid = RegInit(false.B)

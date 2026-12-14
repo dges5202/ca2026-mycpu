@@ -52,8 +52,6 @@ class DividerSpec extends AnyFlatSpec with ChiselSim {
     dut.io.req.bits.b.poke(0.U)
     dut.io.flushTag.valid.poke(false.B)
     dut.io.flushTag.bits.poke(0.U)
-    dut.io.killTag.valid.poke(false.B)
-    dut.io.killTag.bits.poke(0.U)
   }
 
   private def issue(dut: Divider, tag: Int, op: Int, a: Long, b: Long): Unit = {

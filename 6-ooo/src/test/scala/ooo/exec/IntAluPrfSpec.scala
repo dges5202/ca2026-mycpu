@@ -19,12 +19,8 @@ class IntAluPrfSpec extends AnyFlatSpec with ChiselSim {
         dut.io.allocClear(i).bits.poke(0.U)
       }
       for (i <- 0 until 2) {
-        dut.io.specSet(i).valid.poke(false.B)
-        dut.io.specSet(i).bits.poke(0.U)
-      }
-      for (i <- 0 until dut.io.forceClear.length) {
-        dut.io.forceClear(i).valid.poke(false.B)
-        dut.io.forceClear(i).bits.poke(0.U)
+        dut.io.wake(i).valid.poke(false.B)
+        dut.io.wake(i).bits.poke(0.U)
       }
       dut.clock.step()
 
