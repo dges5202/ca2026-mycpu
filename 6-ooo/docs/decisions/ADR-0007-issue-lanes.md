@@ -21,8 +21,10 @@ RSD v1.2.0 has five lanes: `ISSUE_WIDTH` = 2 int + 1 complex + 1 load + 1 store 
 
 - `CoreConfig.issueWidth`, `complexLane`, `loadLane`, `storeLane` come from the `*IssueWidth` parameters. Int width
   is free; the other three must be 1 in `Core`, the same limit as RSD.
-- The IQ stays unified (D-009). Each class has its own picker, lowest index first. RSD's int picker is interleaved;
-  that is slice 00e.
+- The IQ stays unified (D-009). Each class has its own picker, lowest index first. The int picker is RSD's
+  `InterleavedPicker` (slice 00e, D-023): lane 0 sees only the even IQ entries, lane 1 only the odd ones. Two ready
+  int uops in entries of the same half do not issue together.
+- `selectPolicy = "oldestFirst"` stops elaboration with a message: it is reserved for the student (D-086).
 - A replay group keeps its lanes. A replay blocks all IQ issue in that cycle, as in RSD.
 - **CSR results use the load pipe's stages and write port** (EX, MT, MA, WB; dependents 3 cycles after select). A
   younger load can be running at that time, because only the serialize op waits for the ROB head. `Lsq.respHold`
@@ -43,6 +45,11 @@ RSD v1.2.0 has five lanes: `ISSUE_WIDTH` = 2 int + 1 complex + 1 load + 1 store 
 - Up to 5 uops issue per cycle. Every load the predictor does not hold is woken early (before, only one of two).
 - Only the int lanes have an ALU, and only the load lane has the CSR path, so the EX stage needs less muxing.
 - Co-sim 48/48. Cycles summed over the 48 co-sim tests: 21183 after 00b, 19531 after 00c (IPC 0.65 to 0.70). `ld_st` gains most (4526 to 2921); `sb` loses (682 to 802), with 20 ordering violations instead of 11, since loads now get ahead of stores more often.
+
+- Slice 00e: Co-sim 48/48. Cycles summed over the 48 co-sim tests: 21011 after 00d, 22773 after 00e (IPC 0.65 to 0.60). Largest losses: `xor` 483 to 619, `ld_st` 3121 to 3853, `and` 482 to 589.
+- **Known difference:** the picker goes by entry number, so it matters which entry a uop gets. RSD takes entries from a
+  free list in the order they were released (`IssueQueue.sv`, `MultiWidthFreeList`); ours takes the lowest free ones.
+  Not changed here: it is allocation, not select.
 
 ## Alternatives considered
 

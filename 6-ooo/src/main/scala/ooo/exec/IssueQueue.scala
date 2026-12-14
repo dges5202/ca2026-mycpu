@@ -8,10 +8,19 @@ import ooo.config.CoreConfig
 
 /** Parameterized unified Issue Queue (wakeup from PRF readyMask, age-tag flush).
   *
-  * One select per class, each lowest index first, as RSD `SelectLogic`: int (`intIssueWidth` grants),
-  * complex, load, store. `issue` is indexed by lane (`CoreConfig.complexLane` and so on).
+  * One select per class, as RSD `SelectLogic`: int (`intIssueWidth` grants), complex, load, store.
+  * `issue` is indexed by lane (`CoreConfig.complexLane` and so on).
+  *
+  * Select policy "rsdInterleaved" (D-023, RSD `InterleavedPicker`): with G grants, grant g looks only at
+  * the entries g, g + G, g + 2G, ... and takes the lowest index. Two ready uops in entries of the same
+  * group therefore do not issue together, even if another grant finds nothing.
   */
 class IssueQueue(implicit c: CoreConfig) extends Module {
+  require(
+    c.selectPolicy == "rsdInterleaved",
+    s"selectPolicy ${c.selectPolicy}: no RTL yet, oldest-first is reserved for the student (D-086)"
+  )
+
   val io = IO(new Bundle {
     val enq        = Input(Vec(c.renameWidth, Valid(new MicroOp)))
     val enqReady   = Output(Bool())
@@ -45,13 +54,15 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   // Select: one picker per class. The classes are disjoint, so the pickers do not interact.
   val pickedMask = Wire(Vec(c.issueWidth, UInt(c.iqEntries.W)))
   def pick(firstLane: Int, grants: Int, inClass: MicroOp => Bool): Unit = {
-    var req = VecInit((0 until c.iqEntries).map(i => readyVec(i) && inClass(entries(i)))).asUInt
-    for (lane <- firstLane until firstLane + grants) {
+    for (g <- 0 until grants) {
+      val lane = firstLane + g
+      val req  = VecInit((0 until c.iqEntries).map { i =>
+        if (i % grants == g) readyVec(i) && inClass(entries(i)) else false.B
+      }).asUInt
       val idx = PriorityEncoder(req)
       pickedMask(lane)     := Mux(req.orR, UIntToOH(idx, c.iqEntries), 0.U(c.iqEntries.W))
       io.issue(lane).valid := req.orR
       io.issue(lane).bits  := entries(idx)
-      req                   = req & ~pickedMask(lane)
     }
   }
   pick(0, c.intIssueWidth, _.onIntLane)

@@ -192,7 +192,7 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
   private def chainSpan(inst: BigInt, n: Int, mem: Seq[Int] = Seq.fill(0x200)(0)): Int = {
     // x1 = 0x1100 first; the chain starts at 0x1008.
     // The uops behind it read the final x1, so they fill the IQ without being ready: a ready one could
-    // take the port a chain op needs (select is lowest index first until slice 00e).
+    // take the port a chain op needs (select goes by IQ entry, not by age).
     val tail = Seq.fill(24)(i(0, 1, 0, 0))
     val r = run(Seq(lui(1, 1), i(0x100, 1, 0, 1)) ++ Seq.fill(n)(inst) ++ tail, mem)
     assert(r.replays == 0, "no load missed, so nothing may replay")

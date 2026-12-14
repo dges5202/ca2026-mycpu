@@ -130,7 +130,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** **0 cycles** read; **1 cycle** write + scoreboard update (`readyMask` visible next cycle).
 
 ### `IssueQueue` (`src/main/scala/ooo/exec/IssueQueue.scala`)
-- **Role:** Parameterized `c.iqEntries` unordered issue queue; wakes up from `PRF.readyMask`, selects per class, lowest index first (int `intIssueWidth`, complex, load, store 1 each), squashes younger ops on `flushTag`. Divide entries wait for `divReady` (D-059). **Serialize** ops issue only when `robTag === robHeadTag` (D-075).
+- **Role:** Parameterized `c.iqEntries` unordered issue queue; wakes up from `PRF.readyMask`, selects per class, lowest index first (complex, load, store: 1 each; int: RSD's interleaved picker, lane g sees entries g, g + `intIssueWidth`, …, D-023), squashes younger ops on `flushTag`. Divide entries wait for `divReady` (D-059). **Serialize** ops issue only when `robTag === robHeadTag` (D-075).
 - **Parameters:** the `*IssueWidth` fields of `CoreConfig`.
 - **I/O:** `enq(renameWidth)`, `enqReady`, `readyMask`, `flushTag`, `divReady`, `robHeadTag`, `issueBlock` (register-driven: the replay queue issues or is almost full, ADR-0006) → `issue(issueWidth)`, indexed by lane, `count`.
 - **Cycle / Latency:** **1 cycle** enqueue-to-issue (registered entries); **0 cycles** select from stored entries; **1 cycle** flush take-effect.

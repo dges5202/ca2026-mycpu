@@ -22,7 +22,8 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | Physical regs | 64 | 64 | yes | unified PRF (D-007); Reg(Vec) first (D-026) |
 | Replay queue | 20 | 20 | yes | valid bit, only uops with invalid data replay ([D-087](../decision.md)); our missed load waits in the LQ instead of being replayed itself (ADR-0006) |
 | IQ wakeup | dependency matrix | **CAM tag** | **no** | D-009 intentional |
-| IQ select policy | interleaved picker | lowest index first (interleaved planned) | **not yet** | D-023; fix in D-079 slice 00e |
+| IQ select policy | interleaved picker | the same | yes | D-023, slice 00e ([ADR-0007](decisions/ADR-0007-issue-lanes.md)) |
+| IQ entry allocation | free list, in release order | lowest free entry | **no** | affects which int lane a uop gets; found 2026-12-15 in slice 00e |
 | Flush / age | head–tail range | wrap-bit age tag | equiv | D-021 / D-022 |
 | Int issue pipes | 2 | 2 | yes | own lanes since slice 00c ([ADR-0007](decisions/ADR-0007-issue-lanes.md)) |
 | Complex (mul/div) | 1 | 1 | yes | mul 3-stage (D-013); div early termination (D-059) |

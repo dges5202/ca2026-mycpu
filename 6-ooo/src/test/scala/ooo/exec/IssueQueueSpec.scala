@@ -58,14 +58,15 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       dut.clock.step()
 
       zeroEnq(dut)
-      // Cycle after enq: only lane 1 (0x1004) should issue
-      dut.io.issue(0).valid.expect(true.B)
-      dut.io.issue(0).bits.pc.expect(0x1004.U)
-      dut.io.issue(1).valid.expect(false.B)
+      // Cycle after enq: only 0x1004 should issue. It is in entry 1, so it belongs to int lane 1.
+      dut.io.issue(1).valid.expect(true.B)
+      dut.io.issue(1).bits.pc.expect(0x1004.U)
+      dut.io.issue(0).valid.expect(false.B)
       dut.clock.step()
 
       // Still waiting on p32
       dut.io.issue(0).valid.expect(false.B)
+      dut.io.issue(1).valid.expect(false.B)
       dut.io.count.expect(1.U)
 
       // Wake up p32
@@ -160,16 +161,58 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       dut.io.readyMask.poke((ready0 | (BigInt(1) << 32)).U)
       dut.io.robHeadTag.poke(1.U)
       dut.io.divReady.poke(false.B)
-      // Two int, the mul (the divide waits for the divider), the load, the store.
-      expectLanes(dut, 0 -> 2, 1 -> 5, c.complexLane -> 7, c.loadLane -> 1, c.storeLane -> 4)
+      // Two int (entry 4 on lane 0, entry 1 on lane 1), the mul (the divide waits for the divider), the
+      // load, the store.
+      expectLanes(dut, 0 -> 5, 1 -> 2, c.complexLane -> 7, c.loadLane -> 1, c.storeLane -> 4)
       dut.clock.step()
-      expectLanes(dut, 0 -> 6) // the serialize op is not at the ROB head yet
+      expectLanes(dut, 1 -> 6) // entry 5; the serialize op is not at the ROB head yet
       dut.clock.step()
       dut.io.robHeadTag.poke(8.U)
       dut.io.divReady.poke(true.B)
       expectLanes(dut, c.complexLane -> 3, c.loadLane -> 8) // serialize ops use the load lane
       dut.clock.step()
       dut.io.count.expect(0.U)
+    }
+  }
+
+  // RSD `Primitives/Picker.sv`, module InterleavedPicker, written as a plain loop.
+  private def interleavedPick(req: Seq[Boolean], grants: Int): Seq[Option[Int]] =
+    (0 until grants).map(p => (p until req.size by grants).find(req(_)))
+
+  it should "select as RSD's pickers on random contents (D-023)" in {
+    val rnd = new scala.util.Random(5)
+    simulate(new IssueQueue) { dut =>
+      zeroEnq(dut)
+      val slots    = Array.fill[Option[(Int, Int, Int)]](c.iqEntries)(None) // (tag, class, source register)
+      var tag      = 0
+      var conflict = 0 // cycles in which two int uops were ready, but only in one half of the queue
+      for (_ <- 0 until 1500) {
+        zeroEnq(dut)
+        val mask = BigInt(64, rnd) | 1
+        dut.io.readyMask.poke(mask.U)
+        val ready = slots.map(_.exists(e => mask.testBit(e._3)))
+        def req(cls: Int) = slots.indices.map(i => ready(i) && slots(i).get._2 == cls)
+        val want = interleavedPick(req(0), c.intIssueWidth) ++ (1 to 3).flatMap(k => interleavedPick(req(k), 1))
+        if (req(0).count(identity) >= 2 && want.take(c.intIssueWidth).exists(_.isEmpty)) conflict += 1
+
+        // New uops take the lowest free entries (our allocation, not RSD's free list).
+        val free = slots.indices.filter(slots(_).isEmpty)
+        val room = free.size >= c.renameWidth
+        dut.io.enqReady.expect(room.B)
+        val news = if (!room) Nil else Seq.fill(rnd.nextInt(c.renameWidth + 1)) {
+          tag = (tag + 1) % c.robEntries
+          (tag, Seq(0, 0, 0, 1, 2, 3)(rnd.nextInt(6)), 1 + rnd.nextInt(c.physRegs - 1))
+        }
+        for (((t, cls, prs), k) <- news.zipWithIndex) {
+          put(dut, k, t, if (cls == 2) LoadInst else if (cls == 3) StoreInst else AddInst, complex = cls == 1)
+          dut.io.enq(k).bits.prs1.poke(prs.U)
+        }
+        expectLanes(dut, want.zipWithIndex.collect { case (Some(i), lane) => lane -> slots(i).get._1 }: _*)
+        dut.clock.step()
+        want.flatten.foreach(i => slots(i) = None)
+        news.zip(free).foreach { case (e, i) => slots(i) = Some(e) }
+      }
+      assert(conflict > 0, "never saw two ready int uops in the same half")
     }
   }
 }
