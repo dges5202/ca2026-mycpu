@@ -17,7 +17,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 | **IS → RR → EX** | stage registers in `Core`; `PhysicalRegFile.read` + bypass (int EX, int WB, mem MA, mem WB; D-020) in RR; `IntAlu` + AGU + CSR / `mret` in EX | **1 cycle each** | A uop with an invalid operand does nothing in EX and goes to the replay queue (D-087) |
 | **After EX** | int: WB. mem: MT (`Lsq`), MA, WB. mul: EX2, EX3, WB. div: `Divider`, then WB | ALU **1**, mem **3**, mul **3**, div data-dependent | PRF write + ROB complete in WB; 5 PRF write ports (2 int, 1 load, 1 mul on port 3, 1 div on port 4, D-061). Cycle table: [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md) |
 | **CM** (Commit) | `Rob.commit`, `FreeList.free`, `CommitMap`, `CsrFile` | **1 cycle** (in-order up to 2/cycle) | Exception between slots commits older only; serialize runs solo at head; CSR/`mret`/`wfi`/fence execute at issue-when-head (D-075) |
-| **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` + GH/RAS restore | **1 + ceil(younger / renameWidth) cycles** | Mispredict reported in WB, flush + redirect 1 cycle later (5 cycles after select) with RAS/GH restore (D-073); trap/IRQ → `handler_pc` + `trapDrop` + flush younger (D-075); `bpUpd*` still tied off |
+| **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` + GH/RAS restore | **1 + ceil(younger / renameWidth) cycles** | Mispredict reported in WB, flush + redirect 1 cycle later (5 cycles after select) with RAS/GH restore (D-073); trap → `handler_pc` + `trapDrop` + flush younger (D-075); IRQ: fetch stops, taken when IF to RN and the ROB are empty (ADR-0009); `bpUpd*` still tied off |
 
 **Minimum fetch-to-commit latency (empty pipe, 1 ALU instruction):** NP → IF → PD → ID → RN → DS → SC → IS → RR → EX → WB → CM.  
 **Dependent select distance:** ALU 1 (back to back), load hit 3, mul 5 cycles (`WakeLatency`, the RSD values).
@@ -66,6 +66,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
   - `redirect`: `Input(Redirect)`
   - `predTaken`: `Input(Vec(fetchWidth, Bool))`, `predTarget`: `Input(Vec(fetchWidth, UInt(32)))`
   - `deq`: `Decoupled(Vec(fetchWidth, Valid(FetchedInst)))`
+  - `nextPc`: PC of the group that leaves the line buffer next; with nothing in flight, the next instruction (interrupt `mepc`, ADR-0009)
 - **Cycle / Latency:** **1 cycle** (latches line into `bufValid/bufData/bufPc`; advances `pc` on `deq.fire` using combinational `deqNextPc`).
 
 ### `Decode` (`src/main/scala/ooo/frontend/Decode.scala`)
@@ -91,7 +92,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ### `Frontend` (`src/main/scala/ooo/frontend/Frontend.scala`)
 - **Role:** The stages NP to RN: `Fetch` + `BranchPredictor` | `Decode` × `fetchWidth` | `DecodeRedirect` + RAS | `RenameStage`, with the registers between them, the common stall and the two flushes (`redirect`: all stages; decode correction: IF, PD, ID).
-- **I/O:** `imem`, `active`, `redirect`, `stall`, `undo(renameWidth)`, `commit(commitWidth)`, BP update/restore ports → `out: Vec(renameWidth, MicroOp)`, `decodeRedirect`, `occupied` (test visibility).
+- **I/O:** `imem`, `active`, `redirect`, `stall`, `undo(renameWidth)`, `commit(commitWidth)`, BP update/restore ports → `out: Vec(renameWidth, MicroOp)`, `decodeRedirect`, `occupied` (IF to RN hold an instruction; used for interrupts), `nextPc`.
 - **Cycle / Latency:** redirect to `out`: **4 cycles**; decode correction: **3 cycles** lost (ADR-0008).
 - **Notes (D-073):** each renamed uop carries `rasSnap`, taken in ID before the group's own push or pop (`ghSnap` is taken in IF). Speculative RAS push/pop uses the **oldest surviving** call/return in the fetch group (slot 0 or slot 1), not only slot 0.
 

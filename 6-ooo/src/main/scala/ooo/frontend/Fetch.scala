@@ -23,6 +23,8 @@ class Fetch(implicit c: CoreConfig) extends Module {
     val predTaken  = Input(Vec(c.fetchWidth, Bool()))
     val predTarget = Input(Vec(c.fetchWidth, UInt(32.W)))
     val deq        = Decoupled(Vec(c.fetchWidth, Valid(new FetchedInst)))
+    /** PC of the group that leaves the line buffer next (RSD `NextPCStageIF.pcOut`). */
+    val nextPc     = Output(UInt(32.W))
   })
 
   val countBits   = log2Ceil(depth + 1)
@@ -97,6 +99,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
     outGroup(i).bits  := group(i).bits
   }
 
+  io.nextPc    := pc
   io.deq.valid := bufValid
   io.deq.bits  := outGroup
 

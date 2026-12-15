@@ -200,7 +200,8 @@ class Core(
   val backStall =
     !rob.io.enqReady || !iqRoom || iq.io.renameHold || !lsq.io.sqReady || !lsq.io.lqReady ||
       exMispValid || violValid || takeTrap || mretRedir
-  frontend.io.active   := io.active && !recovery.io.busy
+  // A pending interrupt stops fetch, so that the pipeline gets empty (RSD `InterruptController`).
+  frontend.io.active   := io.active && !recovery.io.busy && !csr.io.irq.valid
   frontend.io.redirect := feRedirect
   frontend.io.stall    := io.stall || recovery.io.busy || backStall
   frontend.io.undo     := Mux(rob.io.walkBusy || rob.io.trapDrop, rob.io.undoOut, recovery.io.undoOut)
@@ -282,8 +283,10 @@ class Core(
 
   // Exception trap at ROB head (D-075)
   takeExcTrap := rob.io.trapValid
-  // Interrupt when ROB is empty (instruction boundary) and IRQ pending
-  takeIrq := csr.io.irq.valid && !rob.io.headValid && !recovery.io.busy
+  // Interrupt: when no instruction is left from IF to the ROB (RSD `wholePipelineEmpty`). Every redirect
+  // has then reached fetch, so its PC is the next instruction in program order, whatever retired last.
+  takeIrq := csr.io.irq.valid && frontend.io.occupied === 0.U && !rob.io.headValid &&
+    !rob.io.walkBusy && !recovery.io.busy
 
   rob.io.trapDrop := takeExcTrap
 
@@ -298,8 +301,8 @@ class Core(
       exMispValid                -> exMispTag
     )
   )
-  iq.io.flushTag.valid  := flushValid || takeIrq
-  iq.io.flushTag.bits   := Mux(takeIrq, rob.io.headTag, flushTag)
+  iq.io.flushTag.valid  := flushValid
+  iq.io.flushTag.bits   := flushTag
   rob.io.flushTag.valid := flushValid
   rob.io.flushTag.bits  := flushTag
 
@@ -626,19 +629,25 @@ class Core(
   csr.io.time        := 0.U
   csr.io.retired     := nRetire =/= 0.U && !takeTrap
   csr.io.retireCount := Mux(takeTrap, 0.U, nRetire)
-  // IRQ epc = PC after last commit (instruction boundary with empty ROB).
-  val lastCommitPc = RegInit(conf.resetPc.U(32.W))
-  when(rob.io.commit(0).valid) {
-    lastCommitPc := rob.io.commit(0).bits.pc + 4.U
-  }.elsewhen(rob.io.commit(1).valid) {
-    lastCommitPc := rob.io.commit(1).bits.pc + 4.U
-  }
+  val trapEpc = Mux(takeIrq, frontend.io.nextPc, rob.io.trapPc)
+  // mtval by cause, as T3 (T3-02): the pc, the instruction word, or 0 (ecall, interrupt).
+  val trapTval = Mux(
+    takeIrq,
+    0.U,
+    MuxLookup(rob.io.trapCause, 0.U(32.W))(
+      Seq(
+        Trap.InstAccessFault.U -> rob.io.trapPc,
+        Trap.Breakpoint.U      -> rob.io.trapPc,
+        Trap.Illegal.U         -> rob.io.trapInst
+      )
+    )
+  )
 
   csr.io.trap.exception := takeExcTrap
   csr.io.trap.interrupt := takeIrq
   csr.io.trap.cause     := Mux(takeIrq, csr.io.irq.cause, rob.io.trapCause)
-  csr.io.trap.epc       := Mux(takeIrq, lastCommitPc, rob.io.trapPc)
-  csr.io.trap.tval      := 0.U
+  csr.io.trap.epc       := trapEpc
+  csr.io.trap.tval      := trapTval
 
   val st = Wire(new CycleStatus)
   st := 0.U.asTypeOf(new CycleStatus)
@@ -677,11 +686,11 @@ class Core(
 
   // Trap does not retire: separate Valid beside commit slots (Lab TrapRetire.trap).
   io.trapTrace.valid           := takeTrap
-  io.trapTrace.bits.pc         := Mux(takeIrq, lastCommitPc, rob.io.trapPc)
+  io.trapTrace.bits.pc         := trapEpc
   io.trapTrace.bits.inst       := Mux(takeIrq, 0.U, rob.io.trapInst)
   io.trapTrace.bits.nextPc     := csr.io.trap.handler_pc
   io.trapTrace.bits.cause := Mux(takeIrq, csr.io.irq.mcause, rob.io.trapCause.pad(32))
-  io.trapTrace.bits.tval       := 0.U
+  io.trapTrace.bits.tval       := trapTval
   io.trapTrace.bits.interrupt  := takeIrq
 }
 

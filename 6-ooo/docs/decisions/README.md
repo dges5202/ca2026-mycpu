@@ -32,3 +32,4 @@ Name files `ADR-NNNN-short-title.md`.
 | [ADR-0006](ADR-0006-backend-stages-valid-bit-replay.md) | Back-end stages, wakeup by known latency, replay of uops with invalid operands | Accepted (D-016, D-019, D-020, D-087) |
 | [ADR-0007](ADR-0007-issue-lanes.md) | One issue lane per execution pipe | Accepted (D-079) |
 | [ADR-0008](ADR-0008-frontend-stages.md) | Front-end stages | Accepted (D-016, D-024, D-079) |
+| [ADR-0009](ADR-0009-interrupts.md) | Interrupts taken when the pipeline is empty | Accepted (D-084, item 01) |

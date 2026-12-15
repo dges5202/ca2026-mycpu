@@ -45,8 +45,10 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val bpUpdPhtPrev = Input(UInt(2.W))
     val ghRestore  = Input(Valid(UInt(c.historyBits.W)))
     val rasRestore = Input(Valid(new RasSnapshot))
-    /** Test visibility: IF, PD, ID, RN hold an instruction (bit 0 = IF). */
+    /** IF, PD, ID, RN hold an instruction (bit 0 = IF). */
     val occupied   = Output(UInt(4.W))
+    /** With no instruction in IF to RN and none in the ROB: the pc of the next instruction to execute. */
+    val nextPc     = Output(UInt(32.W))
   })
 
   val fetch    = Module(new Fetch)
@@ -80,6 +82,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
   fetch.io.active    := io.active
   fetch.io.redirect  := fetchRedir
   fetch.io.deq.ready := !stall
+  io.nextPc          := fetch.io.nextPc
 
   // ==== IF: prediction ====
   for (i <- 0 until c.fetchWidth) {

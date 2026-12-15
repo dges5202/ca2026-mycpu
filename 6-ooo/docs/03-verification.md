@@ -19,7 +19,7 @@ Ordered commit records vs golden model, up to commit width per cycle:
 - [ ] Mispredict recovery with younger in flight  
 - [ ] Nested mispredictions  
 - [ ] Wrong-path calls/returns  
-- [ ] Exception/interrupt between two commit slots  
+- [x] Exception/interrupt between two commit slots (`RobSpec`, `InterruptSpec`)  
 - [ ] Faulting CSR; `mret`; `wfi`  
 - [ ] STL forwarding partial overlap + several older stores  
 - [ ] Ordering violation + recovery  

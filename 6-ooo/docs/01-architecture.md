@@ -272,7 +272,7 @@ flowchart LR
 - 來源分三種，處理時機不同：
   - **分支猜錯**：在 Writeback 就知道，要馬上 flush 比它年輕的指令、重新導向 NextPC（不等 commit）。
   - **例外**（非法指令、對齊錯、`ecall`、`ebreak`）：先記在 ROB，等到 ROB head 才處理，確保比它老的都已退休（精確例外）。
-  - **中斷**（timer、外部）：在 commit 邊界插入，同一週期兩個 slot 之間也可以（spec：較老的退休、較年輕的不退休）。
+  - **中斷**（timer、外部）：在 commit 邊界插入，同一週期兩個 slot 之間也可以（spec：較老的退休、較年輕的不退休）。做法照 RSD：有中斷就停止抓指令，等 pipeline 全空再跳，`mepc` 是當時 fetch 的 PC（[ADR-0009](decisions/ADR-0009-interrupts.md)）。
 - 要清掉的狀態：前端各級、IQ、執行中的指令（含除法器）、LQ/SQ 未 commit 的部分、ROB 尾端、RenameMap / FreeList（D-008 walk 還原）、global history、RAS（D-012 整個快照）、MSHR 裡錯誤路徑的 load。
 - 已決定：D-008（ROB walk）、D-012（RAS 快照）。
 - 還要定：
