@@ -437,4 +437,36 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
     val (_, _, _, regs) = runTraps(main, mainPc + 4L * 12)
     assert((regs(15), regs(16), regs(17), regs(18)) == ((100L, 105L, 7L, 108L)))
   }
+
+  "A CSR op, fence, mret or wfi" should "execute with no younger instruction executed past it (spec, D-090)" in {
+    // Each serialized op follows a long divide, so without serialization the younger addi runs ahead and
+    // retires right after it. With it, the addi is renamed only after the serialized op has retired.
+    val div = r(1, 6, 5, 4, 7) // div x7, x5, x6
+    val main = Seq(
+      addi(5, 0, 100),
+      addi(6, 0, 3),
+      div, csrrw(9, mscratch, 5), addi(10, 0, 1), //   0x1088 .. 0x1090
+      div, i(0, 0, 0, 0, 0x0f), addi(11, 0, 2), //     fence at 0x1098
+      div, wfi, addi(12, 0, 3), //                     wfi at 0x10a4
+      div, csrrw(0, mepc, 0), nop, //                  mepc = 0 for the moment
+      auipc(13), addi(13, 13, 16), csrrw(0, mepc, 13), // mepc = 0x10c4
+      div, mret, //                                    mret at 0x10c0
+      addi(14, 0, 4), //                               0x10c4, the mret target
+      jal(0, 0) //                                     0x10c8
+    )
+    val cycleOf = scala.collection.mutable.Map.empty[Long, Int]
+    simulate(core(main)) { dut =>
+      idle(dut)
+      var cyc = 0
+      while (!cycleOf.contains(0x10c8) && cyc < 2000) {
+        step(dut)._1.foreach(e => if (!e.trap) cycleOf.getOrElseUpdate(e.pc, cyc))
+        cyc += 1
+      }
+    }
+    for ((ser, next) <- Seq(0x108cL -> 0x1090L, 0x1098L -> 0x109cL, 0x10a4L -> 0x10a8L, 0x10c0L -> 0x10c4L)) {
+      val gap = cycleOf(next) - cycleOf(ser)
+      info(f"0x$ser%x to 0x$next%x: $gap cycles")
+      assert(gap >= 6, f"the instruction after the serialized op at 0x$ser%x retired $gap cycles after it")
+    }
+  }
 }

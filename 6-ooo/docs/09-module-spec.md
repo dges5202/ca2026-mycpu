@@ -59,7 +59,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** **0 cycles** (combinational response on `req.fire`). Returns `fault=true` if `lineAddr < base` or out of range.
 
 ### `Fetch` (`src/main/scala/ooo/frontend/Fetch.scala`)
-- **Role:** Line-based fetch unit (`depth=2` outstanding requests, no cross-line fetch). Packs up to `fetchWidth` words from one cache line; kills younger slots after a predicted-taken branch; drops in-flight responses on redirect and requests the target in the same cycle.
+- **Role:** Line-based fetch unit (`depth=2` outstanding requests, no cross-line fetch). Packs up to `fetchWidth` words from one cache line; kills younger slots after a predicted-taken branch; ends the group at a serialized op (SYSTEM / MISC-MEM opcode), which leaves alone (D-090); drops in-flight responses on redirect and requests the target in the same cycle.
 - **I/O:**
   - `imem`: `LineMemPort(c.icacheLineBytes)`
   - `active`: `Input(Bool)`

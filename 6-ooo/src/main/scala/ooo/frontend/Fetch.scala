@@ -87,10 +87,13 @@ class Fetch(implicit c: CoreConfig) extends Module {
     group(i).bits.fault := bufFault
   }
 
-  val kill = Wire(Vec(c.fetchWidth, Bool()))
+  // A serialized op (SYSTEM or MISC-MEM opcode: CSR, ecall, ebreak, mret, wfi, fence, fence.i) leaves in a
+  // group of its own, so that rename sees it alone in slot 0 (D-090; RSD's decode sends it alone).
+  val serOp = VecInit(group.map(g => Fetch.serialized(g.bits.inst)))
+  val kill  = Wire(Vec(c.fetchWidth, Bool()))
   kill(0) := false.B
   for (i <- 1 until c.fetchWidth) {
-    kill(i) := kill(i - 1) || (group(i - 1).valid && io.predTaken(i - 1))
+    kill(i) := kill(i - 1) || (group(i - 1).valid && (io.predTaken(i - 1) || serOp(i - 1))) || serOp(i)
   }
 
   val outGroup = Wire(Vec(c.fetchWidth, Valid(new FetchedInst)))
@@ -114,4 +117,10 @@ class Fetch(implicit c: CoreConfig) extends Module {
   when(!flush && io.deq.fire) {
     pc := deqNextPc
   }
+}
+
+object Fetch {
+
+  /** The instruction goes through rename alone, once the ROB is empty (D-090): SYSTEM or MISC-MEM opcode. */
+  def serialized(inst: UInt): Bool = inst(6, 0) === "b1110011".U || inst(6, 0) === "b0001111".U
 }

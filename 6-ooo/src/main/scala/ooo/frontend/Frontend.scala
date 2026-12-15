@@ -49,6 +49,9 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val occupied   = Output(UInt(4.W))
     /** With no instruction in IF to RN and none in the ROB: the pc of the next instruction to execute. */
     val nextPc     = Output(UInt(32.W))
+    /** RN holds a serialized op (alone, in slot 0), and whether it is a fence (D-090). */
+    val rnSerial   = Output(Bool())
+    val rnFence    = Output(Bool())
   })
 
   val fetch    = Module(new Fetch)
@@ -153,6 +156,12 @@ class Frontend(implicit c: CoreConfig) extends Module {
   }
 
   // ==== RN ====
+  io.rnSerial := rnU(0).valid && Fetch.serialized(rnU(0).inst)
+  io.rnFence  := rnU(0).inst(6, 0) === "b0001111".U
+  assert(
+    !(1 until c.renameWidth).map(i => rnU(i).valid && Fetch.serialized(rnU(i).inst)).reduce(_ || _),
+    "a serialized op reached rename outside slot 0"
+  )
   rename.io.in     := rnU
   rename.io.stall  := io.stall || clear
   rename.io.undo   := io.undo

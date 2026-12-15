@@ -197,8 +197,20 @@ class Core(
   val dsU    = Reg(Vec(c.renameWidth, new MicroOp))
   val iqRoom = iq.io.count +& PopCount(dsV) <= (c.iqEntries - c.renameWidth).U
 
+  // Serialized ops (D-090, RSD `RenameStageSerializer`): one waits in RN until the ROB is empty (a fence also
+  // until the SQ is empty); once it is renamed, RN waits until it has retired and the SQ is empty, so no
+  // younger instruction executes before it. Unlike RSD, a serialized op that comes just as that wait ends
+  // starts a wait of its own.
+  val robEmpty = rob.io.count === 0.U
+  val serWait  = RegInit(false.B)
+  val serStall = Mux(
+    serWait,
+    !(robEmpty && lsq.io.sqEmpty),
+    frontend.io.rnSerial && (!robEmpty || (frontend.io.rnFence && !lsq.io.sqEmpty))
+  )
+
   val backStall =
-    !rob.io.enqReady || !iqRoom || iq.io.renameHold || !lsq.io.sqReady || !lsq.io.lqReady ||
+    serStall || !rob.io.enqReady || !iqRoom || iq.io.renameHold || !lsq.io.sqReady || !lsq.io.lqReady ||
       exMispValid || violValid || takeTrap || mretRedir
   // A pending interrupt stops fetch, so that the pipeline gets empty (RSD `InterruptController`).
   frontend.io.active   := io.active && !recovery.io.busy && !csr.io.irq.valid
@@ -228,7 +240,7 @@ class Core(
   )
 
   val dispReady =
-    !recovery.io.busy && !exMispValid && !violValid && !takeTrap && !mretRedir &&
+    !serStall && !recovery.io.busy && !exMispValid && !violValid && !takeTrap && !mretRedir &&
       rob.io.enqReady && iqRoom && !iq.io.renameHold && lsq.io.sqReady && lsq.io.lqReady
 
   // Memory dependence predictor (RSD MemoryDependencyPredictor): one sticky bit per PC[11:2],
@@ -278,6 +290,13 @@ class Core(
     prf.io.allocClear(i).bits  := u.prd
   }
   assert(!iq.io.enq.map(_.valid).reduce(_ || _) || iq.io.enqReady, "DS found the IQ full")
+  when(feRedirect.valid) {
+    serWait := false.B
+  }.elsewhen(rob.io.enq(0).valid && frontend.io.rnSerial) {
+    serWait := true.B
+  }.elsewhen(serWait && robEmpty && lsq.io.sqEmpty) {
+    serWait := false.B
+  }
   iq.io.readyMask  := prf.io.readyMask
   iq.io.robHeadTag := rob.io.headTag
 

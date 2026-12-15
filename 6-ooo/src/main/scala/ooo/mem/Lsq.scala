@@ -90,6 +90,7 @@ class Lsq(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val storeEnq    = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
     val sqReady     = Output(Bool())
+    val sqEmpty     = Output(Bool()) // no store, committed or not (D-090)
     val loadEnq     = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
     val lqReady     = Output(Bool())
     val storeExec   = Input(Vec(c.storeIssueWidth, Valid(new StoreExecReq)))
@@ -119,6 +120,7 @@ class Lsq(implicit c: CoreConfig) extends Module {
 
   val sqCount = PopCount(VecInit(sq.map(_.valid)).asUInt)
   io.sqReady := (sqCount <= (c.sqEntries - c.renameWidth).U) && !io.flushTag.valid
+  io.sqEmpty := sqCount === 0.U
 
   var sTail = sqTail
   for (i <- 0 until c.renameWidth) {

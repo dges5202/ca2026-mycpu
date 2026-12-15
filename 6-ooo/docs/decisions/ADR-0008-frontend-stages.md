@@ -43,9 +43,13 @@ register between each of them.
 
 - A group that a decode correction clears does not touch the RAS. In RSD the group right behind it still updates the
   RAS. RAS recovery is our intended difference (D-012).
-- RSD stops rename at a serialized instruction (CSR, fence) until the ROB is empty and refetches what follows
-  it. Ours waits in the IQ until it is the ROB head, and younger instructions go on (D-075). D-090 decides to
-  copy RSD (PROGRESS item 01c); not done yet.
+- **Serialized ops (D-090, done 2026-12-15).** As RSD's `RenameStageSerializer`: a CSR op, fence, fence.i,
+  ecall, ebreak, `mret` or `wfi` waits in RN until the ROB is empty (a fence also until the SQ is empty); once it
+  is renamed, RN waits until it has retired and the SQ is empty. Younger instructions wait in RN; nothing is
+  fetched again (D-090's option text said "fetched again"; RSD's source does not, only `fence.i` refetches).
+  Differences: RSD's decode sends the op alone; ours ends the fetch group at it (by opcode, in `Fetch`), with the
+  same one group per cycle. RSD lets a serialized op that arrives just as the wait ends pass without a wait of
+  its own; ours makes it wait. Latency probe `csr`: 18 cycles, RSD 21 (9 before).
 - BTB, PHT and dependence predictor are still registers with combinational read. The dependence predictor is now read
   one stage before its use, so it can become a block RAM; BTB and PHT need their address from NP first (M9).
 

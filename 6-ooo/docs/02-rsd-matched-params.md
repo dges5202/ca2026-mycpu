@@ -29,7 +29,7 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | Complex (mul/div) | 1 | 1 | yes | mul 3-stage (D-013); div early termination (D-059) |
 | Load / store pipes | 1 / 1 | 1 / 1 | yes | CSR, `mret`, `wfi`, fence use the load lane, as in RSD |
 | Pipeline stages | NP IF PD ID RN DS SC, then IS, RR, EX, WB (mem adds MT, MA) | the same | yes | D-016; [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md), [ADR-0008](decisions/ADR-0008-frontend-stages.md). Measured on both cores: see the latency probe below |
-| Serialized ops (CSR, fence) | rename waits for an empty ROB, what follows is refetched | wait in the IQ for the ROB head | **no** | found 2026-12-15 (ADR-0008); D-075; to be copied, D-090 (item 01c) |
+| Serialized ops (CSR, fence, ecall, ebreak, mret, wfi) | alone in rename; rename waits for an empty ROB, then until the op has retired (fence: and an empty SQ) | the same; the op is split off at fetch instead of decode | yes | D-090 ([ADR-0008](decisions/ADR-0008-frontend-stages.md)) |
 | FP / Zba / Zicond / Zicfilp | off | off | yes | freeze |
 | gshare PHT | 2048 × 2-bit | 2048 × 2-bit | yes | hist 10 (D-027) |
 | BTB | 1024, partial tag | 1024, partial tag | yes | RSD-matched copies RSD; improvements later |
@@ -65,7 +65,7 @@ Run it with `sbt "testOnly *LatencyProbeSpec"`. Both cores must commit the same 
 | `misp` | as `mispfull`, empty pipeline | 23 | 18 | RSD's target waited 5 cycles in the IQ (entry order). Rename goes on 10 cycles after the recovery on both (D-088; 16 in total before) |
 | `div1` | divide to divide, 1-bit quotient, dividend 1 | 8 | 7 | divider (D-083) |
 | `div16` | divide to divide, 16-bit quotient, 31-bit dividend | 38 | 22 | divider (D-083) |
-| `csr` | ALU, CSR read, ALU | 21 | 9 | serialized ops, see the table above |
+| `csr` | ALU, CSR read, ALU | 21 | 18 | serialized as RSD since D-090 (9 before); the rest is not traced yet |
 | `par` | 32 ALU ops that wait for one result | 27 | 15 | not a fixed latency: depends on which entries are free. RSD gave 17 in another layout of the probe; ours took 35 before D-088 |
 
 ## Measurement alignment checklist
