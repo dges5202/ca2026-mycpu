@@ -246,7 +246,7 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
     // The divide is the second one of its fetch group and late, so it retires together with the first one of
     // the next group, and so on: the interrupt stops fetch between two groups, which is between the two slots.
     val body = Seq(addi(6, 0, 3), r(1, 6, 5, 5, 7)) ++ Seq.tabulate(12)(k => addi(8 + k % 4, 8 + k % 4, 1 + k))
-    val seen = check(body :+ jal(0, -4 * body.size), 0 until 40)
+    val seen = check(body :+ jal(0, -4 * body.size), 0 until 40, n = 3000) // the loop jal is predicted once trained
     val n    = seen.count(_._2.slot == 1)
     info(s"$n of them between the two slots")
     assert(n > 3)

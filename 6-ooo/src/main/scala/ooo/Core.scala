@@ -219,13 +219,7 @@ class Core(
   frontend.io.undo     := Mux(rob.io.walkBusy || rob.io.trapDrop, rob.io.undoOut, recovery.io.undoOut)
   frontend.io.commit   := rob.io.commit
   // Training deferred (D-073 / D-075).
-  frontend.io.bpUpdValid   := false.B
-  frontend.io.bpUpdPc      := 0.U
-  frontend.io.bpUpdTarget  := 0.U
-  frontend.io.bpUpdTaken   := false.B
-  frontend.io.bpUpdIsCond  := false.B
-  frontend.io.bpUpdPhtIdx  := 0.U
-  frontend.io.bpUpdPhtPrev := 0.U
+  // frontend.io.bpUpd: driven from the int lanes' WB below
   frontend.io.ghRestore.valid := recovery.io.ghRestore.valid || exMispValid || violValid
   frontend.io.ghRestore.bits := Mux(
     recovery.io.ghRestore.valid,
@@ -402,6 +396,7 @@ class Core(
   val wbData   = Reg(Vec(nInt, UInt(32.W)))
   val wbMisp   = Reg(Vec(nInt, Bool()))
   val wbTarget = Reg(Vec(nInt, UInt(32.W)))
+  val wbTaken  = Reg(Vec(nInt, Bool()))
   val wbFault  = Reg(Vec(nInt, Bool())) // taken jump or branch to a target that is not word-aligned
   val exWen    = Wire(Vec(nInt, Bool()))
   val exData   = Wire(Vec(nInt, UInt(32.W)))
@@ -424,6 +419,17 @@ class Core(
     wbFault(p)  := misaligned
     wbMisp(p)   := alus(p).io.out.mispredict && !misaligned // it traps at the ROB head instead
     wbTarget(p) := alus(p).io.out.target
+    wbTaken(p)  := alus(p).io.out.taken
+
+    // Predictor training at WB, wrong path included (RSD IntegerRegisterWriteStage `brResult`)
+    val upd = frontend.io.bpUpd(p)
+    upd.valid        := wbV(p) && !killed(wbU(p).robTag) && (wbU(p).isBranch || wbU(p).isJal || wbU(p).isJalr)
+    upd.bits.pc      := wbU(p).pc
+    upd.bits.target  := wbTarget(p)
+    upd.bits.taken   := wbTaken(p)
+    upd.bits.isCond  := wbU(p).isBranch
+    upd.bits.gh      := wbU(p).ghSnap
+    upd.bits.phtPrev := wbU(p).phtPrev
 
     prf.io.write(p).en   := wbV(p) && wbU(p).hasRd && !wbFault(p)
     prf.io.write(p).addr := wbU(p).prd
@@ -510,7 +516,8 @@ class Core(
   exMispValid  := mispAny && !killed(mispU.robTag)
   exMispTag    := mispU.robTag
   exMispTarget := wbTarget(mispSel)
-  exMispGh     := mispU.ghSnap
+  // RSD `Gshare`: a mispredicted conditional branch restores its history with its real direction shifted in
+  exMispGh := Mux(mispU.isBranch, Cat(mispU.ghSnap(c.historyBits - 2, 0), wbTaken(mispSel).asUInt), mispU.ghSnap)
   exMispRas    := mispU.rasSnap
 
   // ==== Load lane after EX: MT (LSQ read), MA, WB ====

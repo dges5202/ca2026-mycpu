@@ -14,6 +14,7 @@ class PredictedInst(implicit c: CoreConfig) extends Bundle {
   val predTarget = UInt(32.W)
   val predValid  = Bool()
   val ghSnap     = UInt(c.historyBits.W)
+  val phtPrev    = UInt(2.W)
 }
 
 /** Front-end stages as RSD (D-016, ADR-0008): NextPC | Fetch | PreDecode | Decode | Rename.
@@ -36,13 +37,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val undo     = Input(Vec(c.renameWidth, new UndoRecord))
     val commit   = Input(Vec(c.commitWidth, Valid(new CommitRecord)))
     val decodeRedirect = Output(new Redirect)
-    val bpUpdValid   = Input(Bool())
-    val bpUpdPc      = Input(UInt(32.W))
-    val bpUpdTarget  = Input(UInt(32.W))
-    val bpUpdTaken   = Input(Bool())
-    val bpUpdIsCond  = Input(Bool())
-    val bpUpdPhtIdx  = Input(UInt(c.phtIdxBits.W))
-    val bpUpdPhtPrev = Input(UInt(2.W))
+    /** Branch results from the int lanes' WB, to train the BTB and PHT (RSD `brResult`). */
+    val bpUpd        = Input(Vec(c.intIssueWidth, Valid(new BrResult)))
     val ghRestore  = Input(Valid(UInt(c.historyBits.W)))
     val rasRestore = Input(Valid(new RasSnapshot))
     /** IF, PD, ID, RN hold an instruction (bit 0 = IF). */
@@ -98,13 +94,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
 
   bp.io.ghRestore  := io.ghRestore
   bp.io.rasRestore := io.rasRestore
-  bp.io.updValid   := io.bpUpdValid
-  bp.io.updPc      := io.bpUpdPc
-  bp.io.updTarget  := io.bpUpdTarget
-  bp.io.updTaken   := io.bpUpdTaken
-  bp.io.updIsCond  := io.bpUpdIsCond
-  bp.io.updPhtIdx  := io.bpUpdPhtIdx
-  bp.io.updPhtPrev := io.bpUpdPhtPrev
+  bp.io.upd        := io.bpUpd
 
   when(!stall) {
     for (i <- 0 until c.fetchWidth) {
@@ -114,6 +104,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
       pdI(i).predTarget := bp.io.predTarget(i)
       pdI(i).predValid  := bp.io.predValid(i)
       pdI(i).ghSnap     := bp.io.ghSnap
+      pdI(i).phtPrev    := bp.io.phtPrev(i)
     }
   }
 
@@ -127,6 +118,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
       idU(i).predTarget := pdI(i).predTarget
       idU(i).predValid  := pdI(i).predValid
       idU(i).ghSnap     := pdI(i).ghSnap
+      idU(i).phtPrev    := pdI(i).phtPrev
     }
   }
 

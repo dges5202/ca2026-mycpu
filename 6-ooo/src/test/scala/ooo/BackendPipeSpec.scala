@@ -264,6 +264,16 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     assert(d == 11 + 6 - 1)
   }
 
+  it should "learn a loop branch: BTB and PHT are trained from WB, as RSD" in {
+    // x1 = 40; loop: addi x1, x1, -1; bne x1, x0, loop. Untrained, every taken bne mispredicts (about 16
+    // cycles each). Once the BTB holds it, only the exit mispredicts.
+    val prog = Seq.fill(8)(nop) ++ Seq(i(40, 0, 0, 1), i(-1, 1, 0, 1), b(-4, 0, 1, 1), nop, nop)
+    val res  = run(prog)
+    val d    = res.cycleOf(0x102cL) - res.cycleOf(0x1020L)
+    info(s"40 iterations: $d cycles")
+    assert(d < 200, s"the loop took $d cycles: the branch is not learned")
+  }
+
   // Random programs: loads and stores to a few overlapping addresses, store addresses that depend on
   // loads, mul/div, and forward branches on loaded values (the predictor is untrained, so taken
   // branches mispredict).

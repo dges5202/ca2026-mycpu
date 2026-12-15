@@ -22,15 +22,9 @@ class BpTables(implicit c: CoreConfig) extends Module {
     val phtIdx    = Output(Vec(n, UInt(c.phtIdxBits.W)))
     val ghOut     = Output(UInt(c.historyBits.W))
     val ghSpecValid = Input(Bool())
-    val ghSpecTaken = Input(Bool())
+    val ghSpecNext  = Input(UInt(c.historyBits.W))
     val ghRestore   = Input(Valid(UInt(c.historyBits.W)))
-    val updValid   = Input(Bool())
-    val updPc      = Input(UInt(32.W))
-    val updTarget  = Input(UInt(32.W))
-    val updTaken   = Input(Bool())
-    val updIsCond  = Input(Bool())
-    val updPhtIdx  = Input(UInt(c.phtIdxBits.W))
-    val updPhtPrev = Input(UInt(2.W))
+    val upd       = Input(Vec(c.intIssueWidth, Valid(new BrResult)))
   })
 
   val pht = RegInit(VecInit(Seq.fill(c.phtEntries)(2.U(2.W))))
@@ -44,7 +38,7 @@ class BpTables(implicit c: CoreConfig) extends Module {
   when(io.ghRestore.valid) {
     gh := io.ghRestore.bits
   }.elsewhen(io.ghSpecValid) {
-    gh := Cat(gh(c.historyBits - 2, 0), io.ghSpecTaken.asUInt)
+    gh := io.ghSpecNext
   }
 
   for (i <- 0 until n) {
@@ -62,21 +56,65 @@ class BpTables(implicit c: CoreConfig) extends Module {
     io.phtIdx(i)    := idx
   }
 
-  when(io.updValid && io.updIsCond) {
-    val next = Mux(
-      io.updTaken,
-      Mux(io.updPhtPrev === 3.U, 3.U, io.updPhtPrev + 1.U),
-      Mux(io.updPhtPrev === 0.U, 0.U, io.updPhtPrev - 1.U)
-    )
-    pht(io.updPhtIdx) := next
+  // Training from the int lanes' WB, as RSD `Gshare` / `BTB`: the first result of the cycle writes; the
+  // last lane's, when an earlier lane also wrote, waits in a 32-entry queue, which writes in a cycle with no
+  // direct write. Every branch and jump updates the PHT (its fetch-time counter +-1); only taken ones write
+  // the BTB. Unlike RSD, a push to a full queue is dropped (RSD has no full check).
+  val nU = c.intIssueWidth
+  def sat(prev: UInt, taken: Bool): UInt =
+    Mux(taken, Mux(prev === 3.U, 3.U, prev + 1.U), Mux(prev === 0.U, 0.U, prev - 1.U))
+  def btbEntry(u: BrResult): BtbEntry = {
+    val e = Wire(new BtbEntry)
+    e.valid  := true.B
+    e.tag    := btbTag(u.pc)
+    e.target := u.target(c.btbTargetBits - 1, 0)
+    e.isCond := u.isCond
+    e
   }
-  when(io.updValid && io.updTaken) {
-    val uidx = btbIndex(io.updPc)
-    val ne   = Wire(new BtbEntry)
-    ne.valid  := true.B
-    ne.tag    := btbTag(io.updPc)
-    ne.target := io.updTarget(c.btbTargetBits - 1, 0)
-    ne.isCond := io.updIsCond
-    btb(uidx) := ne
+  def train[T <: Data](valid: Seq[Bool], data: Seq[T], write: T => Unit): Unit = {
+    val q = Module(new Queue(chiselTypeOf(data.head), 32))
+    val direct = valid.reduce(_ || _)
+    q.io.enq.valid := (if (nU > 1) valid.last && valid.init.reduce(_ || _) else false.B)
+    q.io.enq.bits  := data.last
+    q.io.deq.ready := !direct
+    when(direct) {
+      write(PriorityMux(valid, data))
+    }.elsewhen(q.io.deq.valid) {
+      write(q.io.deq.bits)
+    }
   }
+  val phtW = io.upd.map { u =>
+    val w = Wire(new PhtWrite)
+    w.idx   := Gshare.index(u.bits.pc, u.bits.gh, c.historyBits)
+    w.value := sat(u.bits.phtPrev, u.bits.taken)
+    w
+  }
+  train(io.upd.map(_.valid), phtW, (w: PhtWrite) => pht(w.idx) := w.value)
+  val btbW = io.upd.map { u =>
+    val w = Wire(new BtbWrite)
+    w.idx   := btbIndex(u.bits.pc)
+    w.entry := btbEntry(u.bits)
+    w
+  }
+  train(io.upd.map(u => u.valid && u.bits.taken), btbW, (w: BtbWrite) => btb(w.idx) := w.entry)
+}
+
+/** A resolved branch or jump from an int lane's WB (RSD `BranchResult`). */
+class BrResult(implicit c: CoreConfig) extends Bundle {
+  val pc      = UInt(32.W)
+  val target  = UInt(32.W) // taken target
+  val taken   = Bool()
+  val isCond  = Bool()
+  val gh      = UInt(c.historyBits.W) // history at fetch
+  val phtPrev = UInt(2.W)
+}
+
+class PhtWrite(implicit c: CoreConfig) extends Bundle {
+  val idx   = UInt(c.phtIdxBits.W)
+  val value = UInt(2.W)
+}
+
+class BtbWrite(implicit c: CoreConfig) extends Bundle {
+  val idx   = UInt(log2Ceil(c.btbEntries).W)
+  val entry = new BtbEntry
 }

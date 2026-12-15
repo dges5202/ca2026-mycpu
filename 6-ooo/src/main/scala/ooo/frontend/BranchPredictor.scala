@@ -27,13 +27,7 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
     val rasRestore = Input(Valid(new RasSnapshot))
     val rasPush    = Input(Valid(UInt(32.W)))
     val rasPop     = Input(Bool())
-    val updValid   = Input(Bool())
-    val updPc      = Input(UInt(32.W))
-    val updTarget  = Input(UInt(32.W))
-    val updTaken   = Input(Bool())
-    val updIsCond  = Input(Bool())
-    val updPhtIdx  = Input(UInt(c.phtIdxBits.W))
-    val updPhtPrev = Input(UInt(2.W))
+    val upd        = Input(Vec(c.intIssueWidth, Valid(new BrResult)))
   })
 
   val tables = Module(new BpTables)
@@ -56,22 +50,21 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
   io.rasSnap.stack := ras.io.snapshot
   io.rasSnap.sp    := ras.io.sp
 
-  val specOh = VecInit((0 until n).map { i =>
-    val olderCond = (0 until i)
-      .map(j => tables.io.hit(j) && tables.io.isCond(j))
-      .foldLeft(false.B)(_ || _)
-    tables.io.hit(i) && tables.io.isCond(i) && !olderCond
-  })
-  tables.io.ghSpecValid := io.lookupFire && specOh.asUInt.orR
-  tables.io.ghSpecTaken := Mux1H(specOh, tables.io.predTaken)
+  // History as RSD `Gshare`: each BTB-hit conditional slot shifts in its predicted direction, up to and
+  // including the first one predicted taken.
+  var g    = tables.io.ghOut
+  var any  = false.B
+  var stop = false.B
+  for (i <- 0 until n) {
+    val sh = tables.io.hit(i) && tables.io.isCond(i) && !stop
+    g = Mux(sh, Cat(g(c.historyBits - 2, 0), tables.io.predTaken(i).asUInt), g)
+    any = any || sh
+    stop = stop || (sh && tables.io.predTaken(i))
+  }
+  tables.io.ghSpecValid := io.lookupFire && any
+  tables.io.ghSpecNext  := g
   tables.io.ghRestore   := io.ghRestore
-  tables.io.updValid    := io.updValid
-  tables.io.updPc       := io.updPc
-  tables.io.updTarget   := io.updTarget
-  tables.io.updTaken    := io.updTaken
-  tables.io.updIsCond   := io.updIsCond
-  tables.io.updPhtIdx   := io.updPhtIdx
-  tables.io.updPhtPrev  := io.updPhtPrev
+  tables.io.upd         := io.upd
 
   ras.io.push    := io.rasPush
   ras.io.pop     := io.rasPop

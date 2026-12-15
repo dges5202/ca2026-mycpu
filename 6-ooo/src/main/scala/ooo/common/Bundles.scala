@@ -41,6 +41,7 @@ class MicroOp(implicit c: CoreConfig) extends Bundle {
   val predTarget = UInt(32.W)
   val predValid = Bool() // BTB hit at fetch
   val ghSnap    = UInt(c.historyBits.W)
+  val phtPrev   = UInt(2.W) // PHT counter read at fetch; WB writes it +-1 (RSD `phtPrevValue`)
   val rasSnap   = new RasSnapshot // RAS at lookup; restore on EX mispredict (D-073)
   val robTag    = UInt(c.robTagBits.W)
   val prs1      = UInt(c.prfIdxBits.W)

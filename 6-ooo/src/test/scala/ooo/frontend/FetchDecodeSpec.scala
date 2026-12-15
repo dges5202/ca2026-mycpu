@@ -142,13 +142,10 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
         cm.valid := false.B
         cm.bits  := 0.U.asTypeOf(new CommitRecord)
       }
-      fe.io.bpUpdValid   := false.B
-      fe.io.bpUpdPc      := 0.U
-      fe.io.bpUpdTarget  := 0.U
-      fe.io.bpUpdTaken   := false.B
-      fe.io.bpUpdIsCond  := false.B
-      fe.io.bpUpdPhtIdx  := 0.U
-      fe.io.bpUpdPhtPrev := 0.U
+      fe.io.bpUpd.foreach { u =>
+        u.valid := false.B
+        u.bits  := 0.U.asTypeOf(new BrResult)
+      }
       fe.io.ghRestore.valid := false.B
       fe.io.ghRestore.bits  := 0.U
       fe.io.rasRestore.valid := false.B
@@ -200,13 +197,16 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
       fe.io.commit(i).valid := RegNext(fe.io.out(i).valid, false.B)
       fe.io.commit(i).bits  := RegNext(r)
     }
-    fe.io.bpUpdValid   := io.train
-    fe.io.bpUpdPc      := 0x1000.U
-    fe.io.bpUpdTarget  := 0x1000.U
-    fe.io.bpUpdTaken   := true.B
-    fe.io.bpUpdIsCond  := true.B
-    fe.io.bpUpdPhtIdx  := 0.U
-    fe.io.bpUpdPhtPrev := 2.U
+    fe.io.bpUpd.foreach { u =>
+      u.valid := false.B
+      u.bits  := 0.U.asTypeOf(new BrResult)
+    }
+    fe.io.bpUpd(0).valid        := io.train
+    fe.io.bpUpd(0).bits.pc      := 0x1000.U
+    fe.io.bpUpd(0).bits.target  := 0x1000.U
+    fe.io.bpUpd(0).bits.taken   := true.B
+    fe.io.bpUpd(0).bits.isCond  := true.B
+    fe.io.bpUpd(0).bits.phtPrev := 2.U
     fe.io.ghRestore.valid  := false.B
     fe.io.ghRestore.bits   := 0.U
     fe.io.rasRestore.valid := false.B

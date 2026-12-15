@@ -76,13 +76,13 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ### `Gshare` / `Btb` / `Ras` / `BpTables` / `BranchPredictor` (`src/main/scala/ooo/frontend/`)
 - **Role:**
-  - `BpTables`: shared 2048-entry 2-bit PHT (`idx = Cat(pc(12,3) ^ gh, pc(2))`), 10-bit GH register, 1024-entry BTB (4-bit tag, 13-bit target) with `fetchWidth` combinational read ports and 1 update port.
+  - `BpTables`: shared 2048-entry 2-bit PHT (`idx = Cat(pc(12,3) ^ gh, pc(2))`), 10-bit GH register, 1024-entry BTB (4-bit tag, 13-bit target) with `fetchWidth` combinational read ports. Trained from the int lanes' WB (`upd`, one `BrResult` per lane) as RSD: the first result of a cycle writes, the last lane's waits in a 32-entry queue (one for the PHT, one for the BTB) that writes in a cycle with no direct write; a push to a full queue is dropped. Every branch and jump updates the PHT (fetch-time counter +-1); taken ones write the BTB.
   - `Ras`: 4-entry return address stack with full `RasSnapshot` save/restore (`c.rasRestore`, D-012/D-027).
-  - `BranchPredictor`: wraps `BpTables` + `Ras`; speculatively updates GH on oldest conditional hit.
+  - `BranchPredictor`: wraps `BpTables` + `Ras`; shifts the GH once for each BTB-hit conditional slot, up to the first predicted taken (RSD `Gshare`).
 - **I/O (`BranchPredictor`):**
   - Lookup: `lookupEn(fetchWidth)`, `lookupPc(fetchWidth)`, `lookupFire` (the group leaves IF: shift GH) → `predTaken`, `predTarget`, `predValid`, `ghSnap`, `rasSnap`, `rasPeek`.
   - Speculative RAS: `rasPush(Valid(UInt(32)))`, `rasPop(Bool)`.
-  - Update / Restore: `updValid/updPc/updTarget/updTaken/updIsCond/updPhtIdx/updPhtPrev`, `ghRestore`, `rasRestore`.
+  - Update / Restore: `upd(intIssueWidth)` (`Valid(BrResult(pc, target, taken, isCond, gh, phtPrev))`), `ghRestore`, `rasRestore`. A mispredicted conditional branch restores `(ghSnap << 1) | taken` (`Core`).
 - **Cycle / Latency:** **0 cycles** lookup (combinational); **1 cycle** state update (registered PHT/BTB/GH/RAS).
 
 ### `DecodeRedirect` (`src/main/scala/ooo/frontend/DecodeRedirect.scala`)
