@@ -1364,3 +1364,35 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: not stated.
 - Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
 - Affects: `Core` / `RenameStage` (rename stall), `docs/02` (row becomes "yes"), ADR-0008, PROGRESS item 01c.
+
+## D-091: Devices on a simple device port, not AXI4-Lite (revises D-077's bus choice for devices)
+
+- Date: 2026-12-16
+- Status: Decided
+- Area: RTL / M5
+- Context: D-080 moved the caches to a 64-bit memory port and left open whether devices stay on AXI4-Lite (D-077).
+  The spec ("Requirements", "Method") runs MyCPU's core in a core-level Verilator harness with a 64-bit memory port,
+  "not in the T5 AXI4-Lite system-on-chip".
+- Options considered: A devices on AXI4-Lite with T5's Master and Xbar (D-077); B a simple device port, one request
+  at a time, with T5's UART, CLINT and SimCtrl modules behind it and CLINT's interrupt lines wired to the core
+  (recommended by Claude Code: matches the spec's harness and is simpler).
+- Decision: B (student: 「第一題選B」).
+- Reason: not stated.
+- Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
+- Affects: `Core` (`io.dev`), `Lsq`, the harness (`docs/ooo-harness.md`), D-077.
+
+## D-092: Device loads as RSD: refetch from the load and serialize it
+
+- Date: 2026-12-16
+- Status: Decided
+- Area: RTL / M5
+- Context: spec "Devices": accesses to the UART, CLINT and SimCtrl are performed only at the ROB head, in program
+  order, never speculatively. RSD (`MemoryTagAccessStage.sv`) marks a device load that is not serialized
+  `EXEC_STATE_REFETCH_THIS_SERIALIZED`; at commit everything from the load is flushed and the load is fetched again
+  and renamed as a serialized op, so it runs alone. Stores go out after commit in both designs.
+- Options considered: A copy RSD (recommended by Claude Code: the RSD-matched configuration copies RSD); B the load
+  waits in the LQ until it is the ROB head, with no flush (faster than RSD; a difference from RSD).
+- Decision: A; B goes to the ideas list, to try after M6 has measured (student: 「第二題先A B等量完在改進 放進想法清單中」).
+- Reason: not stated.
+- Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
+- Affects: `Lsq`, `Rob`, `Core` (head refetch), `Frontend` (serialize the refetched load), `docs/10-ideas.md` (I-16).
