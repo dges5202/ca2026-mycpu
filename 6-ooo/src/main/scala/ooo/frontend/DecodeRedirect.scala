@@ -6,7 +6,7 @@ import chisel3.util._
 import ooo.common.{MicroOp, Redirect}
 import ooo.config.CoreConfig
 
-/** RSD-matched decode corrections: jal target, return via RAS, false BTB hit.
+/** RSD-matched decode corrections: jal target, target of a predicted-taken branch, return via RAS, false BTB hit.
   *
   * The corrected slot leaves with the new prediction (RSD `brPredOut`); otherwise execute would compare
   * the result with the old one and recover a second time.
@@ -38,14 +38,18 @@ class DecodeRedirect(implicit c: CoreConfig) extends Module {
       !u.isBranch && !u.isJal && !u.isJalr && !u.isReturn
     val jalMiss = u.valid && u.isJal &&
       (!u.predTaken || u.predTarget =/= u.jalTarget)
+    // RSD DecodedBranchResolver: a branch predicted taken is checked against its PC-relative target
+    val brTarget = u.pc + Cat(Fill(19, u.inst(31)), u.inst(31), u.inst(7), u.inst(30, 25), u.inst(11, 8), 0.U(1.W))
+    val brMiss   = u.valid && u.isBranch && u.predTaken && u.predTarget =/= brTarget
     val retMiss = u.valid && u.isReturn &&
       (!u.predTaken || u.predTarget =/= io.rasPeek)
-    need(i) := (falseHit || jalMiss || retMiss) && !blocked(i)
+    need(i) := (falseHit || jalMiss || brMiss || retMiss) && !blocked(i)
     tgt(i) := MuxCase(
       io.rasPeek,
       Seq(
         falseHit -> (u.pc + 4.U),
         u.isJal  -> u.jalTarget,
+        brMiss   -> brTarget,
         retMiss  -> io.rasPeek
       )
     )

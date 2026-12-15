@@ -76,7 +76,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ### `Gshare` / `Btb` / `Ras` / `BpTables` / `BranchPredictor` (`src/main/scala/ooo/frontend/`)
 - **Role:**
-  - `BpTables`: shared 2048-entry 2-bit PHT (`idx = Cat(pc(12,3) ^ gh, pc(2))`), 10-bit GH register, 1024-entry BTB (4-bit tag, 13-bit target) with `fetchWidth` combinational read ports. Trained from the int lanes' WB (`upd`, one `BrResult` per lane) as RSD: the first result of a cycle writes, the last lane's waits in a 32-entry queue (one for the PHT, one for the BTB) that writes in a cycle with no direct write; a push to a full queue is dropped. Every branch and jump updates the PHT (fetch-time counter +-1); taken ones write the BTB.
+  - `BpTables`: shared 2048-entry 2-bit PHT (`idx = Cat(pc(12,3) ^ gh, pc(2))`), 10-bit GH register, 1024-entry BTB (4-bit tag, target bits [14:2] as RSD) with `fetchWidth` combinational read ports. Trained from the int lanes' WB (`upd`, one `BrResult` per lane) as RSD: the first result of a cycle writes, the last lane's waits in a 32-entry queue (one for the PHT, one for the BTB) that writes in a cycle with no direct write; a push to a full queue is dropped. Every branch and jump updates the PHT (fetch-time counter +-1); taken ones write the BTB.
   - `Ras`: 4-entry return address stack with full `RasSnapshot` save/restore (`c.rasRestore`, D-012/D-027).
   - `BranchPredictor`: wraps `BpTables` + `Ras`; shifts the GH once for each BTB-hit conditional slot, up to the first predicted taken (RSD `Gshare`).
 - **I/O (`BranchPredictor`):**
@@ -86,7 +86,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** **0 cycles** lookup (combinational); **1 cycle** state update (registered PHT/BTB/GH/RAS).
 
 ### `DecodeRedirect` (`src/main/scala/ooo/frontend/DecodeRedirect.scala`)
-- **Role:** Decode-time branch correction for `jal` target mismatch, `return` (RAS peek) mismatch, and false BTB hit on non-control instructions (excludes `isReturn`). Kills younger slots in the same fetch group. An unpredicted `jalr` (`isJalr && !predTaken`) blocks younger slots: they neither redirect nor rename, because their path is wrong until EX resolves the `jalr` (D-066, provisional).
+- **Role:** Decode-time branch correction for `jal` target mismatch, predicted-taken branch whose BTB target is not its PC-relative target (item 0c), `return` (RAS peek) mismatch, and false BTB hit on non-control instructions (excludes `isReturn`). Kills younger slots in the same fetch group. An unpredicted `jalr` (`isJalr && !predTaken`) blocks younger slots: they neither redirect nor rename, because their path is wrong until EX resolves the `jalr` (D-066, provisional).
 - **I/O:** `in: Vec(fetchWidth, MicroOp)`, `fire: Bool`, `rasPeek: UInt(32)` → `out: Vec(fetchWidth, MicroOp)` (the corrected slot carries the new prediction), `redirect: Redirect`, `kill`.
 - **Cycle / Latency:** **0 cycles** (combinational).
 

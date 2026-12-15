@@ -8,7 +8,7 @@ import ooo.config.CoreConfig
 class BtbEntry(implicit c: CoreConfig) extends Bundle {
   val valid  = Bool()
   val tag    = UInt(c.btbTagBits.W)
-  val target = UInt(c.btbTargetBits.W) // low bits; high from lookup PC
+  val target = UInt(c.btbTargetBits.W) // bits [14:2] (RSD); higher bits from lookup PC
   val isCond = Bool()                  // conditional branch (vs jal/jalr)
 }
 
@@ -39,14 +39,14 @@ class Btb(implicit c: CoreConfig) extends Module {
   io.hit    := hit
   io.isCond := e.isCond
   // Reconstruct: high bits from lookup PC, low from entry
-  io.target := Cat(io.lookupPc(31, c.btbTargetBits), e.target)
+  io.target := Cat(io.lookupPc(31, c.btbTargetBits + 2), e.target, 0.U(2.W))
 
   when(io.updateValid) {
     val uidx = index(io.updatePc)
     val ne   = Wire(new BtbEntry)
     ne.valid  := true.B
     ne.tag    := tag(io.updatePc)
-    ne.target := io.updateTarget(c.btbTargetBits - 1, 0)
+    ne.target := io.updateTarget(c.btbTargetBits + 1, 2)
     ne.isCond := io.updateIsCond
     table(uidx) := ne
   }

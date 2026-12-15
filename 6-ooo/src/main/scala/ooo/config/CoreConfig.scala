@@ -32,7 +32,7 @@ case class CoreConfig(
     historyBits: Int = 10,
     btbEntries: Int = 1024,
     btbTagBits: Int = 4,    // RSD partial tag
-    btbTargetBits: Int = 13, // low bits stored; high bits from lookup PC
+    btbTargetBits: Int = 13, // target bits [14:2] stored (RSD); higher bits from lookup PC
     rasEntries: Int = 4,
     rasRestore: Boolean = true, // D-012 / D-027 intentional vs RSD
     // Schedule

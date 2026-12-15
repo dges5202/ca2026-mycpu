@@ -171,4 +171,35 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
       dut.io.peek.expect(0x2004.U)
     }
   }
+
+  behavior of "BTB target bits"
+
+  it should "keep target bits [14:2] and take only the bits above from the PC, as RSD (item 0c)" in {
+    simulate(new BranchPredictor) { dut =>
+      dut.io.lookupEn.foreach(_.poke(false.B))
+      dut.io.lookupFire.poke(false.B)
+      dut.io.lookupPc.foreach(_.poke(0.U))
+      dut.io.ghRestore.valid.poke(false.B)
+      dut.io.ghRestore.bits.poke(0.U)
+      dut.io.rasRestore.valid.poke(false.B)
+      dut.io.rasRestore.bits.poke(0.U.asTypeOf(new ooo.common.RasSnapshot))
+      dut.io.rasPush.valid.poke(false.B)
+      dut.io.rasPush.bits.poke(0.U)
+      dut.io.rasPop.poke(false.B)
+      for (u <- dut.io.upd) {
+        u.valid.poke(false.B)
+        u.bits.poke(0.U.asTypeOf(new BrResult))
+      }
+      dut.io.upd(0).valid.poke(true.B)
+      dut.io.upd(0).bits.pc.poke(0x1000.U)
+      dut.io.upd(0).bits.target.poke(0x7000.U) // differs from the PC in bits 14:13
+      dut.io.upd(0).bits.taken.poke(true.B)
+      dut.clock.step(1)
+      dut.io.upd(0).valid.poke(false.B)
+      dut.io.lookupEn(0).poke(true.B)
+      dut.io.lookupPc(0).poke(0x1000.U)
+      dut.io.predValid(0).expect(true.B)
+      dut.io.predTarget(0).expect(0x7000.U)
+    }
+  }
 }

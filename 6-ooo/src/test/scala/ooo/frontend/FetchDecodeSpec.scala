@@ -303,4 +303,22 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
       assert(snaps.toSeq == Seq.tabulate(8)(i => (BigInt(1) << i) - 1))
     }
   }
+
+  it should "give a call the RAS snapshot that holds its own return address (item 0c)" in {
+    // A mispredicted call restores its snapshot; taken before its own push, the return address is lost.
+    simulate(new Bench(callLoop)) { dut =>
+      start(dut)
+      var seen = false
+      for (_ <- 0 until 40 if !seen) {
+        val o = dut.io.out(0)
+        if (o.valid.peek().litToBoolean && o.pc.peek().litValue == 0x1000) {
+          o.rasSnap.sp.expect(1.U)
+          o.rasSnap.stack(0).expect(0x1004.U)
+          seen = true
+        }
+        dut.clock.step()
+      }
+      assert(seen, "the call at 0x1000 never left rename")
+    }
+  }
 }

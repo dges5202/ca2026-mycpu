@@ -131,7 +131,6 @@ class Frontend(implicit c: CoreConfig) extends Module {
   for (i <- 0 until c.renameWidth) {
     afterKill(i)         := decRedir.io.out(i)
     afterKill(i).valid   := idU(i).valid && !decRedir.io.kill(i)
-    afterKill(i).rasSnap := bp.io.rasSnap
   }
 
   // Speculative RAS: oldest surviving call/return in the group (incl. slot 1, D-073). A group that a
@@ -141,6 +140,22 @@ class Frontend(implicit c: CoreConfig) extends Module {
   bp.io.rasPush.valid := idFire && callOh.orR
   bp.io.rasPush.bits  := Mux1H(PriorityEncoderOH(callOh), afterKill.map(_.pc)) + 4.U
   bp.io.rasPop        := idFire && retOh.orR && !callOh.orR
+
+  // RAS snapshot for recovery (D-012): from the group's call or return on, it includes that push or pop, so a
+  // mispredicted call keeps its own return address (item 0c).
+  val rasOpOh  = PriorityEncoderOH(Mux(callOh.orR, callOh, retOh))
+  val rasAfter = Wire(new RasSnapshot)
+  rasAfter := bp.io.rasSnap
+  when(callOh.orR) {
+    rasAfter.stack(bp.io.rasSnap.sp) := bp.io.rasPush.bits
+    rasAfter.sp                      := bp.io.rasSnap.sp + 1.U
+  }.elsewhen(retOh.orR) {
+    rasAfter.sp := bp.io.rasSnap.sp - 1.U
+  }
+  for (i <- 0 until c.renameWidth) {
+    val fromOp = (0 to i).map(j => rasOpOh(j)).reduce(_ || _)
+    afterKill(i).rasSnap := Mux(fromOp, rasAfter, bp.io.rasSnap)
+  }
 
   when(!stall) {
     rnU     := afterKill

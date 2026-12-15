@@ -50,7 +50,7 @@ class BpTables(implicit c: CoreConfig) extends Module {
     val hit = e.valid && e.tag === btbTag(pc)
     io.hit(i)       := hit && io.lookupEn(i)
     io.isCond(i)    := e.isCond
-    io.target(i)    := Cat(pc(31, c.btbTargetBits), e.target)
+    io.target(i)    := Cat(pc(31, c.btbTargetBits + 2), e.target, 0.U(2.W)) // RSD ToRawAddrFromBTB_Addr
     io.predTaken(i) := ctr(1)
     io.phtPrev(i)   := ctr
     io.phtIdx(i)    := idx
@@ -67,7 +67,7 @@ class BpTables(implicit c: CoreConfig) extends Module {
     val e = Wire(new BtbEntry)
     e.valid  := true.B
     e.tag    := btbTag(u.pc)
-    e.target := u.target(c.btbTargetBits - 1, 0)
+    e.target := u.target(c.btbTargetBits + 1, 2) // RSD ToBTB_Addr: bits [14:2]
     e.isCond := u.isCond
     e
   }
