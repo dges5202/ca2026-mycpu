@@ -1348,3 +1348,19 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: not stated.
 - Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
 - Affects: `docs/02` (stays a known difference), ADR-0008.
+
+## D-090: Serialize CSR ops as RSD does (supersedes D-089); planned, not done yet
+
+- Date: 2026-12-15
+- Status: Decided (planned change)
+- Area: RTL
+- Context: the spec ("Commit and precise state") says CSR instructions, `mret` and `wfi` execute at the ROB head
+  "with no younger instruction executed past them". Ours lets younger uops execute while the CSR op waits in the IQ
+  (D-075, kept by D-089). Claude Code had not checked this sentence when it recommended D-089.
+- Options considered: A copy RSD: rename stops at a serialized op until the ROB is empty, and what follows is
+  fetched again (recommended by Claude Code: matches the spec and RSD; CSR ops are rare; about 12 more cycles each,
+  21 against 9 in the latency probe); B keep D-089.
+- Decision: A, put in the list of planned changes (student: 「A 這個改動 可以放在預計執行的改動」).
+- Reason: not stated.
+- Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
+- Affects: `Core` / `RenameStage` (rename stall), `docs/02` (row becomes "yes"), ADR-0008, PROGRESS item 01c.

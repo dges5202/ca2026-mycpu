@@ -70,7 +70,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** **1 cycle** (latches line into `bufValid/bufData/bufPc`; advances `pc` on `deq.fire` using combinational `deqNextPc`).
 
 ### `Decode` (`src/main/scala/ooo/frontend/Decode.scala`)
-- **Role:** Combinational RV32IM decoder + J-imm + call/return heuristics + system classify (D-075): `ecall`/`ebreak` → `exception`+cause; `isCsr`/`isMret`/`isWfi`/`isFence` + `serialize`.
+- **Role:** Combinational RV32IM decoder + J-imm + call/return heuristics + system classify (D-075): `ecall`/`ebreak`/illegal word (golden model's rules) → `exception`+cause; `isCsr`/`isMret`/`isWfi`/`isFence` + `serialize`.
 - **I/O:** `in: Input(Valid(FetchedInst))` → `out: Output(MicroOp)`.
 - **Cycle / Latency:** **0 cycles** (combinational).
 
@@ -180,7 +180,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 ## 7. CSR & HPM (`ooo.csr`)
 
 ### `CsrFile` (`src/main/scala/ooo/csr/CsrFile.scala`)
-- **Role:** Adapted from Lab 3 `CsrFile` (Zicsr, `mstatus`/`mepc`/`mcause`/`mtvec`/`misa`, `mcycle`, `minstret` with `retireCount` for `commitWidth > 1`, `mhpmcounter3..10` / `mhpmevent3..10`). Trap cycles do not increment `minstret`.
+- **Role:** Adapted from Lab 3 `CsrFile` (Zicsr, `mstatus`/`mepc`/`mcause`/`mtvec`/`misa`, `mcycle`, `minstret` with `retireCount` for `commitWidth > 1`, `mhpmcounter3..10` / `mhpmevent3..10`). Trap cycles do not increment `minstret`; after a CSR write to `minstret[h]` the next retiring instruction (the writer) is not counted (RSD `minstretWritePending`).
 - **I/O:** `csr.cmd`, `mret`, `trap(exception/interrupt/cause/epc/tval)`, `retired`, `retireCount(3)`, `events(8)`, `msip/mtip/meip`, `time` → `mcycle_value`, `minstret_value`, `trap.handler_pc`, `irq.valid`.
 - **Cycle / Latency:** **0 cycles** CSR read; **1 cycle** CSR write / counter increment / trap state update.
 

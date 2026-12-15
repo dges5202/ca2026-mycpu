@@ -332,8 +332,12 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
   val event_pulses = VecInit((false.B +: io.events).padTo(1 << Counters.eventBits, false.B))
   // Retires this cycle: a trap wins over `retired` / `retireCount`
   val instruction_retired = io.retired && !trap_taken
-  val minstretDelta =
-    Mux(trap_taken, 0.U, Mux(io.retireCount =/= 0.U, io.retireCount, instruction_retired.asUInt))
+  // An OoO core writes a CSR before the instruction retires (RSD `CSR_Unit` `minstretWritePending`):
+  // the writer of minstret is serialized, so the next instruction that retires is the writer itself,
+  // and it is not counted (T3-04).
+  val minstret_write_pending = RegInit(false.B)
+  val retiring = Mux(trap_taken, 0.U, Mux(io.retireCount =/= 0.U, io.retireCount, instruction_retired.asUInt))
+  val minstretDelta = retiring - (minstret_write_pending && retiring =/= 0.U).asUInt
 
   // the counters that count, as (register, address of the low half, number); the number of a
   // counter is also its bit in mcountinhibit
@@ -355,6 +359,12 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
       reg := reg + Mux(n.U === 2.U, minstretDelta, 1.U)
     }
   }
+  when(writes_to(Address.Minstret) || writes_to(Address.Minstret + 0x80)) {
+    minstret_write_pending := true.B
+  }.elsewhen(retiring =/= 0.U) {
+    minstret_write_pending := false.B
+  }
+
   // ---- interrupts (T3-03)
   val irq_cause = Wire(UInt(4.W))
   // [CA26: Exercise 3.3] The interrupt request

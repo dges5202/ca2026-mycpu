@@ -22,6 +22,7 @@ class RobComplete(implicit c: CoreConfig) extends Bundle {
   val robTag    = UInt(c.robTagBits.W)
   val exception = Bool()
   val cause     = UInt(5.W)
+  val tval      = UInt(32.W) // address or target of a misaligned access or jump (mtval)
 }
 
 class RobEntry(implicit c: CoreConfig) extends Bundle {
@@ -36,6 +37,7 @@ class RobEntry(implicit c: CoreConfig) extends Bundle {
   val serialize = Bool()
   val exception = Bool()
   val cause     = UInt(5.W)
+  val tval      = UInt(32.W)
   val wrap      = Bool()
 }
 
@@ -62,6 +64,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     val trapInst  = Output(UInt(32.W))
     val trapCause = Output(UInt(5.W))
     val trapTag   = Output(UInt(c.robTagBits.W))
+    val trapTval  = Output(UInt(32.W)) // from the execution unit that found the exception
     /** Drop the trapping head without commit (D-075); emits undo for its rename if hasRd. */
     val trapDrop  = Input(Bool())
     val count     = Output(UInt(log2Ceil(c.robEntries + 1).W))
@@ -137,6 +140,7 @@ class Rob(implicit c: CoreConfig) extends Module {
         when(io.complete(p).bits.exception) {
           entries(idx).exception := true.B
           entries(idx).cause     := io.complete(p).bits.cause
+          entries(idx).tval      := io.complete(p).bits.tval
         }
       }
     }
@@ -204,6 +208,7 @@ class Rob(implicit c: CoreConfig) extends Module {
   io.trapInst  := headE.inst
   io.trapCause := headE.cause
   io.trapTag   := headTag
+  io.trapTval  := headE.tval
 
   val commitV = Wire(Vec(c.commitWidth, Bool()))
   val commitB = Wire(Vec(c.commitWidth, new CommitRecord))

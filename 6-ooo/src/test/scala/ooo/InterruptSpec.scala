@@ -9,7 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 
 import scala.collection.mutable.ArrayBuffer
 
-/** Interrupts and `mepc` / `mtval` on the whole core (PROGRESS item 01).
+/** Interrupts, exceptions, `mepc` / `mtval` and `minstret` on the whole core (PROGRESS items 01 and 01b).
   *
   * A program is first run without interrupts. The same program is then run with timer interrupts that
   * arrive at many different cycles. Without the instructions of the interrupt handler, both runs must
@@ -41,6 +41,13 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
   private def csrrw(rd: Int, csr: Int, rs1: Int): BigInt  = i(csr, rs1, 1, rd, 0x73)
   private def csrr(rd: Int, csr: Int): BigInt             = i(csr, 0, 2, rd, 0x73)
   private def csrrwi(rd: Int, csr: Int, u: Int): BigInt   = i(csr, u, 5, rd, 0x73)
+  private def lh(rd: Int, off: Int, rs1: Int): BigInt = i(off, rs1, 1, rd, 0x03)
+  private def lb(rd: Int, off: Int, rs1: Int): BigInt = i(off, rs1, 0, rd, 0x03)
+  private def sh(rs2: Int, off: Int, rs1: Int): BigInt = BigInt(
+    (m(off, 11, 5) << 25) | (rs2.toLong << 20) | (rs1.toLong << 15) | (1L << 12) | (m(off, 4, 0) << 7) | 0x23
+  )
+  private def auipc(rd: Int): BigInt                     = BigInt((rd.toLong << 7) | 0x17)
+  private def jalrI(rd: Int, rs1: Int, imm: Int): BigInt = i(imm, rs1, 0, rd, 0x67)
   private val nop    = addi(0, 0, 0)
   private val ecall  = BigInt(0x73)
   private val ebreak = BigInt(0x100073)
@@ -308,5 +315,126 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
       assert(got.toSeq == want, "(mepc, mcause, mtval) as the handler reads them")
       assert(traps.toSeq == want.map(w => (w._1, w._3)), "(pc, tval) in trapTrace")
     }
+  }
+
+  /** Runs `main` (with the exception handler, which skips the instruction) and returns, in order: the
+    * exceptions as the handler reads them (mepc, mcause, mtval), the same from `trapTrace` (pc, cause,
+    * tval), the retired pcs, and the last value written to each register.
+    */
+  private def runTraps(main: Seq[BigInt], until: Long): (Seq[(Long, Long, Long)], Seq[(Long, Long, Long)], Seq[Long], Array[Long]) = {
+    val read  = ArrayBuffer.empty[(Long, Long, Long)]
+    val trace = ArrayBuffer.empty[(Long, Long, Long)]
+    val pcs   = ArrayBuffer.empty[Long]
+    val regs  = Array.fill(32)(0L)
+    simulate(core(main)) { dut =>
+      idle(dut)
+      var cyc = 0
+      while (!pcs.contains(until) && cyc < 3000) {
+        val tc = dut.io.trapTrace.bits.cause.peek().litValue.toLong
+        val (ev, _) = step(dut)
+        ev.foreach { e =>
+          if (e.trap) trace += ((e.pc, tc, e.value))
+          else {
+            pcs += e.pc
+            if (e.rd != 0) regs(e.rd) = e.value
+            if (e.pc == 0x1048) read += ((regs(28), regs(26), regs(27)))
+          }
+        }
+        cyc += 1
+      }
+      assert(pcs.contains(until), "the program did not reach its end")
+    }
+    (read.toSeq, trace.toSeq, pcs.toSeq, regs)
+  }
+
+  "An illegal instruction" should "trap with mtval = the word and not retire; every legal form retires (T3-02)" in {
+    val illegal = Seq(
+      "ffffffff", // no opcode
+      "00000000", // low bits not 11
+      "202081b3", // add with funct7 0x10
+      "40209093", // slli with funct7 0x20
+      "02009093", // slli with bit 25 set
+      "0000b083", // ld (funct3 3)
+      "0000b023", // sd (funct3 3)
+      "00002063", // branch funct3 2
+      "00001067", // jalr funct3 1
+      "0000200f", // fence funct3 2
+      "10200073", // sret
+      "30200173", // mret with rd = x2
+      "34004073" // csr funct3 4
+    ).map(BigInt(_, 16))
+    val legal = Seq(
+      "0000100f", // fence.i
+      "0ff0000f", // fence iorw, iorw
+      "4020d093", // srai
+      "4020d0b3", // sra
+      "0230c0b3" // div
+    ).map(BigInt(_, 16))
+    val main = illegal ++ legal :+ jal(0, 0)
+    val end  = mainPc + 4L * (main.size - 1)
+    val (read, trace, pcs, _) = runTraps(main, end)
+    val want = illegal.zipWithIndex.map { case (w, k) => (mainPc + 4L * k, 2L, w.toLong) }
+    assert(read == want, "(mepc, mcause, mtval) as the handler reads them")
+    assert(trace == want, "(pc, cause, tval) in trapTrace")
+    for (k <- illegal.indices) assert(!pcs.contains(mainPc + 4L * k), f"illegal word at 0x${mainPc + 4 * k}%x retired")
+    for (k <- legal.indices) {
+      val pc = mainPc + 4L * (illegal.size + k)
+      assert(pcs.contains(pc), f"legal word 0x${legal(k)}%08x at 0x$pc%x did not retire")
+    }
+  }
+
+  "A misaligned load, store or jump" should "trap with mtval = the address or target, and change nothing (T3-02)" in {
+    // x2 = 0x1100 (setup); memory there is 0
+    val main = Seq(
+      addi(5, 0, 0x55), //   0x1080
+      sw(5, 0, 2), //        0x1084  mem[0x1100] = 0x55
+      lw(6, 2, 2), //        0x1088  misaligned, x6 stays 0
+      lh(6, 1, 2), //        0x108c  misaligned
+      lb(7, 1, 2), //        0x1090  fine: 0
+      lh(8, 2, 2), //        0x1094  fine: 0
+      sw(5, 1, 2), //        0x1098  misaligned, writes nothing
+      sh(5, 3, 2), //        0x109c  misaligned
+      lw(9, 0, 2), //        0x10a0  0x55: the misaligned stores wrote nothing
+      auipc(11), //          0x10a4
+      jalrI(12, 11, 10), //  0x10a8  target 0x10ae, x12 not written
+      b(0, 0, 0, 6), //      0x10ac  beq taken to 0x10b2
+      b(1, 0, 0, 6), //      0x10b0  bne not taken: retires
+      jal(13, 2), //         0x10b4  target 0x10b6, x13 not written
+      lw(10, 0, 2), //       0x10b8
+      jal(0, 0) //           0x10bc
+    )
+    val (read, trace, pcs, regs) = runTraps(main, 0x10bc)
+    val want = Seq(
+      (0x1088L, 4L, 0x1102L),
+      (0x108cL, 4L, 0x1101L),
+      (0x1098L, 6L, 0x1101L),
+      (0x109cL, 6L, 0x1103L),
+      (0x10a8L, 0L, 0x10aeL),
+      (0x10acL, 0L, 0x10b2L),
+      (0x10b4L, 0L, 0x10b6L)
+    )
+    assert(read == want, "(mepc, mcause, mtval) as the handler reads them")
+    assert(trace == want, "(pc, cause, tval) in trapTrace")
+    for ((pc, _, _) <- want) assert(!pcs.contains(pc), f"0x$pc%x retired")
+    assert(Seq(0x1090L, 0x1094L, 0x10a0L, 0x10b0L, 0x10b8L).forall(pcs.contains))
+    assert(regs(6) == 0 && regs(12) == 0 && regs(13) == 0, "a faulting instruction wrote its register")
+    assert(regs(9) == 0x55 && regs(10) == 0x55, "a misaligned store changed memory")
+  }
+
+  "A CSR write to minstret" should "replace the count of the instruction that writes it (T3-04)" in {
+    val main = Seq(
+      addi(14, 0, 100),
+      csrrw(0, 0xb02, 14), // minstret = 100
+      csrr(15, 0xb02), //     100
+      nop, nop, nop, nop,
+      csrr(16, 0xb02), //     100 + csrr + 4 nops = 105
+      addi(14, 0, 7),
+      csrrw(0, 0xb82, 14), // minstreth = 7
+      csrr(17, 0xb82), //     7
+      csrr(18, 0xb02), //     105 + csrr x16, addi, csrrw (not counted), csrr x17 = 108
+      jal(0, 0)
+    )
+    val (_, _, _, regs) = runTraps(main, mainPc + 4L * 12)
+    assert((regs(15), regs(16), regs(17), regs(18)) == ((100L, 105L, 7L, 108L)))
   }
 }

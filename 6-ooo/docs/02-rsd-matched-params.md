@@ -29,7 +29,7 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | Complex (mul/div) | 1 | 1 | yes | mul 3-stage (D-013); div early termination (D-059) |
 | Load / store pipes | 1 / 1 | 1 / 1 | yes | CSR, `mret`, `wfi`, fence use the load lane, as in RSD |
 | Pipeline stages | NP IF PD ID RN DS SC, then IS, RR, EX, WB (mem adds MT, MA) | the same | yes | D-016; [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md), [ADR-0008](decisions/ADR-0008-frontend-stages.md). Measured on both cores: see the latency probe below |
-| Serialized ops (CSR, fence) | rename waits for an empty ROB, what follows is refetched | wait in the IQ for the ROB head | **no** | found 2026-12-15 (ADR-0008); D-075; kept for now, D-089 |
+| Serialized ops (CSR, fence) | rename waits for an empty ROB, what follows is refetched | wait in the IQ for the ROB head | **no** | found 2026-12-15 (ADR-0008); D-075; to be copied, D-090 (item 01c) |
 | FP / Zba / Zicond / Zicfilp | off | off | yes | freeze |
 | gshare PHT | 2048 × 2-bit | 2048 × 2-bit | yes | hist 10 (D-027) |
 | BTB | 1024, partial tag | 1024, partial tag | yes | RSD-matched copies RSD; improvements later |

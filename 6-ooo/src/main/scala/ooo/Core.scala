@@ -308,7 +308,8 @@ class Core(
 
   lsq.io.commit         := rob.io.commit
   lsq.io.flushTag.valid := flushValid
-  lsq.io.flushTag.bits  := flushTag
+  // An exception flush also removes the trapping load or store itself from the LSQ.
+  lsq.io.flushTag.bits  := Mux(takeExcTrap && !recovery.io.redirect.valid, rob.io.trapTag - 1.U, flushTag)
   dmem.io.read       <> lsq.io.dmemRead
   dmem.io.write      <> lsq.io.dmemWrite
 
@@ -382,6 +383,7 @@ class Core(
   val wbData   = Reg(Vec(nInt, UInt(32.W)))
   val wbMisp   = Reg(Vec(nInt, Bool()))
   val wbTarget = Reg(Vec(nInt, UInt(32.W)))
+  val wbFault  = Reg(Vec(nInt, Bool())) // taken jump or branch to a target that is not word-aligned
   val exWen    = Wire(Vec(nInt, Bool()))
   val exData   = Wire(Vec(nInt, UInt(32.W)))
   for (p <- 0 until nInt) {
@@ -399,27 +401,35 @@ class Core(
     wbV(p)      := go && !killed(u.robTag)
     wbU(p)      := u
     wbData(p)   := exData(p)
-    wbMisp(p)   := alus(p).io.out.mispredict
+    val misaligned = alus(p).io.out.taken && alus(p).io.out.target(1)
+    wbFault(p)  := misaligned
+    wbMisp(p)   := alus(p).io.out.mispredict && !misaligned // it traps at the ROB head instead
     wbTarget(p) := alus(p).io.out.target
 
-    prf.io.write(p).en   := wbV(p) && wbU(p).hasRd
+    prf.io.write(p).en   := wbV(p) && wbU(p).hasRd && !wbFault(p)
     prf.io.write(p).addr := wbU(p).prd
     prf.io.write(p).data := wbData(p)
 
     rob.io.complete(p).valid          := wbV(p)
     rob.io.complete(p).bits.robTag    := wbU(p).robTag
-    rob.io.complete(p).bits.exception := wbU(p).fault
-    rob.io.complete(p).bits.cause     := Mux(wbU(p).fault, wbU(p).cause, 0.U)
+    rob.io.complete(p).bits.exception := wbFault(p)
+    rob.io.complete(p).bits.cause     := Trap.InstMisaligned.U
+    rob.io.complete(p).bits.tval      := wbTarget(p)
   }
 
   // ==== EX, load lane: address, or CSR / mret / wfi / fence at the ROB head (RSD MemoryExecutionStage) ====
-  val ldU  = exU(LD)
-  val ldGo = exV(LD) && exOk(LD)
-  lsq.io.loadExec(0).valid         := ldGo && ldU.isLoad
+  /** The access of `size` (inst bits 13:12) at `addr` is not naturally aligned (T3-02). */
+  def misaligned(addr: UInt, size: UInt): Bool = (size === 1.U && addr(0)) || (size === 2.U && addr(1, 0) =/= 0.U)
+
+  val ldU    = exU(LD)
+  val ldGo   = exV(LD) && exOk(LD)
+  val ldAddr = exA(LD) + Cat(Fill(20, ldU.inst(31)), ldU.inst(31, 20))
+  val ldMis  = ldGo && ldU.isLoad && misaligned(ldAddr, ldU.inst(13, 12)) // goes on as a fault, without the LSQ
+  lsq.io.loadExec(0).valid         := ldGo && ldU.isLoad && !ldMis
   lsq.io.loadExec(0).bits.robTag   := ldU.robTag
   lsq.io.loadExec(0).bits.prd      := ldU.prd
   lsq.io.loadExec(0).bits.hasRd    := ldU.hasRd
-  lsq.io.loadExec(0).bits.addr     := exA(LD) + Cat(Fill(20, ldU.inst(31)), ldU.inst(31, 20))
+  lsq.io.loadExec(0).bits.addr     := ldAddr
   lsq.io.loadExec(0).bits.size     := ldU.inst(13, 12)
   lsq.io.loadExec(0).bits.unsigned := ldU.inst(14)
   lsq.io.loadExec(0).bits.mdpWait  := ldU.mdpWait
@@ -450,9 +460,11 @@ class Core(
 
   // ==== EX, store lane: address and data ====
   val stU = exU(ST)
-  lsq.io.storeExec(0).valid       := exV(ST) && exOk(ST)
+  val stAddr = exA(ST) + Cat(Fill(20, stU.inst(31)), stU.inst(31, 25), stU.inst(11, 7))
+  val stMis  = exV(ST) && exOk(ST) && misaligned(stAddr, stU.inst(13, 12)) // not written to the SQ
+  lsq.io.storeExec(0).valid       := exV(ST) && exOk(ST) && !stMis
   lsq.io.storeExec(0).bits.robTag := stU.robTag
-  lsq.io.storeExec(0).bits.addr   := exA(ST) + Cat(Fill(20, stU.inst(31)), stU.inst(31, 25), stU.inst(11, 7))
+  lsq.io.storeExec(0).bits.addr   := stAddr
   lsq.io.storeExec(0).bits.data   := exB(ST)
   lsq.io.storeExec(0).bits.size   := stU.inst(13, 12)
 
@@ -485,45 +497,62 @@ class Core(
   // ==== Load lane after EX: MT (LSQ read), MA, WB ====
   // A serialize op takes the same stages, so the LSQ returns no load in the cycle it is in MT. Younger
   // loads may be running then: only the serialize op itself waits for the ROB head.
-  val mtLdV    = RegNext(ldGo && ldU.isLoad && !killed(ldU.robTag), false.B) // to detect a miss
+  val mtLdV    = RegNext(ldGo && ldU.isLoad && !ldMis && !killed(ldU.robTag), false.B) // to detect a miss
   val mtLdU    = RegNext(ldU)
   val mtSerV   = RegNext(ser, false.B)
   val mtSerBad = RegNext(doCsr && csr.io.csr.illegal)
   val mtSerVal = RegNext(csr.io.csr.rdata)
-  lsq.io.respHold := mtSerV
+  val mtFltV   = RegNext(ldMis && !killed(ldU.robTag), false.B) // misaligned load: takes the slot like a CSR op
+  val mtFltAdr = RegNext(ldAddr)
+  lsq.io.respHold := mtSerV || mtFltV
 
   val mtR = Wire(new LoadResp)
   mtR := ldResp.bits
-  when(mtSerV) {
+  when(mtSerV || mtFltV) {
     mtR.robTag := mtLdU.robTag
     mtR.prd    := mtLdU.prd
-    mtR.hasRd  := mtLdU.hasRd && !mtSerBad
+    mtR.hasRd  := mtLdU.hasRd && !mtSerBad && !mtFltV
     mtR.data   := mtSerVal
   }
-  val maV   = RegNext((ldResp.valid || mtSerV) && !killed(mtR.robTag), false.B)
+  val maV   = RegNext((ldResp.valid || mtSerV || mtFltV) && !killed(mtR.robTag), false.B)
   val maR   = RegNext(mtR)
-  val maBad = RegNext(mtSerV && mtSerBad)
+  val maBad = RegNext(mtSerV && mtSerBad || mtFltV)
+  val maMis = RegNext(mtFltV)
+  val maAdr = RegNext(mtFltAdr)
   val mwV   = RegNext(maV && !killed(maR.robTag), false.B)
   val mwR   = RegNext(maR)
   val mwBad = RegNext(maBad)
+  val mwMis = RegNext(maMis)
+  val mwAdr = RegNext(maAdr)
   prf.io.write(nInt).en                := mwV && mwR.hasRd
   prf.io.write(nInt).addr              := mwR.prd
   prf.io.write(nInt).data              := mwR.data
   rob.io.complete(nInt).valid          := mwV
   rob.io.complete(nInt).bits.robTag    := mwR.robTag
   rob.io.complete(nInt).bits.exception := mwBad
-  rob.io.complete(nInt).bits.cause     := Mux(mwBad, Trap.Illegal.U(5.W), 0.U)
+  rob.io.complete(nInt).bits.cause     := Mux(mwMis, Trap.LoadMisaligned.U(5.W), Trap.Illegal.U(5.W))
+  rob.io.complete(nInt).bits.tval      := mwAdr
 
   // ==== Store lane after EX: MT (SQ write, order check), MA, WB ====
+  // A misaligned store skips the SQ and joins in MT; one store leaves EX per cycle, so never with stDone.
   val stDone = lsq.io.storeDone(0) // already gated by this cycle's flush
-  val maSV   = RegNext(stDone.valid, false.B)
-  val maST   = RegNext(stDone.bits)
+  val mtSFV  = RegNext(stMis && !killed(stU.robTag), false.B)
+  val mtSFT  = RegNext(stU.robTag)
+  val mtSFA  = RegNext(stAddr)
+  val mtSF   = mtSFV && !killed(mtSFT)
+  val maSV   = RegNext(stDone.valid || mtSF, false.B)
+  val maST   = RegNext(Mux(mtSF, mtSFT, stDone.bits))
+  val maSBad = RegNext(mtSF)
+  val maSA   = RegNext(mtSFA)
   val wbSV   = RegNext(maSV && !killed(maST), false.B)
   val wbST   = RegNext(maST)
+  val wbSBad = RegNext(maSBad)
+  val wbSA   = RegNext(maSA)
   rob.io.complete(nInt + 3).valid          := wbSV
   rob.io.complete(nInt + 3).bits.robTag    := wbST
-  rob.io.complete(nInt + 3).bits.exception := false.B
-  rob.io.complete(nInt + 3).bits.cause     := 0.U
+  rob.io.complete(nInt + 3).bits.exception := wbSBad
+  rob.io.complete(nInt + 3).bits.cause     := Trap.StoreMisaligned.U
+  rob.io.complete(nInt + 3).bits.tval      := wbSA
 
   // A load in MT without data this cycle missed. It stays in the LQ and completes on its own; its
   // dependents in the replay queue wait for it there (as RSD does for a running divide).
@@ -561,6 +590,7 @@ class Core(
   rob.io.complete(nInt + 1).bits.robTag    := mul.io.out.bits.robTag
   rob.io.complete(nInt + 1).bits.exception := false.B
   rob.io.complete(nInt + 1).bits.cause     := 0.U
+  rob.io.complete(nInt + 1).bits.tval      := 0.U
 
   // At most one divide exists between select and the divider (RSD reserves the divider at select).
   iq.io.divReady := div.io.req.ready && !replayQ.io.hasDiv &&
@@ -583,6 +613,7 @@ class Core(
   rob.io.complete(nInt + 2).bits.robTag    := div.io.resp.bits.robTag
   rob.io.complete(nInt + 2).bits.exception := false.B
   rob.io.complete(nInt + 2).bits.cause     := 0.U
+  rob.io.complete(nInt + 2).bits.tval      := 0.U
 
   // ==== RR: read the PRF, or take a result that is still in the pipe ====
   // Sources as RSD `BypassController` (D-020): int EX, int WB, mem MA, mem WB; none from complex.
@@ -630,7 +661,7 @@ class Core(
   csr.io.retired     := nRetire =/= 0.U && !takeTrap
   csr.io.retireCount := Mux(takeTrap, 0.U, nRetire)
   val trapEpc = Mux(takeIrq, frontend.io.nextPc, rob.io.trapPc)
-  // mtval by cause, as T3 (T3-02): the pc, the instruction word, or 0 (ecall, interrupt).
+  // mtval by cause, as T3 (T3-02): the pc, the instruction word, the address or target, or 0 (ecall, interrupt).
   val trapTval = Mux(
     takeIrq,
     0.U,
@@ -638,7 +669,10 @@ class Core(
       Seq(
         Trap.InstAccessFault.U -> rob.io.trapPc,
         Trap.Breakpoint.U      -> rob.io.trapPc,
-        Trap.Illegal.U         -> rob.io.trapInst
+        Trap.Illegal.U         -> rob.io.trapInst,
+        Trap.InstMisaligned.U  -> rob.io.trapTval,
+        Trap.LoadMisaligned.U  -> rob.io.trapTval,
+        Trap.StoreMisaligned.U -> rob.io.trapTval
       )
     )
   )

@@ -37,7 +37,7 @@ class Decode(implicit c: CoreConfig) extends Module {
   val isFence  = opc === "b0001111".U
 
   // SYSTEM subtypes (D-075)
-  val isCsr    = isSystem && funct3 =/= 0.U
+  val isCsr    = isSystem && funct3 =/= 0.U && funct3 =/= 4.U
   val isPriv   = isSystem && funct3 === 0.U
   val isEcall  = isPriv && inst(31, 20) === 0.U && rd === 0.U && rs1 === 0.U
   val isEbreak = isPriv && inst(31, 20) === 1.U && rd === 0.U && rs1 === 0.U
@@ -67,8 +67,23 @@ class Decode(implicit c: CoreConfig) extends Module {
     0.U(1.W)
   ).asSInt.asUInt
 
-  val decodeExn = isEcall || isEbreak
-  val decodeCause = Mux(isEbreak, Trap.Breakpoint.U(5.W), Trap.EcallM.U(5.W))
+  // Legal words, by the rules of the golden model (bootcamp `Rv32i.decode`, `AsmX.decodeExt`): RV32IM,
+  // Zicsr, fence, fence.i, ecall, ebreak, mret, wfi. Any other word raises an illegal-instruction exception.
+  val funct7 = inst(31, 25)
+  val legal =
+    isLui || isAuipc || isJal ||
+      (isJalr && funct3 === 0.U) ||
+      (isBranch && funct3 =/= 2.U && funct3 =/= 3.U) ||
+      (isLoad && (funct3 <= 2.U || funct3 === 4.U || funct3 === 5.U)) ||
+      (isStore && funct3 <= 2.U) ||
+      (isAluImm && Mux(funct3 === 1.U, funct7 === 0.U, Mux(funct3 === 5.U, funct7 === 0.U || funct7 === "h20".U, true.B))) ||
+      (isAluReg && (funct7 === 0.U || funct7 === 1.U || (funct7 === "h20".U && (funct3 === 0.U || funct3 === 5.U)))) ||
+      (isFence && funct3 <= 1.U) ||
+      isCsr || isEcall || isEbreak || isMret || isWfi
+  val illegal = !legal
+
+  val decodeExn = isEcall || isEbreak || illegal
+  val decodeCause = MuxCase(Trap.EcallM.U(5.W), Seq(illegal -> Trap.Illegal.U(5.W), isEbreak -> Trap.Breakpoint.U(5.W)))
 
   val out = Wire(new MicroOp)
   out := 0.U.asTypeOf(new MicroOp)
@@ -78,10 +93,10 @@ class Decode(implicit c: CoreConfig) extends Module {
   out.fault     := io.in.bits.fault
   out.lrs1      := rs1
   out.lrs2      := rs2
-  out.lrd       := Mux(hasRd && rd =/= 0.U, rd, 0.U)
+  out.lrd       := Mux(hasRd && rd =/= 0.U && !decodeExn, rd, 0.U)
   out.hasRs1    := hasRs1
   out.hasRs2    := hasRs2
-  out.hasRd     := hasRd && rd =/= 0.U
+  out.hasRd     := hasRd && rd =/= 0.U && !decodeExn && !io.in.bits.fault
   out.serialize := isCsr || isMret || isWfi || isFence || decodeExn
   out.exception := decodeExn || io.in.bits.fault
   out.cause     := Mux(io.in.bits.fault, Trap.InstAccessFault.U(5.W), Mux(decodeExn, decodeCause, 0.U))

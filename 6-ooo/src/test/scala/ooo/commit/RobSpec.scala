@@ -43,6 +43,7 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
       dut.io.complete(i).bits.robTag.poke(0.U)
       dut.io.complete(i).bits.exception.poke(false.B)
       dut.io.complete(i).bits.cause.poke(0.U)
+      dut.io.complete(i).bits.tval.poke(0.U)
     }
 
   private def idleTrap(dut: Rob): Unit = {

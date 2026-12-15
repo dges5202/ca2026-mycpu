@@ -44,8 +44,8 @@ register between each of them.
 - A group that a decode correction clears does not touch the RAS. In RSD the group right behind it still updates the
   RAS. RAS recovery is our intended difference (D-012).
 - RSD stops rename at a serialized instruction (CSR, fence) until the ROB is empty and refetches what follows
-  it. Ours waits in the IQ until it is the ROB head, and younger instructions go on (D-075). Kept for now
-  (D-089).
+  it. Ours waits in the IQ until it is the ROB head, and younger instructions go on (D-075). D-090 decides to
+  copy RSD (PROGRESS item 01c); not done yet.
 - BTB, PHT and dependence predictor are still registers with combinational read. The dependence predictor is now read
   one stage before its use, so it can become a block RAM; BTB and PHT need their address from NP first (M9).
 
