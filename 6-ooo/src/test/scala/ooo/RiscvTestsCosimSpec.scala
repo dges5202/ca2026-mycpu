@@ -138,9 +138,12 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
     info(s"$name: RSD matched Spike (PC + 32 registers per commit)")
   }
 
-  private def runCoreCosim(name: String, suite: String = "rv32ui"): Unit = {
+  /** `t2Div`: with T2's divider (`divEarlyOut = false`, D-081); no RSD leg, and the result line is not
+    * the "1-to-1 in" one that the cycle totals are taken from.
+    */
+  private def runCoreCosim(name: String, suite: String = "rv32ui", t2Div: Boolean = false): Unit = {
     val t = compileAndRunSpike(name, suite)
-    implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = BigInt(t.startPc))
+    implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = BigInt(t.startPc), divEarlyOut = !t2Div)
     val lineBytes   = c.icacheLineBytes
     val alignedBase = BigInt(t.basePc) & ~BigInt(lineBytes - 1)
     val leadZeros   = ((BigInt(t.basePc) - alignedBase) / 4).toInt
@@ -198,9 +201,10 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
         idx == t.golden.size,
         s"[$name] Timed out at commit $idx / ${t.golden.size} after $cyc cycles"
       )
-      info(f"$name: ${t.golden.size} commits matched Spike 1-to-1 in $cyc cycles (IPC=${t.golden.size.toDouble / cyc}%.2f)")
+      if (t2Div) info(f"$name with T2's divider: ${t.golden.size} commits matched Spike, $cyc cycles")
+      else info(f"$name: ${t.golden.size} commits matched Spike 1-to-1 in $cyc cycles (IPC=${t.golden.size.toDouble / cyc}%.2f)")
     }
-    rsdAgreesWithSpike(name, suite)
+    if (!t2Div) rsdAgreesWithSpike(name, suite)
   }
 
   "Core co-sim against Spike" should "pass rv32ui/add 1-to-1" in {
@@ -393,5 +397,21 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
 
   it should "pass rv32um/remu 1-to-1" in {
     runCoreCosim("remu", "rv32um")
+  }
+
+  it should "pass rv32um/div 1-to-1 with T2's divider (D-081)" in {
+    runCoreCosim("div", "rv32um", t2Div = true)
+  }
+
+  it should "pass rv32um/divu 1-to-1 with T2's divider (D-081)" in {
+    runCoreCosim("divu", "rv32um", t2Div = true)
+  }
+
+  it should "pass rv32um/rem 1-to-1 with T2's divider (D-081)" in {
+    runCoreCosim("rem", "rv32um", t2Div = true)
+  }
+
+  it should "pass rv32um/remu 1-to-1 with T2's divider (D-081)" in {
+    runCoreCosim("remu", "rv32um", t2Div = true)
   }
 }

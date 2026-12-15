@@ -42,7 +42,7 @@ class DividerSpec extends AnyFlatSpec with ChiselSim {
     else 3 + (xm.bitLength - ym.bitLength)
   }
 
-  private def idle(dut: Divider): Unit = {
+  private def idle(dut: DivUnit): Unit = {
     dut.io.req.valid.poke(false.B)
     dut.io.req.bits.robTag.poke(0.U)
     dut.io.req.bits.prd.poke(0.U)
@@ -54,7 +54,7 @@ class DividerSpec extends AnyFlatSpec with ChiselSim {
     dut.io.flushTag.bits.poke(0.U)
   }
 
-  private def issue(dut: Divider, tag: Int, op: Int, a: Long, b: Long): Unit = {
+  private def issue(dut: DivUnit, tag: Int, op: Int, a: Long, b: Long): Unit = {
     dut.io.req.valid.poke(true.B)
     dut.io.req.bits.robTag.poke(tag.U)
     dut.io.req.bits.prd.poke(42.U)
@@ -67,7 +67,7 @@ class DividerSpec extends AnyFlatSpec with ChiselSim {
   }
 
   /** Waits for the response; returns (data, cycles from fire). */
-  private def await(dut: Divider): (Long, Int) = {
+  private def await(dut: DivUnit): (Long, Int) = {
     var cyc = 1 // the fire step put the divider in Setup, which is cycle 1
     while (!dut.io.resp.valid.peek().litToBoolean) {
       dut.clock.step()
@@ -79,7 +79,23 @@ class DividerSpec extends AnyFlatSpec with ChiselSim {
     (v, cyc)
   }
 
-  "Divider" should "match the RV32M reference for div/divu/rem/remu with the expected latency" in {
+  /** T2's divider: 1 cycle for the special cases, otherwise 34. */
+  def iterLatency(op: Int, a: Long, b: Long): Int = {
+    val signed = op == 0 || op == 2
+    val ua = BigInt(a & 0xffffffffL)
+    val ub = BigInt(b & 0xffffffffL)
+    if (ub == 0 || (signed && ua == (TWO32 >> 1) && ub == TWO32 - 1)) 1 else 34
+  }
+
+  // The same reference tests for both dividers (D-081).
+  for (
+    (name, gen, expLat) <- Seq[(String, () => DivUnit, (Int, Long, Long) => Int)](
+      ("Divider (early termination)", () => new Divider, expLatency),
+      ("IterDivider (T2)", () => new IterDivider, iterLatency)
+    )
+  ) {
+
+  name should "match the RV32M reference for div/divu/rem/remu with the expected latency" in {
     val rnd   = new Random(777)
     val edges = Seq(0L, 1L, 2L, 3L, 7L, 0xffffffffL, 0x80000000L, 0x7fffffffL, 0x80000001L, 0xfffffffeL,
       0x10000L, 0xdeadbeefL, 0x12345678L)
@@ -89,7 +105,7 @@ class DividerSpec extends AnyFlatSpec with ChiselSim {
         val sh = rnd.nextInt(32)
         (rnd.nextInt().toLong & 0xffffffffL, (rnd.nextInt().toLong & 0xffffffffL) >>> sh)
       }
-    simulate(new Divider) { dut =>
+    simulate(gen()) { dut =>
       idle(dut)
       dut.clock.step()
       var checked = 0
@@ -99,7 +115,7 @@ class DividerSpec extends AnyFlatSpec with ChiselSim {
         val (got, lat) = await(dut)
         val exp = ref(op, a, b)
         assert(got == exp, f"op=$op a=0x$a%08x b=0x$b%08x: got 0x$got%08x expected 0x$exp%08x")
-        assert(lat == expLatency(op, a, b), s"op=$op a=$a b=$b: latency $lat expected ${expLatency(op, a, b)}")
+        assert(lat == expLat(op, a, b), s"op=$op a=$a b=$b: latency $lat expected ${expLat(op, a, b)}")
         checked += 1
       }
       assert(checked == pairs.length * 4)
@@ -107,7 +123,7 @@ class DividerSpec extends AnyFlatSpec with ChiselSim {
   }
 
   it should "abandon the request in progress on a flush that kills it, and accept the next one" in {
-    simulate(new Divider) { dut =>
+    simulate(gen()) { dut =>
       idle(dut)
       dut.clock.step()
       // Long divide (0xffffffff / 1 => 31 iterations) with tag 9
@@ -128,7 +144,7 @@ class DividerSpec extends AnyFlatSpec with ChiselSim {
   }
 
   it should "keep an older request on a flush that only kills younger ones" in {
-    simulate(new Divider) { dut =>
+    simulate(gen()) { dut =>
       idle(dut)
       dut.clock.step()
       issue(dut, 3, 3, 100L, 7L) // remu tag 3 => 2
@@ -139,5 +155,6 @@ class DividerSpec extends AnyFlatSpec with ChiselSim {
       val (got, _) = await(dut)
       assert(got == 2L)
     }
+  }
   }
 }

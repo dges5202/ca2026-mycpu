@@ -50,7 +50,7 @@ case class CoreConfig(
     dcacheMshrs: Int = 2,
     // Mul / div
     mulStages: Int = 3,
-    divEarlyOut: Boolean = false, // D-017 open
+    divEarlyOut: Boolean = true, // early-termination divider (D-059, D-083); false: T2's (D-081)
     // Naming
     name: String = "default"
 ) {

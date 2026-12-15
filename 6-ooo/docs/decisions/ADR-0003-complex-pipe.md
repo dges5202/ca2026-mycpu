@@ -31,7 +31,9 @@ RV32M needs a multiplier (3 stages, [D-013](../../decision.md)) and a divider wi
 - PRF has 5 write ports (2 ALU, load, mul, div). ROB complete has 5 slots.
 - Port 1 cannot issue RV32M; RV32M-heavy code is limited to one complex op per cycle. Measure before tuning.
 - Dependents wake through the PRF write, so the variable divide latency needs no fixed-latency assumption.
-- `CoreConfig.divEarlyOut` is no longer used by the divider; it stays as a parameter until D-061 is settled.
+- `CoreConfig.divEarlyOut` selects the divider (D-081, item 02, 2026-12-15): `true` (default, `RsdMatched`,
+  D-083) is the early-termination `Divider`; `false` is `IterDivider`, T2's fixed divider (response in cycle 34,
+  1 for divide by zero and signed overflow) behind the same handshake, for the comparison.
 
 ## Alternatives considered
 

@@ -7,7 +7,7 @@ import ooo.commit.{RecoveryManager, Rob, RobComplete}
 import ooo.common.{AgeTag, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.csr.{CsrFile, CsrOp, CycleStatus, HpmClassifier, Trap}
-import ooo.exec.{Divider, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
+import ooo.exec.{DivUnit, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
 import ooo.frontend.{Frontend, IdealICache}
 import ooo.mem.{IdealDMem, LoadResp, Lsq, LsqViolation}
 
@@ -110,7 +110,7 @@ class Core(
   val alus     = Seq.fill(nInt)(Module(new IntAlu))
   val lsq      = Module(new Lsq)
   val mul      = Module(new MulUnit)
-  val div      = Module(new Divider)
+  val div      = Module(DivUnit())
   val dmem     = dmemInit match {
     case Some((base, bytes)) =>
       Module(new IdealDMem(sizeBytes = 8192, baseAddr = base, initBytes = bytes, readLatencyCycles = dmemReadLatency))

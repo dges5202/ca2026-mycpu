@@ -146,10 +146,15 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ### `Divider` (`src/main/scala/ooo/exec/Divider.scala`)
 - **Role:** Early-termination (aligned) divider for DIV/DIVU/REM/REMU (D-059). Restoring radix-2, one quotient bit per cycle; leading zeros skipped (`s = bitlen(|x|) - bitlen(|y|)`, `s+1` iterations). Divide-by-zero / signed overflow / `|x| < |y|` finish in the setup cycle. Abandons the request in progress on a flush that kills it (no response).
-- **Parameters:** `CoreConfig` (tag/prd widths). Latency is data-dependent (not a parameter); `divEarlyOut` in `CoreConfig` is now unused by this unit (see D-059).
+- **Parameters:** `CoreConfig` (tag/prd widths). Latency is data-dependent (not a parameter). Used when `divEarlyOut = true` (default, D-083); `DivUnit()` picks the divider.
 - **I/O:** `req: Flipped(Decoupled(DivReq(robTag, prd, hasRd, op = funct3[1:0], a, b)))`, `flushTag: Valid(robTag)` → `resp: Valid(DivResp(robTag, prd, hasRd, data))`.
 - **Cycle / Latency:** fire in cycle 0; response in cycle **2** (special / `|x| < |y|`) or **3 + s** (`s` = bit-length difference, max **34** for `s = 31`). `req.ready` = idle state only (no flush term). Response goes to PRF write port 4 and ROB complete slot 4 (D-061, confirmed by D-062).
-- **Scheduling:** `IssueQueue.divReady` lets a divide issue only when the divider is idle and no other divide is in IS, RR, EX or the replay queue; dependents wake through the PRF write (no fixed latency assumed).
+- **Scheduling (both dividers):** `IssueQueue.divReady` lets a divide issue only when the divider is idle and no other divide is in IS, RR, EX or the replay queue; dependents wake through the PRF write (no fixed latency assumed).
+
+### `IterDivider` (`src/main/scala/ooo/exec/IterDivider.scala`)
+- **Role:** T2's iterative divider (Lab 3 `mycpu.rv32im.Divider`, 34-cycle option) behind the handshake of `Divider`, for the comparison of D-081. Used when `divEarlyOut = false`.
+- **I/O:** `DivIO`, the same as `Divider` (common base `DivUnit`).
+- **Cycle / Latency:** fire in cycle 0; response in cycle **1** (divide by zero, signed overflow) or **34** (setup, 32 iterations, finish). Flush as `Divider`; `req.ready` = idle only.
 
 ### `IntAlu` (`src/main/scala/ooo/exec/IntAlu.scala`)
 - **Role:** Combinational RV32I ALU (ADD/SUB/SLT/SLTU/XOR/OR/AND/SLL/SRL/SRA, LUI, AUIPC) + branch comparator (BEQ/BNE/BLT/BGE/BLTU/BGEU) + JAL/JALR target + mispredict detection.

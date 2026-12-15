@@ -22,6 +22,23 @@ class DivResp(implicit c: CoreConfig) extends Bundle {
   val data   = UInt(32.W)
 }
 
+/** The handshake of both dividers (D-081): [[Divider]] and [[IterDivider]]. */
+class DivIO(implicit c: CoreConfig) extends Bundle {
+  val req      = Flipped(Decoupled(new DivReq))
+  val flushTag = Input(Valid(UInt(c.robTagBits.W)))
+  val resp     = Output(Valid(new DivResp))
+}
+
+abstract class DivUnit(implicit c: CoreConfig) extends Module {
+  val io = IO(new DivIO)
+}
+
+object DivUnit {
+
+  /** `divEarlyOut` selects the divider: early termination (D-059, `RsdMatched`, D-083) or T2's (D-081). */
+  def apply()(implicit c: CoreConfig): DivUnit = if (c.divEarlyOut) new Divider else new IterDivider
+}
+
 object DivState extends ChiselEnum {
   val Idle, Setup, Iterate, Finish = Value
 }
@@ -39,12 +56,7 @@ object DivState extends ChiselEnum {
   * kills it is dropped. A flush that kills the request in progress abandons it: no response.
   * `req.ready` does not depend on `flushTag` (no combinational loop with the issue select).
   */
-class Divider(implicit c: CoreConfig) extends Module {
-  val io = IO(new Bundle {
-    val req      = Flipped(Decoupled(new DivReq))
-    val flushTag = Input(Valid(UInt(c.robTagBits.W)))
-    val resp     = Output(Valid(new DivResp))
-  })
+class Divider(implicit c: CoreConfig) extends DivUnit {
 
   val state  = RegInit(DivState.Idle)
   val rq     = Reg(new DivReq)
