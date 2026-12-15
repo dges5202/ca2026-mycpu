@@ -37,6 +37,7 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | RAS depth | 4 | 4 | yes | |
 | RAS recovery | RSD: none | **full snapshot** | **no** | D-012 / D-027 intentional |
 | Mem dep table | 1024 by load PC | 1024 | yes | |
+| Ordering violation recovery | the store is marked `EXEC_STATE_REFETCH_NEXT` (`MemoryTagAccessStage.sv`); when it commits, everything after it is flushed and fetched again | **the next cycle, flush from the violating load and fetch it again**; instructions between store and load stay | **no** | D-015 intentional ([ADR-0005](decisions/ADR-0005-true-spec-wakeup-and-ordering.md)); partial replay is idea I-15 |
 | Bypass | int EX, int WB, mem MA, mem WB | the same four | yes | none from complex; full bypass optional (D-020) |
 | Wakeup timing | int 1, mem 3, complex 5 | int 1, mem 3, complex 5 | yes | D-019; divider wakes on done. |
 
@@ -46,6 +47,7 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 |------|-----|
 | IQ wakeup | CAM vs RSD `ProducerMatrix` ([D-009](../decision.md)) |
 | RAS recovery | Whole-RAS snapshot ([D-012](../decision.md)); RSD does not restore |
+| Ordering violation recovery | From the violating load, at once ([D-015](../decision.md)); RSD flushes after the store when the store commits |
 | Post-matched BP | Fetch-time RAS etc. only in non-`RsdMatched` configs after M6 measure ([D-028](../decision.md), leaderboard) |
 | Divider microarch | Both shorten the iteration count (RSD `QuickDivider`; ours D-059 / [D-083](../decision.md)), but not the same way: RSD iterates over the significant bits of the dividend, ours over the length of the quotient, so ours is never much slower and often faster (probe below) |
 

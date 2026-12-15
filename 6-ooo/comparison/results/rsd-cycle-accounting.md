@@ -179,6 +179,7 @@ Top estimated cycle sinks: br_miss (1543776), br_miss_decode (269274), d_store_m
 ## Takeaway for MyCPU
 
 - **nsichneu**: if I$/frontend dominates, RAS alone will not lift its IPC 0.15 — need fetch/I$ story.
+- **How RSD counts `ic_miss` (checked 2026-12-16, PROGRESS 2a).** `FetchStage.sv`: `icMiss = beginStall && pipeReg[0].valid && !icReadHit[0]`, summed in `PerformanceCounter.sv`. It counts once when a fetch stall begins with a missing slot 0, not once per retry cycle; wrong-path fetches count too (they cannot be told apart from this counter). For nsichneu the 645 MPKI is plausible: its `.text` is 22,233 bytes (`code.elf`), the I$ is 4 KiB (2 ways x 256 sets x 8-byte lines, `MicroArchConf.sv`), and the benchmark runs the whole function again and again, so straight-line code misses on every line, one per 2 instructions (500 MPKI), plus wrong-path misses. The 4-cycle penalty per miss used above is still an assumption.
 - **Branch mispredict** remains material on CoreMark / Dhrystone / slre — keep fetch-RAS (pad-stable on slre) and a **correct** TAGE (D-047).
 - Under latency=1, **do not** over-invest in cache for beating RSD until M6 uses a fairer memory model.
 - Next refinement: instrument Controller stall reasons for true cycle split (ROB/IQ full, recovery bubbles).
