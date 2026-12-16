@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: MIT
+package ooo.soc
+
+import chisel3._
+import chisel3.util._
+import ooo.{CommitTrace, Core}
+import ooo.common.{RasSnapshot, UndoRecord}
+import ooo.config.CoreConfig
+import ooo.dev.{Clint, SimCtrl, Uart}
+
+/** The core with T5's devices behind its device port (D-091): CLINT, UART and SimCtrl on a [[DevBus]].
+  * The CLINT drives `msip`, `mtip` and `time`; SimCtrl's `MEIP` register and the UART's receive interrupt
+  * drive `meip` (as Lab MyCPU T5's `Soc`); SimCtrl counts the instructions the core retires.
+  *
+  * @param uartDivider clock cycles per UART bit
+  * @param tickDivisor clock cycles per tick of the CLINT's `mtime`
+  */
+class CoreSystem(
+    conf: CoreConfig = CoreConfig.RsdMatched,
+    imemWords: Option[Seq[BigInt]] = None,
+    dmemInit: Option[(BigInt, Seq[Int])] = None,
+    uartDivider: Int = 4,
+    tickDivisor: Int = 1
+) extends Module {
+  implicit val c: CoreConfig = conf
+  val io = IO(new Bundle {
+    val active      = Input(Bool())
+    val commitTrace = Output(Vec(c.commitWidth, Valid(new CommitTrace)))
+    val exit        = Output(Valid(UInt(8.W)))
+    val putc        = Output(Valid(UInt(8.W)))
+    val mark        = Output(Bool())
+    val txd         = Output(Bool())
+    val rxd         = Input(Bool())
+  })
+
+  val core    = Module(new Core(conf, imemWords, dmemInit = dmemInit))
+  val bus     = Module(new DevBus)
+  val clint   = Module(new Clint(tickDivisor))
+  val uart    = Module(new Uart(uartDivider))
+  val simCtrl = Module(new SimCtrl)
+
+  bus.io.core <> core.io.dev
+  clint.io.port <> bus.io.clint
+  uart.io.port <> bus.io.uart
+  simCtrl.io.port <> bus.io.simCtrl
+
+  core.io.hartId                          := 0.U
+  core.io.active                          := io.active
+  core.io.redirect.valid                  := false.B
+  core.io.redirect.target                 := 0.U
+  core.io.stall                           := false.B
+  core.io.msip                            := clint.io.msip
+  core.io.mtip                            := clint.io.mtip
+  core.io.meip                            := simCtrl.io.meip || uart.io.irq
+  core.io.time                            := clint.io.time
+  core.io.recoveryStart.valid             := false.B
+  core.io.recoveryStart.bits.target       := 0.U
+  core.io.recoveryStart.bits.gh           := 0.U
+  core.io.recoveryStart.bits.ras          := 0.U.asTypeOf(new RasSnapshot)
+  core.io.recoveryStart.bits.youngerCount := 0.U
+  core.io.recoveryUndoIn.foreach(_ := 0.U.asTypeOf(new UndoRecord))
+  simCtrl.io.retired := core.io.retireCount
+
+  uart.io.rxd    := io.rxd
+  io.txd         := uart.io.txd
+  io.exit        := simCtrl.io.exit
+  io.putc        := simCtrl.io.putc
+  io.mark        := simCtrl.io.mark
+  io.commitTrace := core.io.commitTrace
+}

@@ -226,6 +226,11 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ---
 
+### Devices (`ooo.dev`, `ooo.soc`) — M5, D-091
+- **`Clint`, `Uart` (with `UartTx`, `UartRx`), `SimCtrl`:** T5's devices on `ooo.common.MemPort`, unchanged except the package; each answers a request in the cycle it takes it, and acts only on full-word writes (D12). `SimCtrl.retired` is the number of instructions retired in the cycle.
+- **`DevBus`:** `Core.io.dev` to the three devices by address (`MemMap`): word address, byte strobes and data shifted into the word for a store; a read answers one cycle after it is taken, shifted so the bytes from `addr` come first.
+- **`CoreSystem`:** `Core` + `DevBus` + devices. CLINT → `msip`, `mtip`, `time`; SimCtrl `MEIP` or UART `irq` → `meip`; `Core.io.retireCount` → SimCtrl. I/O: `active`, `commitTrace`, `exit`, `putc`, `mark`, `txd`, `rxd`. Not yet the spec's Verilator harness (`6-ooo/sim/`, `docs/ooo-harness.md`, M6).
+
 ## 9. Stubs & Planned Modules (Not Yet Implemented)
 
 | Module | Target Milestone | Planned Role & Latency |

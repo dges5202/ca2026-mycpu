@@ -111,7 +111,7 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 - [x] Younger loads vs unknown older stores; violation detect + recover from the load (D-015, ADR-0005; `LsqSpec`, `CoreExecSpec`)
 - [x] Dependence predictor table (RSD-like) parameterized (`mdpEntries`, ADR-0005; `CoreExecSpec`)
 - [ ] I$ / D$ params; RSD-matched policies; MSHRs
-- [ ] UART/CLINT/SimCtrl uncached, non-speculative, ROB-head only
+- [x] UART/CLINT/SimCtrl uncached, non-speculative, ROB-head only (D-091 device port, D-092 refetch as RSD; `CoreExecSpec`, `CoreSystemSpec`)
 - [ ] `fence.i` + `jit` / ACT4 Zifencei path identified
 - [ ] Tests: forwarding, ordering violation, store miss, non-spec device, fence.i
 

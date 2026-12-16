@@ -67,6 +67,10 @@ class Core(
     val msip           = Input(Bool())
     val mtip           = Input(Bool())
     val meip           = Input(Bool())
+    /** `mtime` of the CLINT, for the `time` CSRs. */
+    val time           = Input(UInt(64.W))
+    /** Instructions retired in this cycle (for SimCtrl's INSTRET). */
+    val retireCount    = Output(UInt(3.W))
     val commitOk       = Output(Bool())
     val commitPc       = Output(Vec(c.commitWidth, Valid(UInt(32.W))))
     val commitTrace    = Output(Vec(c.commitWidth, Valid(new CommitTrace)))
@@ -703,9 +707,10 @@ class Core(
   csr.io.msip        := io.msip
   csr.io.mtip        := io.mtip
   csr.io.meip        := io.meip
-  csr.io.time        := 0.U
+  csr.io.time        := io.time
   csr.io.retired     := nRetire =/= 0.U && !takeTrap
   csr.io.retireCount := Mux(takeTrap, 0.U, nRetire)
+  io.retireCount     := Mux(takeTrap, 0.U, nRetire)
   val trapEpc = Mux(takeIrq, frontend.io.nextPc, rob.io.trapPc)
   // mtval by cause, as T3 (T3-02): the pc, the instruction word, the address or target, or 0 (ecall, interrupt).
   val trapTval = Mux(
@@ -798,6 +803,7 @@ class CoreTop(
   core.io.recoveryStart.bits.ras  := 0.U.asTypeOf(new RasSnapshot)
   core.io.recoveryStart.bits.youngerCount := 0.U
   core.io.recoveryUndoIn.foreach(_ := 0.U.asTypeOf(new UndoRecord))
+  core.io.time           := 0.U
   core.io.dev.req.ready  := true.B // no devices here: writes are dropped, and a device read never answers
   core.io.dev.resp.valid := false.B
   core.io.dev.resp.bits  := 0.U
