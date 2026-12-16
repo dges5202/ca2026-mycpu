@@ -51,16 +51,16 @@ All four mutants from `make list-mutants` fail as required (`EXIT:2`):
 
 ### `make test-programs`
 
-Raw per-program archive was not kept under `build/t2-logs/` (only extra-mutant scraps). Measured gate for this note: C programs **PASS**, quiz-* **FAIL** while stubs remain (same pattern as T1 `03-test-programs.log`). Re-run and paste full `PASS … cycles=` lines before final form submit if the handout grader wants byte-identical blocks.
+Raw per-program archive was not kept under `build/t2-logs/` (only extra-mutant scraps). Measured gate for this note (stub era): C programs **PASS**, quiz-* **FAIL**. Quizzes are now complete on origin `27c13e7`; refreshed T1 PASS blocks live in `notes/t1-hackmd.md` / `build/t1-logs-quiz-refresh/`.
 
 ### `make check-rv32emu`
 
-Same gate as T1 for the C set vs emu; quiz-* still fail self-checks under stubs (`EXIT:2` when quiz-nn console disagrees). Full T1-shaped log: see `build/t1-logs/04-check-rv32emu.log` as the archived example of the command’s printout style.
+Stub-era gate: C set vs emu OK; quiz-* failed self-checks under stubs. Current quiz PASS vs emu is on T1 refresh (`build/t1-logs-quiz-refresh/04-check-rv32emu.log`).
 
 ### `make cosim-programs`
 
 ```text
-# measured: all listed programs PASS vs golden (including quiz-* retire agree / nonzero exits while stubs)
+# measured (stub era): listed programs PASS vs golden; quiz-* retire agreed with nonzero exits. Post-`27c13e7` quiz cosim PASS: see T1 refresh log.
 ```
 
 ### `make check-uart`
