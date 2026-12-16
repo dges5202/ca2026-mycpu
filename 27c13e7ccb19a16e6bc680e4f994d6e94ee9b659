@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "student": "Q36141105",
+ "email": "dges5202@gmail.com",
+ "head": "27c13e7ccb19a16e6bc680e4f994d6e94ee9b659",
+ "base": "3e2c3202eeb2c312f9ad3d693ad5e426fc921e74",
+ "upstream": "f6c3ecaace1e825b2f5c93c25f03b35ae5e1f594",
+ "files": [
+  "software/programs/quiz-nn/routines.S",
+  "software/programs/quiz-sine/routines.S"
+ ],
+ "change_sha256": "cb2ca741003c5b3ce9eb8a1a588432dcdcf6c0e7da7621cf4ef4626a871bd37b",
+ "questions": [
+  {
+   "file": "software/programs/quiz-nn/routines.S",
+   "line": 199,
+   "exercise": null,
+   "quote": "    addi    sp, sp, 16",
+   "prompt": "Which registers does this instruction read and write here, and which rule of the calling convention must the routine keep around it?",
+   "answer": "1.This line add sp 16. This make the sp pointer rollback. This Line just calculate the sp register. The ra register is rollbacked by the lw instruction.  This calling convention is that when the function use the ra, s* register, we should backup these value in stack memory. And when the function is endded, we should rollback these register value by the stack memory value. Such as the quiz_dfs, because it's a recursive function. We ha to use the ra register to store the address that the function will come back. So when we enter the bfs, we have to backup the ra value."
+  },
+  {
+   "file": "software/programs/quiz-sine/routines.S",
+   "line": 56,
+   "exercise": null,
+   "quote": "quiz_mulq15_check:",
+   "prompt": "Which registers does this instruction read and write here, and which rule of the calling convention must the routine keep around it?",
+   "answer": "This line is a label, and the branch which will jump to this label is that compare the a0, a1 value, if a0 >= a1 , it will jump to quiz_mulq15_check. But if not, it will use t* register exchange the value. And when at this label, a0 is the bigger input value. a1 is smaller. t0 is scratch. As a called function, I don't use the s* and ra because the calling convention strict that we have to backup these register value if we use these register."
+  }
+ ],
+ "answered_at": "2026-12-16T09:18:00+0800"
+}
