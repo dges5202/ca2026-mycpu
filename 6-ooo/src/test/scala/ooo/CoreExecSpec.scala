@@ -10,7 +10,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import scala.collection.mutable.ArrayBuffer
 
 class CoreExecSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched
+  // Core timing without I$ misses (idealICache): these tests count cycles inside the core.
+  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(idealICache = true)
 
   private def idleCore(dut: Core): Unit = {
     dut.io.hartId.poke(0.U)
@@ -49,7 +50,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16)  // 0x101c: nop
     )
 
-    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+    simulate(new Core(c, Some(prog))) { dut =>
       idleCore(dut)
 
       val commits = ArrayBuffer.empty[(Long, Long, Int, Long)]
@@ -99,7 +100,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16)
     )
 
-    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+    simulate(new Core(c, Some(prog))) { dut =>
       idleCore(dut)
 
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
@@ -168,7 +169,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
           BigInt("00000013", 16)
         )
 
-    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+    simulate(new Core(c, Some(prog))) { dut =>
       idleCore(dut)
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
       for (_ <- 0 until 160 if !commits.exists(t => t._1 == 0x1044L && t._2 == 4)) {
@@ -226,7 +227,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16)
     )
 
-    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+    simulate(new Core(c, Some(prog))) { dut =>
       idleCore(dut)
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
       for (_ <- 0 until 120 if !commits.exists(t => t._1 == 0x1004L && t._2 == 3)) {
@@ -272,7 +273,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16)
     )
 
-    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+    simulate(new Core(c, Some(prog))) { dut =>
       idleCore(dut)
 
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
@@ -302,7 +303,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
   it should "read misa via CSRRS at ROB head (D-075)" in {
     // 0x1000: csrrs x1, misa, x0
     val prog = Seq(BigInt("301020f3", 16), BigInt("00000013", 16), BigInt("00000013", 16), BigInt("00000013", 16))
-    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+    simulate(new Core(c, Some(prog))) { dut =>
       idleCore(dut)
       var got = Option.empty[Long]
       for (_ <- 0 until 40 if got.isEmpty) {
@@ -334,7 +335,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     val handler = Seq(BigInt("06300193", 16), BigInt("00000013", 16), BigInt("00000013", 16), BigInt("00000013", 16))
     val prog = head ++ pad ++ handler
 
-    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+    simulate(new Core(c, Some(prog))) { dut =>
       idleCore(dut)
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
       var trapSeen = false
@@ -382,7 +383,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16),
       BigInt("00000013", 16)
     )
-    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+    simulate(new Core(c, Some(prog))) { dut =>
       idleCore(dut)
       var storeOk = false
       for (_ <- 0 until 60 if !storeOk) {
@@ -416,7 +417,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16),
       BigInt("00000013", 16)
     )
-    simulate(new Core(CoreConfig.RsdMatched, Some(prog2))) { dut =>
+    simulate(new Core(c, Some(prog2))) { dut =>
       idleCore(dut)
       var ok = false
       for (_ <- 0 until 80 if !ok) {
@@ -455,7 +456,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     )
     simulate(
       new Core(
-        CoreConfig.RsdMatched,
+        c,
         Some(prog),
         dmemInit = Some((BigInt(0x1000), mem.toSeq)),
         dmemReadLatency = 5
@@ -504,7 +505,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     )
     simulate(
       new Core(
-        CoreConfig.RsdMatched,
+        c,
         Some(prog),
         dmemInit = Some((BigInt(0x1000), mem.toSeq)),
         dmemReadLatency = 0
@@ -535,7 +536,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     mem(0x101) = 0x11
     val prog = Seq(BigInt("000010b7", 16), BigInt("10008093", 16)) ++ // lui x1,1; addi x1,x1,0x100
       Seq.fill(8)(BigInt("0000a083", 16)) ++ Seq.fill(6)(BigInt("00000013", 16))
-    simulate(new Core(CoreConfig.RsdMatched, Some(prog), dmemInit = Some((BigInt(0x1000), mem.toSeq)))) { dut =>
+    simulate(new Core(c, Some(prog), dmemInit = Some((BigInt(0x1000), mem.toSeq)))) { dut =>
       idleCore(dut)
       val loadCommitCycle = scala.collection.mutable.Map.empty[BigInt, Int]
       for (cyc <- 0 until 120 if loadCommitCycle.size < 8) {
@@ -581,7 +582,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       "00000013",
       "00000013"
     ).map(BigInt(_, 16))
-    simulate(new Core(CoreConfig.RsdMatched, Some(prog), dmemInit = Some((BigInt(0x1000), Seq.fill(0x200)(0))))) {
+    simulate(new Core(c, Some(prog), dmemInit = Some((BigInt(0x1000), Seq.fill(0x200)(0))))) {
       dut =>
         idleCore(dut)
         val lwVals = ArrayBuffer.empty[BigInt]
@@ -613,7 +614,7 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00100413", 16)  // 0x1024: addi x8, x0, 1
     ) ++ Seq.fill(8)(BigInt("00000013", 16))
 
-    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+    simulate(new Core(c, Some(prog))) { dut =>
       idleCore(dut)
       val events  = ArrayBuffer.empty[(Boolean, Long, Long)] // (write, addr, data)
       val commits = ArrayBuffer.empty[(Long, Int, Long)]

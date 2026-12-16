@@ -12,7 +12,8 @@ import scala.util.Random
 
 /** Pipeline timing and recovery of the whole core (PROGRESS item 00, ADR-0006 to ADR-0008). */
 class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched
+  // Core timing without I$ misses (idealICache): these tests count cycles inside the core.
+  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(idealICache = true)
 
   private object Asm {
     private def m(v: Int, hi: Int, lo: Int): Long = (v.toLong >> lo) & ((1L << (hi - lo + 1)) - 1)

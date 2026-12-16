@@ -58,6 +58,12 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **I/O:** Flipped `LineMemPort(c.icacheLineBytes)`.
 - **Cycle / Latency:** **0 cycles** (combinational response on `req.fire`). Returns `fault=true` if `lineAddr < base` or out of range.
 
+### `ICache` (`src/main/scala/ooo/frontend/ICache.scala`) — M5
+- **Role:** RSD's I$ (`ICache.sv`): `icacheBytes` (4 KiB), `icacheWays` (2) ways, 8-byte lines (one memory entry), NRU replacement (RSD `UpdateNRUState` / `DecideWayToEvictByNRUState`), one miss at a time. Used by `Core` unless `idealICache` (unit tests that count core cycles).
+- **I/O:** Flipped `LineMemPort` to `Fetch`; `mem` (Decoupled `MemEntryReq`), `memSerial`, `memResp` to `MainMemory`; `missStart`.
+- **Timing:** a request is looked up when made and answered in the same cycle, as `IdealICache`; `Fetch` registers the line (RSD reads the arrays in NP and compares in IF: same cycles). A request that misses is not taken, so `Fetch` asks again each cycle (RSD's stall). RSD's phases: READ_CACHE, MISS_READ_MEM_REQUEST (the cycle after the miss is seen in IF), MISS_READ_MEM_RECEIVE (until the entry with its serial), MISS_WRITE_CACHE; a hit only when RSD would be in READ_CACHE in the request's IF cycle. A miss waits 10 cycles (`ICacheSpec`); `icmiss` 11 per line on both cores.
+- **Difference:** RSD picks the victim from the NRU state of the set NP reads the cycle before the refill; ours from the missed set.
+
 ### `Fetch` (`src/main/scala/ooo/frontend/Fetch.scala`)
 - **Role:** Line-based fetch unit (`depth=2` outstanding requests, no cross-line fetch). Packs up to `fetchWidth` words from one cache line; kills younger slots after a predicted-taken branch; ends the group at a serialized op (SYSTEM / MISC-MEM opcode), which leaves alone (D-090); drops in-flight responses on redirect and requests the target in the same cycle.
 - **I/O:**
@@ -202,6 +208,11 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **I/O:** `read{addr,reqValid,data,respValid}`, `write{en,addr,data,size}`.
 - **Cycle / Latency:** read **0** or **N**; write **1**.
 
+### `MainMemory` (`src/main/scala/ooo/mem/MainMemory.scala`) — M5
+- **Role:** main memory with RSD's timing (`Memory.sv` + `MemoryLatencySimulator.sv`, fixed delay, D-042): one 64-bit entry per request.
+- **Timing:** `req.ready` when not busy; busy 2 cycles after a read or a write. Taken in cycle t: the array is read or written in t + 1; read data in t + 7 with the request's serial (`nextSerial`, RSD `nextMemReadSerial`); `writeDone` in t + 4.
+- **Use:** in `Core` it holds the program image (from `imemBase`) behind the `ICache`. Data still go to `IdealDMem` until the D$.
+
 ### `Lsq` (`src/main/scala/ooo/mem/Lsq.scala`) — M5, ADR-0005
 - **Role:** Parameterized Store Queue (`c.sqEntries`, circular, allocated at dispatch, drained in order after commit, 1/cycle) + Load Queue (`c.lqEntries`, allocated at dispatch, kept until commit). Stores go through a one-cycle stage: `storeExec` (issue) → stage → SQ update next cycle unless flushed; that apply drives `storeDone` (ROB completion). Loads fill at issue (`loadExec`, by tag) and may start ahead of older stores with unknown addresses unless `mdpWait` (dependence predictor) is set; then they wait for all older store addresses. Data = memory word with **byte-wise oldest-to-newest SQ forwarding** (partial overlap, committed-not-drained stores included). `done` loads stay for ordering checks.
 - **Ordering violation (D-015):** when a store applies, any younger LQ entry with data (`done` or responding this cycle) with overlapping bytes is a violation; the oldest is reported on `violation` (tag, pc, `ghSnap`, `rasSnap`).
@@ -235,6 +246,6 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 | Module | Target Milestone | Planned Role & Latency |
 |---|---|---|
-| **Non-blocking I$ / D$ + MSHRs** | M5 | RSD-matched cache geometry & fixed-latency memory model for M6 fair comparison. |
+| **D$ + MSHRs, fence.i** | M5 | RSD's D$ (write-back, tree-LRU, 2 MSHRs) on `MainMemory`, one memory for instructions and data; fence.i as RSD `CacheFlushManager`. I$ and the memory model done. |
 | **Devices (UART / CLINT / SimCtrl)** | M5 | Uncached, non-speculative, ROB-head only (Lab 3 seeds in `vendor/mycpu-lab3/`). |
 | **Kanata Tracer** | M6 | Emit Kanata log viewable in Konata for both MyCPU and RSD. |

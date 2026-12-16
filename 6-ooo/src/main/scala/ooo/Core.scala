@@ -8,8 +8,8 @@ import ooo.common.{AgeTag, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.csr.{CsrFile, CsrOp, CycleStatus, HpmClassifier, Trap}
 import ooo.exec.{DivUnit, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
-import ooo.frontend.{Frontend, IdealICache}
-import ooo.mem.{DevPort, IdealDMem, LoadResp, Lsq, LsqViolation}
+import ooo.frontend.{Frontend, ICache, IdealICache}
+import ooo.mem.{DevPort, IdealDMem, LoadResp, Lsq, LsqViolation, MainMemory}
 
 /** Per-commit architectural store side-effect (Lab TrapRetire.mem shape). */
 class CommitMemTrace extends Bundle {
@@ -125,9 +125,20 @@ class Core(
   }
 
   imemWords match {
-    case Some(words) =>
+    case Some(words) if c.idealICache =>
       val imem = Module(new IdealICache(words, imemBase.getOrElse(conf.resetPc)))
       frontend.io.imem <> imem.io
+    case Some(words) =>
+      // Main memory with RSD's timing behind RSD's I$ (M5). Fetch outside the image faults, as with IdealICache.
+      val base   = imemBase.getOrElse(conf.resetPc)
+      val image  = words.flatMap(w => (0 until 4).map(b => ((w >> (8 * b)) & 0xff).toInt))
+      val memory = Module(new MainMemory(1 << log2Ceil((image.length max 64)), base, image))
+      val end    = base + image.length
+      val icache = Module(new ICache(memory.serialBits, a => a >= base.U && a < end.U))
+      frontend.io.imem <> icache.io.fetch
+      memory.io.req <> icache.io.mem
+      icache.io.memSerial := memory.io.nextSerial
+      icache.io.memResp   := memory.io.resp
     case None =>
       frontend.io.imem.req.ready       := false.B
       frontend.io.imem.resp.valid      := false.B

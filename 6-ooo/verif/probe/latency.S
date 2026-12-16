@@ -170,6 +170,35 @@ m_csr_a:  addi t1, t0, 1
     csrr t2, mscratch
 m_csr_b:  addi t3, x0, 1
 
+# ---- I$ misses: straight-line code that only the last pass runs (it is not after any branch, so no
+# wrong path fetches it before); one step = one 8-byte line ----
+    GATE t3
+    la   t5, icm_back
+    la   t6, icm_code
+    sub  t6, t6, t5
+    neg  a4, s1                     # -1 in the last pass, 0 before
+    and  t6, t6, a4
+    add  t5, t5, t6
+    add  t5, t5, t0
+    jr   t5
+icm_back:
+
+# ---- D$ misses: a chain of loads through lines that only the last pass reads ----
+    GATE t5
+    la   t1, dcm_line0
+    sub  t1, t1, s2
+    neg  a4, s1
+    and  t1, t1, a4
+    add  t1, t1, s2                 # last pass: dcm_line0; before: cell
+    add  t1, t1, t0
+    .balign 8
+m_dcmiss_a: lw t1, 0(t1)
+    .rept 6
+    lw   t1, 0(t1)
+    .endr
+m_dcmiss_b: lw t1, 0(t1)
+    mv   t3, t1
+
     addi s0, s0, -1
     addi t0, s0, -1
     seqz s1, t0
@@ -181,8 +210,38 @@ probe_done:
     li   a0, 0
     ecall
 
+    .balign 8
+icm_code:
+m_icmiss_a: nop
+    nop
+    .rept 6
+    nop
+    nop
+    .endr
+m_icmiss_b: nop
+    nop
+    j    icm_back
+
     .data
     .balign 64
 cell:
     .word 0
     .fill 31, 4, 0
+# eight lines in different sets, each holding the address of the next (the last one points to itself)
+    .balign 64
+dcm_line0: .word dcm_line1
+    .balign 64
+dcm_line1: .word dcm_line2
+    .balign 64
+dcm_line2: .word dcm_line3
+    .balign 64
+dcm_line3: .word dcm_line4
+    .balign 64
+dcm_line4: .word dcm_line5
+    .balign 64
+dcm_line5: .word dcm_line6
+    .balign 64
+dcm_line6: .word dcm_line7
+    .balign 64
+dcm_line7: .word dcm_line7
+    .fill 15, 4, 0

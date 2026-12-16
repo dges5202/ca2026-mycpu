@@ -52,9 +52,9 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | Post-matched BP | Fetch-time RAS etc. only in non-`RsdMatched` configs after M6 measure ([D-028](../decision.md), leaderboard) |
 | Divider microarch | Both shorten the iteration count (RSD `QuickDivider`; ours D-059 / [D-083](../decision.md)), but not the same way: RSD iterates over the significant bits of the dividend, ours over the length of the quotient, so ours is never much slower and often faster (probe below) |
 
-## Latency probe (2026-12-15, after D-088)
+## Latency probe (2026-12-15, after D-088; cache rows 2026-12-16)
 
-The same program (`verif/probe/latency.S`) on RSD's Verilator model and on MyCPU, commit cycles, cache hits only.
+The same program (`verif/probe/latency.S`) on RSD's Verilator model and on MyCPU, commit cycles. The rows above `icmiss` are cache hits. Adding the cache kernels moved the code, and RSD then gave `loadalu` 5, `misp` 22, `par` 28 (MyCPU 4, 18, 16); the table keeps the 2026-12-15 layout for those.
 Run it with `sbt "testOnly *LatencyProbeSpec"`. Both cores must commit the same PCs as Spike.
 
 | Probe | What | RSD | MyCPU | Why different |
@@ -71,6 +71,8 @@ Run it with `sbt "testOnly *LatencyProbeSpec"`. Both cores must commit the same 
 | `div16` | divide to divide, 16-bit quotient, 31-bit dividend | 38 | 22 | divider (D-083) |
 | `csr` | ALU, CSR read, ALU | 21 | 18 | serialized as RSD since D-090 (9 before); the rest is not traced yet |
 | `par` | 32 ALU ops that wait for one result | 27 | 15 | not a fixed latency: depends on which entries are free. RSD gave 17 in another layout of the probe; ours took 35 before D-088 |
+| `icmiss` | straight-line code, I$ miss on every 8-byte line (per line) | 11 | 11 | same since the I$ (M5): RSD's `ICache.sv` on RSD's memory timing. `ICacheSpec`: a fetch that misses waits 10 cycles |
+| `dcmiss` | load to load address, D$ miss on every load | 21 | 3 | MyCPU has no D$ yet (`IdealDMem`) |
 
 ## Measurement alignment checklist
 
@@ -78,7 +80,7 @@ Run it with `sbt "testOnly *LatencyProbeSpec"`. Both cores must commit the same 
 - [ ] Timed code address ≡ way size (2 KiB) modulo — enforce at M6 harness
 - [ ] Kanata commit PC regions match — M3+
 - [x] `mcycle`/`minstret` timed-region protocol — RSD ports via [D-043](../decision.md) (32-bit); MyCPU 64-bit high/low/high
-- [x] Fixed memory delay both sides — D-042; miss latency still = RSD pipeline + 0 fluctuation (fill exact cycle count when both cores run the same probe)
+- [x] Fixed memory delay both sides — D-042; RSD memory: a request is taken when not busy, busy 2 cycles after it, read data 7 cycles after it is taken (`ooo.mem.MainMemory`, from `Memory.sv` and `MemoryLatencySimulator.sv`). Miss cost measured: `icmiss`, `dcmiss` above
 
 ## Post-matched improvement order (from fixed-latency BP probes)
 

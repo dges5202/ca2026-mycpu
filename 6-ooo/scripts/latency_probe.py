@@ -35,6 +35,8 @@ KERNELS = [
     ("jal", "jal without BTB entry to its target", 0),
     ("viol", "operand of a store to the violating load", 0),
     ("csr", "ALU, CSR read, ALU", 0),
+    ("icmiss", "straight-line code, I$ miss on every 8-byte line", 2),
+    ("dcmiss", "load to load address, D$ miss on every load", 1),
 ]
 
 
