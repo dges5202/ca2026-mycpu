@@ -1396,3 +1396,24 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: not stated.
 - Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
 - Affects: `Lsq`, `Rob`, `Core` (head refetch), `Frontend` (serialize the refetched load), `docs/10-ideas.md` (I-16).
+
+## D-093: A load that missed the D$ waits in the LQ and reads again 4 cycles after the MSHR has the line
+
+- Date: 2026-12-16
+- Status: Decided
+- Area: RTL / M5
+- Context: with RSD's D$ and MSHRs in place, the latency probe `dcmiss` (load to load address, a D$ miss on every
+  load) gave RSD 21 cycles per step and MyCPU 17. The MSHRs follow RSD and get the line in the same cycle. RSD puts
+  the missed load in its replay queue, which issues it again once the MSHR has the line (`ReplayQueue.sv`,
+  `mshrNotReady`); the load goes through IS, RR, EX again and gets the line in MT. MyCPU keeps the missed load in the
+  LQ (since D-078), which reads again in the cycle the MSHR has the line. Claude Code's reading is that the 4 cycles
+  are RSD's way back through those stages; this was counted from the stages, not traced cycle by cycle.
+- Options considered: A copy RSD: a missed load goes to the replay queue and waits there for the MSHR (closest to
+  RSD, including loads that hold up the in-order replay queue; a large change); B keep the LQ wait and read again
+  4 cycles after the MSHR has the line (recommended by Claude Code: the same miss latency as RSD with a small change;
+  the replay queue effects are not modelled, which docs/02 states); C keep reading at once, 4 cycles faster than RSD
+  (an improvement; D-084 says match RSD first).
+- Decision: B; C goes to the ideas list (student: 「B C記成想法」).
+- Reason: not stated.
+- Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
+- Affects: `Lsq`, `DCache`, `docs/02-rsd-matched-params.md`, `docs/10-ideas.md` (I-20).
