@@ -10,6 +10,8 @@ class FetchedInst extends Bundle {
   val pc    = UInt(32.W)
   val inst  = UInt(32.W)
   val fault = Bool()
+  /** First instruction fetched after a device-load refetch: renamed as a serialized op (D-092). */
+  val serial = Bool()
 }
 
 /** Decoded architectural fields + control (filled further along the pipe). */
@@ -25,6 +27,8 @@ class MicroOp(implicit c: CoreConfig) extends Bundle {
   val hasRs2    = Bool()
   val hasRd     = Bool()
   val serialize = Bool()
+  /** A load fetched again after a device-load refetch: renamed alone, and may access a device (D-092). */
+  val devSerial = Bool()
   val exception = Bool() // decode-time trap candidate (ecall/ebreak) or later illegal CSR
   val cause     = UInt(5.W)
   val isBranch  = Bool()

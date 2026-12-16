@@ -20,6 +20,8 @@ class Fetch(implicit c: CoreConfig) extends Module {
     val imem       = new LineMemPort(c.icacheLineBytes)
     val active     = Input(Bool())
     val redirect   = Input(new Redirect)
+    /** With `redirect`: the first instruction at the target goes alone and is renamed serialized (D-092). */
+    val serialNext = Input(Bool())
     val predTaken  = Input(Vec(c.fetchWidth, Bool()))
     val predTarget = Input(Vec(c.fetchWidth, UInt(32.W)))
     val deq        = Decoupled(Vec(c.fetchWidth, Valid(new FetchedInst)))
@@ -51,6 +53,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
   val bufData  = Reg(UInt((c.icacheLineBytes * 8).W))
   val bufFault = RegInit(false.B)
   val bufPc    = RegInit(c.resetPc.U(32.W))
+  val serFirst = RegInit(false.B) // the next group out starts at a target to serialize (D-092)
 
   req.valid := io.active && outstanding < depth.U && (!bufValid || io.deq.fire || flush)
 
@@ -69,6 +72,11 @@ class Fetch(implicit c: CoreConfig) extends Module {
     dropping := dropping - 1.U
   }
   outstanding := inFlight
+  when(flush) {
+    serFirst := io.serialNext
+  }.elsewhen(io.deq.fire) {
+    serFirst := false.B
+  }
 
   val startOff = bufPc(c.lineOffsetBits - 1, 2)
   val words    = Wire(Vec(wpl, UInt(32.W)))
@@ -85,11 +93,12 @@ class Fetch(implicit c: CoreConfig) extends Module {
     group(i).bits.pc    := lineBase + (wordIdx << 2)
     group(i).bits.inst  := Mux(ok, words(wordIdx(c.lineOffsetBits - 3, 0)), 0.U)
     group(i).bits.fault := bufFault
+    group(i).bits.serial := (i == 0).B && serFirst
   }
 
   // A serialized op (SYSTEM or MISC-MEM opcode: CSR, ecall, ebreak, mret, wfi, fence, fence.i) leaves in a
   // group of its own, so that rename sees it alone in slot 0 (D-090; RSD's decode sends it alone).
-  val serOp = VecInit(group.map(g => Fetch.serialized(g.bits.inst)))
+  val serOp = VecInit(group.map(g => Fetch.serialized(g.bits.inst) || g.bits.serial))
   val kill  = Wire(Vec(c.fetchWidth, Bool()))
   kill(0) := false.B
   for (i <- 1 until c.fetchWidth) {

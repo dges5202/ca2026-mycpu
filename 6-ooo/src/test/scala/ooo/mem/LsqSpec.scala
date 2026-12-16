@@ -34,6 +34,11 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
   lsq.io.flushTag    := io.flushTag
   dmem.io.read       <> lsq.io.dmemRead
   dmem.io.write      <> lsq.io.dmemWrite
+  // No device addresses in these tests (D-091).
+  lsq.io.dev.req.ready  := true.B
+  lsq.io.dev.resp.valid := false.B
+  lsq.io.dev.resp.bits  := 0.U
+  lsq.io.robHeadTag     := 0.U
 }
 
 class LsqSpec extends AnyFlatSpec with ChiselSim {

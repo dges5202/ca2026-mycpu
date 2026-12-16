@@ -23,6 +23,8 @@ class RobComplete(implicit c: CoreConfig) extends Bundle {
   val exception = Bool()
   val cause     = UInt(5.W)
   val tval      = UInt(32.W) // address or target of a misaligned access or jump (mtval)
+  /** A device load that is not serialized: at the head, flush from it and fetch it again (D-092). */
+  val refetch   = Bool()
 }
 
 class RobEntry(implicit c: CoreConfig) extends Bundle {
@@ -38,6 +40,7 @@ class RobEntry(implicit c: CoreConfig) extends Bundle {
   val exception = Bool()
   val cause     = UInt(5.W)
   val tval      = UInt(32.W)
+  val refetch   = Bool() // device load to fetch again, serialized (D-092)
   val wrap      = Bool()
 }
 
@@ -67,6 +70,9 @@ class Rob(implicit c: CoreConfig) extends Module {
     val trapTval  = Output(UInt(32.W)) // from the execution unit that found the exception
     /** Drop the trapping head without commit (D-075); emits undo for its rename if hasRd. */
     val trapDrop  = Input(Bool())
+    /** The head is a device load to fetch again (D-092): the core flushes it as a trap (`trapDrop`) and
+      * redirects to its pc (`trapPc`), serialized. */
+    val refetchValid = Output(Bool())
     val count     = Output(UInt(log2Ceil(c.robEntries + 1).W))
     val undoOut   = Output(Vec(c.renameWidth, new UndoRecord))
     val walkBusy  = Output(Bool())
@@ -137,6 +143,9 @@ class Rob(implicit c: CoreConfig) extends Module {
       val idx = AgeTag.index(io.complete(p).bits.robTag, c.robTagBits)
       when(entries(idx).valid) {
         entries(idx).busy := false.B
+        when(io.complete(p).bits.refetch) {
+          entries(idx).refetch := true.B
+        }
         when(io.complete(p).bits.exception) {
           entries(idx).exception := true.B
           entries(idx).cause     := io.complete(p).bits.cause
@@ -204,6 +213,7 @@ class Rob(implicit c: CoreConfig) extends Module {
 
   // Do not gate on flushTag: Core drives flush from trapValid (would comb-loop).
   io.trapValid := headReady && headE.exception
+  io.refetchValid := headReady && headE.refetch && !headE.exception
   io.trapPc    := headE.pc
   io.trapInst  := headE.inst
   io.trapCause := headE.cause
@@ -229,7 +239,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     commitB(slot).stalePrd  := e.stalePrd
   }
 
-  val s0 = headReady && !headE.exception && !io.flushTag.valid && !io.trapDrop
+  val s0 = headReady && !headE.exception && !headE.refetch && !io.flushTag.valid && !io.trapDrop
   when(s0) {
     fillCommit(0, headE, headTag)
   }
@@ -238,7 +248,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     val i1 = headIdx + 1.U
     val w1 = Mux(i1 === 0.U, !headWrap, headWrap)
     val e1 = entries(i1)
-    val s1 = s0 && !headE.serialize && e1.valid && !e1.busy && !e1.exception
+    val s1 = s0 && !headE.serialize && e1.valid && !e1.busy && !e1.exception && !e1.refetch
     when(s1) {
       fillCommit(1, e1, mkTag(w1, i1))
     }

@@ -37,6 +37,7 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | RAS depth | 4 | 4 | yes | |
 | RAS recovery | RSD: none | **full snapshot** | **no** | D-012 / D-027 intentional |
 | Mem dep table | 1024 by load PC | 1024 | yes | |
+| Device access | stores after commit; a device load that is not serialized is fetched again from the ROB head and renamed serialized (`EXEC_STATE_REFETCH_THIS_SERIALIZED`) | the same | yes | D-092; device port D-091; waiting in the LQ instead is idea I-16 |
 | Ordering violation recovery | the store is marked `EXEC_STATE_REFETCH_NEXT` (`MemoryTagAccessStage.sv`); when it commits, everything after it is flushed and fetched again | **the next cycle, flush from the violating load and fetch it again**; instructions between store and load stay | **no** | D-015 intentional ([ADR-0005](decisions/ADR-0005-true-spec-wakeup-and-ordering.md)); partial replay is idea I-15 |
 | Bypass | int EX, int WB, mem MA, mem WB | the same four | yes | none from complex; full bypass optional (D-020) |
 | Wakeup timing | int 1, mem 3, complex 5 | int 1, mem 3, complex 5 | yes | D-019; divider wakes on done. |

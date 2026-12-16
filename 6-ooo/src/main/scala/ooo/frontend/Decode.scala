@@ -112,5 +112,6 @@ class Decode(implicit c: CoreConfig) extends Module {
   out.isComplex := isMulDiv
   out.isDivOp   := isMulDiv && inst(14)
   out.jalTarget := Mux(isJal, pc + jalImm, 0.U)
+  out.devSerial := io.in.bits.serial
   io.out := out
 }

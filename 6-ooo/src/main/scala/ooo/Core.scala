@@ -9,7 +9,7 @@ import ooo.config.CoreConfig
 import ooo.csr.{CsrFile, CsrOp, CycleStatus, HpmClassifier, Trap}
 import ooo.exec.{DivUnit, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
 import ooo.frontend.{Frontend, IdealICache}
-import ooo.mem.{IdealDMem, LoadResp, Lsq, LsqViolation}
+import ooo.mem.{DevPort, IdealDMem, LoadResp, Lsq, LsqViolation}
 
 /** Per-commit architectural store side-effect (Lab TrapRetire.mem shape). */
 class CommitMemTrace extends Bundle {
@@ -71,6 +71,8 @@ class Core(
     val commitPc       = Output(Vec(c.commitWidth, Valid(UInt(32.W))))
     val commitTrace    = Output(Vec(c.commitWidth, Valid(new CommitTrace)))
     val trapTrace      = Output(Valid(new TrapTrace))
+    /** UART, CLINT and SimCtrl (spec "Devices"); see [[DevPort]]. */
+    val dev            = new DevPort
     val recoveryStart  = Input(Valid(new Bundle {
       val target       = UInt(32.W)
       val gh           = UInt(c.historyBits.W)
@@ -157,6 +159,7 @@ class Core(
   val takeExcTrap = Wire(Bool())
   val takeIrq     = Wire(Bool())
   val takeTrap    = takeExcTrap || takeIrq
+  val takeRefetch = Wire(Bool()) // device load at the ROB head, to fetch again serialized (D-092)
   val mretRedir   = Wire(Bool())
   val mretTarget  = Wire(UInt(32.W))
 
@@ -173,17 +176,19 @@ class Core(
   val violReg   = RegNext(violWbV && !killed(violWb.robTag), false.B)
   val violInfo  = RegNext(violWb)
   val violValid =
-    violReg && !io.redirect.valid && !recovery.io.redirect.valid && !takeTrap && !mretRedir &&
+    violReg && !io.redirect.valid && !recovery.io.redirect.valid && !takeTrap && !takeRefetch && !mretRedir &&
       !(exMispValid && AgeTag.isOlder(exMispTag, violInfo.robTag, c.robTagBits))
   val violFlushTag = violInfo.robTag - 1.U // squash the load itself and everything younger
 
   val feRedirect = Wire(new Redirect)
   feRedirect.valid :=
-    io.redirect.valid || recovery.io.redirect.valid || exMispValid || violValid || takeTrap || mretRedir
+    io.redirect.valid || recovery.io.redirect.valid || exMispValid || violValid || takeTrap || takeRefetch ||
+      mretRedir
   feRedirect.target := MuxCase(
     exMispTarget,
     Seq(
       takeTrap                   -> csr.io.trap.handler_pc,
+      takeRefetch                -> rob.io.trapPc,
       mretRedir                  -> mretTarget,
       io.redirect.valid          -> io.redirect.target,
       recovery.io.redirect.valid -> recovery.io.redirect.target,
@@ -211,30 +216,31 @@ class Core(
 
   val backStall =
     serStall || !rob.io.enqReady || !iqRoom || iq.io.renameHold || !lsq.io.sqReady || !lsq.io.lqReady ||
-      exMispValid || violValid || takeTrap || mretRedir
+      exMispValid || violValid || takeTrap || takeRefetch || mretRedir
   // A pending interrupt stops fetch, so that the pipeline gets empty (RSD `InterruptController`).
   frontend.io.active   := io.active && !recovery.io.busy && !csr.io.irq.valid
   frontend.io.redirect := feRedirect
+  frontend.io.serialNext := takeRefetch
   frontend.io.stall    := io.stall || recovery.io.busy || backStall
   frontend.io.undo     := Mux(rob.io.walkBusy || rob.io.trapDrop, rob.io.undoOut, recovery.io.undoOut)
   frontend.io.commit   := rob.io.commit
   // Training deferred (D-073 / D-075).
   // frontend.io.bpUpd: driven from the int lanes' WB below
-  frontend.io.ghRestore.valid := recovery.io.ghRestore.valid || exMispValid || violValid
+  frontend.io.ghRestore.valid := recovery.io.ghRestore.valid || exMispValid || violValid || takeRefetch
   frontend.io.ghRestore.bits := Mux(
     recovery.io.ghRestore.valid,
     recovery.io.ghRestore.bits,
-    Mux(violValid, violInfo.ghSnap, exMispGh)
+    Mux(violValid, violInfo.ghSnap, Mux(takeRefetch, lsq.io.headGh, exMispGh))
   )
-  frontend.io.rasRestore.valid := recovery.io.rasRestore.valid || exMispValid || violValid
+  frontend.io.rasRestore.valid := recovery.io.rasRestore.valid || exMispValid || violValid || takeRefetch
   frontend.io.rasRestore.bits := Mux(
     recovery.io.rasRestore.valid,
     recovery.io.rasRestore.bits,
-    Mux(violValid, violInfo.rasSnap, exMispRas)
+    Mux(violValid, violInfo.rasSnap, Mux(takeRefetch, lsq.io.headRas, exMispRas))
   )
 
   val dispReady =
-    !serStall && !recovery.io.busy && !exMispValid && !violValid && !takeTrap && !mretRedir &&
+    !serStall && !recovery.io.busy && !exMispValid && !violValid && !takeTrap && !takeRefetch && !mretRedir &&
       rob.io.enqReady && iqRoom && !iq.io.renameHold && lsq.io.sqReady && lsq.io.lqReady
 
   // Memory dependence predictor (RSD MemoryDependencyPredictor): one sticky bit per PC[11:2],
@@ -301,14 +307,17 @@ class Core(
   takeIrq := csr.io.irq.valid && frontend.io.occupied === 0.U && !rob.io.headValid &&
     !rob.io.walkBusy && !recovery.io.busy
 
-  rob.io.trapDrop := takeExcTrap
+  // A device load that was not serialized, at the ROB head: flushed like a trap, without the trap (D-092).
+  takeRefetch := rob.io.refetchValid && !recovery.io.redirect.valid
+  rob.io.trapDrop := takeExcTrap || takeRefetch
 
-  flushValid := recovery.io.redirect.valid || exMispValid || violValid || takeExcTrap || mretRedir
+  flushValid := recovery.io.redirect.valid || exMispValid || violValid || takeExcTrap || takeRefetch || mretRedir
   flushTag := MuxCase(
     0.U,
     Seq(
       recovery.io.redirect.valid -> 0.U,
       takeExcTrap                -> rob.io.trapTag,
+      takeRefetch                -> rob.io.trapTag,
       mretRedir                  -> exU(LD).robTag,
       violValid                  -> violFlushTag,
       exMispValid                -> exMispTag
@@ -322,9 +331,12 @@ class Core(
   lsq.io.commit         := rob.io.commit
   lsq.io.flushTag.valid := flushValid
   // An exception flush also removes the trapping load or store itself from the LSQ.
-  lsq.io.flushTag.bits  := Mux(takeExcTrap && !recovery.io.redirect.valid, rob.io.trapTag - 1.U, flushTag)
+  lsq.io.flushTag.bits  :=
+    Mux((takeExcTrap || takeRefetch) && !recovery.io.redirect.valid, rob.io.trapTag - 1.U, flushTag)
   dmem.io.read       <> lsq.io.dmemRead
   dmem.io.write      <> lsq.io.dmemWrite
+  io.dev             <> lsq.io.dev
+  lsq.io.robHeadTag  := rob.io.headTag
 
   for (i <- 0 until rob.io.complete.length) {
     rob.io.complete(i).valid := false.B
@@ -461,6 +473,10 @@ class Core(
   lsq.io.loadExec(0).bits.pc       := ldU.pc
   lsq.io.loadExec(0).bits.ghSnap   := ldU.ghSnap
   lsq.io.loadExec(0).bits.rasSnap  := ldU.rasSnap
+  lsq.io.loadExec(0).bits.serial   := ldU.devSerial
+  // RSD `MemoryTagAccessStage`: a device load that was not renamed serialized does not access the device;
+  // it completes marked for refetch, and is fetched again from the ROB head (D-092).
+  val ldDevRef = ldGo && ldU.isLoad && !ldMis && DevPort.isDevice(ldAddr) && !ldU.devSerial
 
   // Serialize ops were selected at the ROB head, so nothing older can flush or poison them.
   val ser   = exV(LD) && ldU.serialize
@@ -530,17 +546,19 @@ class Core(
   val mtSerVal = RegNext(csr.io.csr.rdata)
   val mtFltV   = RegNext(ldMis && !killed(ldU.robTag), false.B) // misaligned load: takes the slot like a CSR op
   val mtFltAdr = RegNext(ldAddr)
-  lsq.io.respHold := mtSerV || mtFltV
+  val mtRefV   = RegNext(ldDevRef && !killed(ldU.robTag), false.B) // takes the slot like a CSR op, no data
+  lsq.io.respHold := mtSerV || mtFltV || mtRefV
 
   val mtR = Wire(new LoadResp)
   mtR := ldResp.bits
-  when(mtSerV || mtFltV) {
+  when(mtSerV || mtFltV || mtRefV) {
     mtR.robTag := mtLdU.robTag
     mtR.prd    := mtLdU.prd
-    mtR.hasRd  := mtLdU.hasRd && !mtSerBad && !mtFltV
+    mtR.hasRd  := mtLdU.hasRd && !mtSerBad && !mtFltV && !mtRefV
     mtR.data   := mtSerVal
   }
-  val maV   = RegNext((ldResp.valid || mtSerV || mtFltV) && !killed(mtR.robTag), false.B)
+  val maV   = RegNext((ldResp.valid || mtSerV || mtFltV || mtRefV) && !killed(mtR.robTag), false.B)
+  val maRef = RegNext(mtRefV)
   val maR   = RegNext(mtR)
   val maBad = RegNext(mtSerV && mtSerBad || mtFltV)
   val maMis = RegNext(mtFltV)
@@ -550,6 +568,7 @@ class Core(
   val mwBad = RegNext(maBad)
   val mwMis = RegNext(maMis)
   val mwAdr = RegNext(maAdr)
+  val mwRef = RegNext(maRef)
   prf.io.write(nInt).en                := mwV && mwR.hasRd
   prf.io.write(nInt).addr              := mwR.prd
   prf.io.write(nInt).data              := mwR.data
@@ -558,6 +577,7 @@ class Core(
   rob.io.complete(nInt).bits.exception := mwBad
   rob.io.complete(nInt).bits.cause     := Mux(mwMis, Trap.LoadMisaligned.U(5.W), Trap.Illegal.U(5.W))
   rob.io.complete(nInt).bits.tval      := mwAdr
+  rob.io.complete(nInt).bits.refetch   := mwRef
 
   // ==== Store lane after EX: MT (SQ write, order check), MA, WB ====
   // A misaligned store skips the SQ and joins in MT; one store leaves EX per cycle, so never with stDone.
@@ -778,5 +798,8 @@ class CoreTop(
   core.io.recoveryStart.bits.ras  := 0.U.asTypeOf(new RasSnapshot)
   core.io.recoveryStart.bits.youngerCount := 0.U
   core.io.recoveryUndoIn.foreach(_ := 0.U.asTypeOf(new UndoRecord))
+  core.io.dev.req.ready  := true.B // no devices here: writes are dropped, and a device read never answers
+  core.io.dev.resp.valid := false.B
+  core.io.dev.resp.bits  := 0.U
   io.commitOk := core.io.commitOk
 }

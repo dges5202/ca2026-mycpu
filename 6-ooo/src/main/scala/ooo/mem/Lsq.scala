@@ -30,6 +30,7 @@ class LqEntry(implicit c: CoreConfig) extends Bundle {
   val pc        = UInt(32.W)
   val ghSnap    = UInt(c.historyBits.W)
   val rasSnap   = new RasSnapshot
+  val serial    = Bool() // renamed serialized after a refetch: may access a device (D-092)
 }
 
 class StoreExecReq(implicit c: CoreConfig) extends Bundle {
@@ -50,6 +51,7 @@ class LoadExecReq(implicit c: CoreConfig) extends Bundle {
   val pc       = UInt(32.W)
   val ghSnap   = UInt(c.historyBits.W)
   val rasSnap  = new RasSnapshot
+  val serial   = Bool()
 }
 
 class LoadResp(implicit c: CoreConfig) extends Bundle {
@@ -106,6 +108,12 @@ class Lsq(implicit c: CoreConfig) extends Module {
     val flushTag    = Input(Valid(UInt(c.robTagBits.W)))
     val dmemRead    = Flipped(new DMemReadPort)
     val dmemWrite   = Flipped(new DMemWritePort)
+    /** Device accesses (UART, CLINT, SimCtrl): never speculative, in program order (spec "Devices"). */
+    val dev         = new DevPort
+    val robHeadTag  = Input(UInt(c.robTagBits.W))
+    /** History and RAS snapshot of the load at the ROB head, for a device-load refetch (D-092). */
+    val headGh      = Output(UInt(c.historyBits.W))
+    val headRas     = Output(new RasSnapshot)
   })
 
   def killedNow(tag: UInt): Bool =
@@ -190,8 +198,12 @@ class Lsq(implicit c: CoreConfig) extends Module {
   }
 
   val headStore = sq(sqHead)
-  val doDrain   = headStore.valid && headStore.committed && headStore.addrValid
-  io.dmemWrite.en   := doDrain
+  val headDev   = DevPort.isDevice(headStore.addr)
+  // A committed store to a device goes out on the device port, and waits there until it is taken.
+  val drainV    = headStore.valid && headStore.committed && headStore.addrValid
+  val drainDevV = drainV && headDev
+  val doDrain   = drainV && (!headDev || io.dev.req.ready)
+  io.dmemWrite.en   := doDrain && !headDev
   io.dmemWrite.addr := headStore.addr
   io.dmemWrite.data := headStore.data
   io.dmemWrite.size := headStore.size
@@ -222,6 +234,9 @@ class Lsq(implicit c: CoreConfig) extends Module {
   val waitValid = RegInit(false.B)
   val waitDead  = RegInit(false.B) // in-flight read whose load was flushed: drop its response
   val waitIdx   = RegInit(0.U(lqIdxBits.W))
+  val waitDev   = RegInit(false.B) // the read in flight is on the device port
+  val devHave   = RegInit(false.B) // its answer, held until the load can return it (respHold)
+  val devData   = Reg(UInt(32.W))
 
   // Not gated by flushTag: the core drops a response whose load is flushed in the same cycle.
   val lqStartVec = VecInit((0 until c.lqEntries).map { li =>
@@ -231,8 +246,16 @@ class Lsq(implicit c: CoreConfig) extends Module {
       val isOlder = se.committed || AgeTag.isOlder(se.robTag, le.robTag, c.robTagBits)
       se.valid && isOlder && !se.addrValid
     }).asUInt.orR
+    // A device load starts only when it was renamed serialized (D-092: one that was not is fetched again
+    // from the ROB head), as the ROB head, with no older store left, so it is never on a wrong path and
+    // sees every older device store done.
+    val olderStore = VecInit((0 until c.sqEntries).map { si =>
+      val se = sq(si)
+      se.valid && (se.committed || AgeTag.isOlder(se.robTag, le.robTag, c.robTagBits))
+    }).asUInt.orR
+    val devOk = le.robTag === io.robHeadTag && !olderStore
     le.valid && le.addrValid && !le.done && !(le.mdpWait && blockedByStore) &&
-      !(waitValid && waitIdx === li.U)
+      !(DevPort.isDevice(le.addr) && !(le.serial && devOk)) && !(waitValid && waitIdx === li.U)
   })
 
   val pickIdx  = PriorityEncoder(lqStartVec)
@@ -241,25 +264,59 @@ class Lsq(implicit c: CoreConfig) extends Module {
   val activeIdx  = Mux(waitValid, waitIdx, pickIdx)
   val activeLoad = lq(activeIdx)
 
-  io.dmemRead.addr     := activeLoad.addr
-  io.dmemRead.reqValid := canStart || waitValid
+  val pickDev  = DevPort.isDevice(lq(pickIdx).addr)
+  val devLoadV = canStart && pickDev && !drainDevV
+  val devStart = devLoadV && io.dev.req.ready
 
-  // Latency 0: respValid same cycle as canStart. Latency N: after waitValid.
-  val respFire = io.dmemRead.respValid && !io.respHold && (canStart || (waitValid && !waitDead))
+  io.dmemRead.addr     := activeLoad.addr
+  io.dmemRead.reqValid := (canStart && !pickDev) || (waitValid && !waitDev)
+
+  io.dev.req.valid      := drainDevV || devLoadV
+  io.dev.req.bits.addr  := Mux(drainDevV, headStore.addr, lq(pickIdx).addr)
+  io.dev.req.bits.write := drainDevV
+  io.dev.req.bits.data  := headStore.data
+  io.dev.req.bits.size  := Mux(drainDevV, headStore.size, lq(pickIdx).size)
+
+  // Latency 0: respValid same cycle as canStart. Latency N: after waitValid. A device read always waits.
+  val respFire = !io.respHold && Mux(
+    waitValid,
+    Mux(waitDev, devHave, io.dmemRead.respValid) && !waitDead,
+    canStart && !pickDev && io.dmemRead.respValid
+  )
   val respIdx  = activeIdx
   val respLoad = activeLoad
-  val memWord  = io.dmemRead.data
+  val memWord  = Mux(waitValid && waitDev, devData, io.dmemRead.data)
 
-  when(canStart && !io.dmemRead.respValid) {
+  when(canStart && !pickDev && !io.dmemRead.respValid) {
     waitValid := true.B
+    waitDev   := false.B
     waitIdx   := pickIdx
     waitDead  := killedNow(lq(pickIdx).robTag)
   }
+  when(devStart) {
+    waitValid := true.B
+    waitDev   := true.B
+    waitIdx   := pickIdx
+    waitDead  := killedNow(lq(pickIdx).robTag)
+  }
+  when(waitValid && waitDev && !devHave && io.dev.resp.valid) {
+    devHave := true.B
+    devData := io.dev.resp.bits
+  }
   when(waitValid) {
-    when(io.dmemRead.respValid) {
-      waitValid := false.B
-    }.elsewhen(killedNow(lq(waitIdx).robTag)) {
-      waitDead := true.B
+    when(waitDev) {
+      when(devHave && (respFire || waitDead)) {
+        waitValid := false.B
+        devHave   := false.B
+      }.elsewhen(killedNow(lq(waitIdx).robTag)) {
+        waitDead := true.B
+      }
+    }.otherwise {
+      when(io.dmemRead.respValid) {
+        waitValid := false.B
+      }.elsewhen(killedNow(lq(waitIdx).robTag)) {
+        waitDead := true.B
+      }
     }
   }
 
@@ -300,6 +357,10 @@ class Lsq(implicit c: CoreConfig) extends Module {
   io.loadResp.bits.prd    := respLoad.prd
   io.loadResp.bits.hasRd  := respLoad.hasRd
   io.loadResp.bits.data   := extData
+
+  val headOh = VecInit(lq.map(e => e.valid && e.robTag === io.robHeadTag))
+  io.headGh  := Mux1H(headOh, lq.map(_.ghSnap))
+  io.headRas := Mux1H(headOh, lq.map(_.rasSnap))
 
   // ---- Ordering violation: an applied store vs younger loads that already have data ----
   val violVec = VecInit((0 until c.lqEntries).map { li =>
@@ -358,6 +419,7 @@ class Lsq(implicit c: CoreConfig) extends Module {
         lq(i).pc        := le.bits.pc
         lq(i).ghSnap    := le.bits.ghSnap
         lq(i).rasSnap   := le.bits.rasSnap
+        lq(i).serial    := le.bits.serial
       }
     }
     when(respFire && respIdx === i.U) {

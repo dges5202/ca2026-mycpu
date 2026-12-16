@@ -598,4 +598,53 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
         assert(dut.io.violationCount.peek().litValue == 1, s"violations: ${dut.io.violationCount.peek().litValue}")
     }
   }
+
+  it should "access devices only on the right path, once each, in program order (spec Devices)" in {
+    val prog = Seq(
+      BigInt("100000b7", 16), // 0x1000: lui  x1, 0x10000      UART base
+      BigInt("04100113", 16), // 0x1004: addi x2, x0, 0x41
+      BigInt("06400313", 16), // 0x1008: addi x6, x0, 100
+      BigInt("00300393", 16), // 0x100c: addi x7, x0, 3
+      BigInt("027342b3", 16), // 0x1010: div  x5, x6, x7       slow, so the branch resolves late
+      BigInt("00528463", 16), // 0x1014: beq  x5, x5, +8       taken, predicted not taken the first time
+      BigInt("0040a203", 16), // 0x1018: lw   x4, 4(x1)        wrong path: must never reach the device
+      BigInt("0020a023", 16), // 0x101c: sw   x2, 0(x1)        device store
+      BigInt("0080a183", 16), // 0x1020: lw   x3, 8(x1)        device load, after the store
+      BigInt("00100413", 16)  // 0x1024: addi x8, x0, 1
+    ) ++ Seq.fill(8)(BigInt("00000013", 16))
+
+    simulate(new Core(CoreConfig.RsdMatched, Some(prog))) { dut =>
+      idleCore(dut)
+      val events  = ArrayBuffer.empty[(Boolean, Long, Long)] // (write, addr, data)
+      val commits = ArrayBuffer.empty[(Long, Int, Long)]
+      var respIn  = -1
+      for (cyc <- 0 until 300 if !commits.exists(_._1 == 0x1024L)) {
+        dut.io.dev.req.ready.poke(true.B)
+        dut.io.dev.resp.valid.poke((respIn == 0).B)
+        dut.io.dev.resp.bits.poke(5.U)
+        if (respIn >= 0) respIn -= 1
+        if (dut.io.dev.req.valid.peek().litToBoolean) {
+          val w = dut.io.dev.req.bits.write.peek().litToBoolean
+          val a = dut.io.dev.req.bits.addr.peek().litValue.toLong
+          val d = if (w) dut.io.dev.req.bits.data.peek().litValue.toLong else 0L
+          events += ((w, a, d))
+          if (!w) respIn = 2 // answer two cycles later
+        }
+        for (i <- 0 until c.commitWidth) {
+          if (dut.io.commitTrace(i).valid.peek().litToBoolean) {
+            commits += ((
+              dut.io.commitTrace(i).bits.pc.peek().litValue.toLong,
+              dut.io.commitTrace(i).bits.rd.peek().litValue.toInt,
+              dut.io.commitTrace(i).bits.rdVal.peek().litValue.toLong
+            ))
+          }
+        }
+        dut.clock.step()
+      }
+      assert(events.toSeq == Seq((true, 0x10000000L, 0x41L), (false, 0x10000008L, 0L)), s"device accesses: $events")
+      assert(!commits.exists(_._1 == 0x1018L), s"wrong-path load committed: $commits")
+      assert(commits.contains((0x1020L, 3, 5L)), s"device load value: $commits")
+      assert(commits.exists(_._1 == 0x1024L), s"program did not finish: $commits")
+    }
+  }
 }

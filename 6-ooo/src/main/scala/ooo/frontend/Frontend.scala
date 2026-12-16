@@ -32,6 +32,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val imem     = new LineMemPort(c.icacheLineBytes)
     val active   = Input(Bool())
     val redirect = Input(new Redirect) // external (EX mispredict / recovery)
+    /** With `redirect`: rename the instruction at the target as a serialized op (device-load refetch, D-092). */
+    val serialNext = Input(Bool())
     val stall    = Input(Bool()) // the back end cannot take the group in RN
     val out      = Output(Vec(c.renameWidth, new MicroOp))
     val undo     = Input(Vec(c.renameWidth, new UndoRecord))
@@ -80,6 +82,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
   fetch.io.imem      <> io.imem
   fetch.io.active    := io.active
   fetch.io.redirect  := fetchRedir
+  fetch.io.serialNext := clear && io.serialNext
   fetch.io.deq.ready := !stall
   io.nextPc          := fetch.io.nextPc
 
@@ -163,10 +166,10 @@ class Frontend(implicit c: CoreConfig) extends Module {
   }
 
   // ==== RN ====
-  io.rnSerial := rnU(0).valid && Fetch.serialized(rnU(0).inst)
+  io.rnSerial := rnU(0).valid && (Fetch.serialized(rnU(0).inst) || rnU(0).devSerial)
   io.rnFence  := rnU(0).inst(6, 0) === "b0001111".U
   assert(
-    !(1 until c.renameWidth).map(i => rnU(i).valid && Fetch.serialized(rnU(i).inst)).reduce(_ || _),
+    !(1 until c.renameWidth).map(i => rnU(i).valid && (Fetch.serialized(rnU(i).inst) || rnU(i).devSerial)).reduce(_ || _),
     "a serialized op reached rename outside slot 0"
   )
   rename.io.in     := rnU

@@ -72,6 +72,7 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
       fetch.io.imem     <> mem.io
       fetch.io.active   := io.active
       fetch.io.redirect := io.redirect
+      fetch.io.serialNext := false.B
       fetch.io.predTaken.foreach(_ := false.B)
       fetch.io.predTarget.foreach(_ := 0.U)
       io.deq <> fetch.io.deq
@@ -137,6 +138,8 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
       fe.io.active   := io.active
       fe.io.stall    := io.stall
       fe.io.redirect := io.redirect
+      fe.io.serialNext := false.B
+    fe.io.serialNext := false.B
       fe.io.undo.foreach(_ := 0.U.asTypeOf(new UndoRecord))
       fe.io.commit.foreach { cm =>
         cm.valid := false.B
@@ -185,6 +188,7 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
     fe.io.active   := !io.train
     fe.io.stall    := io.stall
     fe.io.redirect := io.redirect
+    fe.io.serialNext := false.B
     fe.io.undo.foreach(_ := 0.U.asTypeOf(new UndoRecord))
     // Commit in the cycle after rename, so that the free list never runs empty.
     for (i <- 0 until c.commitWidth) {
