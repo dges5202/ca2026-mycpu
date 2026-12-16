@@ -9,7 +9,7 @@
 - Worksheets: [`notes/t5-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t5-q1.md), [`notes/t5-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t5-q2.md), [`notes/t5-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t5-q3.md)
 - HackMD: https://hackmd.io/@dges5202/arch2026-lab3-t5
 - Module 5 video: https://youtu.be/gmfDVWAw470
-- RTL commit: [`3852597`](https://github.com/dges5202/ca2026-mycpu/commit/3852597)
+- RTL commit: [`74c206a`](https://github.com/dges5202/ca2026-mycpu/commit/74c206a)
 - Verify logs: `build/t5-verify/` (2026-12-13); Q benches/waves under `build/q1*.csv`, `build/q2.csv`, `build/t5-q2/`, `build/t5-q3/`
 
 ---
@@ -22,7 +22,7 @@
    - `Axi4LiteRam` / `Axi4LiteRom` / `MemPortSlave` (5.4–5.5): wait-state RAM; ROM; MemPort shell (find-the-bug 5.5 fixed).
    - `Vga` (5.6–5.8): timing wrap on **`VTotal`** (not `VVisible`); pixel fetch / shift APIs for framebuffer reads.
 2. Public logs, ACT4×3, `check-vga` / `check-shell`, lint, and `t5.csv` captured under `build/t5-verify/` and `build/bench/t5.csv`.
-3. Notes: `quiz-{arith,sine,nn,enc}` routines are still stubs (deferred); they FAIL in `test-programs`. Non-quiz SoC programs used for evidence PASS. Early `check-qr` in the verify script failed once with `uv: command not found`; later `check-shell` QR cases PASS.
+3. Notes: `quiz-{arith,sine,nn,enc}` are implemented on origin `27c13e7` (T1 quiz-grade **95.1/100**). Non-quiz SoC programs used for evidence PASS. Early `check-qr` in the verify script failed once with `uv: command not found`; later `check-shell` QR cases PASS. Older verify logs below may still mention quiz stubs.
 
 ---
 
@@ -83,7 +83,7 @@ Stall / Forward / EarlyBranch (each):
 | `hazards` | PASS | 908 | 511 |
 | `perf` / `q3work` | PASS | — | — |
 
-`quiz-*` FAIL (stubs). `q2-jalr` / `q3-minstret` lacked `expected.txt` in that run (T4 programs; not T5 blockers).
+`quiz-*` were stubs at the time of this capture (now done on `27c13e7`). `q2-jalr` / `q3-minstret` lacked `expected.txt` in that run (T4 programs; not T5 blockers).
 
 ### `make check-uart`
 
@@ -95,7 +95,7 @@ check-model (uart): PASS
 
 ### `make check-rv32emu` (`build/t5-verify/13-rv32emu.log`)
 
-User-class programs vs rv32emu (console + exit). Non-quiz **PASS** (add/lw/beq/fibonacci/quicksort/sb/strings/muldiv/jit/qrcode/dhrystone/duremark/hazards/q2-jalr). Quiz stubs PASS the emu gate with their nonzero exits.
+User-class programs vs rv32emu (console + exit). Non-quiz **PASS** (add/lw/beq/fibonacci/quicksort/sb/strings/muldiv/jit/qrcode/dhrystone/duremark/hazards/q2-jalr). Quiz ELFs now match expected on T1 after `27c13e7` (see T1 note refresh); this T5 capture predates that.
 
 ```text
 FAIL q3-minstret: exit code 214, rv32emu has 0
@@ -221,17 +221,17 @@ From `build/t5-q2/hazards.fst`: D-master load AR→R gap **2** cycles with `w=1`
 Commit log (`git log --format='%h %ad %s' -- notes/t5-q*.md`):
 
 ```text
-31035f2 Mon Dec 14 07:47:54 2026 +0800 Add Q3 measurement for PUTC vs RAM stores
-b28ddb1 Mon Dec 14 07:46:10 2026 +0800 Add Q3 prediction for PUTC vs RAM stores
-dff85b3 Mon Dec 14 06:06:08 2026 +0800 Add Q2 measurement and comparison
-6dfb1ee Mon Dec 14 06:03:20 2026 +0800 Add Q2 prediction for RAM wait states
-4390fcd Mon Dec 14 04:07:53 2026 +0800 Add Q1 measurement and comparison
-ffb653c Mon Dec 14 04:05:54 2026 +0800 Add Q1 prediction for the T5 bus cost
+2e0243b Mon Dec 14 07:47:54 2026 +0800 Add Q3 measurement for PUTC vs RAM stores
+6a4fd47 Mon Dec 14 07:46:10 2026 +0800 Add Q3 prediction for PUTC vs RAM stores
+ae32089 Mon Dec 14 06:06:08 2026 +0800 Add Q2 measurement and comparison
+66d1e1a Mon Dec 14 06:03:20 2026 +0800 Add Q2 prediction for RAM wait states
+25e4460 Mon Dec 14 04:07:53 2026 +0800 Add Q1 measurement and comparison
+c7fe9db Mon Dec 14 04:05:54 2026 +0800 Add Q1 prediction for the T5 bus cost
 ```
 
 ### Q1. The price of the bus (`Stall` / `qrcode-table-M`)
 
-- Prediction: [`ffb653c`](https://github.com/dges5202/ca2026-mycpu/commit/ffb653c) · Measurement: [`4390fcd`](https://github.com/dges5202/ca2026-mycpu/commit/4390fcd)
+- Prediction: [`c7fe9db`](https://github.com/dges5202/ca2026-mycpu/commit/c7fe9db) · Measurement: [`25e4460`](https://github.com/dges5202/ca2026-mycpu/commit/25e4460)
 - Worksheet: [`notes/t5-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t5-q1.md)
 - Bus-waves lesson: store waits **B** (+1 vs T4), load waits **R** (+1), taken branch pays +1 I-side fetch after redirect (`hpm6`).
 
@@ -247,7 +247,7 @@ ffb653c Mon Dec 14 04:05:54 2026 +0800 Add Q1 prediction for the T5 bus cost
 
 ### Q2. Wait states (`RAM_WAIT=1`, Forward / `qrcode-table-L`)
 
-- Prediction: [`6dfb1ee`](https://github.com/dges5202/ca2026-mycpu/commit/6dfb1ee) · Measurement: [`dff85b3`](https://github.com/dges5202/ca2026-mycpu/commit/dff85b3)
+- Prediction: [`66d1e1a`](https://github.com/dges5202/ca2026-mycpu/commit/66d1e1a) · Measurement: [`ae32089`](https://github.com/dges5202/ca2026-mycpu/commit/ae32089)
 - Worksheet: [`notes/t5-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t5-q2.md)
 - Waveform: `build/t5-q2/hazards.fst` — load AR→R gap **2** cycles with `w=1` (inherent +1 wait).
 
@@ -262,7 +262,7 @@ ffb653c Mon Dec 14 04:05:54 2026 +0800 Add Q1 prediction for the T5 bus cost
 
 ### Q3. Device access (`PUTC` vs RAM)
 
-- Prediction: [`b28ddb1`](https://github.com/dges5202/ca2026-mycpu/commit/b28ddb1) · Measurement: [`31035f2`](https://github.com/dges5202/ca2026-mycpu/commit/31035f2)
+- Prediction: [`6a4fd47`](https://github.com/dges5202/ca2026-mycpu/commit/6a4fd47) · Measurement: [`2e0243b`](https://github.com/dges5202/ca2026-mycpu/commit/2e0243b)
 - Program: `software/programs/t5-q3-putc/main.S` (`sw` / `addi` / `bnez`, N=128)
 - Worksheet: [`notes/t5-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t5-q3.md)
 - Trace: `build/t5-q3/putc.fst`

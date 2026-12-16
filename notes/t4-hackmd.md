@@ -9,7 +9,7 @@
 - Worksheets: [`notes/t4-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q1.md), [`notes/t4-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q2.md), [`notes/t4-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q3.md)
 - HackMD: https://hackmd.io/@dges5202/arch2026-lab3-t4
 - Module 5 video: https://youtu.be/gmfDVWAw470
-- RTL commit: [`2e43be6`](https://github.com/dges5202/ca2026-mycpu/commit/2e43be6)
+- RTL commit: [`843a9ef`](https://github.com/dges5202/ca2026-mycpu/commit/843a9ef)
 
 ---
 
@@ -22,7 +22,7 @@
    - `Fetch.scala` (4.8): any-latency fetch queue with `outstanding`/`dropping` across redirects.
 2. Public logs, ACT4 summaries, and `t4.csv` captured under `build/t4-logs/` (2026-12-09/10).
    - Note: `make test` below was run with `SEEDS=50` first; re-run with default `make test` (500 seeds) before final submission if desired.
-   - Note: `quiz-{arith,sine,nn,enc}` routines are still stubs (not yet implemented), so they fail in `test-programs`; all 18 non-quiz T1–T4 programs pass on all three variants.
+   - Note: `quiz-{arith,sine,nn,enc}` are implemented on origin `27c13e7` (T1 quiz-grade **95.1/100**). Earlier T4 log captures below may still show quiz FAIL from the stub era; re-run `test-programs` on a variant before form submit if a fresh block is required.
 
 ---
 
@@ -73,7 +73,7 @@ Stall / Forward / EarlyBranch (each):
 | `irqtrap` | 31550 | 63222 | 43780 | 40247 |
 | `hazards` | 504 | 894 | 699 | 650 |
 
-(Plus `qrcode`, `dhrystone`, `duremark`, `irqtrap-div`, `perf`, `q3work` — all PASS on all 3 variants. `quiz-{arith,sine,nn,enc}` currently FAIL because quiz routines are not yet written.)
+(Plus `qrcode`, `dhrystone`, `duremark`, `irqtrap-div`, `perf`, `q3work` — all PASS on all 3 variants. Quiz routines are now written on `27c13e7`; this captured block may still list stub-era quiz FAIL — see T1 note for refreshed quiz PASS logs.)
 
 ### `make check-rv32emu`
 
@@ -190,26 +190,26 @@ pc=80000050 inst=006383b3 next=80000054 rd=7 val=00000016 mem=- csr=- trap=- hal
 Commit log (`git log --format='%h %ad %s' -- notes/t4-q*.md`):
 
 ```text
-1cc9159 Fri Dec 11 06:20:34 2026 +0800 Add Q3 program and measurement comparison
-2207267 Fri Dec 11 06:12:18 2026 +0800 Add Q3 prediction for counter serialization
-3d1a295 Fri Dec 11 01:41:42 2026 +0800 Put Q2 measurement into a table
-8d5a19e Fri Dec 11 01:40:40 2026 +0800 Add Q2 program and measurement comparison
-d7b4d51 Thu Dec 10 07:58:26 2026 +0800 Add Q2 prediction for the jalr hazard
-d720c61 Thu Dec 10 06:11:37 2026 +0800 Add Q1 measurement and comparison
-2e43be6 Thu Dec 10 03:55:05 2026 +0800 Add pipeline exercises 4.1-4.8 and Q1 prediction
+6e5127a Fri Dec 11 06:20:34 2026 +0800 Add Q3 program and measurement comparison
+c8f7db5 Fri Dec 11 06:12:18 2026 +0800 Add Q3 prediction for counter serialization
+501c499 Fri Dec 11 01:41:42 2026 +0800 Put Q2 measurement into a table
+d11aacc Fri Dec 11 01:40:40 2026 +0800 Add Q2 program and measurement comparison
+8536c87 Thu Dec 10 07:58:26 2026 +0800 Add Q2 prediction for the jalr hazard
+6a86b4a Thu Dec 10 06:11:37 2026 +0800 Add Q1 measurement and comparison
+843a9ef Thu Dec 10 03:55:05 2026 +0800 Add pipeline exercises 4.1-4.8 and Q1 prediction
 ```
 
 ### Q1. Wait states (`I_WAIT=4`, `D_WAIT=1`, `VARIANT=Forward`)
 
-- Prediction commit: [`2e43be6`](https://github.com/dges5202/ca2026-mycpu/commit/2e43be6) (`notes/t4-q1.md`)
-- Measurement commit: [`d720c61`](https://github.com/dges5202/ca2026-mycpu/commit/d720c61)
+- Prediction commit: [`843a9ef`](https://github.com/dges5202/ca2026-mycpu/commit/843a9ef) (`notes/t4-q1.md`)
+- Measurement commit: [`6a86b4a`](https://github.com/dges5202/ca2026-mycpu/commit/6a86b4a)
 - Command: `make -C 4-pipeline bench-one I_WAIT=4 D_WAIT=1 VARIANT=Forward BENCH_OUT=../build/q1.csv`
 - Dhrystone (`rv32im_zicsr`): predicted `cycles=612075`, `CPI=2.518`, `hpm7=96500`, `hpm6=+174036`; measured `cycles=630555`, `instret=243020`, `CPI=2.595`, `score=451`, `hpm6=192539`, `hpm7=96503` (see [`notes/t4-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q1.md)).
 
 ### Q2. One hazard, three variants (`ALU-nop-JALR`: `addi a1, t3, 0; nop; jalr zero, 0(a1)`)
 
-- Prediction commit: [`d7b4d51`](https://github.com/dges5202/ca2026-mycpu/commit/d7b4d51) (`notes/t4-q2.md`)
-- Measurement commits: [`8d5a19e`](https://github.com/dges5202/ca2026-mycpu/commit/8d5a19e), [`3d1a295`](https://github.com/dges5202/ca2026-mycpu/commit/3d1a295)
+- Prediction commit: [`8536c87`](https://github.com/dges5202/ca2026-mycpu/commit/8536c87) (`notes/t4-q2.md`)
+- Measurement commits: [`d11aacc`](https://github.com/dges5202/ca2026-mycpu/commit/d11aacc), [`501c499`](https://github.com/dges5202/ca2026-mycpu/commit/501c499)
 - Program: `software/programs/q2-jalr/main.S` (`q2-jalr user T4` in `software/programs/MANIFEST`)
 - Results (see [`notes/t4-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q2.md); waveforms saved under `build/t4-q2/*.fst`):
 
@@ -221,8 +221,8 @@ d720c61 Thu Dec 10 06:11:37 2026 +0800 Add Q1 measurement and comparison
 
 ### Q3. Serialization (`COUNTER=minstret`)
 
-- Prediction commit: [`2207267`](https://github.com/dges5202/ca2026-mycpu/commit/2207267) (`notes/t4-q3.md`)
-- Measurement commit: [`1cc9159`](https://github.com/dges5202/ca2026-mycpu/commit/1cc9159)
+- Prediction commit: [`c8f7db5`](https://github.com/dges5202/ca2026-mycpu/commit/c8f7db5) (`notes/t4-q3.md`)
+- Measurement commit: [`6e5127a`](https://github.com/dges5202/ca2026-mycpu/commit/6e5127a)
 - Program: `software/programs/q3-minstret/main.S` (`q3-minstret user T4` in `software/programs/MANIFEST`)
 - Results (see [`notes/t4-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t4-q3.md)):
 

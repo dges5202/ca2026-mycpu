@@ -3,7 +3,7 @@
 - Student ID: `Q36141105`
 - Fork: https://github.com/dges5202/ca2026-mycpu
 - HackMD: https://hackmd.io/@dges5202/arch2026-lab3-t1
-- Note HEAD (core + Q done): [`5f1f127`](https://github.com/dges5202/ca2026-mycpu/commit/5f1f127); this note text: [`e454c6e`](https://github.com/dges5202/ca2026-mycpu/commit/e454c6e)
+- Note HEAD (core + Q done): [`e47a5f5`](https://github.com/dges5202/ca2026-mycpu/commit/e47a5f5); this note text: [`53e1a02`](https://github.com/dges5202/ca2026-mycpu/commit/53e1a02)
 - Module 5 video: https://youtu.be/gmfDVWAw470
 - Live status matrix (local only): `notes/00-progress.md` — not duplicated here.
 
@@ -21,9 +21,9 @@ This note records how T1 was brought up, the public checks, two exercise walk-th
 
 Pinned sources (examples):
 
-- Execute redirects: [`Execute.scala` @ `5f1f127`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala)
-- Memory access: [`MemoryAccess.scala` @ `5f1f127`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala)
-- DataBus: [`DataBus.scala` @ `5f1f127`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/1-single-cycle/src/main/scala/mycpu/singlecycle/DataBus.scala)
+- Execute redirects: [`Execute.scala` @ `e47a5f5`](https://github.com/dges5202/ca2026-mycpu/blob/e47a5f5/1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala)
+- Memory access: [`MemoryAccess.scala` @ `e47a5f5`](https://github.com/dges5202/ca2026-mycpu/blob/e47a5f5/1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala)
+- DataBus: [`DataBus.scala` @ `e47a5f5`](https://github.com/dges5202/ca2026-mycpu/blob/e47a5f5/1-single-cycle/src/main/scala/mycpu/singlecycle/DataBus.scala)
 
 ---
 
@@ -56,6 +56,8 @@ All tests passed.
 
 ### `make test-programs`
 
+Re-run **2026-12-16** after quiz `routines.S` on origin `27c13e7` (log: `build/t1-logs-quiz-refresh/03-test-programs.log`; `make test-programs -o software` because the T1 `software` umbrella still tries to assemble `q3-minstret` without Zicsr).
+
 ```text
 PASS add (exit 0, 1 lines, cycles=570 instret=570)
 PASS lw (exit 0, 1 lines, cycles=355 instret=355)
@@ -69,15 +71,17 @@ PASS jit (exit 42, 1 lines, cycles=932 instret=932)
 PASS qrcode (exit 0, 132 lines, cycles=5569372 instret=5569372)
 PASS dhrystone (exit 0, 17 lines, cycles=276699 instret=276699)
 PASS duremark (exit 0, 7 lines, cycles=1940413 instret=1940413)
-FAIL quiz-arith: console output differs from programs/quiz-arith/expected.txt
-FAIL quiz-sine: console output differs from programs/quiz-sine/expected.txt
-FAIL quiz-nn: console output differs from programs/quiz-nn/expected.txt
-FAIL quiz-enc: console output differs from programs/quiz-enc/expected.txt
+PASS quiz-arith (exit 0, 7 lines, cycles=6176963 instret=6176963)
+PASS quiz-sine (exit 0, 5 lines, cycles=6606396 instret=6606396)
+PASS quiz-nn (exit 0, 7 lines, cycles=5993211 instret=5993211)
+PASS quiz-enc (exit 0, 11 lines, cycles=5854971 instret=5854971)
+check-model (expected): PASS (16 programs, T1, rv32i)
 ```
 
-(Quiz FAIL while `routines.S` stubs remain; full diff tails in `build/t1-logs/03-test-programs.log`.)
 
 ### `make check-rv32emu`
+
+Re-run **2026-12-16** with rebuilt `PLATFORM=rv32emu` quiz ELFs (`build/t1-logs-quiz-refresh/04-check-rv32emu.log`).
 
 ```text
 PASS add (exit 0, a0 0, 1 lines, cycles=570 instret=570)
@@ -92,12 +96,13 @@ PASS jit (exit 42, a0 42, 1 lines, cycles=932 instret=932)
 PASS qrcode (exit 0, a0 0, 132 lines, cycles=5569372 instret=5569372)
 PASS dhrystone (exit 0, a0 0, 17 lines, cycles=276699 instret=276699)
 PASS duremark (exit 0, a0 0, 7 lines, cycles=1940413 instret=1940413)
-PASS quiz-arith (exit 6, a0 6, 7 lines, cycles=4571267 instret=4571267)
-PASS quiz-sine (exit 4, a0 4, 5 lines, cycles=5889583 instret=5889583)
-FAIL quiz-nn: console output differs from rv32emu
-PASS quiz-enc (exit 10, a0 10, 11 lines, cycles=4642162 instret=4642162)
-EXIT:2
+PASS quiz-arith (exit 0, a0 0, 7 lines, cycles=6176963 instret=6176963)
+PASS quiz-sine (exit 0, a0 0, 5 lines, cycles=6606396 instret=6606396)
+PASS quiz-nn (exit 0, a0 0, 7 lines, cycles=5993211 instret=5993211)
+PASS quiz-enc (exit 0, a0 0, 11 lines, cycles=5854971 instret=5854971)
+check-model (rv32emu): PASS (16 programs, T1, rv32i)
 ```
+
 
 ### `make check-uart`
 
@@ -109,14 +114,20 @@ check-model (uart): PASS
 
 ### `make cosim-programs`
 
+Re-run **2026-12-16** (`COSIM_PROGRAMS='fibonacci quicksort sb strings jit quiz-arith quiz-sine quiz-nn quiz-enc'`, `-o software`; log: `build/t1-logs-quiz-refresh/05-cosim-programs.log`).
+
 ```text
-PASS fibonacci: 2554443 records in 2554443 cycles, exit 0
-PASS quicksort: 31237 records in 31237 cycles, exit 0
-PASS sb: 22097 records in 22097 cycles, exit 0
-PASS strings: 33624 records in 33624 cycles, exit 0
-PASS jit: 932 records in 932 cycles, exit 42
-PASS quiz-arith / quiz-sine / quiz-nn / quiz-enc (retire agree; nonzero exits while stubs)
+PASS fibonacci: 2554443 records in 2554443 cycles (0 without a record) agree with the golden model, exit 0
+PASS quicksort: 31237 records in 31237 cycles (0 without a record) agree with the golden model, exit 0
+PASS sb: 22097 records in 22097 cycles (0 without a record) agree with the golden model, exit 0
+PASS strings: 33624 records in 33624 cycles (0 without a record) agree with the golden model, exit 0
+PASS jit: 932 records in 932 cycles (0 without a record) agree with the golden model, exit 42
+PASS quiz-arith: 6176963 records in 6176963 cycles (0 without a record) agree with the golden model, exit 0
+PASS quiz-sine: 6606396 records in 6606396 cycles (0 without a record) agree with the golden model, exit 0
+PASS quiz-nn: 5993211 records in 5993211 cycles (0 without a record) agree with the golden model, exit 0
+PASS quiz-enc: 5854971 records in 5854971 cycles (0 without a record) agree with the golden model, exit 0
 ```
+
 
 ### Bootcamp patch (`make bootcamp-patch` → `build/bootcamp.patch`)
 
@@ -150,9 +161,9 @@ T1,single-cycle,rv32i,qrcode-bitwise-H,1972512,1972503,1.000,-,-,5951223,5951223
 
 **Bug (planted code):** `rd_source` treated only `jal` as `RdSource.Link`. A `jalr` still set `rd_write`, but `rd_source` fell through to **`RdSource.Alu`**, so write-back would take the ALU result instead of `pc+4`.
 
-**How it showed up:** `T1DecodeSpec` (`JALR` expects `rd_source = Link`) fails first while the planted line remains. Cosim / programs that use `jalr` to save a return address then disagree on `rd` (e.g. `ra`) against the golden model. Commit `b9a337d` records the fix with the two planted bugs.
+**How it showed up:** `T1DecodeSpec` (`JALR` expects `rd_source = Link`) fails first while the planted line remains. Cosim / programs that use `jalr` to save a return address then disagree on `rd` (e.g. `ra`) against the golden model. Commit `432aaca` records the fix with the two planted bugs.
 
-**Retire-log after the fix** (link write on `jal`, return on `jalr`; from `build/t3-q1/q1.retire`, same decode path):
+**Retire-log after the fix** (link write on `jal`, return on `jalr`). Honesty: the excerpt below was taken from `build/t3-q1/q1.retire` (a Task 3 IRQ run), not a dedicated T1-only retire capture; it still shows the same `jal`/`jalr` link/`rd` behaviour on this decode path:
 
 ```text
 pc=8000002c inst=285010ef next=80001ab0 rd=1 val=80000030   # jal: ra <- pc+4
@@ -162,7 +173,7 @@ pc=80001abc inst=00008067 next=80000030 rd=0 val=00000000   # jalr x0, …: retu
 
 If `jal`/`jalr` used `RdSource.Alu`, `rd=1` would not be `pc+4` and cosim would mismatch on `ra` before any later call returns.
 
-**Fix** ([`InstructionDecode.scala` @ `5f1f127`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala)):
+**Fix** ([`InstructionDecode.scala` @ `e47a5f5`](https://github.com/dges5202/ca2026-mycpu/blob/e47a5f5/1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala)):
 
 ```scala
 d.rd_write  := is_kind(Kind.Alu) || d.load || d.jal || d.jalr
@@ -175,7 +186,7 @@ d.rd_source := Mux(d.load, RdSource.Load, Mux(d.jal || d.jalr, RdSource.Link, Rd
 
 **Contract (own words):** `redirect.valid` is high only when the instruction at `pc` really passes control to `redirect.bits`. JAL/JALR always transfer; a branch transfers only if taken. A misaligned target raises instruction-address-misaligned (`target_misaligned`) and must **not** redirect.
 
-**Design decision in code** ([`Execute.scala`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala)):
+**Design decision in code** ([`Execute.scala`](https://github.com/dges5202/ca2026-mycpu/blob/e47a5f5/1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala)):
 
 ```scala
 transfers := d.jal || d.jalr || (d.branch && branch_unit.io.taken)
@@ -191,11 +202,13 @@ io.redirect.valid    := transfers && !io.target_misaligned
 **Evidence:**
 
 - Suite: `HaltSpec` / execute suites require a misaligned jump/branch to halt with Misaligned **without** taking `redirect` (so `redirect.valid` must stay low when `target_misaligned`). Public `make test` (60) includes those suites.
-- Retire-log (taken control transfer): a `jal` line shows `next=` equal to the jump target and `rd=1` holding the link (excerpt under §3.0). A misaligned case does not appear as a clean `next=` redirect in a healthy run — it shows as halt cause Misaligned in the suite / sim halt line instead.
+- Retire-log (taken control transfer): a `jal` line shows `next=` equal to the jump target and `rd=1` holding the link (excerpt under §3.0; same honesty note: T3-captured retire, not a fresh T1-only dump). A misaligned case does not appear as a clean `next=` redirect in a healthy run — it shows as halt cause Misaligned in the suite / sim halt line instead. This note still lacks a pasted T1-native cycle-by-cycle walk of a misaligned redirect.
 
 ### 3.2 Exercise 1.7 — find the bug: DataBus when a device is busy
 
 **Contract (own words):** a hit routes `req`/`resp` to exactly that device; an unmapped address answers at once with `error` and touches no device. While a mapped device holds (`resp.valid=0`), the core must see **that** hold — not a fake completion.
+
+**Honesty (1.7):** this write-up cites the planted line and `DecodeMapSpec` / suite behaviour; it does not paste a student-owned T1 retire-log or Surfer screenshot of the busy-device hold.
 
 **Planted bug** (pre-fix in `DataBus.scala`, hit path):
 
@@ -203,7 +216,7 @@ io.redirect.valid    := transfers && !io.target_misaligned
 io.core.resp.valid := io.core.req.valid   // WRONG: ignores the device
 ```
 
-So any cycle with `req.valid` looked answered even if UART/RAM still had `resp.valid=0` (FIFO full / multi-cycle). Commit `b9a337d` describes this as “the answer that the data bus passes to the processor while a device is busy.”
+So any cycle with `req.valid` looked answered even if UART/RAM still had `resp.valid=0` (FIFO full / multi-cycle). Commit `432aaca` describes this as “the answer that the data bus passes to the processor while a device is busy.”
 
 **How it showed up:** `DecodeMapSpec` — *“pass on a device that makes the core wait”* — pokes UART `resp.valid=false` while the request hits UART; with the bug, `core.resp.valid` stays **true** and the wait test fails. Cosim then disagrees on programs that stall on `TXDATA`.
 
@@ -241,9 +254,9 @@ Prediction / measurement files in the fork:
 
 | file | role | commits (date) |
 |------|------|----------------|
-| [`notes/t1-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/notes/t1-q1.md) | Q1 | pred `8fcf232` 2026-12-03; measure+divider16 pred `a30c7f4`; finish `cbe9d40` |
-| [`notes/t1-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/notes/t1-q2.md) | Q2 | pred `6c04b56` 2026-12-03; measure `1da3725` |
-| [`notes/t1-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/5f1f127/notes/t1-q3.md) | Q3 | measure `5f1f127` 2026-12-03 |
+| [`notes/t1-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/e47a5f5/notes/t1-q1.md) | Q1 | pred `0531206` 2026-12-03; measure+divider16 pred `1974cb2`; finish `6db171e` |
+| [`notes/t1-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/e47a5f5/notes/t1-q2.md) | Q2 | pred `a114889` 2026-12-03; measure `5160a3d` |
+| [`notes/t1-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/e47a5f5/notes/t1-q3.md) | Q3 | measure `e47a5f5` 2026-12-03 |
 
 ```text
 git log --format='%h %ad %s' --date=short -- notes/
@@ -315,10 +328,26 @@ Why `perf: cycles` and `perf: instret` differ by 1: retire-log on LOOPS=800 show
 ## Appendix — commit timeline for predictions
 
 ```text
-8fcf232 2026-12-03 Predict T1 Q1 before UART_DIVIDER=43 measurement
-a30c7f4 2026-12-03 Record Q1 UART=43 and predict divider 16
-cbe9d40 2026-12-03 Complete T1 Q1 measurement and answers
-6c04b56 2026-12-03 Predict T1 Q2 before RAM_BYTES=65536 run
-1da3725 2026-12-03 Record T1 Q2 RAM_BYTES=65536 measurement
-5f1f127 2026-12-03 Record T1 Q3 loop timing measurements
+0531206 2026-12-03 Predict T1 Q1 before UART_DIVIDER=43 measurement
+1974cb2 2026-12-03 Record Q1 UART=43 and predict divider 16
+6db171e 2026-12-03 Complete T1 Q1 measurement and answers
+a114889 2026-12-03 Predict T1 Q2 before RAM_BYTES=65536 run
+5160a3d 2026-12-03 Record T1 Q2 RAM_BYTES=65536 measurement
+e47a5f5 2026-12-03 Record T1 Q3 loop timing measurements
 ```
+
+
+## Quiz routines (T1 measurement)
+
+Graded on this single-cycle core (`make -C 1-single-cycle quiz` / `scripts/quiz-grade.py --task 1`). Origin tip with all four programs: [`27c13e7`](https://github.com/dges5202/ca2026-mycpu/commit/27c13e7) (sine+nn; enc/arith earlier in `3e2c320`).
+
+Re-grade **2026-12-16** (`build/t1-logs-quiz-refresh/quiz-grade-t1.log`): **95.1 / 100**, every routine correct.
+
+| Program | Highlights on T1 |
+|---------|------------------|
+| quiz-enc | mk_b / mk_j **best**; mk_i / mk_s / mk_u correctness-only (`*`, compiled already at reference) |
+| quiz-arith | mulu / qmul15 / udivmod / isqrt / clz5 **best**; smin `*` |
+| quiz-sine | f32_to_bf16 / mulq15 **best**; fold `*`; sinq **base** |
+| quiz-nn | rank / slot / dfs **best**; state_copy / mul16 / net **base** |
+
+Public `test-programs` / `check-rv32emu` / cosim for the four quiz ELFs also **PASS** after the same tip (logs under `build/t1-logs-quiz-refresh/`).

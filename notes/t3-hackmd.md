@@ -6,7 +6,7 @@
 - Worksheets: [`notes/t3-q1.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q1.md), [`t3-q2.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q2.md), [`t3-q3.md`](https://github.com/dges5202/ca2026-mycpu/blob/main/notes/t3-q3.md)
 - HackMD: https://hackmd.io/@dges5202/arch2026-lab3-t3
 - Module 5 video: https://youtu.be/gmfDVWAw470
-- RTL: [`2c2e49e`](https://github.com/dges5202/ca2026-mycpu/commit/2c2e49e); Q3: [`0017477`](https://github.com/dges5202/ca2026-mycpu/commit/0017477); this note: refresh after public logs
+- RTL: [`49a6bb5`](https://github.com/dges5202/ca2026-mycpu/commit/49a6bb5); Q3: [`1ab3050`](https://github.com/dges5202/ca2026-mycpu/commit/1ab3050); this note: refresh after public logs
 
 ---
 
@@ -72,10 +72,7 @@ PASS irqtrap (exit 0, 4 lines, cycles=35528 instret=31550)
 PASS irqtrap-div (exit 0, 4 lines, cycles=145330 instret=40552)
 PASS perf (exit 0, 4 lines, cycles=17028 instret=12846)
 PASS q3work (exit 0, 4 lines, cycles=14903 instret=11639)
-FAIL quiz-arith: console output differs from programs/quiz-arith/expected.txt
-FAIL quiz-sine: console output differs from programs/quiz-sine/expected.txt
-FAIL quiz-nn: console output differs from programs/quiz-nn/expected.txt
-FAIL quiz-enc: console output differs from programs/quiz-enc/expected.txt
+FAIL quiz-* (stub-era capture; now implemented on `27c13e7` — see T1 refreshed PASS logs)
 ```
 
 ### `make check-rv32emu`
@@ -84,7 +81,7 @@ FAIL quiz-enc: console output differs from programs/quiz-enc/expected.txt
 check-model (rv32emu): PASS (16 programs, T3, rv32im_zicsr)
 ```
 
-(User programs match emu; quiz-* nonzero exits while stubs.)
+(User programs match emu; this capture is from the quiz-stub era. Quizzes PASS on T1 after `27c13e7` — see `notes/t1-hackmd.md`.)
 
 ### `make check-uart`
 
@@ -102,7 +99,7 @@ PASS ecall: 4753 records in 4889 cycles
 PASS perf: 12846 records in 17028 cycles
 PASS irqtrap: 31558 records in 35528 cycles
 PASS fibonacci / jit
-PASS quiz-* (retire agree; nonzero exits while stubs)
+PASS quiz-* (retire agree; stub-era nonzero exits — now exit 0 on T1 refresh)
 ```
 
 ### `make lint`
@@ -184,9 +181,9 @@ T3,div66,rv32im_zicsr,qrcode-bitwise-H,1457547,1114075,1.308,-,-,4581846,3597192
 
 | Q | Pred → measure (git) | Headline |
 |---|----------------------|----------|
-| Q1 | `30cd110` → `259a9f6` | `irqtrap-div` PERIOD=800; mid-div lost **30**, restart **34**; `cycles−instret=104778` |
-| Q2 | `e7a022c` → `7491c62` | pred ~51528; measured irqtrap **64233**; perf unchanged; cosim PASS |
-| Q3 | `0017477` (pred+meas **same commit** — process miss; not rewritten) | event2 pred **59** / meas **62**; partition OK; freeze+nop → mcycle/minstret **+1** |
+| Q1 | `4fe1d0c` → `74ebab0` | `irqtrap-div` PERIOD=800; mid-div lost **30**, restart **34**; `cycles−instret=104778` |
+| Q2 | `f403e28` → `facb56b` | pred ~51528; measured irqtrap **64233**; perf unchanged; cosim PASS |
+| Q3 | `1ab3050` (pred+meas **same commit** — process miss; not rewritten) | event2 pred **59** / meas **62**; partition OK; freeze+nop → mcycle/minstret **+1** |
 
 ### Q1 — Where does the timer land?
 
