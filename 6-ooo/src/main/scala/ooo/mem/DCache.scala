@@ -28,6 +28,11 @@ import ooo.config.CoreConfig
   * dirty, and the store is done (RSD `StoreCommitter` waits for a phase after
   * `MISS_WRITE_CACHE_REQUEST`).
   *
+  * Flush (`fence.i`, RSD `DCacheController` and the `MSHR_PHASE_FLUSH_*` phases): taken when no MSHR is
+  * busy; loads and stores then get no array port, and MSHR 0 goes through every way of every set: reads it
+  * and makes it invalid in one array access, and writes it back if it was valid and dirty. Then `complete`
+  * until the manager has seen both caches done.
+  *
   * Differences, from asking in one cycle instead of two: an MSHR competes for the array ports with loads
   * and stores of the same cycle, where in RSD with those one cycle younger; an MSHR fill is seen one cycle
   * earlier (but its set gets no hit until the MSHR is freed, on both).
@@ -54,6 +59,7 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
     val memWriteDone = Flipped(Valid(UInt(serialBits.W)))
     /** A load missed and got an MSHR (for the event counters). */
     val missStart = Output(Bool())
+    val flush     = new CacheFlushPort
   })
 
   def setOf(a: UInt): UInt = a(setBits + offBits - 1, offBits)
@@ -72,7 +78,8 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   object Ph extends ChiselEnum {
     // in RSD's order: phases from MissWriteCacheReq on have the line
     val Invalid, VictimReq, VictimTag, VictimData, VictimWrite, VictimWriteDone, MissReq, MissRecv, Merge,
-        MissWriteCacheReq, Complete = Value
+        MissWriteCacheReq, Complete, FlushVictimReq, FlushVictimTag, FlushVictimData, FlushVictimWrite,
+        FlushVictimWriteDone, FlushCheck = Value
   }
   class Mshr extends Bundle {
     val valid        = Bool()
@@ -92,13 +99,32 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
     val robTag       = UInt(c.robTagBits.W)
     val stData       = UInt(64.W)
     val stMask       = UInt(8.W)
+    val flushIndex   = UInt(setBits.W)
   }
   val mshr = RegInit(VecInit(Seq.fill(nMshr)(0.U.asTypeOf(new Mshr))))
-  def hasLine(m: Mshr): Bool = m.phase.asUInt >= Ph.MissWriteCacheReq.asUInt
+  def hasLine(m: Mshr): Bool =
+    m.phase.asUInt >= Ph.MissWriteCacheReq.asUInt && m.phase.asUInt <= Ph.Complete.asUInt
+
+  // ---- flush control (RSD DCacheController) ----
+  object Fp extends ChiselEnum {
+    val Normal, Processing, Complete = Value
+  }
+  val fPhase        = RegInit(Fp.Normal)
+  val flushing      = fPhase === Fp.Processing // RSD dcFlushing
+  val mshrFlushDone = WireDefault(false.B)
+  io.flush.reqAck   := fPhase === Fp.Normal && mshr.map(_.phase === Ph.Invalid).reduce(_ && _)
+  io.flush.complete := fPhase === Fp.Complete
+  switch(fPhase) {
+    is(Fp.Normal)(when(io.flush.req && io.flush.reqAck)(fPhase := Fp.Processing))
+    is(Fp.Processing)(when(mshrFlushDone)(fPhase := Fp.Complete))
+    is(Fp.Complete)(when(io.flush.allDone)(fPhase := Fp.Normal))
+  }
+  assert(!(io.flush.req && io.flush.reqAck && (io.load.req.valid || io.store.req.valid)),
+    "a load or store at the D$ when its flush starts")
 
   // ---- array ports: load, store, then MSHRs ----
   val mshrArrReq = Wire(Vec(nMshr, Bool()))
-  val reqs       = Seq(io.load.req.valid, io.store.req.valid) ++ mshrArrReq
+  val reqs       = Seq(io.load.req.valid && !flushing, io.store.req.valid && !flushing) ++ mshrArrReq
   val grants     = Wire(Vec(reqs.length, Bool()))
   var used       = 0.U(2.W)
   for ((r, i) <- reqs.zipWithIndex) {
@@ -233,6 +259,17 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
           e.stData       := st.bits.data
           e.stMask       := st.bits.mask
           e.victimDirty  := false.B
+        }.elsewhen(flushing && (m == 0).B) {
+          // MSHR 0 flushes the cache
+          e.valid        := true.B
+          e.addr         := 0.U
+          e.flushIndex   := 0.U
+          e.evictWay     := 0.U
+          e.victimDirty  := false.B
+          e.canBeInvalid := false.B
+          e.allocFlushed := false.B
+          e.byStore      := false.B
+          e.phase        := Ph.FlushVictimReq
         }
       }
       is(Ph.VictimReq) {
@@ -316,6 +353,61 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
         when(e.canBeInvalid || e.byStore) {
           e.valid := false.B
           e.phase := Ph.Invalid
+        }
+      }
+      // ---- flush: one way of one set per round ----
+      is(Ph.FlushVictimReq) {
+        // one array access reads the way and makes it invalid and clean
+        mshrArrReq(m) := true.B
+        when(mshrGrt(m)) {
+          val s = e.flushIndex
+          for (w <- 0 until ways) {
+            when(e.evictWay === w.U) {
+              e.validOut(0) := valid(w)(s)
+              e.tagOut(0)   := tags(w)(s)
+              e.line        := data(w)(s)
+              e.victimDirty := dirty(w)(s)
+              valid(w)(s)   := false.B
+              dirty(w)(s)   := false.B
+            }
+          }
+          e.phase := Ph.FlushVictimTag
+        }
+      }
+      is(Ph.FlushVictimTag) {
+        e.victimAddr := lineAddr(e.tagOut(0), e.flushIndex)
+        e.phase      := Mux(e.validOut(0), Ph.FlushVictimData, Ph.FlushCheck)
+      }
+      is(Ph.FlushVictimData) {
+        e.phase := Mux(e.victimDirty, Ph.FlushVictimWrite, Ph.FlushCheck)
+      }
+      is(Ph.FlushVictimWrite) {
+        memReqV(m) := true.B
+        memW(m)    := true.B
+        memA(m)    := e.victimAddr
+        when(memAck(m)) {
+          e.memWSerial := io.memWSerial
+          e.phase      := Ph.FlushVictimWriteDone
+        }
+      }
+      is(Ph.FlushVictimWriteDone) {
+        when(io.memWriteDone.valid && io.memWriteDone.bits === e.memWSerial) {
+          e.phase := Ph.FlushCheck
+        }
+      }
+      is(Ph.FlushCheck) {
+        val last = e.flushIndex.andR && e.evictWay === (ways - 1).U
+        e.victimDirty := false.B
+        when(last) {
+          mshrFlushDone := true.B
+          e.flushIndex  := 0.U
+          e.evictWay    := 0.U
+          e.valid       := false.B
+          e.phase       := Ph.Invalid
+        }.otherwise {
+          e.flushIndex := Mux(e.evictWay === (ways - 1).U, e.flushIndex + 1.U, e.flushIndex)
+          e.evictWay   := Mux(e.evictWay === (ways - 1).U, 0.U, e.evictWay + 1.U)
+          e.phase      := Ph.FlushVictimReq
         }
       }
     }

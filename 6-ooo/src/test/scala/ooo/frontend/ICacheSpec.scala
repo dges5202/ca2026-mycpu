@@ -16,6 +16,10 @@ class ICacheHarness(image: Seq[Int])(implicit c: CoreConfig) extends Module {
   memory.io.req <> icache.io.mem
   icache.io.memSerial := memory.io.nextSerial
   icache.io.memResp   := memory.io.resp
+  icache.io.flush.req     := false.B
+  icache.io.flush.allDone := false.B
+  memory.io.init.valid    := false.B
+  memory.io.init.bits     := 0.U.asTypeOf(memory.io.init.bits)
 }
 
 /** RSD's I$ (`ICache.sv`) on RSD's main memory timing: miss cost and NRU replacement. */

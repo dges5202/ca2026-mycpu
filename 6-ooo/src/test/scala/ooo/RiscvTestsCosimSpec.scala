@@ -83,7 +83,7 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
     val spikeLog = new StringBuilder
     val spikeCmd = Seq(
       spikeBin,
-      "--isa=rv32im",
+      "--isa=rv32im_zifencei",
       "-m0x80000000:0x100000",
       "--log-commits",
       elfPath
@@ -145,7 +145,8 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
     Seq("add", "addi", "beq", "lw", "sw", "ld_st", "st_ld", "simple", "lui", "auipc", "and", "andi", "or", "ori",
       "xor", "xori", "sub", "slt", "slti", "sltiu", "sltu", "sll", "slli", "srl", "srli", "sra", "srai", "bne", "blt",
       "bge", "bltu", "bgeu", "jal", "jalr", "lb", "lbu", "lh", "lhu", "sb", "sh").map(_ -> "rv32ui") ++
-      Seq("mul", "mulh", "mulhsu", "mulhu", "div", "divu", "rem", "remu").map(_ -> "rv32um")
+      Seq("mul", "mulh", "mulhsu", "mulhu", "div", "divu", "rem", "remu").map(_ -> "rv32um") ++
+      Seq("fence_i").map(_ -> "own") // verif/riscv-tests/own: this project's tests
 
   /** `COSIM_ONLY=add,lw` runs only those tests. */
   private val only: Option[Set[String]] = sys.env.get("COSIM_ONLY").map(_.split(",").map(_.trim).toSet)
@@ -165,7 +166,7 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
       BigInt((((i >> 20) & 1) << 31) | (((i >> 1) & 0x3ff) << 21) | (((i >> 11) & 1) << 20) | (((i >> 12) & 0xff) << 12) | 0x6f)
     }
     val fails = ArrayBuffer.empty[String]
-    simulate(new Core(c, memImage = Some((Base, MemBytes)))) { dut =>
+    if (sel.nonEmpty) simulate(new Core(c, memImage = Some((Base, MemBytes)))) { dut =>
       dut.io.hartId.poke(0.U)
       dut.io.redirect.valid.poke(false.B)
       dut.io.redirect.target.poke(0.U)
@@ -212,7 +213,7 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
         dut.io.memInit.valid.poke(false.B)
         dut.io.active.poke(true.B)
 
-        val maxCycles = t.golden.size * 12 + 400
+        val maxCycles = t.golden.size * 12 + 400 + 4000 // + 4000: a fence.i flushes the caches first
         var idx       = 0
         var cyc       = 0
         var started   = false // commits before `_start` are the environment's (not in the Spike trace)

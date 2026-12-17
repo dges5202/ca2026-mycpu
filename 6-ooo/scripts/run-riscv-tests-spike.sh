@@ -28,7 +28,7 @@ for src in "$@"; do
     -Wl,-e,_env_start -Wl,-Ttext-segment=0x80000000 \
     -I "$ROOT/verif/spike" -o "$elf" "$ENV_S" "$src"
   set +e
-  timeout "$TIMEOUT" "$SPIKE" --isa=rv32im -m0x80000000:0x100000 "$elf" >/dev/null 2>&1
+  timeout "$TIMEOUT" "$SPIKE" --isa=rv32im_zifencei -m0x80000000:0x100000 "$elf" >/dev/null 2>&1
   rc=$?
   set -e
   if [[ $rc -eq 0 ]]; then

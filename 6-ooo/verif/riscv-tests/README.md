@@ -9,6 +9,9 @@ the bootcamp's CSR-free `riscv/programs/riscv-tests/riscv_test.h`: a test starts
 instruction and ends with `ecall`, with `a0 = 0` if it passed, or
 `a0 = (number of the failing test << 1) | 1`.
 
+`own/` holds this project's own tests in the same form (not from riscv-tests): `fence_i.S` (a store
+to code, then `fence.i`). They are MIT like the rest of the project.
+
 Do not edit the files: they are generated, and the import checks that a new one gives the same
 files. The tests are riscv-tests' work, under its BSD license in `LICENSE`; the few lines that
 `riscv_test.h` adds to each are chisel-bootcamp's (Apache-2.0, `LICENSE.chisel-bootcamp`), as

@@ -62,6 +62,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Role:** RSD's I$ (`ICache.sv`): `icacheBytes` (4 KiB), `icacheWays` (2) ways, 8-byte lines (one memory entry), NRU replacement (RSD `UpdateNRUState` / `DecideWayToEvictByNRUState`), one miss at a time. Used by `Core` unless `idealCaches` (unit tests that count core cycles).
 - **I/O:** Flipped `LineMemPort` to `Fetch`; `mem` (Decoupled `MemEntryReq`), `memSerial`, `memResp` to `MainMemory`; `missStart`.
 - **Timing:** a request is looked up when made and answered in the same cycle, as `IdealICache`; `Fetch` registers the line (RSD reads the arrays in NP and compares in IF: same cycles). A request that misses is not taken, so `Fetch` asks again each cycle (RSD's stall). RSD's phases: READ_CACHE, MISS_READ_MEM_REQUEST (the cycle after the miss is seen in IF), MISS_READ_MEM_RECEIVE (until the entry with its serial), MISS_WRITE_CACHE; a hit only when RSD would be in READ_CACHE in the request's IF cycle. A miss waits 10 cycles (`ICacheSpec`); `icmiss` 11 per line on both cores.
+- **Flush (`fence.i`):** RSD's FLUSH_PREPARE, FLUSH_PROCESSING (one set a cycle made invalid, with its NRU state: 256 cycles), FLUSH_COMPLETE (until `allDone`). A flush request is taken in READ_CACHE before a new miss; `reqAck` is low from a miss or a flush until it ends. No hit and no miss while flushing.
 - **Difference:** RSD picks the victim from the NRU state of the set NP reads the cycle before the refill; ours from the missed set.
 
 ### `Fetch` (`src/main/scala/ooo/frontend/Fetch.scala`)
@@ -218,7 +219,12 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Role:** RSD's D$ (`DCache.sv`): `dcacheBytes` (4 KiB), 2 ways, 8-byte lines, write-back with dirty bits, tree-LRU (2 ways: evict the way not used last), `dcacheMshrs` (2) MSHRs with RSD's phases (victim read, write back if dirty, read the line, merge a store, write the cache, free).
 - **Ports:** `load` (from `Lsq` in MT), `store` (the committed store at the SQ head), `mem` to `MainMemory`. The load, the store, then each MSHR take the two array ports in that order (RSD `DCacheArrayPortArbiter`).
 - **Timing:** a lookup is answered in the cycle it is made, which `Lsq` makes in MT (RSD compares the tag in MT). A set with a valid MSHR never hits; a load to the MSHR's line takes the line from the MSHR once it has it. A miss gets a free MSHR (none in the set); the MSHR has the line 12 cycles after the miss (`DCacheSpec`), and a waiting load asks again 4 cycles later (D-093), `dcmiss` 21 as RSD. The MSHR is freed 2 cycles after its load got data (RSD RW), or when its load is flushed. A store hit writes at once; a store miss gets an MSHR that merges the bytes and writes the line dirty, then the store leaves the SQ.
+- **Flush (`fence.i`, RSD `DCacheController`, `MSHR_PHASE_FLUSH_*`):** taken when every MSHR is free (`reqAck`); then loads and stores get no array port and MSHR 0 goes through every way of every set (512 lines): one array access reads the way and makes it invalid and clean, then, if it was valid and dirty, the line is written back (write, wait for its `writeDone`). About 3 cycles a line: 1545 cycles with one dirty line (`DCacheSpec`). Then `complete` until `allDone`.
 - **Differences:** the replay queue is not modelled (D-093); an MSHR competes for the array ports with loads and stores of the same cycle (RSD: one cycle younger).
+
+### `CacheFlushManager` (`src/main/scala/ooo/mem/CacheFlushManager.scala`) — M5
+- **Role:** RSD's `CacheFlushManager`: flushes the I$ and the D$ for `fence.i`. Phases Free, SendRequest (until both caches give `reqAck`, then `req` to both), Processing (until both `complete`), Waiting (`complete` and `allDone` until `fence.i` asks again).
+- **I/O:** `req` (a `fence.i` in EX), `complete`; `ic`, `dc` (`CacheFlushPort`: `req`, `reqAck`, `complete`, `allDone`). With the ideal caches (`idealCaches`, unit tests) both ports are tied to "done".
 
 ### `Lsq` (`src/main/scala/ooo/mem/Lsq.scala`) — M5, ADR-0005
 - **Role:** Parameterized Store Queue (`c.sqEntries`, circular, allocated at dispatch, drained in order after commit, 1/cycle) + Load Queue (`c.lqEntries`, allocated at dispatch, kept until commit). Stores go through a one-cycle stage: `storeExec` (issue) → stage → SQ update next cycle unless flushed; that apply drives `storeDone` (ROB completion). Loads fill at issue (`loadExec`, by tag) and may start ahead of older stores with unknown addresses unless `mdpWait` (dependence predictor) is set; then they wait for all older store addresses. Data = memory word with **byte-wise oldest-to-newest SQ forwarding** (partial overlap, committed-not-drained stores included). `done` loads stay for ordering checks.
@@ -231,7 +237,8 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 ### `ReplayQueue` (`src/main/scala/ooo/exec/ReplayQueue.scala`) — D-087 / ADR-0006
 - **Role:** Holds uops that reached EX with an invalid operand, one entry per cycle group (`replayEntries`), and issues them again straight into IS, in order, with the spacing they had (at most 5 cycles). The head waits while a source belongs to a load that has no data yet (`pendingMask`). Flushed uops are dropped in place.
 - **Parameters:** `lanes` (a uop leaves on the lane it came from).
-- **I/O:** `push(lanes)`, `flush`, `pendingMask` → `pop(lanes)`, `popFire`, `almostFull` (4 free groups left, the number that can still be in IS, RR, EX and record), `hasDiv`, `count`.
+- **`fence.i`:** a `fence.i` at the head waits while `fenceIWait` (the caches are not flushed yet; RSD `cacheFlushComplete`).
+- **I/O:** `push(lanes)`, `flush`, `pendingMask`, `fenceIWait` → `pop(lanes)`, `popFire`, `almostFull` (4 free groups left, the number that can still be in IS, RR, EX and record), `hasDiv`, `count`.
 - **Cycle / Latency:** recorded 1 cycle after EX; earliest pop in the next cycle.
 
 ### Wakeup, replay and violation recovery (in `Core`)
@@ -240,6 +247,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **`flushHit`** (Core output, one bit per stage, `StageHit`): a flush dropped a uop in that stage this cycle; for test coverage. **`issued`**: lanes the IQ issues on this cycle.
 - **Device-load refetch (D-092, RSD `MemoryTagAccessStage`):** a load in EX whose address is a device and that was not renamed serialized (`MicroOp.devSerial`) does not access the device; it takes the MT slot like a CSR op and completes in the ROB with `refetch`. At the head (`Rob.refetchValid`) the core flushes it as a trap (`trapDrop`, no CSR change), restores its `ghSnap`/`rasSnap` from the LSQ, and redirects to its pc with `serialNext`: fetch sends that instruction alone with `serial`, rename treats it as a serialized op (D-090), and it then reads the device.
 - **Violation (D-015):** `Lsq.violation` is registered; next cycle (unless an older mispredict / trap / `mret` wins) flush with `flushTag = load.robTag - 1`, restore the load's `ghSnap`/`rasSnap`, re-fetch from its PC. `violationCount` counts recoveries.
+- **`fence.i` (RSD `MemoryExecutionStage`, `ReplayQueue`, `EXEC_STATE_REFETCH_NEXT`):** decoded and renamed as a serialized op (D-090), so it runs alone at the ROB head with the SQ empty. In EX it asks `CacheFlushManager`; until the flush is done it goes to the replay queue, which issues it again then. Then it goes on to MT like a CSR op and completes in WB, and in the cycle after WB (as a violation) everything younger is flushed and fetch starts again at its pc + 4, with its `ghSnap` / `rasSnap`. The co-sim test `verif/riscv-tests/own/fence_i.S` stores a new instruction over code that is in the I$, runs `fence.i` and calls it.
 - **Dependence predictor:** `mdpEntries` sticky bits indexed by `PC[log2(mdpEntries)+1:2]` (RSD `MemoryDependencyPredictor`), set when a violation is registered, read in RN into `MicroOp.mdpWait`.
 
 ---
@@ -253,6 +261,5 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 | Module | Target Milestone | Planned Role & Latency |
 |---|---|---|
-| **fence.i** | M5 | As RSD `CacheFlushManager`: write back dirty D$ lines, invalidate the I$, refetch. Memory model, I$ and D$ done. |
 | **Devices (UART / CLINT / SimCtrl)** | M5 | Uncached, non-speculative, ROB-head only (Lab 3 seeds in `vendor/mycpu-lab3/`). |
 | **Kanata Tracer** | M6 | Emit Kanata log viewable in Konata for both MyCPU and RSD. |

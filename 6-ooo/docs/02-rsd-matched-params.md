@@ -30,6 +30,7 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | Load / store pipes | 1 / 1 | 1 / 1 | yes | CSR, `mret`, `wfi`, fence use the load lane, as in RSD |
 | Pipeline stages | NP IF PD ID RN DS SC, then IS, RR, EX, WB (mem adds MT, MA) | the same | yes | D-016; [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md), [ADR-0008](decisions/ADR-0008-frontend-stages.md). Measured on both cores: see the latency probe below |
 | Serialized ops (CSR, fence, ecall, ebreak, mret, wfi) | alone in rename; rename waits for an empty ROB, then until the op has retired (fence: and an empty SQ) | the same; the op is split off at fetch instead of decode | yes | D-090 ([ADR-0008](decisions/ADR-0008-frontend-stages.md)) |
+| `fence.i` | `CacheFlushManager`: D$ written back line by line by MSHR 0, I$ made invalid set by set; `fence.i` waits in the replay queue, then everything younger is flushed and fetch starts at pc + 4 | the same (`fence_i` co-sim test: 3609 cycles, RSD 3717 with its reset stub) | yes | — |
 | FP / Zba / Zicond / Zicfilp | off | off | yes | freeze |
 | gshare PHT | 2048 × 2-bit | 2048 × 2-bit | yes | hist 10 (D-027) |
 | BTB | 1024, partial tag, target bits [14:2] | the same | yes | target bits since item 0c; decode checks a predicted-taken branch's target, as RSD |

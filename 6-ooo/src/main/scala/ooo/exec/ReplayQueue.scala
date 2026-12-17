@@ -31,6 +31,8 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
     val flush       = Input(Valid(UInt(c.robTagBits.W)))
     /** Physical registers whose load missed and has not returned data yet. */
     val pendingMask = Input(UInt(c.physRegs.W))
+    /** The caches are not flushed yet: a `fence.i` at the head waits (RSD `cacheFlushComplete`). */
+    val fenceIWait  = Input(Bool())
     val pop         = Output(Vec(lanes, Valid(new MicroOp)))
     /** A group is issued this cycle: the IQ must not issue. Register-driven. */
     val popFire     = Output(Bool())
@@ -60,7 +62,10 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
       (u.hasRs2 && u.prs2 =/= 0.U && io.pendingMask(u.prs2))
 
   val headLive = uopV(head).asUInt.orR
-  val headWait = (0 until lanes).map(k => uopV(head)(k) && waits(uops(head)(k))).reduce(_ || _)
+  def isFenceI(u: MicroOp): Bool = u.isFence && u.inst(12)
+  val headWait = (0 until lanes)
+    .map(k => uopV(head)(k) && (waits(uops(head)(k)) || (isFenceI(uops(head)(k)) && io.fenceIWait)))
+    .reduce(_ || _)
   val remove   = count =/= 0.U && (!headLive || (sinceOut >= interval(head) && !headWait))
 
   io.popFire := remove && headLive

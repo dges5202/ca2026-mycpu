@@ -13,7 +13,11 @@ class DCacheHarness(image: Seq[Int])(implicit c: CoreConfig) extends Module {
     val load  = new DCacheLoadPort(dcache.idBits, dcache.nMshr)
     val store = new DCacheStorePort
     val memWrites = Output(UInt(32.W)) // writes the memory took
+    val flush     = new CacheFlushPort
   })
+  io.flush <> dcache.io.flush
+  memory.io.init.valid := false.B
+  memory.io.init.bits  := 0.U.asTypeOf(memory.io.init.bits)
   io.load <> dcache.io.load
   io.store <> dcache.io.store
   memory.io.req <> dcache.io.mem
@@ -42,6 +46,8 @@ class DCacheSpec extends AnyFlatSpec with ChiselSim {
       dut.io.load.req.valid.poke(false.B)
       dut.io.load.release.valid.poke(false.B)
       dut.io.store.req.valid.poke(false.B)
+      dut.io.flush.req.poke(false.B)
+      dut.io.flush.allDone.poke(false.B)
       def line(): BigInt = dut.io.load.data.peek().litValue
 
       /** Load `a` as Lsq does; the cycles until it got data, and the 32-bit word. */
@@ -94,6 +100,25 @@ class DCacheSpec extends AnyFlatSpec with ChiselSim {
       assert(load(a)._1 == 0, "a stays")
       val (m4, d4) = load(b)
       assert(m4 > 0 && d4 == BigInt(0x11223344), "b comes back from memory with the store")
+
+      // fence.i flush: the dirty line is written back and every line leaves the cache
+      assert(store(a, 0x55667788) == 0, "store hit: a is dirty")
+      val w1 = dut.io.memWrites.peek().litValue
+      assert(dut.io.flush.reqAck.peek().litToBoolean, "no MSHR busy: the flush can start")
+      dut.io.flush.req.poke(true.B)
+      dut.clock.step()
+      dut.io.flush.req.poke(false.B)
+      var f = 1
+      while (!dut.io.flush.complete.peek().litToBoolean) { dut.clock.step(); f += 1; assert(f < 5000) }
+      info(s"flush of ${c.dcacheBytes / c.dcacheLineBytes} lines, one dirty: $f cycles")
+      assert(dut.io.memWrites.peek().litValue == w1 + 1, "only the dirty line a was written back")
+      assert(!dut.io.flush.reqAck.peek().litToBoolean)
+      dut.io.flush.allDone.poke(true.B)
+      dut.clock.step()
+      dut.io.flush.allDone.poke(false.B)
+      assert(dut.io.flush.reqAck.peek().litToBoolean && !dut.io.flush.complete.peek().litToBoolean)
+      val (m5, d5) = load(a)
+      assert(m5 > 0 && d5 == BigInt(0x55667788), "a misses and comes back from memory with the store")
     }
   }
 

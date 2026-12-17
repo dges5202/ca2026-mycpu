@@ -113,7 +113,7 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 - [x] I$ / D$ params; RSD-matched policies; MSHRs (I$ NRU, D$ tree-LRU write-back, 2 MSHRs; miss latency `icmiss` / `dcmiss` same as RSD, docs/02)
 - [x] UART/CLINT/SimCtrl uncached, non-speculative, ROB-head only (D-091 device port, D-092 refetch as RSD; `CoreExecSpec`, `CoreSystemSpec`)
 - [ ] `fence.i` + `jit` / ACT4 Zifencei path identified
-- [ ] Tests: forwarding, ordering violation, store miss, non-spec device, fence.i
+- [x] Tests: forwarding, ordering violation, store miss, non-spec device, fence.i (`LsqSpec`, `CoreExecSpec`, `DCacheSpec`, `CoreSystemSpec`, co-sim `own/fence_i`)
 
 **Lab3 seeds:** `Uart.scala`, `Clint.scala`, `ClintModel.scala`, `SimCtrl.scala` (caches/LSQ are new)
 

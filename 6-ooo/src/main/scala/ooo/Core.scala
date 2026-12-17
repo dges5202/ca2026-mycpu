@@ -9,7 +9,7 @@ import ooo.config.CoreConfig
 import ooo.csr.{CsrFile, CsrOp, CycleStatus, HpmClassifier, Trap}
 import ooo.exec.{DivUnit, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
 import ooo.frontend.{Frontend, ICache, IdealICache}
-import ooo.mem.{DCache, DevPort, IdealDMem, LoadResp, Lsq, LsqViolation, MainMemory, MemInit}
+import ooo.mem.{CacheFlushManager, DCache, DevPort, IdealDMem, LoadResp, Lsq, LsqViolation, MainMemory, MemInit}
 
 /** Per-commit architectural store side-effect (Lab TrapRetire.mem shape). */
 class CommitMemTrace extends Bundle {
@@ -130,6 +130,15 @@ class Core(
       Module(new IdealDMem(sizeBytes = 8192, baseAddr = conf.resetPc, readLatencyCycles = dmemReadLatency))
   }
 
+  /** fence.i flushes both caches (RSD CacheFlushManager); with the ideal ones there is nothing to flush. */
+  val flushMgr = Module(new CacheFlushManager)
+  if (!realMem) {
+    for (p <- Seq(flushMgr.io.ic, flushMgr.io.dc)) {
+      p.reqAck   := true.B
+      p.complete := true.B
+    }
+  }
+
   if (realMem) {
       // One memory for instructions and data: the program image, and `dmemInit` where the image has nothing.
       // At least 8 KiB (as IdealDMem). Fetch outside the image faults, as with IdealICache. With `memImage`: an
@@ -166,6 +175,8 @@ class Core(
       dcache.io.flushTag     := lsq.io.flushTag
       dcache.io.load  <> lsq.io.dcLoad
       dcache.io.store <> lsq.io.dcStore
+      flushMgr.io.ic <> icache.io.flush
+      flushMgr.io.dc <> dcache.io.flush
   } else imemWords match {
     case Some(words) =>
       val imem = Module(new IdealICache(words, imemBase.getOrElse(conf.resetPc)))
@@ -227,10 +238,17 @@ class Core(
       !(exMispValid && AgeTag.isOlder(exMispTag, violInfo.robTag, c.robTagBits))
   val violFlushTag = violInfo.robTag - 1.U // squash the load itself and everything younger
 
+  // fence.i (RSD EXEC_STATE_REFETCH_NEXT): once the caches are flushed it goes on to MT, where it is marked,
+  // and like an ordering violation it is acted on in the cycle after WB: everything younger is flushed
+  // and fetch starts again at pc + 4, with the fence.i's history and RAS.
+  val fiReg   = RegInit(false.B)
+  val fiInfo  = Reg(new MicroOp)
+  val fiValid = fiReg && !io.redirect.valid && !recovery.io.redirect.valid && !takeTrap && !takeRefetch && !mretRedir
+
   val feRedirect = Wire(new Redirect)
   feRedirect.valid :=
     io.redirect.valid || recovery.io.redirect.valid || exMispValid || violValid || takeTrap || takeRefetch ||
-      mretRedir
+      mretRedir || fiValid
   feRedirect.target := MuxCase(
     exMispTarget,
     Seq(
@@ -239,6 +257,7 @@ class Core(
       mretRedir                  -> mretTarget,
       io.redirect.valid          -> io.redirect.target,
       recovery.io.redirect.valid -> recovery.io.redirect.target,
+      fiValid                    -> (fiInfo.pc + 4.U),
       violValid                  -> violInfo.pc
     )
   )
@@ -263,7 +282,7 @@ class Core(
 
   val backStall =
     serStall || !rob.io.enqReady || !iqRoom || iq.io.renameHold || !lsq.io.sqReady || !lsq.io.lqReady ||
-      exMispValid || violValid || takeTrap || takeRefetch || mretRedir
+      exMispValid || violValid || takeTrap || takeRefetch || mretRedir || fiValid
   // A pending interrupt stops fetch, so that the pipeline gets empty (RSD `InterruptController`).
   frontend.io.active   := io.active && !recovery.io.busy && !csr.io.irq.valid
   frontend.io.redirect := feRedirect
@@ -273,21 +292,22 @@ class Core(
   frontend.io.commit   := rob.io.commit
   // Training deferred (D-073 / D-075).
   // frontend.io.bpUpd: driven from the int lanes' WB below
-  frontend.io.ghRestore.valid := recovery.io.ghRestore.valid || exMispValid || violValid || takeRefetch
+  frontend.io.ghRestore.valid := recovery.io.ghRestore.valid || exMispValid || violValid || takeRefetch || fiValid
   frontend.io.ghRestore.bits := Mux(
     recovery.io.ghRestore.valid,
     recovery.io.ghRestore.bits,
-    Mux(violValid, violInfo.ghSnap, Mux(takeRefetch, lsq.io.headGh, exMispGh))
+    Mux(fiValid, fiInfo.ghSnap, Mux(violValid, violInfo.ghSnap, Mux(takeRefetch, lsq.io.headGh, exMispGh)))
   )
-  frontend.io.rasRestore.valid := recovery.io.rasRestore.valid || exMispValid || violValid || takeRefetch
+  frontend.io.rasRestore.valid := recovery.io.rasRestore.valid || exMispValid || violValid || takeRefetch || fiValid
   frontend.io.rasRestore.bits := Mux(
     recovery.io.rasRestore.valid,
     recovery.io.rasRestore.bits,
-    Mux(violValid, violInfo.rasSnap, Mux(takeRefetch, lsq.io.headRas, exMispRas))
+    Mux(fiValid, fiInfo.rasSnap, Mux(violValid, violInfo.rasSnap, Mux(takeRefetch, lsq.io.headRas, exMispRas)))
   )
 
   val dispReady =
     !serStall && !recovery.io.busy && !exMispValid && !violValid && !takeTrap && !takeRefetch && !mretRedir &&
+      !fiValid &&
       rob.io.enqReady && iqRoom && !iq.io.renameHold && lsq.io.sqReady && lsq.io.lqReady
 
   // Memory dependence predictor (RSD MemoryDependencyPredictor): one sticky bit per PC[11:2],
@@ -358,7 +378,8 @@ class Core(
   takeRefetch := rob.io.refetchValid && !recovery.io.redirect.valid
   rob.io.trapDrop := takeExcTrap || takeRefetch
 
-  flushValid := recovery.io.redirect.valid || exMispValid || violValid || takeExcTrap || takeRefetch || mretRedir
+  flushValid :=
+    recovery.io.redirect.valid || exMispValid || violValid || takeExcTrap || takeRefetch || mretRedir || fiValid
   flushTag := MuxCase(
     0.U,
     Seq(
@@ -366,6 +387,7 @@ class Core(
       takeExcTrap                -> rob.io.trapTag,
       takeRefetch                -> rob.io.trapTag,
       mretRedir                  -> exU(LD).robTag,
+      fiValid                    -> fiInfo.robTag,
       violValid                  -> violFlushTag,
       exMispValid                -> exMispTag
     )
@@ -545,6 +567,11 @@ class Core(
     mretTarget        := csr.io.mret.pc
   }
   // wfi without IRQ and fence retire as nops (D-075).
+  // fence.i asks for the cache flush in EX; until it is done, it goes to the replay queue, which issues it
+  // again then (RSD MemoryExecutionStage, ReplayQueue).
+  val isFenceI = ser && ldU.isFence && ldU.inst(12)
+  val fiHold   = isFenceI && !flushMgr.io.complete
+  flushMgr.io.req := isFenceI
 
   // ==== EX, store lane: address and data ====
   val stU = exU(ST)
@@ -560,7 +587,7 @@ class Core(
   val recV = RegInit(VecInit(Seq.fill(nLanes)(false.B))) // uops with an invalid operand, after EX
   val recU = Reg(Vec(nLanes, new MicroOp))
   for (p <- 0 until nLanes) {
-    recV(p) := exV(p) && !exOk(p) && !killed(exU(p).robTag)
+    recV(p) := exV(p) && (!exOk(p) || (if (p == LD) fiHold else false.B)) && !killed(exU(p).robTag)
     recU(p) := exU(p)
     replayQ.io.push(p).valid := recV(p) && !killed(recU(p).robTag)
     replayQ.io.push(p).bits  := recU(p)
@@ -588,7 +615,15 @@ class Core(
   // loads may be running then: only the serialize op itself waits for the ROB head.
   val mtLdV    = RegNext(ldGo && ldU.isLoad && !ldMis && !killed(ldU.robTag), false.B) // to detect a miss
   val mtLdU    = RegNext(ldU)
-  val mtSerV   = RegNext(ser, false.B)
+  val mtSerV   = RegNext(ser && !fiHold, false.B)
+  // fence.i to fetch again from pc + 4 (above): MT, MA, WB, then the cycle after
+  val mtFiV = RegNext(isFenceI && !fiHold, false.B)
+  val maFiV = RegNext(mtFiV && !killed(mtLdU.robTag), false.B)
+  val maFiU = RegNext(mtLdU)
+  val wbFiV = RegNext(maFiV && !killed(maFiU.robTag), false.B)
+  val wbFiU = RegNext(maFiU)
+  fiReg  := wbFiV && !killed(wbFiU.robTag)
+  fiInfo := wbFiU
   val mtSerBad = RegNext(doCsr && csr.io.csr.illegal)
   val mtSerVal = RegNext(csr.io.csr.rdata)
   val mtFltV   = RegNext(ldMis && !killed(ldU.robTag), false.B) // misaligned load: takes the slot like a CSR op
@@ -657,6 +692,7 @@ class Core(
   val pendSet = prdBit(mtLdV && mtLdU.hasRd && !mtHit && !killed(mtLdU.robTag), mtLdU.prd)
   pendingLd              := (pendingLd & ~pendClr) | pendSet
   replayQ.io.pendingMask := pendingLd
+  replayQ.io.fenceIWait  := !flushMgr.io.complete
 
   val replayCount = RegInit(0.U(32.W))
   replayCount            := replayCount + PopCount(replayQ.io.push.map(_.valid))

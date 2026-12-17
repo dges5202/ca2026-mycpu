@@ -152,7 +152,9 @@ def run_rsd(test_dir: Path) -> Path:
     csv = test_dir / "Register.csv"
     r = subprocess.run(
         [str(RSD_TB), f"+TEST_CODE={test_dir}", f"+REG_CSV_FILE={csv}", "+SHOW_SERIAL_OUT=0",
-         f"+MAX_TEST_CYCLES={MAX_CYCLES}"],
+         f"+MAX_TEST_CYCLES={MAX_CYCLES}",
+         # default 500: a fence.i flushes all 512 D$ lines first (about 1500 cycles without a commit)
+         "+MAX_NO_COMMIT_CYCLES=100000"],
         capture_output=True, text=True, cwd=test_dir,
     )
     log = r.stdout + r.stderr
@@ -177,7 +179,7 @@ def run_spike(elf: Path, out: Path) -> Path:
     """Spike --log-commits on this exact ELF (log goes to stderr), as in RiscvTestsCosimSpec."""
     log = out / f"{elf.stem}.spike.log"
     r = subprocess.run(
-        [SPIKE, "--isa=rv32im", "-m0x80000000:0x100000", "--log-commits", str(elf)],
+        [SPIKE, "--isa=rv32im_zifencei", "-m0x80000000:0x100000", "--log-commits", str(elf)],
         capture_output=True, text=True,
     )
     log.write_text(r.stderr)

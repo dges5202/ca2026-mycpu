@@ -5,7 +5,7 @@ import chisel3._
 import chisel3.util._
 import ooo.common.LineMemPort
 import ooo.config.CoreConfig
-import ooo.mem.{MemEntryReq, MemEntryResp}
+import ooo.mem.{CacheFlushPort, MemEntryReq, MemEntryResp}
 
 /** RSD's I-cache (`ICache.sv`): `icacheWays` ways of `icacheBytes / icacheWays` bytes, one memory entry per
   * line (8 bytes, `MemoryAccessController` requires it), not-recently-used replacement, one miss at a time.
@@ -21,6 +21,10 @@ import ooo.mem.{MemEntryReq, MemEntryResp}
   *
   * Difference: RSD picks the way to evict from the NRU state of the set that NextPC reads in the cycle
   * before the line comes back (usually the missed set, since fetch waits on it); here, of the missed set.
+  *
+  * Flush (`fence.i`, RSD `ICACHE_PHASE_FLUSH_*`): taken in `READ_CACHE` before a new miss; one cycle to
+  * prepare, then one set a cycle is made invalid (with its NRU state), then `complete` until the manager
+  * has seen both caches done. `reqAck` is low from a miss or a flush until it ends, as RSD.
   *
   * @param inRange the address is in memory; outside it, a request is answered at once with `fault`
   */
@@ -40,6 +44,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
     val memResp   = Flipped(Valid(new MemEntryResp(serialBits)))
     /** Cycles in which a miss started (RSD sees it in Fetch), for the event counters. */
     val missStart = Output(Bool())
+    val flush     = new CacheFlushPort
   })
 
   def setOf(a: UInt): UInt = a(setBits + offBits - 1, offBits)
@@ -54,13 +59,17 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   val nru = RegInit(VecInit(Seq.fill(sets)(0.U(ways.W)))) // RSD NRUAccessStatePath: one bit per way
 
   object Phase extends ChiselEnum {
-    val Read, MissReq, MissRecv, MissWrite = Value
+    val Read, MissReq, MissRecv, MissWrite, FlushPrepare, FlushProcessing, FlushComplete = Value
   }
   val phase    = RegInit(Phase.Read)
   val missSet  = Reg(UInt(setBits.W))
   val missTag  = Reg(UInt(tagBits.W))
   val missReqV = RegInit(false.B) // RSD regMissValid
   val serial   = Reg(UInt(serialBits.W))
+  val flushAck = RegInit(true.B) // RSD regFlushReqAck
+  val rstIndex = Reg(UInt(setBits.W))
+  io.flush.reqAck   := flushAck
+  io.flush.complete := phase === Phase.FlushComplete
 
   // ---- lookup of the request (RSD: read in NextPC, compared in Fetch) ----
   val req     = io.fetch.req
@@ -74,10 +83,11 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   // RSD's Fetch stage in this cycle: the request of the last cycle, if it was not taken.
   val ifMiss   = RegNext(req.valid && !req.ready && !outside, false.B)
   val ifAddr   = RegNext(req.bits.addr)
-  val newMiss  = phase === Phase.Read && ifMiss
+  val newMiss  = phase === Phase.Read && ifMiss && !io.flush.req // a flush request comes first
   io.missStart := newMiss
   // RSD's phase in the next cycle, when this request is in Fetch
-  val nextRead = (phase === Phase.Read && !newMiss) || phase === Phase.MissWrite
+  val nextRead = (phase === Phase.Read && !newMiss && !io.flush.req) || phase === Phase.MissWrite ||
+    (phase === Phase.FlushComplete && io.flush.allDone)
 
   req.ready := outside || (arrHit && nextRead)
   io.fetch.resp.valid      := req.fire
@@ -102,7 +112,11 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   val evictOh = { val s = nru(missSet); ((s | (s + 1.U)) ^ s)(ways - 1, 0) } // RSD DecideWayToEvictByNRUState
   switch(phase) {
     is(Phase.Read) {
-      when(newMiss) {
+      when(io.flush.req) {
+        phase    := Phase.FlushPrepare
+        flushAck := false.B
+      }.elsewhen(newMiss) {
+        flushAck := false.B
         phase    := Phase.MissReq
         missReqV := true.B
         missSet  := setOf(ifAddr)
@@ -129,7 +143,24 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
       }
     }
     is(Phase.MissWrite) {
-      phase := Phase.Read
+      flushAck := true.B
+      phase    := Phase.Read
+    }
+    is(Phase.FlushPrepare) {
+      rstIndex := 0.U
+      phase    := Phase.FlushProcessing
+    }
+    is(Phase.FlushProcessing) {
+      arr.foreach(_(rstIndex).valid := false.B)
+      nru(rstIndex) := 0.U
+      rstIndex      := rstIndex + 1.U
+      when(rstIndex.andR)(phase := Phase.FlushComplete)
+    }
+    is(Phase.FlushComplete) {
+      when(io.flush.allDone) {
+        flushAck := true.B
+        phase    := Phase.Read
+      }
     }
   }
 }
