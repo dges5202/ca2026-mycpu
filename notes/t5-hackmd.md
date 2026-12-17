@@ -120,7 +120,7 @@ Stall / Forward / EarlyBranch (each):
 | `hazards` | PASS | 908 | 511 |
 | `perf` / `q3work` | PASS | — | — |
 
-`quiz-*` were stubs at the time of this capture (now done on `27c13e7`). `q2-jalr` / `q3-minstret` lacked `expected.txt` in that run (T4 programs; not T5 blockers).
+Four quiz programs: see **Quiz `test-programs` refresh (2026-12-17)** above — all PASS. `q2-jalr` / `q3-minstret` lack `expected.txt` in `test-programs` (known; not quiz).
 
 ### `make check-uart`
 
@@ -132,14 +132,16 @@ check-model (uart): PASS
 
 ### `make check-rv32emu` (`build/t5-verify/13-rv32emu.log`)
 
-User-class programs vs rv32emu (console + exit). Non-quiz **PASS** (add/lw/beq/fibonacci/quicksort/sb/strings/muldiv/jit/qrcode/dhrystone/duremark/hazards/q2-jalr). Quiz ELFs now match expected on T1 after `27c13e7` (see T1 note refresh); this T5 capture predates that.
+User-class programs vs rv32emu (console + exit). Non-quiz **PASS** (add/lw/beq/fibonacci/quicksort/sb/strings/muldiv/jit/qrcode/dhrystone/duremark/hazards/q2-jalr). Four quiz programs PASS on T5 in the **2026-12-17** refresh above (and on T1 after `27c13e7`).
+
+Known non-quiz mismatch in this older capture (not a quiz FAIL):
 
 ```text
 FAIL q3-minstret: exit code 214, rv32emu has 0
 sim: exit code 214 is outside 0..63, the range of programs
 ```
 
-Honesty: T4’s `q3-minstret` (CSR `csrr` loop) still exits **214** on the T5 SoC harness vs emu in this log — not a T5 RTL blank failure; tracked separately from SoC bring-up. All other listed user programs matched.
+Honesty: T4’s `q3-minstret` (CSR `csrr` loop) exits **214** on the T5 SoC harness vs emu here — not a T5 RTL blank failure and not a quiz routine. All other listed user programs matched.
 
 ### `make cosim-programs` (non-quiz)
 
