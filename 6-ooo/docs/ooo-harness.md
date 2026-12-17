@@ -38,20 +38,22 @@ See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../decision.
 ## How to run (MyCPU)
 
 ```bash
-# Needs Lab MyCPU build products (or set LAB3=...):
-#   make -C "$LAB3/software" dhrystone duremark
+# Freeze ELFs (preferred by BenchRunSpec):
+make -C ../ca2026-mycpu/software PLATFORM=mycpu ARCH=rv32im_zicsr \
+  LOOPS=2000 dhrystone duremark \
+  RISCV=/usr CROSS=riscv64-unknown-elf- BUILD="$PWD/build/bench-sw"
+
 sbt "testOnly ooo.BenchRunSpec"
 ```
 
-One compiled `CoreSystem` model (D-095); each test resets and loads the ELF. Console must match
-Lab `expected.txt` (except `perf:` lines). Numbers are appended to the test report and copied into
-[`comparison/results/ipc.csv`](../comparison/results/ipc.csv) when a fair RSD column exists.
+One compiled `CoreSystem` model (D-095); each test resets and loads the ELF. Prefers
+`build/bench-sw/...`, else Lab `build/sw/...`. Asserts `check: PASS` / checksum + `perf:` IPC.
+Numbers go into [`comparison/results/ipc.csv`](../comparison/results/ipc.csv).
 
 ## Still open for M6 exit
 
-- Rebuild benches with the comparison GCC (13.2), not Lab xPack, and raise Dhrystone loops.
-- Port / link official CoreMark for MyCPU `link.ld`.
-- Same MyCPU `dhrystone.c` binary stream on RSD.
+- Port / link official CoreMark for MyCPU `link.ld` (DureMark is interim only).
+- Same MyCPU `dhrystone.c` binary stream on RSD (RSD fair IPC today uses RSD's own Dhrystone).
 - Kanata from MyCPU + PC-stream match.
 - Timed-code pad to I$ way size (2 KiB).
 - Embench on MyCPU; fill `ipc.csv` both columns; check ≤5% (D-085).

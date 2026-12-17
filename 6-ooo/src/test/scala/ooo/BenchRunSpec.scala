@@ -10,12 +10,11 @@ import org.scalatest.flatspec.AnyFlatSpec
 import java.nio.file.{Files, Path, Paths}
 import java.nio.{ByteBuffer, ByteOrder}
 
-/** M6 harness bring-up: Lab MyCPU's Dhrystone and DureMark ELFs on `CoreSystem`.
+/** M6 harness: Dhrystone / DureMark on `CoreSystem` (same load path as `ElfRunSpec`, D-095).
   *
-  * Same load path as `ElfRunSpec` (D-095). These Lab build products may still use Lab's xPack GCC;
-  * fair comparison needs a rebuild with the freeze in `results/toolchain.txt` (see `docs/ooo-harness.md`).
-  * Functional console lines must match Lab `expected.txt`; `perf:` lines are ignored for that check and
-  * reported for IPC.
+  * Prefer freeze builds under `build/bench-sw/` (GCC 13.2, see `results/toolchain.txt`); fall back to
+  * Lab MyCPU's `build/sw/...` for smoke. `perf:` lines are reported for IPC; functional checks use
+  * `check: PASS` / checksum, not a fixed Lab `expected.txt` when loops differ.
   */
 class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem] {
   private val Base = BigInt("80000000", 16)
@@ -23,7 +22,10 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
 
   protected def sharedModel(variant: Int) = new CoreSystem(c, memImage = Some((Base, 4 << 20)))
 
+  private val root: Path = Paths.get(".").toAbsolutePath.normalize
   private val lab3: Path = Paths.get(sys.env.getOrElse("LAB3", "../ca2026-mycpu")).toAbsolutePath.normalize
+  private val freezeSw: Path = root.resolve("build/bench-sw/sw/mycpu/rv32im_zicsr")
+  private val labSw: Path    = lab3.resolve("build/sw/mycpu/rv32im_zicsr")
 
   private def segments(elf: Path): Seq[(BigInt, Array[Byte])] = {
     val f = Files.readAllBytes(elf)
@@ -83,15 +85,17 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
     Result(exit, console.toString, cyc, retired)
   }
 
-  private def elfOrCancel(rel: String): Path = {
-    val p = lab3.resolve(rel)
-    assume(Files.isRegularFile(p), s"$p not found: build it in Lab MyCPU (`make -C software dhrystone duremark`), or set LAB3")
-    p
+  /** Freeze build first (`build/bench-sw`), else Lab MyCPU build. */
+  private def elfOrCancel(name: String): Path = {
+    val candidates = Seq(freezeSw.resolve(s"$name.elf"), labSw.resolve(s"$name.elf"))
+    val p = candidates.find(Files.isRegularFile(_))
+    assume(
+      p.isDefined,
+      s"$name.elf not found under $freezeSw or $labSw — build freeze: " +
+        s"`make -C ../ca2026-mycpu/software PLATFORM=mycpu ARCH=rv32im_zicsr LOOPS=2000 dhrystone RISCV=/usr CROSS=riscv64-unknown-elf- BUILD=$$PWD/build/bench-sw`"
+    )
+    p.get
   }
-
-  /** Drop `perf:` lines so the rest can match Lab `expected.txt`. */
-  private def withoutPerf(s: String): String =
-    s.split("\n", -1).filterNot(_.startsWith("perf:")).mkString("\n")
 
   private def parsePerf(console: String): (Option[Long], Option[Long]) = {
     val cyc = """perf: cycles\s+(\d+)""".r.findFirstMatchIn(console).map(_.group(1).toLong)
@@ -101,40 +105,39 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
     (cyc, ins)
   }
 
-  private def noteRun(name: String, r: Result, note: scala.collection.mutable.ArrayBuffer[String]): Unit = {
+  private def noteRun(name: String, elf: Path, r: Result, note: scala.collection.mutable.ArrayBuffer[String]): Unit = {
     val (pcyc, pins) = parsePerf(r.console)
-    note += f"$name: exit ${r.exit}, ${r.retired} retired in ${r.cycles} sim cycles (commit IPC=${r.retired.toDouble / r.cycles.max(1)}%.3f)"
+    val src = if (elf.startsWith(freezeSw)) "freeze" else "lab-smoke"
+    note += f"$name ($src ${elf.getFileName}): exit ${r.exit}, ${r.retired} retired in ${r.cycles} sim cycles (commit IPC=${r.retired.toDouble / r.cycles.max(1)}%.3f)"
     (pcyc, pins) match {
-      case (Some(c), Some(i)) if c > 0 =>
-        note += f"  timed region: Δinstret=$i Δmcycle=$c IPC=${i.toDouble / c}%.4f"
+      case (Some(cyc), Some(i)) if cyc > 0 =>
+        note += f"  timed region: Δinstret=$i Δmcycle=$cyc IPC=${i.toDouble / cyc}%.4f"
       case _ =>
         note += "  timed region: no perf: cycles/instret lines"
     }
   }
 
-  "Lab MyCPU Dhrystone" should "PASS on CoreSystem and print timed IPC" in report("dhrystone")
+  "Dhrystone" should "PASS on CoreSystem and print timed IPC" in report("dhrystone")
   shared("dhrystone") { (dut, note) =>
-    val elf  = elfOrCancel("build/sw/mycpu/rv32im_zicsr/dhrystone.elf")
-    val want = new String(Files.readAllBytes(lab3.resolve("software/benchmarks/dhrystone/expected.txt")))
-    val r    = runElf(dut, elf, 20000000)
-    noteRun("dhrystone", r, note)
+    val elf = elfOrCancel("dhrystone")
+    val r   = runElf(dut, elf, 50000000)
+    noteRun("dhrystone", elf, r, note)
     note += s"console:\n${r.console.trim}"
     assert(r.exit == 0, s"exit ${r.exit} (1: check FAIL; -1: no EXIT in ${r.cycles} cycles)")
-    assert(withoutPerf(r.console) == want, "console (without perf:) must match Lab expected.txt")
-    assert(r.console.contains("check: PASS"))
+    assert(r.console.contains("check: PASS"), "missing check: PASS")
     val (pcyc, pins) = parsePerf(r.console)
     assert(pcyc.exists(_ > 0) && pins.exists(_ > 0), "missing perf: cycles / instret")
+    assert(pins.exists(_ >= 100000), s"timed region too short for fair measure (${pins.get} instret; need ≥100000)")
   }
 
-  "Lab MyCPU DureMark (CoreMark-class interim)" should "match checksum and print timed IPC" in report("duremark")
+  "DureMark (CoreMark-class interim)" should "match checksum and print timed IPC" in report("duremark")
   shared("duremark") { (dut, note) =>
-    val elf  = elfOrCancel("build/sw/mycpu/rv32im_zicsr/duremark.elf")
-    val want = new String(Files.readAllBytes(lab3.resolve("software/benchmarks/duremark/expected.txt")))
-    val r    = runElf(dut, elf, 50000000)
-    noteRun("duremark", r, note)
+    val elf = elfOrCancel("duremark")
+    val r   = runElf(dut, elf, 50000000)
+    noteRun("duremark", elf, r, note)
     note += s"console:\n${r.console.trim}"
     assert(r.exit == 0, s"exit ${r.exit} (-1: no EXIT in ${r.cycles} cycles)")
-    assert(withoutPerf(r.console).trim == want.trim, "console (without perf:) must match Lab expected.txt")
+    assert(r.console.contains("Checksum        : 1111990183"), "checksum mismatch")
     val (pcyc, pins) = parsePerf(r.console)
     assert(pcyc.exists(_ > 0) && pins.exists(_ > 0), "missing perf: Cycles / Instret")
   }

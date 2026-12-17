@@ -16,6 +16,7 @@ rsd_patches: comparison/rsd-patches/0001-ca2026-freeze.patch, 0002-ca2026-bench-
 rsd_fluctuation_range: 1
 mycpu_config: CoreConfig.RsdMatched
 
-# Lab MyCPU ELF smoke (BenchRunSpec) may still be built with Lab's xPack 15.2 until
-# the benches are rebuilt with this freeze; those runs are harness bring-up only.
+# Freeze bench ELFs: scripts/build-bench-sw.sh → build/bench-sw/sw/mycpu/rv32im_zicsr/
+# (LOOPS=2000 dhrystone, duremark). Lab xPack 15.2 remains Lab-only fallback.
+bench_build: build/bench-sw (riscv64-unknown-elf-gcc 13.2.0)
 lab3_gcc_note: xPack riscv-none-elf-gcc 15.2.0 — Lab only, not fair comparison

@@ -1,8 +1,8 @@
-# Fair IPC (Δminstret / Δmcycle). Fill after both sides run the same timed stream.
-# harness: docs/ooo-harness.md; toolchain: results/toolchain.txt
-# smoke = Lab xPack ELF on MyCPU only — not fair until GCC 13.2 rebuild + RSD column.
+# Fair IPC (Δminstret / Δmcycle). See docs/ooo-harness.md and results/toolchain.txt.
+# mycpu freeze = GCC 13.2 + Lab MyCPU source via scripts/build-bench-sw.sh (LOOPS=2000 / ITER=20).
+# rsd_* for dhrystone/coremark from comparison/results/rsd-fair-ipc-fixedlat.md (RSD's own ports — not same binary yet).
 workload,config,mycpu_instret,mycpu_cycles,mycpu_ipc,rsd_instret,rsd_cycles,rsd_ipc,delta_pct,notes
-dhrystone,RsdMatched,243020,172007,1.4128,,,,,smoke Lab LOOPS=500 xPack ELF; BenchRunSpec 2026-12-18
-duremark,RsdMatched,921133,888784,1.0364,,,,,CoreMark-class interim smoke; BenchRunSpec 2026-12-18
-coremark,RsdMatched,,,,,,,official CoreMark port TBD
+dhrystone,RsdMatched,1070020,764919,1.3989,658046,459280,1.4328,-2.36,MyCPU freeze LOOPS=2000; RSD own Dhrystone 2000 — not same source; provisional
+duremark,RsdMatched,1084946,1004068,1.0806,,,,,CoreMark-class interim (Lab duremark); not official CoreMark
+coremark,RsdMatched,,,,299879,316006,0.9490,,RSD fair IPC only; MyCPU official CoreMark port TBD
 embench-geo,RsdMatched,,,,,,,MyCPU port TBD; RSD see rsd-embench-run.md
