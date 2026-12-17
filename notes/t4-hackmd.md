@@ -22,11 +22,48 @@
    - `Fetch.scala` (4.8): any-latency fetch queue with `outstanding`/`dropping` across redirects.
 2. Public logs, ACT4 summaries, and `t4.csv` captured under `build/t4-logs/` (2026-12-09/10).
    - Note: `make test` below was run with `SEEDS=50` first; re-run with default `make test` (500 seeds) before final submission if desired.
-   - Note: `quiz-{arith,sine,nn,enc}` are implemented on origin `27c13e7` (T1 quiz-grade **95.1/100**). Earlier T4 log captures below may still show quiz FAIL from the stub era; re-run `test-programs` on a variant before form submit if a fresh block is required.
+   - Note: `quiz-{arith,sine,nn,enc}` are implemented on origin `27c13e7` (T1 quiz-grade **95.1/100**). Fresh quiz PASS blocks are in **Quiz test-programs refresh (2026-12-17)** below.
 
 ---
 
 ## 2. Test logs
+
+### Quiz `test-programs` refresh (**2026-12-17**)
+
+All four quiz programs **PASS** on Stall / Forward / EarlyBranch after `27c13e7`. `q2-jalr` / `q3-minstret` still lack `expected.txt` (known; not quiz).
+
+#### VARIANT=Forward
+
+```text
+PASS quiz-arith (exit 0, 7 lines, cycles=4948131 instret=3401264)
+PASS quiz-sine (exit 0, 5 lines, cycles=6675996 instret=4841820)
+PASS quiz-nn (exit 0, 7 lines, cycles=5699414 instret=4147762)
+PASS quiz-enc (exit 0, 11 lines, cycles=5621953 instret=4409691)
+FAIL q2-jalr: missing programs/q2-jalr/expected.txt
+FAIL q3-minstret: missing programs/q3-minstret/expected.txt
+```
+
+#### VARIANT=Stall
+
+```text
+PASS quiz-arith (exit 0, 7 lines, cycles=6882520 instret=3401264)
+PASS quiz-sine (exit 0, 5 lines, cycles=9423233 instret=4841842)
+PASS quiz-nn (exit 0, 7 lines, cycles=7517916 instret=4147762)
+PASS quiz-enc (exit 0, 11 lines, cycles=8103135 instret=4409691)
+FAIL q2-jalr: missing programs/q2-jalr/expected.txt
+FAIL q3-minstret: missing programs/q3-minstret/expected.txt
+```
+
+#### VARIANT=EarlyBranch
+
+```text
+PASS quiz-arith (exit 0, 7 lines, cycles=4823117 instret=3401264)
+PASS quiz-sine (exit 0, 5 lines, cycles=6581662 instret=4841820)
+PASS quiz-nn (exit 0, 7 lines, cycles=5296623 instret=4147740)
+PASS quiz-enc (exit 0, 11 lines, cycles=5399213 instret=4409691)
+FAIL q2-jalr: missing programs/q2-jalr/expected.txt
+FAIL q3-minstret: missing programs/q3-minstret/expected.txt
+```
 
 ### `make test SEEDS=50` (from `4-pipeline/`)
 
