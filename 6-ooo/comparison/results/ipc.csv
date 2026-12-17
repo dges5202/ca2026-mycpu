@@ -1,8 +1,8 @@
 # Fair IPC (Δminstret / Δmcycle). See docs/ooo-harness.md and results/toolchain.txt.
-# dhrystone same-source: Lab software/benchmarks/dhrystone/dhrystone.c, LOOPS=2000, -O2 -fno-inline -fno-builtin -DMYCPU
-#   MyCPU: scripts/build-bench-sw.sh → BenchRunSpec; RSD: scripts/rsd-run-mycpu-dhrystone.sh (stable 3×)
+# dhrystone: same Lab dhrystone.c LOOPS=2000 (-O2 -fno-inline -fno-builtin -DMYCPU)
+# coremark: same External rev d5fad6bd, ITERATIONS=1, -O3 -fno-builtin (match RSD TestCode flags)
 workload,config,mycpu_instret,mycpu_cycles,mycpu_ipc,rsd_instret,rsd_cycles,rsd_ipc,delta_pct,notes
-dhrystone,RsdMatched,1070020,764919,1.3989,1088019,798806,1.3621,+2.70,same Lab dhrystone.c LOOPS=2000; MyCPU ahead; within 5% (D-085)
-duremark,RsdMatched,1084946,1004068,1.0806,,,,,CoreMark-class interim (Lab duremark); not official CoreMark
-coremark,RsdMatched,,,,299879,316006,0.9490,,RSD own CoreMark fair IPC; MyCPU official CoreMark port TBD
+dhrystone,RsdMatched,1070020,764919,1.3989,1088019,798806,1.3621,+2.70,same Lab dhrystone.c; within 5% (D-085)
+coremark,RsdMatched,299893,279935,1.0713,299879,316006,0.9490,+12.89,same External CoreMark; instret matched; >5% — explain before M7 (intentional differs / remaining mismatch)
+duremark,RsdMatched,1084946,1004068,1.0806,,,,,CoreMark-class interim only; superseded by coremark row for IPC claim
 embench-geo,RsdMatched,,,,,,,MyCPU port TBD; RSD see rsd-embench-run.md

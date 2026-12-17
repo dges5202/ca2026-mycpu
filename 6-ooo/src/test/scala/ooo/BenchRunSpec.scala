@@ -141,4 +141,17 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
     val (pcyc, pins) = parsePerf(r.console)
     assert(pcyc.exists(_ > 0) && pins.exists(_ > 0), "missing perf: Cycles / Instret")
   }
+
+  "Official CoreMark" should "validate CRCs and print timed IPC" in report("coremark")
+  shared("coremark") { (dut, note) =>
+    val elf = elfOrCancel("coremark")
+    val r   = runElf(dut, elf, 50000000)
+    noteRun("coremark", elf, r, note)
+    note += s"console:\n${r.console.trim}"
+    assert(r.exit == 0, s"exit ${r.exit} (-1: no EXIT in ${r.cycles} cycles)")
+    assert(r.console.contains("Correct operation validated"), "CoreMark validation failed")
+    assert(r.console.contains("[0]crcfinal      : 0xe714"), "unexpected crcfinal")
+    val (pcyc, pins) = parsePerf(r.console)
+    assert(pcyc.exists(_ > 0) && pins.exists(_ > 0), "missing perf: Cycles / Instret")
+  }
 }

@@ -26,7 +26,7 @@ See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../decision.
 | Suite | MyCPU source / binary | RSD | Notes |
 |-------|----------------------|-----|--------|
 | Dhrystone | Lab MyCPU `software/benchmarks/dhrystone/dhrystone.c` (same file on both cores) | `scripts/rsd-run-mycpu-dhrystone.sh` (`bench/mycpu-dhrystone-rsd/`) | LOOPS=2000; MyCPU IPC **1.399** vs RSD **1.362** (+2.7%, within 5%) |
-| CoreMark | Official CoreMark (rev in [`04-comparison.md`](04-comparison.md)); Lab `duremark` is a CoreMark-class interim for harness bring-up only | RSD `Verification/TestCode/Coremark` + [0002 minstret patch](../comparison/rsd-patches/0002-ca2026-bench-minstret.patch) | Report **IPC only** |
+| CoreMark | `scripts/build-coremark-mycpu.sh` (`bench/coremark-mycpu/`, External rev `d5fad6bd`) | RSD `Verification/TestCode/Coremark` + [0002](../comparison/rsd-patches/0002-ca2026-bench-minstret.patch) | ITER=1, `-O3 -fno-builtin`; MyCPU IPC **1.071** vs RSD **0.949** (**+12.9%**, outside 5% — explain) |
 | Embench-IoT | port TBD; RSD already timed ([`bench/embench.md`](../bench/embench.md)) | `scripts/rsd-run-embench.sh` | Geo-mean of the integer set that fits |
 
 ## IPC protocol
@@ -39,11 +39,12 @@ See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../decision.
 
 ```bash
 # Freeze ELFs (preferred by BenchRunSpec):
-make -C ../ca2026-mycpu/software PLATFORM=mycpu ARCH=rv32im_zicsr \
-  LOOPS=2000 dhrystone duremark \
-  RISCV=/usr CROSS=riscv64-unknown-elf- BUILD="$PWD/build/bench-sw"
+scripts/build-bench-sw.sh          # Dhrystone LOOPS=2000 + DureMark
+scripts/build-coremark-mycpu.sh    # official CoreMark ITERATIONS=1
 
 sbt "testOnly ooo.BenchRunSpec"
+# RSD same-source Dhrystone:
+source scripts/ooo-env.sh && scripts/rsd-run-mycpu-dhrystone.sh 2000
 ```
 
 One compiled `CoreSystem` model (D-095); each test resets and loads the ELF. Prefers
@@ -52,7 +53,7 @@ Numbers go into [`comparison/results/ipc.csv`](../comparison/results/ipc.csv).
 
 ## Still open for M6 exit
 
-- Port / link official CoreMark for MyCPU `link.ld` (DureMark is interim only).
+- Explain CoreMark +12.9% (or close the gap) before claiming M6 IPC bar (D-085).
 - Kanata from MyCPU + PC-stream match.
 - Timed-code pad to I$ way size (2 KiB).
-- Embench on MyCPU; fill remaining `ipc.csv` rows; confirm ≤5% on CoreMark / Embench (D-085).
+- Embench on MyCPU; geo-mean ≤5% (D-085).
