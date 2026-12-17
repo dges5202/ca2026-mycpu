@@ -27,7 +27,7 @@ See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../decision.
 |-------|----------------------|-----|--------|
 | Dhrystone | Lab MyCPU `software/benchmarks/dhrystone/dhrystone.c` (same file on both cores) | `scripts/rsd-run-mycpu-dhrystone.sh` (`bench/mycpu-dhrystone-rsd/`) | LOOPS=2000; MyCPU IPC **1.399** vs RSD **1.362** (+2.7%, within 5%) |
 | CoreMark | `scripts/build-coremark-mycpu.sh` (`bench/coremark-mycpu/`, External rev `d5fad6bd`) | RSD `Verification/TestCode/Coremark` + [0002](../comparison/rsd-patches/0002-ca2026-bench-minstret.patch) | ITER=1, `-O3 -fno-builtin`; MyCPU IPC **1.071** vs RSD **0.949** (**+12.9%**, outside 5% — explain) |
-| Embench-IoT | port TBD; RSD already timed ([`bench/embench.md`](../bench/embench.md)) | `scripts/rsd-run-embench.sh` | Geo-mean of the integer set that fits |
+| Embench-IoT | `scripts/build-embench-mycpu.sh` + `EmbenchRunSpec` ([`bench/embench-mycpu/`](../bench/embench-mycpu/)) | `scripts/rsd-run-embench.sh` | Integer set; soft-float separate ([D-046](../decision.md)) |
 
 ## IPC protocol
 
@@ -41,8 +41,10 @@ See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../decision.
 # Freeze ELFs (preferred by BenchRunSpec):
 scripts/build-bench-sw.sh          # Dhrystone LOOPS=2000 + DureMark
 scripts/build-coremark-mycpu.sh    # official CoreMark ITERATIONS=1
+scripts/build-embench-mycpu.sh crc32 matmult-int aha-mont64
 
 sbt "testOnly ooo.BenchRunSpec"
+EMBENCH_ONLY=crc32 sbt "testOnly ooo.EmbenchRunSpec"
 # RSD same-source Dhrystone:
 source scripts/ooo-env.sh && scripts/rsd-run-mycpu-dhrystone.sh 2000
 ```
@@ -53,7 +55,7 @@ Numbers go into [`comparison/results/ipc.csv`](../comparison/results/ipc.csv).
 
 ## Still open for M6 exit
 
-- Explain CoreMark +12.9% (or close the gap) before claiming M6 IPC bar (D-085).
+- CoreMark +12.9%: draft explain in [`comparison/results/coremark-gap.md`](../comparison/results/coremark-gap.md); optionally confirm with br_miss MPKI / Kanata.
 - Kanata from MyCPU + PC-stream match.
 - Timed-code pad to I$ way size (2 KiB).
-- Embench on MyCPU; geo-mean ≤5% (D-085).
+- Embench: finish full integer set on MyCPU; geo-mean ≤5% vs RSD (D-085).

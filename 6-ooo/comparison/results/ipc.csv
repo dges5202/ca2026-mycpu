@@ -1,8 +1,10 @@
 # Fair IPC (Δminstret / Δmcycle). See docs/ooo-harness.md and results/toolchain.txt.
-# dhrystone: same Lab dhrystone.c LOOPS=2000 (-O2 -fno-inline -fno-builtin -DMYCPU)
-# coremark: same External rev d5fad6bd, ITERATIONS=1, -O3 -fno-builtin (match RSD TestCode flags)
+# dhrystone: same Lab dhrystone.c LOOPS=2000
+# coremark: same External rev d5fad6bd, ITERATIONS=1, -O3 -fno-builtin
+# embench-*: MyCPU via build-embench-mycpu.sh; RSD from comparison/raw/rsd-embench-run (not identical crt — same Embench source)
 workload,config,mycpu_instret,mycpu_cycles,mycpu_ipc,rsd_instret,rsd_cycles,rsd_ipc,delta_pct,notes
-dhrystone,RsdMatched,1070020,764919,1.3989,1088019,798806,1.3621,+2.70,same Lab dhrystone.c; within 5% (D-085)
-coremark,RsdMatched,299893,279935,1.0713,299879,316006,0.9490,+12.89,same External CoreMark; instret matched; >5% — explain before M7 (intentional differs / remaining mismatch)
-duremark,RsdMatched,1084946,1004068,1.0806,,,,,CoreMark-class interim only; superseded by coremark row for IPC claim
-embench-geo,RsdMatched,,,,,,,MyCPU port TBD; RSD see rsd-embench-run.md
+dhrystone,RsdMatched,1070020,764919,1.3989,1088019,798806,1.3621,+2.70,same Lab dhrystone.c; within 5%
+coremark,RsdMatched,299893,279935,1.0713,299879,316006,0.9490,+12.89,instret matched; see coremark-gap.md
+embench-crc32,RsdMatched,3831162,2558799,1.4973,4006422,2551080,1.5709,-4.68,Embench source; within 5%; crt differs
+embench-geo,RsdMatched,,,,,,,partial — need full integer set on MyCPU
+duremark,RsdMatched,1084946,1004068,1.0806,,,,,interim only

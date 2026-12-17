@@ -128,11 +128,11 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 - [x] RSD built with FP/Zba/Zicond/Zicfilp disabled as spec ([D-042](decision.md) freeze)
 - [x] Fixed memory delay (RSD fluctuation range 1); MyCPU same; miss latency stated (`icmiss`/`dcmiss` in `docs/02`)
 - [ ] Timed regions: committed PC streams match (Kanata)
-- [ ] CoreMark (IPC only), Dhrystone, Embench subset running on both (Dhrystone + CoreMark on both ✓; Embench on MyCPU still open — `docs/ooo-harness.md`)
+- [ ] CoreMark (IPC only), Dhrystone, Embench subset running on both (Dhrystone + CoreMark ✓; Embench crc32 ✓ on MyCPU — expand integer set)
 - [x] Pipeline split, issue ports and select policy as in RSD (D-079); no "not yet" left in `docs/02-rsd-matched-params.md` (intentional differs only)
 - [x] Branch predictor training on and the remaining RSD mismatches fixed (PROGRESS items 0a / 0c, 2026-12-15..16; D-073 training deferral lifted for RSD-matched)
-- [ ] `RsdMatched` vs RSD per workload, within 5% IPC, faster or slower, on CoreMark, Dhrystone and the Embench geo-mean (D-085); **Dhrystone +2.7%** OK; **CoreMark +12.9%** needs explain; Embench pending
-- [ ] Tables checked into `comparison/` (even if MyCPU loses) — `comparison/results/ipc.csv` + `docs/ooo-harness.md`
+- [ ] `RsdMatched` vs RSD ≤5% (D-085): Dhrystone **+2.7%** OK; CoreMark **+12.9%** (see `coremark-gap.md`); Embench crc32 **−4.7%** OK; geo-mean pending
+- [ ] Tables checked into `comparison/` — `ipc.csv` + `coremark-gap.md` + `ooo-harness.md`
 
 **Lab3 seeds:** `hpm-events.md` / `HpmEvents` (extend); co-sim helpers from M3
 
