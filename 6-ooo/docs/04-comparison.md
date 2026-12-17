@@ -1,5 +1,7 @@
 # Comparison harness notes
 
+Harness how-to: [`ooo-harness.md`](ooo-harness.md). Seed IPC table: [`../comparison/results/ipc.csv`](../comparison/results/ipc.csv).
+
 ## Cores
 
 | Core | Tree | Config |
@@ -24,7 +26,7 @@
 | Entry width | 64 bit |
 | Busy / queueing | (match both) |
 | Extra delay | fixed (RSD range=1) |
-| Resulting miss latency (cycles) | |
+| Resulting miss latency (cycles) | I$ 11, D$ 21 (both cores; `icmiss` / `dcmiss` probes, see `docs/02`) |
 
 ## IPC protocol
 

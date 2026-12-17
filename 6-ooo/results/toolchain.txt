@@ -1,0 +1,21 @@
+# Comparison toolchain freeze (M6) — record before first fair IPC table
+# Spec Method + D-005. Do not mix Lab MyCPU's xPack GCC into comparison numbers.
+
+date_recorded: 2026-12-18
+host: WSL Ubuntu-24.04
+
+gcc_path: /usr/bin/riscv64-unknown-elf-gcc
+gcc_version: 13.2.0-11ubuntu1+12
+gcc_which: $(riscv64-unknown-elf-gcc --version | head -1)
+picolibc: picolibc-riscv64-unknown-elf 1.8.6 (Ubuntu package)
+march: rv32im_zicsr_zifencei
+mabi: ilp32
+
+rsd_tag: v1.2.0
+rsd_patches: comparison/rsd-patches/0001-ca2026-freeze.patch, 0002-ca2026-bench-minstret.patch
+rsd_fluctuation_range: 1
+mycpu_config: CoreConfig.RsdMatched
+
+# Lab MyCPU ELF smoke (BenchRunSpec) may still be built with Lab's xPack 15.2 until
+# the benches are rebuilt with this freeze; those runs are harness bring-up only.
+lab3_gcc_note: xPack riscv-none-elf-gcc 15.2.0 — Lab only, not fair comparison

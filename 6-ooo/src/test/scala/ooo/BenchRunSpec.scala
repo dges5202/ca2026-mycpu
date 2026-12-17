@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: MIT
+package ooo
+
+import chisel3._
+import chisel3.simulator.scalatest.ChiselSim
+import ooo.config.CoreConfig
+import ooo.soc.CoreSystem
+import org.scalatest.flatspec.AnyFlatSpec
+
+import java.nio.file.{Files, Path, Paths}
+import java.nio.{ByteBuffer, ByteOrder}
+
+/** M6 harness bring-up: Lab MyCPU's Dhrystone and DureMark ELFs on `CoreSystem`.
+  *
+  * Same load path as `ElfRunSpec` (D-095). These Lab build products may still use Lab's xPack GCC;
+  * fair comparison needs a rebuild with the freeze in `results/toolchain.txt` (see `docs/ooo-harness.md`).
+  * Functional console lines must match Lab `expected.txt`; `perf:` lines are ignored for that check and
+  * reported for IPC.
+  */
+class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem] {
+  private val Base = BigInt("80000000", 16)
+  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = Base)
+
+  protected def sharedModel(variant: Int) = new CoreSystem(c, memImage = Some((Base, 4 << 20)))
+
+  private val lab3: Path = Paths.get(sys.env.getOrElse("LAB3", "../ca2026-mycpu")).toAbsolutePath.normalize
+
+  private def segments(elf: Path): Seq[(BigInt, Array[Byte])] = {
+    val f = Files.readAllBytes(elf)
+    val b = ByteBuffer.wrap(f).order(ByteOrder.LITTLE_ENDIAN)
+    require(f(0) == 0x7f && f(1) == 'E' && f(2) == 'L' && f(3) == 'F' && f(4) == 1 && f(5) == 1, s"$elf: not ELF32 LE")
+    val phoff = b.getInt(28)
+    val phsz  = b.getShort(42) & 0xffff
+    val phn   = b.getShort(44) & 0xffff
+    (0 until phn).flatMap { k =>
+      val p = phoff + k * phsz
+      if (b.getInt(p) != 1) None
+      else {
+        val off   = b.getInt(p + 4)
+        val paddr = BigInt(b.getInt(p + 12).toLong & 0xffffffffL)
+        val fsz   = b.getInt(p + 16)
+        val msz   = b.getInt(p + 20)
+        Some((paddr, f.slice(off, off + fsz) ++ Array.fill[Byte](msz - fsz)(0)))
+      }
+    }
+  }
+
+  private case class Result(exit: Int, console: String, cycles: Int, retired: Long)
+
+  private def runElf(dut: CoreSystem, elf: Path, maxCycles: Int): Result = {
+    dut.io.active.poke(false.B)
+    dut.io.rxd.poke(true.B)
+    dut.io.memInit.valid.poke(false.B)
+    dut.io.memInit.bits.dataSide.poke(false.B)
+    dut.reset.poke(true.B)
+    dut.clock.step()
+    dut.reset.poke(false.B)
+    for ((addr, bytes) <- segments(elf)) {
+      val lo  = addr & ~BigInt(7)
+      val pad = (addr - lo).toInt
+      val all = Array.fill[Byte](pad)(0) ++ bytes
+      for (e <- 0 until (all.length + 7) / 8) {
+        val v = (0 until 8).map(i => BigInt(all.lift(8 * e + i).getOrElse(0.toByte) & 0xff) << (8 * i)).sum
+        dut.io.memInit.valid.poke(true.B)
+        dut.io.memInit.bits.addr.poke((lo + 8 * e).U)
+        dut.io.memInit.bits.data.poke(v.U)
+        dut.clock.step()
+      }
+    }
+    dut.io.memInit.valid.poke(false.B)
+    dut.io.active.poke(true.B)
+    val console = new StringBuilder
+    var exit    = -1
+    var cyc     = 0
+    var retired = 0L
+    while (exit < 0 && cyc < maxCycles) {
+      if (dut.io.putc.valid.peek().litToBoolean) console += dut.io.putc.bits.peek().litValue.toChar
+      if (dut.io.exit.valid.peek().litToBoolean) exit = dut.io.exit.bits.peek().litValue.toInt
+      for (i <- 0 until c.commitWidth) if (dut.io.commitTrace(i).valid.peek().litToBoolean) retired += 1
+      dut.clock.step()
+      cyc += 1
+    }
+    Result(exit, console.toString, cyc, retired)
+  }
+
+  private def elfOrCancel(rel: String): Path = {
+    val p = lab3.resolve(rel)
+    assume(Files.isRegularFile(p), s"$p not found: build it in Lab MyCPU (`make -C software dhrystone duremark`), or set LAB3")
+    p
+  }
+
+  /** Drop `perf:` lines so the rest can match Lab `expected.txt`. */
+  private def withoutPerf(s: String): String =
+    s.split("\n", -1).filterNot(_.startsWith("perf:")).mkString("\n")
+
+  private def parsePerf(console: String): (Option[Long], Option[Long]) = {
+    val cyc = """perf: cycles\s+(\d+)""".r.findFirstMatchIn(console).map(_.group(1).toLong)
+      .orElse("""perf: Cycles\s+:\s+(\d+)""".r.findFirstMatchIn(console).map(_.group(1).toLong))
+    val ins = """perf: instret\s+(\d+)""".r.findFirstMatchIn(console).map(_.group(1).toLong)
+      .orElse("""perf: Instret\s+:\s+(\d+)""".r.findFirstMatchIn(console).map(_.group(1).toLong))
+    (cyc, ins)
+  }
+
+  private def noteRun(name: String, r: Result, note: scala.collection.mutable.ArrayBuffer[String]): Unit = {
+    val (pcyc, pins) = parsePerf(r.console)
+    note += f"$name: exit ${r.exit}, ${r.retired} retired in ${r.cycles} sim cycles (commit IPC=${r.retired.toDouble / r.cycles.max(1)}%.3f)"
+    (pcyc, pins) match {
+      case (Some(c), Some(i)) if c > 0 =>
+        note += f"  timed region: Δinstret=$i Δmcycle=$c IPC=${i.toDouble / c}%.4f"
+      case _ =>
+        note += "  timed region: no perf: cycles/instret lines"
+    }
+  }
+
+  "Lab MyCPU Dhrystone" should "PASS on CoreSystem and print timed IPC" in report("dhrystone")
+  shared("dhrystone") { (dut, note) =>
+    val elf  = elfOrCancel("build/sw/mycpu/rv32im_zicsr/dhrystone.elf")
+    val want = new String(Files.readAllBytes(lab3.resolve("software/benchmarks/dhrystone/expected.txt")))
+    val r    = runElf(dut, elf, 20000000)
+    noteRun("dhrystone", r, note)
+    note += s"console:\n${r.console.trim}"
+    assert(r.exit == 0, s"exit ${r.exit} (1: check FAIL; -1: no EXIT in ${r.cycles} cycles)")
+    assert(withoutPerf(r.console) == want, "console (without perf:) must match Lab expected.txt")
+    assert(r.console.contains("check: PASS"))
+    val (pcyc, pins) = parsePerf(r.console)
+    assert(pcyc.exists(_ > 0) && pins.exists(_ > 0), "missing perf: cycles / instret")
+  }
+
+  "Lab MyCPU DureMark (CoreMark-class interim)" should "match checksum and print timed IPC" in report("duremark")
+  shared("duremark") { (dut, note) =>
+    val elf  = elfOrCancel("build/sw/mycpu/rv32im_zicsr/duremark.elf")
+    val want = new String(Files.readAllBytes(lab3.resolve("software/benchmarks/duremark/expected.txt")))
+    val r    = runElf(dut, elf, 50000000)
+    noteRun("duremark", r, note)
+    note += s"console:\n${r.console.trim}"
+    assert(r.exit == 0, s"exit ${r.exit} (-1: no EXIT in ${r.cycles} cycles)")
+    assert(withoutPerf(r.console).trim == want.trim, "console (without perf:) must match Lab expected.txt")
+    val (pcyc, pins) = parsePerf(r.console)
+    assert(pcyc.exists(_ > 0) && pins.exists(_ > 0), "missing perf: Cycles / Instret")
+  }
+}

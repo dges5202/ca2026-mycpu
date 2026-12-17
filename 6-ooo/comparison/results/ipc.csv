@@ -1,0 +1,8 @@
+# Fair IPC (Δminstret / Δmcycle). Fill after both sides run the same timed stream.
+# harness: docs/ooo-harness.md; toolchain: results/toolchain.txt
+# smoke = Lab xPack ELF on MyCPU only — not fair until GCC 13.2 rebuild + RSD column.
+workload,config,mycpu_instret,mycpu_cycles,mycpu_ipc,rsd_instret,rsd_cycles,rsd_ipc,delta_pct,notes
+dhrystone,RsdMatched,243020,172007,1.4128,,,,,smoke Lab LOOPS=500 xPack ELF; BenchRunSpec 2026-12-18
+duremark,RsdMatched,921133,888784,1.0364,,,,,CoreMark-class interim smoke; BenchRunSpec 2026-12-18
+coremark,RsdMatched,,,,,,,official CoreMark port TBD
+embench-geo,RsdMatched,,,,,,,MyCPU port TBD; RSD see rsd-embench-run.md
