@@ -1435,3 +1435,18 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: not stated.
 - Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
 - Affects: `MainMemory`, `Core` (a port that writes memory before the run), `RiscvTestsCosimSpec`, `t1-tidy` run scripts.
+
+## D-095: The other core-level specs also compile the core once (D-094's way)
+
+- Date: 2026-12-17
+- Status: Decided
+- Area: Verification
+- Context: after D-094 the co-sim takes 10 minutes, but the specs that build a whole `Core` still compile one
+  model per test, and some tests two (`InterruptSpec` runs each program without and with interrupts). With the
+  caches one `InterruptSpec` test takes about 14 minutes, so its 12 tests did not finish within the full run's
+  2.5-hour limit. Claude Code offered to use D-094's way for them too.
+- Decision: do it (student: 「好 用D-094解決好了」).
+- Reason: not stated.
+- Proposed by / decided by: proposed by Claude Code; decided by the student.
+- Affects: `InterruptSpec`, `CoreExecSpec`, `BackendPipeSpec`, `CoreSystemSpec` and the other specs that build `Core`;
+  the loader ports they need.
