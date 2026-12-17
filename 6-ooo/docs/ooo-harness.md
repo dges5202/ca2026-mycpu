@@ -25,7 +25,7 @@ See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../decision.
 
 | Suite | MyCPU source / binary | RSD | Notes |
 |-------|----------------------|-----|--------|
-| Dhrystone | Lab MyCPU `software/benchmarks/dhrystone/dhrystone.c` (same file on both cores) | rebuild that file for RSD, or re-run after port | ≥ 100 000 retired instructions in the timed region; default Lab `LOOPS=500` is for RTL smoke — raise for M6 measure |
+| Dhrystone | Lab MyCPU `software/benchmarks/dhrystone/dhrystone.c` (same file on both cores) | `scripts/rsd-run-mycpu-dhrystone.sh` (`bench/mycpu-dhrystone-rsd/`) | LOOPS=2000; MyCPU IPC **1.399** vs RSD **1.362** (+2.7%, within 5%) |
 | CoreMark | Official CoreMark (rev in [`04-comparison.md`](04-comparison.md)); Lab `duremark` is a CoreMark-class interim for harness bring-up only | RSD `Verification/TestCode/Coremark` + [0002 minstret patch](../comparison/rsd-patches/0002-ca2026-bench-minstret.patch) | Report **IPC only** |
 | Embench-IoT | port TBD; RSD already timed ([`bench/embench.md`](../bench/embench.md)) | `scripts/rsd-run-embench.sh` | Geo-mean of the integer set that fits |
 
@@ -53,7 +53,6 @@ Numbers go into [`comparison/results/ipc.csv`](../comparison/results/ipc.csv).
 ## Still open for M6 exit
 
 - Port / link official CoreMark for MyCPU `link.ld` (DureMark is interim only).
-- Same MyCPU `dhrystone.c` binary stream on RSD (RSD fair IPC today uses RSD's own Dhrystone).
 - Kanata from MyCPU + PC-stream match.
 - Timed-code pad to I$ way size (2 KiB).
-- Embench on MyCPU; fill `ipc.csv` both columns; check ≤5% (D-085).
+- Embench on MyCPU; fill remaining `ipc.csv` rows; confirm ≤5% on CoreMark / Embench (D-085).

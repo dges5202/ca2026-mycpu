@@ -1,8 +1,8 @@
 # Fair IPC (Δminstret / Δmcycle). See docs/ooo-harness.md and results/toolchain.txt.
-# mycpu freeze = GCC 13.2 + Lab MyCPU source via scripts/build-bench-sw.sh (LOOPS=2000 / ITER=20).
-# rsd_* for dhrystone/coremark from comparison/results/rsd-fair-ipc-fixedlat.md (RSD's own ports — not same binary yet).
+# dhrystone same-source: Lab software/benchmarks/dhrystone/dhrystone.c, LOOPS=2000, -O2 -fno-inline -fno-builtin -DMYCPU
+#   MyCPU: scripts/build-bench-sw.sh → BenchRunSpec; RSD: scripts/rsd-run-mycpu-dhrystone.sh (stable 3×)
 workload,config,mycpu_instret,mycpu_cycles,mycpu_ipc,rsd_instret,rsd_cycles,rsd_ipc,delta_pct,notes
-dhrystone,RsdMatched,1070020,764919,1.3989,658046,459280,1.4328,-2.36,MyCPU freeze LOOPS=2000; RSD own Dhrystone 2000 — not same source; provisional
+dhrystone,RsdMatched,1070020,764919,1.3989,1088019,798806,1.3621,+2.70,same Lab dhrystone.c LOOPS=2000; MyCPU ahead; within 5% (D-085)
 duremark,RsdMatched,1084946,1004068,1.0806,,,,,CoreMark-class interim (Lab duremark); not official CoreMark
-coremark,RsdMatched,,,,299879,316006,0.9490,,RSD fair IPC only; MyCPU official CoreMark port TBD
+coremark,RsdMatched,,,,299879,316006,0.9490,,RSD own CoreMark fair IPC; MyCPU official CoreMark port TBD
 embench-geo,RsdMatched,,,,,,,MyCPU port TBD; RSD see rsd-embench-run.md

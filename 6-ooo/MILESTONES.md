@@ -128,11 +128,11 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 - [x] RSD built with FP/Zba/Zicond/Zicfilp disabled as spec ([D-042](decision.md) freeze)
 - [x] Fixed memory delay (RSD fluctuation range 1); MyCPU same; miss latency stated (`icmiss`/`dcmiss` in `docs/02`)
 - [ ] Timed regions: committed PC streams match (Kanata)
-- [ ] CoreMark (IPC only), Dhrystone, Embench subset running on both (MyCPU freeze Dhrystone/DureMark via `BenchRunSpec` + `scripts/build-bench-sw.sh`; official CoreMark + same-source RSD + Embench on MyCPU still open — `docs/ooo-harness.md`)
+- [ ] CoreMark (IPC only), Dhrystone, Embench subset running on both (Dhrystone same-source ✓ both sides; DureMark interim on MyCPU; official CoreMark + Embench on MyCPU still open — `docs/ooo-harness.md`)
 - [x] Pipeline split, issue ports and select policy as in RSD (D-079); no "not yet" left in `docs/02-rsd-matched-params.md` (intentional differs only)
 - [x] Branch predictor training on and the remaining RSD mismatches fixed (PROGRESS items 0a / 0c, 2026-12-15..16; D-073 training deferral lifted for RSD-matched)
-- [ ] `RsdMatched` vs RSD per workload, within 5% IPC, faster or slower, on CoreMark, Dhrystone and the Embench geo-mean (D-085); larger gaps explained before M7, and every difference explained in the report (spec)
-- [ ] Tables checked into `comparison/` (even if MyCPU loses) — seed `docs/ooo-harness.md` + `results/toolchain.txt`
+- [ ] `RsdMatched` vs RSD per workload, within 5% IPC, faster or slower, on CoreMark, Dhrystone and the Embench geo-mean (D-085); **Dhrystone +2.7%** done; CoreMark/Embench pending
+- [ ] Tables checked into `comparison/` (even if MyCPU loses) — `comparison/results/ipc.csv` + `docs/ooo-harness.md`
 
 **Lab3 seeds:** `hpm-events.md` / `HpmEvents` (extend); co-sim helpers from M3
 
