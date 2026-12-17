@@ -41,7 +41,7 @@ case class CoreConfig(
     // Mem dep
     mdpEntries: Int = 1024,
     // Caches
-    idealICache: Boolean = false, // true: IdealICache (every fetch hits, no main memory); for unit tests
+    idealCaches: Boolean = false, // true: IdealICache and IdealDMem (no misses, no main memory); for unit tests
     icacheBytes: Int = 4096,
     icacheWays: Int = 2,
     icacheLineBytes: Int = 8,

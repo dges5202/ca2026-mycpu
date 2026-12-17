@@ -211,7 +211,13 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 ### `MainMemory` (`src/main/scala/ooo/mem/MainMemory.scala`) — M5
 - **Role:** main memory with RSD's timing (`Memory.sv` + `MemoryLatencySimulator.sv`, fixed delay, D-042): one 64-bit entry per request.
 - **Timing:** `req.ready` when not busy; busy 2 cycles after a read or a write. Taken in cycle t: the array is read or written in t + 1; read data in t + 7 with the request's serial (`nextSerial`, RSD `nextMemReadSerial`); `writeDone` in t + 4.
-- **Use:** in `Core` it holds the program image (from `imemBase`) behind the `ICache`. Data still go to `IdealDMem` until the D$.
+- **Use:** in `Core` (unless `idealCaches`) one memory for instructions and data: the program image from `imemBase`, and `dmemInit` where the image has nothing; at least 8 KiB. Requests from the `ICache` first, then the `DCache` (RSD `MemoryAccessController`).
+
+### `DCache` (`src/main/scala/ooo/mem/DCache.scala`) — M5
+- **Role:** RSD's D$ (`DCache.sv`): `dcacheBytes` (4 KiB), 2 ways, 8-byte lines, write-back with dirty bits, tree-LRU (2 ways: evict the way not used last), `dcacheMshrs` (2) MSHRs with RSD's phases (victim read, write back if dirty, read the line, merge a store, write the cache, free).
+- **Ports:** `load` (from `Lsq` in MT), `store` (the committed store at the SQ head), `mem` to `MainMemory`. The load, the store, then each MSHR take the two array ports in that order (RSD `DCacheArrayPortArbiter`).
+- **Timing:** a lookup is answered in the cycle it is made, which `Lsq` makes in MT (RSD compares the tag in MT). A set with a valid MSHR never hits; a load to the MSHR's line takes the line from the MSHR once it has it. A miss gets a free MSHR (none in the set); the MSHR has the line 12 cycles after the miss (`DCacheSpec`), and a waiting load asks again 4 cycles later (D-093), `dcmiss` 21 as RSD. The MSHR is freed 2 cycles after its load got data (RSD RW), or when its load is flushed. A store hit writes at once; a store miss gets an MSHR that merges the bytes and writes the line dirty, then the store leaves the SQ.
+- **Differences:** the replay queue is not modelled (D-093); an MSHR competes for the array ports with loads and stores of the same cycle (RSD: one cycle younger).
 
 ### `Lsq` (`src/main/scala/ooo/mem/Lsq.scala`) — M5, ADR-0005
 - **Role:** Parameterized Store Queue (`c.sqEntries`, circular, allocated at dispatch, drained in order after commit, 1/cycle) + Load Queue (`c.lqEntries`, allocated at dispatch, kept until commit). Stores go through a one-cycle stage: `storeExec` (issue) → stage → SQ update next cycle unless flushed; that apply drives `storeDone` (ROB completion). Loads fill at issue (`loadExec`, by tag) and may start ahead of older stores with unknown addresses unless `mdpWait` (dependence predictor) is set; then they wait for all older store addresses. Data = memory word with **byte-wise oldest-to-newest SQ forwarding** (partial overlap, committed-not-drained stores included). `done` loads stay for ordering checks.
@@ -246,6 +252,6 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 | Module | Target Milestone | Planned Role & Latency |
 |---|---|---|
-| **D$ + MSHRs, fence.i** | M5 | RSD's D$ (write-back, tree-LRU, 2 MSHRs) on `MainMemory`, one memory for instructions and data; fence.i as RSD `CacheFlushManager`. I$ and the memory model done. |
+| **fence.i** | M5 | As RSD `CacheFlushManager`: write back dirty D$ lines, invalidate the I$, refetch. Memory model, I$ and D$ done. |
 | **Devices (UART / CLINT / SimCtrl)** | M5 | Uncached, non-speculative, ROB-head only (Lab 3 seeds in `vendor/mycpu-lab3/`). |
 | **Kanata Tracer** | M6 | Emit Kanata log viewable in Konata for both MyCPU and RSD. |

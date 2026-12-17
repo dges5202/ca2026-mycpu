@@ -31,6 +31,13 @@ class LqEntry(implicit c: CoreConfig) extends Bundle {
   val ghSnap    = UInt(c.historyBits.W)
   val rasSnap   = new RasSnapshot
   val serial    = Bool() // renamed serialized after a refetch: may access a device (D-092)
+  // D$ (M5): MSHR this load got on a miss (freed when it gets data), and what it waits for
+  val own       = Bool()
+  val ownId     = UInt(log2Ceil(c.dcacheMshrs max 2).W)
+  val wConf     = Bool() // its set has an MSHR: wait for MSHR wConfId (to have the line, if wConfLine; else to be freed)
+  val wConfId   = UInt(log2Ceil(c.dcacheMshrs max 2).W)
+  val wConfLine = Bool()
+  val wFull     = Bool() // missed with every MSHR taken: wait until one is free
 }
 
 class StoreExecReq(implicit c: CoreConfig) extends Bundle {
@@ -84,10 +91,29 @@ class CommitStorePeek extends Bundle {
   * their read, in the next cycle (MT, where RSD detects ordering violations). Ops with an invalid
   * operand never reach the LSQ, so nothing here has to be undone on a replay (ADR-0006).
   */
-class Lsq(implicit c: CoreConfig) extends Module {
+object Lsq {
+  /** Drive the D$ inputs of an `Lsq` without a D$ (called in the parent). */
+  def tieOffDCache(l: Lsq): Unit = {
+    val d = l.io.dcLoad
+    d.hit              := false.B
+    d.data             := 0.U
+    d.alloc            := false.B
+    d.allocId          := 0.U
+    d.conflict         := false.B
+    d.conflictId       := 0.U
+    d.conflictSameLine := false.B
+    d.full             := false.B
+    d.mshrValid.foreach(_ := false.B)
+    d.mshrHasLine.foreach(_ := false.B)
+    l.io.dcStore.done  := false.B
+  }
+}
+
+class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   require(isPow2(c.sqEntries) && isPow2(c.lqEntries))
   val sqIdxBits = log2Ceil(c.sqEntries)
   val lqIdxBits = log2Ceil(c.lqEntries)
+  val mshrIdBits = log2Ceil(c.dcacheMshrs max 2)
 
   val io = IO(new Bundle {
     val storeEnq    = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
@@ -108,6 +134,9 @@ class Lsq(implicit c: CoreConfig) extends Module {
     val flushTag    = Input(Valid(UInt(c.robTagBits.W)))
     val dmemRead    = Flipped(new DMemReadPort)
     val dmemWrite   = Flipped(new DMemWritePort)
+    /** With `dcache`: the D$ instead of `dmemRead` / `dmemWrite`. */
+    val dcLoad      = Flipped(new DCacheLoadPort(mshrIdBits, c.dcacheMshrs))
+    val dcStore     = Flipped(new DCacheStorePort)
     /** Device accesses (UART, CLINT, SimCtrl): never speculative, in program order (spec "Devices"). */
     val dev         = new DevPort
     val robHeadTag  = Input(UInt(c.robTagBits.W))
@@ -202,8 +231,14 @@ class Lsq(implicit c: CoreConfig) extends Module {
   // A committed store to a device goes out on the device port, and waits there until it is taken.
   val drainV    = headStore.valid && headStore.committed && headStore.addrValid
   val drainDevV = drainV && headDev
-  val doDrain   = drainV && (!headDev || io.dev.req.ready)
-  io.dmemWrite.en   := doDrain && !headDev
+  val doDrain   = drainV && Mux(headDev, io.dev.req.ready, if (dcache) io.dcStore.done else true.B)
+  io.dmemWrite.en   := doDrain && !headDev && (!dcache).B
+  // D$: the store at the head asks until it is done (written on a hit, merged and filled on a miss)
+  val stOff = headStore.addr(2, 0)
+  io.dcStore.req.valid     := drainV && !headDev && dcache.B
+  io.dcStore.req.bits.addr := headStore.addr
+  io.dcStore.req.bits.data := (headStore.data.pad(64) << (stOff << 3))(63, 0)
+  io.dcStore.req.bits.mask := (MuxLookup(headStore.size, 1.U(8.W))(Seq(0.U -> 1.U(8.W), 1.U -> 3.U(8.W), 2.U -> 15.U(8.W))) << stOff)(7, 0)
   io.dmemWrite.addr := headStore.addr
   io.dmemWrite.data := headStore.data
   io.dmemWrite.size := headStore.size
@@ -254,7 +289,13 @@ class Lsq(implicit c: CoreConfig) extends Module {
       se.valid && (se.committed || AgeTag.isOlder(se.robTag, le.robTag, c.robTagBits))
     }).asUInt.orR
     val devOk = le.robTag === io.robHeadTag && !olderStore
-    le.valid && le.addrValid && !le.done && !(le.mdpWait && blockedByStore) &&
+    val mshrWait = if (!dcache) false.B else {
+      val d = io.dcLoad
+      (le.own && d.mshrValid(le.ownId) && !d.mshrHasLine(le.ownId)) ||
+      (le.wConf && d.mshrValid(le.wConfId) && !(le.wConfLine && d.mshrHasLine(le.wConfId))) ||
+      (le.wFull && d.mshrValid.asUInt.andR)
+    }
+    le.valid && le.addrValid && !le.done && !(le.mdpWait && blockedByStore) && !mshrWait &&
       !(DevPort.isDevice(le.addr) && !(le.serial && devOk)) && !(waitValid && waitIdx === li.U)
   })
 
@@ -269,7 +310,14 @@ class Lsq(implicit c: CoreConfig) extends Module {
   val devStart = devLoadV && io.dev.req.ready
 
   io.dmemRead.addr     := activeLoad.addr
-  io.dmemRead.reqValid := (canStart && !pickDev) || (waitValid && !waitDev)
+  io.dmemRead.reqValid := ((canStart && !pickDev) || (waitValid && !waitDev)) && (!dcache).B
+  io.dcLoad.req.valid       := canStart && !pickDev && dcache.B
+  io.dcLoad.req.bits.addr   := lq(pickIdx).addr
+  io.dcLoad.req.bits.robTag := lq(pickIdx).robTag
+  val allFwd   = Wire(Bool()) // every byte of the load comes from the SQ (RSD storeLoadForwarded)
+  // the read answered in this cycle (latency 0): the D$ hit, or the SQ has every byte (RSD returns those too)
+  val rdNow    = if (dcache) io.dcLoad.hit || allFwd else io.dmemRead.respValid
+  val dcWord   = (io.dcLoad.data >> (lq(pickIdx).addr(2, 0) << 3))(31, 0)
 
   io.dev.req.valid      := drainDevV || devLoadV
   io.dev.req.bits.addr  := Mux(drainDevV, headStore.addr, lq(pickIdx).addr)
@@ -281,13 +329,13 @@ class Lsq(implicit c: CoreConfig) extends Module {
   val respFire = !io.respHold && Mux(
     waitValid,
     Mux(waitDev, devHave, io.dmemRead.respValid) && !waitDead,
-    canStart && !pickDev && io.dmemRead.respValid
+    canStart && !pickDev && rdNow
   )
   val respIdx  = activeIdx
   val respLoad = activeLoad
-  val memWord  = Mux(waitValid && waitDev, devData, io.dmemRead.data)
+  val memWord  = Mux(waitValid && waitDev, devData, if (dcache) dcWord else io.dmemRead.data)
 
-  when(canStart && !pickDev && !io.dmemRead.respValid) {
+  when(canStart && !pickDev && !io.dmemRead.respValid && (!dcache).B) {
     waitValid := true.B
     waitDev   := false.B
     waitIdx   := pickIdx
@@ -321,9 +369,11 @@ class Lsq(implicit c: CoreConfig) extends Module {
   }
 
   val fwdBytes = Wire(Vec(4, UInt(8.W)))
+  val fwdAll   = Wire(Vec(4, Bool()))
   for (b <- 0 until 4) {
     val byteAddr = respLoad.addr + b.U
     var curByte  = memWord(8 * (b + 1) - 1, 8 * b)
+    var fwdHit   = false.B
     for (step <- 0 until c.sqEntries) {
       val si      = (sqHead + step.U)(sqIdxBits - 1, 0)
       val se      = sq(si)
@@ -339,9 +389,12 @@ class Lsq(implicit c: CoreConfig) extends Module {
         )
       )
       curByte = Mux(hit, stByte, curByte)
+      fwdHit = fwdHit || hit
     }
     fwdBytes(b) := curByte
+    fwdAll(b)   := fwdHit || b.U >= nBytes(respLoad.size)
   }
+  allFwd := fwdAll.asUInt.andR
 
   val rawWord = Cat(fwdBytes(3), fwdBytes(2), fwdBytes(1), fwdBytes(0))
   val extData = MuxLookup(respLoad.size, rawWord)(
@@ -352,6 +405,11 @@ class Lsq(implicit c: CoreConfig) extends Module {
     )
   )
 
+  // the load that got an MSHR got its data: the MSHR may be freed (two cycles later, RSD RW stage)
+  // (also one it got in this very lookup, when the SQ had every byte: RSD frees it the same way)
+  val allocNow = canStart && !pickDev && io.dcLoad.alloc
+  io.dcLoad.release.valid := respFire && (respLoad.own || allocNow) && dcache.B
+  io.dcLoad.release.bits  := Mux(respLoad.own, respLoad.ownId, io.dcLoad.allocId)
   io.loadResp.valid       := respFire
   io.loadResp.bits.robTag := respLoad.robTag
   io.loadResp.bits.prd    := respLoad.prd
@@ -424,6 +482,19 @@ class Lsq(implicit c: CoreConfig) extends Module {
     }
     when(respFire && respIdx === i.U) {
       lq(i).done := true.B
+      lq(i).own  := false.B
+    }
+    // D$ lookup of this entry without data: what to wait for
+    if (dcache) when(canStart && !pickDev && pickIdx === i.U && !respFire) {
+      val d = io.dcLoad
+      lq(i).wConf     := d.conflict
+      lq(i).wConfId   := d.conflictId
+      lq(i).wConfLine := d.conflictSameLine
+      lq(i).wFull     := d.full
+      when(d.alloc) {
+        lq(i).own   := true.B
+        lq(i).ownId := d.allocId
+      }
     }
     for (s <- 0 until c.commitWidth) {
       when(io.commit(s).valid && lq(i).valid && lq(i).robTag === io.commit(s).bits.robTag) {

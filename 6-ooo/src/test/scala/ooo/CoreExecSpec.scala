@@ -10,8 +10,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import scala.collection.mutable.ArrayBuffer
 
 class CoreExecSpec extends AnyFlatSpec with ChiselSim {
-  // Core timing without I$ misses (idealICache): these tests count cycles inside the core.
-  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(idealICache = true)
+  // Core timing without cache misses (idealCaches): these tests count cycles inside the core.
+  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(idealCaches = true)
 
   private def idleCore(dut: Core): Unit = {
     dut.io.hartId.poke(0.U)

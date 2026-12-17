@@ -9,7 +9,7 @@ import ooo.config.CoreConfig
 import ooo.csr.{CsrFile, CsrOp, CycleStatus, HpmClassifier, Trap}
 import ooo.exec.{DivUnit, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
 import ooo.frontend.{Frontend, ICache, IdealICache}
-import ooo.mem.{DevPort, IdealDMem, LoadResp, Lsq, LsqViolation, MainMemory}
+import ooo.mem.{DCache, DevPort, IdealDMem, LoadResp, Lsq, LsqViolation, MainMemory}
 
 /** Per-commit architectural store side-effect (Lab TrapRetire.mem shape). */
 class CommitMemTrace extends Bundle {
@@ -114,7 +114,9 @@ class Core(
   val iq       = Module(new IssueQueue)
   val replayQ  = Module(new ReplayQueue(nLanes))
   val alus     = Seq.fill(nInt)(Module(new IntAlu))
-  val lsq      = Module(new Lsq)
+  /** Main memory with RSD's timing behind RSD's I$ and D$ (M5); otherwise the ideal ones (unit tests). */
+  private val realMem = imemWords.isDefined && !c.idealCaches
+  val lsq      = Module(new Lsq(dcache = realMem))
   val mul      = Module(new MulUnit)
   val div      = Module(DivUnit())
   val dmem     = dmemInit match {
@@ -125,26 +127,50 @@ class Core(
   }
 
   imemWords match {
-    case Some(words) if c.idealICache =>
+    case Some(words) if !realMem =>
       val imem = Module(new IdealICache(words, imemBase.getOrElse(conf.resetPc)))
       frontend.io.imem <> imem.io
     case Some(words) =>
-      // Main memory with RSD's timing behind RSD's I$ (M5). Fetch outside the image faults, as with IdealICache.
-      val base   = imemBase.getOrElse(conf.resetPc)
-      val image  = words.flatMap(w => (0 until 4).map(b => ((w >> (8 * b)) & 0xff).toInt))
-      val memory = Module(new MainMemory(1 << log2Ceil((image.length max 64)), base, image))
-      val end    = base + image.length
-      val icache = Module(new ICache(memory.serialBits, a => a >= base.U && a < end.U))
+      // One memory for instructions and data: the program image, and `dmemInit` where the image has nothing.
+      // At least 8 KiB (as IdealDMem). Fetch outside the image faults, as with IdealICache.
+      val iBase  = imemBase.getOrElse(conf.resetPc)
+      val iBytes = words.flatMap(w => (0 until 4).map(b => ((w >> (8 * b)) & 0xff).toInt))
+      val (dBase, dBytes) = dmemInit.getOrElse((iBase, Seq.empty[Int]))
+      val lo     = (iBase min dBase) & ~BigInt(7)
+      val hi     = (iBase + iBytes.length) max (dBase + dBytes.length)
+      val size   = 1 << log2Ceil(((hi - lo).toInt max 8192))
+      val image  = (0 until (hi - lo).toInt).map { i =>
+        val a = lo + i
+        if (a >= iBase && a < iBase + iBytes.length) iBytes((a - iBase).toInt)
+        else if (a >= dBase && a < dBase + dBytes.length) dBytes((a - dBase).toInt)
+        else 0
+      }
+      val memory = Module(new MainMemory(size, lo, image))
+      val iEnd   = iBase + iBytes.length
+      val icache = Module(new ICache(memory.serialBits, a => a >= iBase.U && a < iEnd.U))
+      val dcache = Module(new DCache(memory.serialBits))
       frontend.io.imem <> icache.io.fetch
-      memory.io.req <> icache.io.mem
-      icache.io.memSerial := memory.io.nextSerial
-      icache.io.memResp   := memory.io.resp
+      // RSD MemoryAccessController: the I$ first, then the D$
+      memory.io.req.valid := icache.io.mem.valid || dcache.io.mem.valid
+      memory.io.req.bits  := Mux(icache.io.mem.valid, icache.io.mem.bits, dcache.io.mem.bits)
+      icache.io.mem.ready := memory.io.req.ready
+      dcache.io.mem.ready := memory.io.req.ready && !icache.io.mem.valid
+      icache.io.memSerial    := memory.io.nextSerial
+      icache.io.memResp      := memory.io.resp
+      dcache.io.memSerial    := memory.io.nextSerial
+      dcache.io.memWSerial   := memory.io.nextWriteSerial
+      dcache.io.memResp      := memory.io.resp
+      dcache.io.memWriteDone := memory.io.writeDone
+      dcache.io.flushTag     := lsq.io.flushTag
+      dcache.io.load  <> lsq.io.dcLoad
+      dcache.io.store <> lsq.io.dcStore
     case None =>
       frontend.io.imem.req.ready       := false.B
       frontend.io.imem.resp.valid      := false.B
       frontend.io.imem.resp.bits.data  := 0.U
       frontend.io.imem.resp.bits.fault := false.B
   }
+  if (!realMem) Lsq.tieOffDCache(lsq)
 
   recovery.io.start  := io.recoveryStart
   recovery.io.undoIn := io.recoveryUndoIn

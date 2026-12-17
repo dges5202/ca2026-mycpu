@@ -72,7 +72,7 @@ Run it with `sbt "testOnly *LatencyProbeSpec"`. Both cores must commit the same 
 | `csr` | ALU, CSR read, ALU | 21 | 18 | serialized as RSD since D-090 (9 before); the rest is not traced yet |
 | `par` | 32 ALU ops that wait for one result | 27 | 15 | not a fixed latency: depends on which entries are free. RSD gave 17 in another layout of the probe; ours took 35 before D-088 |
 | `icmiss` | straight-line code, I$ miss on every 8-byte line (per line) | 11 | 11 | same since the I$ (M5): RSD's `ICache.sv` on RSD's memory timing. `ICacheSpec`: a fetch that misses waits 10 cycles |
-| `dcmiss` | load to load address, D$ miss on every load | 21 | 3 | MyCPU has no D$ yet (`IdealDMem`) |
+| `dcmiss` | load to load address, D$ miss on every load | 21 | 21 | same since the D$ (M5) and D-093: the MSHR has the line 12 cycles after the miss (`DCacheSpec`: victim read 3, memory 1 + 7, then `MISS_WRITE_CACHE_REQUEST`); RSD's load then comes back from the replay queue through IS, RR, EX; ours waits in the LQ and asks again 4 cycles after the MSHR has the line (D-093). Not modelled: RSD's in-order replay queue, where a waiting load holds up the ones behind it |
 
 ## Measurement alignment checklist
 
