@@ -103,7 +103,6 @@ PASS fibonacci: 2552643 records in 2552643 cycles (0 without a record) agree wit
 PASS jit: 795 records in 795 cycles (0 without a record) agree with the golden model, exit 42
 ```
 
-
 ### `make test` (from `3-csr-trap/`)
 
 ```text
@@ -134,56 +133,6 @@ All tests passed.
 | `no-illegal-csr` | rv32ui 40/40, rv32um 8/8, t3mi **8**/9 — FAIL |
 | `csr-always-writes` | rv32ui **0**/40, rv32um **0**/8, t3mi **0**/9 — FAIL |
 | `mtval-zero` | rv32ui 40/40, rv32um 8/8, t3mi **6**/9 — FAIL |
-
-### `make test-programs`
-
-```text
-PASS add (exit 0, 1 lines, cycles=573 instret=573)
-PASS lw (exit 0, 1 lines, cycles=358 instret=358)
-PASS beq (exit 0, 1 lines, cycles=214 instret=214)
-PASS fibonacci (exit 0, 6 lines, cycles=2552643 instret=2552643)
-PASS quicksort (exit 0, 2 lines, cycles=26153 instret=25609)
-PASS sb (exit 0, 11 lines, cycles=14664 instret=10040)
-PASS strings (exit 0, 9 lines, cycles=13605 instret=8573)
-PASS muldiv (exit 0, 31 lines, cycles=176923 instret=92357)
-PASS jit (exit 42, 1 lines, cycles=795 instret=795)
-PASS qrcode (exit 0, 132 lines, cycles=3722192 instret=3215286)
-PASS dhrystone (exit 0, 17 lines, cycles=276147 instret=272951)
-PASS duremark (exit 0, 7 lines, cycles=945691 instret=940863)
-PASS ecall (exit 0, 8 lines, cycles=4889 instret=4745)
-PASS irqtrap (exit 0, 4 lines, cycles=35528 instret=31550)
-PASS irqtrap-div (exit 0, 4 lines, cycles=145330 instret=40552)
-PASS perf (exit 0, 4 lines, cycles=17028 instret=12846)
-PASS q3work (exit 0, 4 lines, cycles=14903 instret=11639)
-FAIL quiz-* (stub-era capture; now implemented on `27c13e7` — see T1 refreshed PASS logs)
-```
-
-### `make check-rv32emu`
-
-```text
-check-model (rv32emu): PASS (16 programs, T3, rv32im_zicsr)
-```
-
-(User programs match emu; this capture is from the quiz-stub era. Quizzes PASS on T1 after `27c13e7` — see `notes/t1-hackmd.md`.)
-
-### `make check-uart`
-
-```text
-PASS uart (console on the UART): 62 bytes echoed in order, cycles=16734 instret=16598
-PASS uart (console on PUTC): 62 bytes echoed in order, cycles=11771 instret=11635
-check-model (uart): PASS
-```
-
-### `make cosim-programs` (`TICK_DIVISOR=1`)
-
-```text
-PASS quicksort / sb / strings / muldiv / qrcode / dhrystone / duremark
-PASS ecall: 4753 records in 4889 cycles
-PASS perf: 12846 records in 17028 cycles
-PASS irqtrap: 31558 records in 35528 cycles
-PASS fibonacci / jit
-PASS quiz-* (retire agree; stub-era nonzero exits — now exit 0 on T1 refresh)
-```
 
 ### `make lint`
 

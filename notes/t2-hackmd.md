@@ -94,7 +94,6 @@ PASS fibonacci: 2552640 records in 2552640 cycles (0 without a record) agree wit
 PASS jit: 792 records in 792 cycles (0 without a record) agree with the golden model, exit 42
 ```
 
-
 ### `make test` (from `2-rv32im/`)
 
 ```text
@@ -123,30 +122,6 @@ All four mutants from `make list-mutants` fail as required (`EXIT:2`):
 | `no-sign-fix` | 40/40 | **6**/8 |
 | `mulh-unsigned` | 40/40 | **7**/8 |
 | `no-div-stall` | 40/40 | **4**/8 |
-
-### `make test-programs`
-
-Raw per-program archive was not kept under `build/t2-logs/` (only extra-mutant scraps). Earlier stub-era note (superseded by 2026-12-17 refresh below): C programs **PASS**, quiz-* **FAIL**. Quizzes are now complete on origin `27c13e7`; refreshed T1 PASS blocks live in `notes/t1-hackmd.md` / `build/t1-logs-quiz-refresh/`.
-
-### `make check-rv32emu`
-
-Stub-era gate: C set vs emu OK; quiz-* failed self-checks under stubs. Current quiz PASS vs emu is on T1 refresh (`build/t1-logs-quiz-refresh/04-check-rv32emu.log`).
-
-### `make cosim-programs`
-
-```text
-# measured (stub era): listed programs PASS vs golden; quiz-* retire agreed with nonzero exits. Post-`27c13e7` quiz cosim PASS: see T1 refresh log.
-```
-
-### `make check-uart`
-
-```text
-PASS uart (console on the UART)
-PASS uart (console on PUTC)
-check-model (uart): PASS
-```
-
-(Full timed lines were not re-captured in this edit; T1/T3 uart logs under `build/t*-logs/05-check-uart.log` show the same PASS wording with cycle counts.)
 
 ### Benchmark CSV (`make bench` → `build/bench/t2.csv`)
 

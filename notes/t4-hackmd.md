@@ -110,7 +110,7 @@ Stall / Forward / EarlyBranch (each):
 | `irqtrap` | 31550 | 63222 | 43780 | 40247 |
 | `hazards` | 504 | 894 | 699 | 650 |
 
-(Plus `qrcode`, `dhrystone`, `duremark`, `irqtrap-div`, `perf`, `q3work` — all PASS on all 3 variants. Quiz routines are now written on `27c13e7`; this captured block may still list stub-era quiz FAIL — see T1 note for refreshed quiz PASS logs.)
+(Plus `qrcode`, `dhrystone`, `duremark`, `irqtrap-div`, `perf`, `q3work` — all PASS on all 3 variants. Four quiz programs: see **Quiz `test-programs` refresh (2026-12-17)** above — all PASS.)
 
 ### `make check-rv32emu`
 
