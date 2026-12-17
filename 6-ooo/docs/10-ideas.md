@@ -37,6 +37,9 @@ I-8 的統計（Embench 19 個程式、6491 萬條指令，每千條出現幾次
 | I-18 | 前端解耦：取指和 decode 之間放一個 queue，rename 停的時候取指繼續往裡塞，取指停（I$ miss）的時候 queue 繼續餵 rename（學生提出，2026-12-16） | 藏住 I$ miss 和 rename 短暫停頓的泡泡；平均寬度不變，仍是每拍 2 條 | queue 的面積；猜錯分支時整個 queue 要清空，這段幫不上忙；跟 RSD 不同 | 額外實驗 |
 | I-19 | 加寬後段：queue 到 rename 開 4 寬、退休開 3～4 寬、多一個 ALU，取指維持 2 寬（學生提出，2026-12-16；先記錄，要不要做之後再說） | 平均 IPC 仍受限於 2 寬取指；只有卡住之後（例如 ROB head 等 D$ miss）追回來比較快 | rename 表要 4 組 port、同拍 4 條要互相查相依、free list 和 ROB 每拍收 4 條；發射寬度不跟著加會在後面堵住；跟 RSD 寬度不同。做之前先量拍數花在哪裡 | 額外實驗 |
 | I-20 | D$ miss 的 load 在 MSHR 拿到資料的那一拍就從 LQ 重讀，不等 RSD 重走 IS→RR→EX 的 4 拍（D-093 的 C，學生提出放進清單，2026-12-16）。現在照 D-093 的 B：MSHR 有資料後 4 拍才重讀 | 每次 D$ miss 少 4 拍（延遲測試 `dcmiss` 21 → 17） | 跟 RSD 不同 | 額外實驗 |
+| I-21 | memory renaming（speculative memory bypassing）：rename 時預測「這個 load 會讀到前面某個 store 寫的值」，讓 load 的目的暫存器直接對應到 store 的資料暫存器，事後再驗證（學生提出，2026-12-18）。現在是 load 執行時查 SQ 拿資料（D-015） | 被 forward 的 load 不用等位址和查 SQ，後面的指令馬上能用 | 要一張 store/load 配對預測表；一個實體暫存器給兩個邏輯暫存器用，free list 要改成引用計數；猜錯要清管線；跟 RSD 不同 | 額外實驗 |
+
+I-21 的統計（`comparison/results/memory-renaming.md`，`scripts/memren_stats.py`；佔全部 load 的百分比，上限、不限表大小）：前 64 條內同一個 store 寫了 load 的全部位元組的 load，CoreMark 7.7%、Dhrystone 7.7%、Embench 12.6%（各程式從 0 到 50%：crc32 50、cubic 45、minver 37，matmult / aes / edn 約 0）；這些 load 的位址和大小都和 store 一樣。只記上一次配對的預測器：猜對 5.2% / 7.6% / 9.0%，猜錯 2.4% / 0.0% / 3.6%（cubic 猜錯 24%）。store 到 load 多半隔 8～31 條，store 的資料多半已在 SQ，現在的 forward 不慢。粗估 CoreMark 每千條：猜對約 9 次、每次最多省 3～4 拍（load 在關鍵路徑上才省得到），猜錯約 4 次、每次清管線約 15 拍，不加信心計數器會變慢。過擬合的顧慮（學生提出）：配置只看 CoreMark 決定，所以三者分開看。
 
 µop cache 先不列：RISC-V 是固定 4 byte，解碼簡單，好處小。
 
