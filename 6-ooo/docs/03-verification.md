@@ -26,7 +26,7 @@ Ordered commit records vs golden model, up to commit width per cycle:
 - [ ] Store miss  
 - [ ] Load miss + dependent chain + replay  
 - [ ] Device ld/st never speculative  
-- [ ] `fence.i` after store to code  
+- [x] `fence.i` after store to code (co-sim `own/fence_i`, `ElfRunSpec`: `jit`, ACT4 Zifencei)  
 
 ## Lint
 

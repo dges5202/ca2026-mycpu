@@ -35,6 +35,7 @@ class CoreSystemSpec extends AnyFlatSpec with ChiselSim {
     simulate(new CoreSystem(c, Some(prog), uartDivider = uartDivider)) { dut =>
       dut.io.active.poke(true.B)
       dut.io.rxd.poke(true.B)
+      dut.io.memInit.valid.poke(false.B)
       val putc  = ArrayBuffer.empty[Int]
       val txd   = ArrayBuffer.empty[Boolean]
       val loads = ArrayBuffer.empty[(Long, Long)]
@@ -88,6 +89,7 @@ class CoreSystemSpec extends AnyFlatSpec with ChiselSim {
     simulate(new CoreSystem(c, Some(prog))) { dut =>
       dut.io.active.poke(true.B)
       dut.io.rxd.poke(true.B)
+      dut.io.memInit.valid.poke(false.B)
       var exit = -1
       var cyc  = 0
       while (exit < 0 && cyc < 1000) {

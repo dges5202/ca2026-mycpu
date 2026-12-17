@@ -55,7 +55,14 @@ class MainMemory(val bytes: Int, val base: BigInt, init: Seq[Int] = Seq.empty, v
 
   private def entryOf(e: Int): BigInt =
     (0 until 8).map(b => BigInt(if (8 * e + b < init.length) init(8 * e + b) & 0xff else 0) << (8 * b)).sum
-  val mem = RegInit(VecInit((0 until entries).map(e => entryOf(e).U(64.W))))
+  /** Up to 64 KiB, registers with the image as reset value; a larger memory (a program's 4 MiB RAM, loaded
+    * through `init`) is an array with no reset value, which the simulator holds as such. */
+  private val big = bytes > 65536
+  require(!big || init.isEmpty, "a memory over 64 KiB is filled through `init`")
+  private val regs = if (big) None else Some(RegInit(VecInit((0 until entries).map(e => entryOf(e).U(64.W)))))
+  private val arr  = if (big) Some(Mem(entries, UInt(64.W))) else None
+  private def write(i: UInt, d: UInt): Unit = if (big) arr.get(i) := d else regs.get(i) := d
+  private def read(i: UInt): UInt          = if (big) arr.get(i) else regs.get(i)
   def index(a: UInt): UInt = (a - base.U)(idxBits + 2, 3)
 
   val busy = RegInit(0.U(2.W))
@@ -74,9 +81,9 @@ class MainMemory(val bytes: Int, val base: BigInt, init: Seq[Int] = Seq.empty, v
   val s1     = RegNext(take, false.B)
   val s1Req  = RegNext(io.req.bits)
   val s1Ser  = RegNext(Mux(io.req.bits.write, wSerial, rSerial))
-  when(s1 && s1Req.write)(mem(index(s1Req.addr)) := s1Req.data)
-  when(io.init.valid)(mem(index(io.init.bits.addr)) := io.init.bits.data)
-  val s1Data = mem(index(s1Req.addr))
+  when(s1 && s1Req.write)(write(index(s1Req.addr), s1Req.data))
+  when(io.init.valid)(write(index(io.init.bits.addr), io.init.bits.data))
+  val s1Data = read(index(s1Req.addr))
 
   // t + 2 .. t + 7: the block RAM's output register, then the 5-stage read pipeline.
   class Stage extends Bundle {

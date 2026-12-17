@@ -12,6 +12,8 @@ import ooo.dev.{Clint, SimCtrl, Uart}
   * The CLINT drives `msip`, `mtip` and `time`; SimCtrl's `MEIP` register and the UART's receive interrupt
   * drive `meip` (as Lab MyCPU T5's `Soc`); SimCtrl counts the instructions the core retires.
   *
+  * @param memImage    (base, bytes): an empty main memory that the test bench fills through `io.memInit`
+  *                    (D-094), as for a program's ELF
   * @param uartDivider clock cycles per UART bit
   * @param tickDivisor clock cycles per tick of the CLINT's `mtime`
   */
@@ -19,6 +21,7 @@ class CoreSystem(
     conf: CoreConfig = CoreConfig.RsdMatched,
     imemWords: Option[Seq[BigInt]] = None,
     dmemInit: Option[(BigInt, Seq[Int])] = None,
+    memImage: Option[(BigInt, Int)] = None,
     uartDivider: Int = 4,
     tickDivisor: Int = 1
 ) extends Module {
@@ -31,9 +34,10 @@ class CoreSystem(
     val mark        = Output(Bool())
     val txd         = Output(Bool())
     val rxd         = Input(Bool())
+    val memInit     = Flipped(Valid(new ooo.mem.MemInit))
   })
 
-  val core    = Module(new Core(conf, imemWords, dmemInit = dmemInit))
+  val core    = Module(new Core(conf, imemWords, dmemInit = dmemInit, memImage = memImage))
   val bus     = Module(new DevBus)
   val clint   = Module(new Clint(tickDivisor))
   val uart    = Module(new Uart(uartDivider))
@@ -53,8 +57,7 @@ class CoreSystem(
   core.io.mtip                            := clint.io.mtip
   core.io.meip                            := simCtrl.io.meip || uart.io.irq
   core.io.time                            := clint.io.time
-  core.io.memInit.valid                   := false.B
-  core.io.memInit.bits                    := 0.U.asTypeOf(new ooo.mem.MemInit)
+  core.io.memInit                         := io.memInit
   core.io.recoveryStart.valid             := false.B
   core.io.recoveryStart.bits.target       := 0.U
   core.io.recoveryStart.bits.gh           := 0.U

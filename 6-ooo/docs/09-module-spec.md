@@ -215,6 +215,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Role:** main memory with RSD's timing (`Memory.sv` + `MemoryLatencySimulator.sv`, fixed delay, D-042): one 64-bit entry per request.
 - **Timing:** `req.ready` when not busy; busy 2 cycles after a read or a write. Taken in cycle t: the array is read or written in t + 1; read data in t + 7 with the request's serial (`nextSerial`, RSD `nextMemReadSerial`); `writeDone` in t + 4.
 - **Loader:** `init` writes one entry at once, for a test bench while the core is not active (`Core.io.memInit`, D-094). `MemInit.dataSide` is for the ideal caches (D-095); one main memory takes both.
+- **Size:** up to 64 KiB, registers with the image as reset value; larger (4 MiB for a whole program, `ElfRunSpec`) an array with no reset value, filled only through `init`.
 - **Use:** in `Core` (unless `idealCaches`) one memory for instructions and data: the program image from `imemBase`, and `dmemInit` where the image has nothing; at least 8 KiB. Requests from the `ICache` first, then the `DCache` (RSD `MemoryAccessController`).
 
 ### `DCache` (`src/main/scala/ooo/mem/DCache.scala`) — M5
@@ -257,7 +258,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 ### Devices (`ooo.dev`, `ooo.soc`) — M5, D-091
 - **`Clint`, `Uart` (with `UartTx`, `UartRx`), `SimCtrl`:** T5's devices on `ooo.common.MemPort`, unchanged except the package; each answers a request in the cycle it takes it, and acts only on full-word writes (D12). `SimCtrl.retired` is the number of instructions retired in the cycle.
 - **`DevBus`:** `Core.io.dev` to the three devices by address (`MemMap`): word address, byte strobes and data shifted into the word for a store; a read answers one cycle after it is taken, shifted so the bytes from `addr` come first.
-- **`CoreSystem`:** `Core` + `DevBus` + devices. CLINT → `msip`, `mtip`, `time`; SimCtrl `MEIP` or UART `irq` → `meip`; `Core.io.retireCount` → SimCtrl. I/O: `active`, `commitTrace`, `exit`, `putc`, `mark`, `txd`, `rxd`. Not yet the spec's Verilator harness (`6-ooo/sim/`, `docs/ooo-harness.md`, M6).
+- **`CoreSystem`:** `Core` + `DevBus` + devices. CLINT → `msip`, `mtip`, `time`; SimCtrl `MEIP` or UART `irq` → `meip`; `Core.io.retireCount` → SimCtrl. I/O: `active`, `commitTrace`, `exit`, `putc`, `mark`, `txd`, `rxd`, `memInit` (with `memImage`: an empty main memory the test bench fills, as `ElfRunSpec` does with an ELF's segments). Not yet the spec's Verilator harness (`6-ooo/sim/`, `docs/ooo-harness.md`, M6).
 
 ## 9. Stubs & Planned Modules (Not Yet Implemented)
 
