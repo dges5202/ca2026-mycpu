@@ -1417,3 +1417,21 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: not stated.
 - Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
 - Affects: `Lsq`, `DCache`, `docs/02-rsd-matched-params.md`, `docs/10-ideas.md` (I-20).
+
+## D-094: Simulation tests compile the core once and load each program at run time
+
+- Date: 2026-12-17
+- Status: Decided
+- Area: Verification
+- Context: with the caches, the 48 co-sim tests took about 1 h 40 min in 3 parallel jobs (50 min before). Almost all
+  of it is the Verilator build: each test passes its program as initial register values, so each test elaborates
+  and compiles a different model (`add`: about 5.5 minutes, for 2088 simulated cycles). Arrays held in registers
+  make the Verilog large (`BpTables.sv` 4.2 MB, `DCache.sv` 2.4 MB, `ICache.sv` 1.1 MB, `MainMemory.sv` 0.5 MB).
+- Options considered: A build one model without the program and write each program into memory when its test
+  starts (recommended by Claude Code: changes only the test setup, the largest gain, and M6's harness loads programs
+  too); B hold the arrays in `Mem` / `SyncReadMem` (smaller Verilog, closer to SRAM; every table's timing must be
+  checked against RSD again).
+- Decision: A, now, before fence.i (student: 「好 先做A」).
+- Reason: not stated.
+- Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
+- Affects: `MainMemory`, `Core` (a port that writes memory before the run), `RiscvTestsCosimSpec`, `t1-tidy` run scripts.
