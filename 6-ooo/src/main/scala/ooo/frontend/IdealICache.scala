@@ -5,24 +5,41 @@ import chisel3._
 import chisel3.util._
 import ooo.common.LineMemPort
 import ooo.config.CoreConfig
+import ooo.mem.MemInit
 
-/** Combinational I$ model: returns one line (latency 0). Word ROM addressed from `base`. */
-class IdealICache(words: Seq[BigInt], base: BigInt = 0x1000)(implicit c: CoreConfig)
+/** Combinational I$ model: returns one line (latency 0). Word ROM addressed from `base`.
+  *
+  * With `loadWords` > 0 (D-095), a memory of that many words instead, empty after reset, that `init` fills
+  * (two words a write); a fetch past the last word written faults, as past the end of the ROM.
+  */
+class IdealICache(words: Seq[BigInt], base: BigInt = 0x1000, loadWords: Int = 0)(implicit c: CoreConfig)
     extends Module {
   val lineBytes = c.icacheLineBytes
   val wpl       = c.wordsPerLine
   val io        = IO(Flipped(new LineMemPort(lineBytes)))
+  val init      = IO(Flipped(Valid(new MemInit)))
+  require(loadWords == 0 || (isPow2(loadWords) && words.isEmpty))
 
-  val rom      = VecInit(words.map(_.U(32.W)))
+  val nWords   = if (loadWords > 0) loadWords else words.length
+  val idxBits  = log2Ceil(nWords max 2)
+  val rom      = if (loadWords > 0) RegInit(VecInit(Seq.fill(loadWords)(0.U(32.W)))) else VecInit(words.map(_.U(32.W)))
+  val len      = if (loadWords > 0) RegInit(0.U((idxBits + 1).W)) else nWords.U((idxBits + 1).W)
+  if (loadWords > 0) {
+    when(init.valid) {
+      val w = ((init.bits.addr - base.U) >> 2)(idxBits - 1, 0) & ~1.U(idxBits.W)
+      rom(w)       := init.bits.data(31, 0)
+      rom(w + 1.U) := init.bits.data(63, 32)
+      when(w +& 2.U > len)(len := w +& 2.U)
+    }
+  }
   val lineAddr = Cat(io.req.bits.addr(31, c.lineOffsetBits), 0.U(c.lineOffsetBits.W))
   val baseWord = (lineAddr - base.U) >> 2
-  val idxBits  = log2Ceil(words.length max 2)
-  val inRange  = lineAddr >= base.U && (baseWord + (wpl - 1).U) < words.length.U
+  val inRange  = lineAddr >= base.U && (baseWord + (wpl - 1).U) < len
 
   val chunks = Wire(Vec(wpl, UInt(32.W)))
   for (i <- 0 until wpl) {
     val wi = (baseWord + i.U).asUInt
-    chunks(i) := Mux(inRange && wi < words.length.U, rom(wi(idxBits - 1, 0)), 0.U)
+    chunks(i) := Mux(inRange && wi < len, rom(wi(idxBits - 1, 0)), 0.U)
   }
   val lineBits = chunks.asUInt
 

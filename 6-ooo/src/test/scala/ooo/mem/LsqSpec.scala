@@ -10,6 +10,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
   val lsq  = Module(new Lsq)
   val dmem = Module(new IdealDMem(sizeBytes = 4096, baseAddr = 0x1000, readLatencyCycles = readLatency))
+  dmem.init.valid := false.B
+  dmem.init.bits  := DontCare
   val io   = IO(new Bundle {
     val storeEnq    = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
     val loadEnq     = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))

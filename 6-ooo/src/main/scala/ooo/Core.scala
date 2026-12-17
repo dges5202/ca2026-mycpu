@@ -47,7 +47,8 @@ class Core(
     val imemBase: Option[BigInt] = None,
     val dmemInit: Option[(BigInt, Seq[Int])] = None,
     val dmemReadLatency: Int = 0,
-    /** (base, bytes): an empty main memory that the test bench fills through `io.memInit` (D-094). */
+    /** (base, bytes): an empty main memory that the test bench fills through `io.memInit` (D-094); with
+      * `idealCaches`, an empty instruction memory and data memory (D-095). */
     val memImage: Option[(BigInt, Int)] = None
 ) extends Module {
   implicit val c: CoreConfig = conf
@@ -124,6 +125,8 @@ class Core(
   val mul      = Module(new MulUnit)
   val div      = Module(DivUnit())
   val dmem     = dmemInit match {
+    case _ if memImage.isDefined && c.idealCaches =>
+      Module(new IdealDMem(sizeBytes = memImage.get._2, baseAddr = memImage.get._1, readLatencyCycles = dmemReadLatency))
     case Some((base, bytes)) =>
       Module(new IdealDMem(sizeBytes = 8192, baseAddr = base, initBytes = bytes, readLatencyCycles = dmemReadLatency))
     case None =>
@@ -157,6 +160,8 @@ class Core(
       }
       val memory = Module(new MainMemory(size, lo, image))
       memory.io.init := io.memInit
+      dmem.init.valid := false.B
+      dmem.init.bits  := DontCare
       val iEnd   = if (memImage.isDefined) lo + size else iBase + iBytes.length
       val icache = Module(new ICache(memory.serialBits, a => a >= iBase.U && a < iEnd.U))
       val dcache = Module(new DCache(memory.serialBits))
@@ -177,15 +182,26 @@ class Core(
       dcache.io.store <> lsq.io.dcStore
       flushMgr.io.ic <> icache.io.flush
       flushMgr.io.dc <> dcache.io.flush
-  } else imemWords match {
-    case Some(words) =>
+  } else {
+    dmem.init.valid := io.memInit.valid && io.memInit.bits.dataSide
+    dmem.init.bits  := io.memInit.bits
+    (imemWords, memImage) match {
+    case (_, Some((base, bytes))) =>
+      val imem = Module(new IdealICache(Seq.empty, base, loadWords = bytes / 4))
+      frontend.io.imem <> imem.io
+      imem.init.valid := io.memInit.valid && !io.memInit.bits.dataSide
+      imem.init.bits  := io.memInit.bits
+    case (Some(words), None) =>
       val imem = Module(new IdealICache(words, imemBase.getOrElse(conf.resetPc)))
       frontend.io.imem <> imem.io
-    case None =>
+      imem.init.valid := false.B
+      imem.init.bits  := DontCare
+    case (None, None) =>
       frontend.io.imem.req.ready       := false.B
       frontend.io.imem.resp.valid      := false.B
       frontend.io.imem.resp.bits.data  := 0.U
       frontend.io.imem.resp.bits.fault := false.B
+    }
   }
   if (!realMem) Lsq.tieOffDCache(lsq)
 

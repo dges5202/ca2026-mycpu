@@ -14,6 +14,9 @@ class MemEntryReq extends Bundle {
 class MemInit extends Bundle {
   val addr = UInt(32.W)
   val data = UInt(64.W)
+  /** With the ideal caches (D-095): to the data memory, else to the instruction memory. One main memory
+    * takes both. */
+  val dataSide = Bool()
 }
 
 class MemEntryResp(val serialBits: Int) extends Bundle {

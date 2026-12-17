@@ -11,9 +11,22 @@ import scala.collection.mutable.ArrayBuffer
 import scala.util.Random
 
 /** Pipeline timing and recovery of the whole core (PROGRESS item 00, ADR-0006 to ADR-0008). */
-class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
+/** The tests share one compiled core per data-memory latency (D-095): each `run` resets it and loads its program. */
+class BackendPipeSpec extends AnyFlatSpec with ChiselSim with SharedSim[Core] {
   // Core timing without cache misses (idealCaches): these tests count cycles inside the core.
   implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(idealCaches = true)
+
+  protected def sharedModel(latency: Int) =
+    new Core(c, memImage = Some((BigInt(0x1000), 8192)), dmemReadLatency = latency)
+
+  // the model and the info lines of the body that runs now
+  private var cur: Core                 = null
+  private var curLat: Int               = 0
+  private var curNote: ArrayBuffer[String] = null
+  /** Registers `f` as the body of test `key`, on the model with data-memory latency `latency`. */
+  private def body(key: String, latency: Int = 0)(f: => Unit): Unit =
+    shared(key, latency) { (dut, note) => cur = dut; curLat = latency; curNote = note; f }
+  private def note(s: String): Unit = curNote += s
 
   private object Asm {
     private def m(v: Int, hi: Int, lo: Int): Long = (v.toLong >> lo) & ((1L << (hi - lo + 1)) - 1)
@@ -142,9 +155,10 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     val gold = reference(prog, mem, 0x1000)
     val pad  = Seq.fill(16 + prog.size % 2)(nop)
     var res: Run = null
-    simulate(
-      new Core(c, Some(prog ++ pad), dmemInit = Some((BigInt(0x1000), mem)), dmemReadLatency = latency)
-    ) { dut =>
+    require(latency == curLat, s"run with latency $latency in a body on the model of latency $curLat")
+    locally {
+      val dut = cur
+      SharedSim.loadCore(dut, 0x1000, prog ++ pad, 0x1000, mem)
       dut.io.hartId.poke(0.U)
       dut.io.active.poke(true.B)
       dut.io.redirect.valid.poke(false.B)
@@ -200,15 +214,18 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     r.cycleOf(0x1008L + 4 * (n - 1)) - r.cycleOf(0x1008L)
   }
 
-  "Back end" should "run a chain of dependent ALU ops at 1 per cycle (D-019)" in {
+  "Back end" should "run a chain of dependent ALU ops at 1 per cycle (D-019)" in report("t1")
+  body("t1") {
     assert(chainSpan(i(1, 1, 0, 1), 24) == 23) // addi x1,x1,1
   }
 
-  it should "issue dependent multiplies 5 cycles apart (no bypass from complex, D-020)" in {
+  it should "issue dependent multiplies 5 cycles apart (no bypass from complex, D-020)" in report("t2")
+  body("t2") {
     assert(chainSpan(r(1, 1, 1, 0, 1), 8) == 7 * 5) // mul x1,x1,x1
   }
 
-  it should "read the right operand at every producer-consumer distance" in {
+  it should "read the right operand at every producer-consumer distance" in report("t3")
+  body("t3") {
     // For each producer class, a consumer 1 to 8 instructions behind it, with independent ops between
     // them, so the value comes from each bypass source and from the PRF. `run` checks the values.
     val producers = Seq(
@@ -229,7 +246,8 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     assert(res.cycles > 0)
   }
 
-  it should "issue on all five lanes in one cycle when independent ops of every class are ready" in {
+  it should "issue on all five lanes in one cycle when independent ops of every class are ready" in report("t4")
+  body("t4") {
     // All ops wait for the divide, so they become ready together.
     val prog = Seq(lui(16, 1), i(0x100, 16, 0, 16), i(3, 0, 0, 2), i(1, 0, 0, 3)) ++ Seq(
       r(1, 3, 16, 5, 1),      // divu x1,x16,x3 (= x16)
@@ -245,14 +263,16 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     assert(res.issued.contains(0x1f), s"lane masks seen: ${res.issued.toSeq.sorted.map(_.toBinaryString)}")
   }
 
-  it should "lose 3 cycles per jal, which decode corrects (the predictor is untrained)" in {
+  it should "lose 3 cycles per jal, which decode corrects (the predictor is untrained)" in report("t5")
+  body("t5") {
     val prog = Seq.fill(8)(nop) ++ Seq.fill(12)(Seq(jal(8, 0), nop)).flatten
     val res  = run(prog)
     val at   = (0 until 12).map(k => res.cycleOf(0x1020L + 8 * k))
     assert(at.zip(at.tail).forall { case (a, b) => b - a == 4 }, at)
   }
 
-  it should "take the penalty of the stage table for a mispredicted branch" in {
+  it should "take the penalty of the stage table for a mispredicted branch" in report("t6")
+  body("t6") {
     // A taken branch, alone in its group. Recovery is 5 cycles after its select; from there
     // NP (same cycle), IF, PD, ID, RN, DS, SC: 11 cycles from select to select. The flushed IQ entries return
     // in 8 cycles and RN goes on 10 cycles after the recovery instead of 4 (D-088), which costs 6 more. Undoing
@@ -261,17 +281,18 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
     val prog = Seq.fill(32)(nop) ++ Seq(b(8, 0, 0, 0), nop, nop, nop)
     val res  = run(prog)
     val d    = res.cycleOf(0x1088L) - res.cycleOf(0x1080L)
-    info(s"branch to target, commit to commit: $d cycles")
+    note(s"branch to target, commit to commit: $d cycles")
     assert(d == 11 + 6 - 1)
   }
 
-  it should "learn a loop branch: BTB and PHT are trained from WB, as RSD" in {
+  it should "learn a loop branch: BTB and PHT are trained from WB, as RSD" in report("t7")
+  body("t7") {
     // x1 = 40; loop: addi x1, x1, -1; bne x1, x0, loop. Untrained, every taken bne mispredicts (about 16
     // cycles each). Once the BTB holds it, only the exit mispredicts.
     val prog = Seq.fill(8)(nop) ++ Seq(i(40, 0, 0, 1), i(-1, 1, 0, 1), b(-4, 0, 1, 1), nop, nop)
     val res  = run(prog)
     val d    = res.cycleOf(0x102cL) - res.cycleOf(0x1020L)
-    info(s"40 iterations: $d cycles")
+    note(s"40 iterations: $d cycles")
     assert(d < 200, s"the loop took $d cycles: the branch is not learned")
   }
 
@@ -326,16 +347,19 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim {
   private val rnd = new Random(1)
   private val rndMem = Seq.fill(0x200)(rnd.nextInt(256))
 
+  private val randomRuns = Seq((1, 0), (2, 0), (3, 1), (4, 2), (5, 3), (6, 7))
+  private val randomRes  = scala.collection.mutable.Map.empty[Int, Run]
+  for ((seed, lat) <- randomRuns) body(s"random-$seed", lat) {
+    val res = run(randomProgram(seed, 700), rndMem, lat)
+    note(s"seed $seed latency $lat: ${res.cycles} cycles, ${res.replays} replays, ${res.violations} violations")
+    if (lat > 0) assert(res.replays > 0, s"latency $lat must cause replays")
+    randomRes(seed) = res
+  }
+
   it should "match the reference on random programs, with flushes in every stage and load-miss replays" in {
-    var hits       = BigInt(0)
-    var violations = BigInt(0)
-    for ((seed, lat) <- Seq((1, 0), (2, 0), (3, 1), (4, 2), (5, 3), (6, 7))) {
-      val res = run(randomProgram(seed, 700), rndMem, lat)
-      info(s"seed $seed latency $lat: ${res.cycles} cycles, ${res.replays} replays, ${res.violations} violations")
-      if (lat > 0) assert(res.replays > 0, s"latency $lat must cause replays")
-      hits |= res.flushHits
-      violations += res.violations
-    }
+    for ((seed, _) <- randomRuns) report(s"random-$seed")
+    val hits       = randomRes.values.map(_.flushHits).reduce(_ | _)
+    val violations = randomRes.values.map(_.violations).sum
     val missing = Seq(
       "IS" -> StageHit.IS, "RR" -> StageHit.RR, "EX" -> StageHit.EX, "WB" -> StageHit.WB,
       "MT" -> StageHit.MT, "MA" -> StageHit.MA, "memWB" -> StageHit.MWB, "record" -> StageHit.REC,

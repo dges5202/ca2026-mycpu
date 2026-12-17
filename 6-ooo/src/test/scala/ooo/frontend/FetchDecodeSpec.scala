@@ -68,6 +68,8 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
         val deq      = Decoupled(Vec(c.fetchWidth, Valid(new FetchedInst)))
       })
       val mem   = Module(new IdealICache(Seq(addi, nop, nop, nop), 0x1000))
+      mem.init.valid := false.B
+      mem.init.bits  := DontCare
       val fetch = Module(new Fetch)
       fetch.io.imem     <> mem.io
       fetch.io.active   := io.active
@@ -133,6 +135,8 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
         val out            = Output(Vec(c.renameWidth, new MicroOp))
       })
       val mem = Module(new IdealICache(words, 0x1000))
+      mem.init.valid := false.B
+      mem.init.bits  := DontCare
       val fe  = Module(new Frontend)
       fe.io.imem <> mem.io
       fe.io.active   := io.active
@@ -183,6 +187,8 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
       val out      = Output(Vec(c.renameWidth, new MicroOp))
     })
     val mem = Module(new IdealICache(words, 0x1000))
+    mem.init.valid := false.B
+    mem.init.bits  := DontCare
     val fe  = Module(new Frontend)
     fe.io.imem <> mem.io
     fe.io.active   := !io.train

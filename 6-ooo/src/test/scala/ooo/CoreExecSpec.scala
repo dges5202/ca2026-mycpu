@@ -9,7 +9,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 
 import scala.collection.mutable.ArrayBuffer
 
-class CoreExecSpec extends AnyFlatSpec with ChiselSim {
+/** All tests run on one compiled core per data-memory latency (D-095): each resets it and loads its program. */
+class CoreExecSpec extends AnyFlatSpec with ChiselSim with SharedSim[Core] {
   // Core timing without cache misses (idealCaches): these tests count cycles inside the core.
   implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(idealCaches = true)
 
@@ -38,7 +39,17 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  "Core" should "execute RV32I ALU instructions with RAW dependencies and emit exact commitTrace" in {
+  protected def sharedModel(latency: Int) =
+    new Core(c, memImage = Some((BigInt(0x1000), 8192)), dmemReadLatency = latency)
+
+  /** Resets the core and loads `prog` at 0x1000 and `data` at 0x1000 in the data memory. */
+  private def load(dut: Core, prog: Seq[BigInt], data: Seq[Int] = Seq.empty): Unit = {
+    idleCore(dut)
+    SharedSim.loadCore(dut, 0x1000, prog, 0x1000, data)
+  }
+
+  "Core" should "execute RV32I ALU instructions with RAW dependencies and emit exact commitTrace" in report("t1")
+  shared("t1", 0) { (dut, note) =>
     val prog = Seq(
       BigInt("00a00093", 16), // 0x1000: addi x1, x0, 10
       BigInt("02000113", 16), // 0x1004: addi x2, x0, 32
@@ -50,7 +61,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16)  // 0x101c: nop
     )
 
-    simulate(new Core(c, Some(prog))) { dut =>
+    locally {
+      load(dut, prog)
       idleCore(dut)
 
       val commits = ArrayBuffer.empty[(Long, Long, Int, Long)]
@@ -80,7 +92,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "execute a BNE countdown loop with branch mispredict recovery" in {
+  it should "execute a BNE countdown loop with branch mispredict recovery" in report("t2")
+  shared("t2", 0) { (dut, note) =>
     // 0x1000: addi x1, x0, 3      (0x00300093)  // n = 3
     // 0x1004: addi x2, x0, 0      (0x00000113)  // sum = 0
     // 0x1008: add  x2, x2, x1     (0x00110133)  // sum += n
@@ -100,7 +113,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16)
     )
 
-    simulate(new Core(c, Some(prog))) { dut =>
+    locally {
+      load(dut, prog)
       idleCore(dut)
 
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
@@ -134,7 +148,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "recover nested mispredicts with ROB-walk undo (M2 e2e)" in {
+  it should "recover nested mispredicts with ROB-walk undo (M2 e2e)" in report("t3")
+  shared("t3", 0) { (dut, note) =>
     // Two cold always-taken beqs back-to-back so the second flush can land mid-walk.
     // 0x1000: beq +32 -> 0x1020 (mispredict 1; fall-through is wrong-path with many hasRd)
     // 0x1020: beq +32 -> 0x1040 (mispredict 2)
@@ -169,7 +184,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
           BigInt("00000013", 16)
         )
 
-    simulate(new Core(c, Some(prog))) { dut =>
+    locally {
+      load(dut, prog)
       idleCore(dut)
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
       for (_ <- 0 until 160 if !commits.exists(t => t._1 == 0x1044L && t._2 == 4)) {
@@ -199,7 +215,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "handle wrong-path call/return under nested mispredict (M2 e2e)" in {
+  it should "handle wrong-path call/return under nested mispredict (M2 e2e)" in report("t4")
+  shared("t4", 0) { (dut, note) =>
     // 0x1000: jal ra, body (+0x20)     push 0x1004
     // 0x1004: addi x3,99               after correct return
     // body @ 0x1020:
@@ -227,7 +244,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16)
     )
 
-    simulate(new Core(c, Some(prog))) { dut =>
+    locally {
+      load(dut, prog)
       idleCore(dut)
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
       for (_ <- 0 until 120 if !commits.exists(t => t._1 == 0x1004L && t._2 == 3)) {
@@ -253,7 +271,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "restore RAS on EX mispredict after a wrong-path call (D-073)" in {
+  it should "restore RAS on EX mispredict after a wrong-path call (D-073)" in report("t5")
+  shared("t5", 0) { (dut, note) =>
     // 0x1000: jal  ra, callee (+8)     — push return 0x1004
     // 0x1004: addi x3, x0, 99          — success marker after correct return
     // 0x1008: beq  x0, x0, ok (+12)    — always taken; cold BTB => predicted NT
@@ -273,7 +292,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16)
     )
 
-    simulate(new Core(c, Some(prog))) { dut =>
+    locally {
+      load(dut, prog)
       idleCore(dut)
 
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
@@ -300,10 +320,12 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "read misa via CSRRS at ROB head (D-075)" in {
+  it should "read misa via CSRRS at ROB head (D-075)" in report("t6")
+  shared("t6", 0) { (dut, note) =>
     // 0x1000: csrrs x1, misa, x0
     val prog = Seq(BigInt("301020f3", 16), BigInt("00000013", 16), BigInt("00000013", 16), BigInt("00000013", 16))
-    simulate(new Core(c, Some(prog))) { dut =>
+    locally {
+      load(dut, prog)
       idleCore(dut)
       var got = Option.empty[Long]
       for (_ <- 0 until 40 if got.isEmpty) {
@@ -322,7 +344,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "take ecall to mtvec and not commit the ecall (D-075)" in {
+  it should "take ecall to mtvec and not commit the ecall (D-075)" in report("t7")
+  shared("t7", 0) { (dut, note) =>
     // 0x1000: lui x1, 2; csrrw x0, mtvec, x1; ecall; addi (wrong-path)
     // 0x2000: addi x3, x0, 99  (handler)
     val head = Seq(
@@ -335,7 +358,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     val handler = Seq(BigInt("06300193", 16), BigInt("00000013", 16), BigInt("00000013", 16), BigInt("00000013", 16))
     val prog = head ++ pad ++ handler
 
-    simulate(new Core(c, Some(prog))) { dut =>
+    locally {
+      load(dut, prog)
       idleCore(dut)
       val commits = ArrayBuffer.empty[(Long, Int, Long)]
       var trapSeen = false
@@ -371,7 +395,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "emit store mem fields on commitTrace (M3 co-sim record)" in {
+  it should "emit store mem fields on commitTrace (M3 co-sim record)" in report("t8")
+  shared("t8", 0) { (dut, note) =>
     // 0x1000: lui x2,1; addi x2,x2,0x100 -> 0x1100; addi x1,0,0x55; sw x1,0(x2)
     val prog = Seq(
       BigInt("00001137", 16),
@@ -383,7 +408,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16),
       BigInt("00000013", 16)
     )
-    simulate(new Core(c, Some(prog))) { dut =>
+    locally {
+      load(dut, prog)
       idleCore(dut)
       var storeOk = false
       for (_ <- 0 until 60 if !storeOk) {
@@ -405,7 +431,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "return from mret to mepc (D-075)" in {
+  it should "return from mret to mepc (D-075)" in report("t9")
+  shared("t9", 0) { (dut, note) =>
     // 0x1000 lui x1,1; 0x1004 addi -> 0x1014; 0x1008 csrrw mepc; 0x100c mret; 0x1014 addi x3,99
     val prog2 = Seq(
       BigInt("000010b7", 16), // 0x1000 lui x1, 1
@@ -417,7 +444,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16),
       BigInt("00000013", 16)
     )
-    simulate(new Core(c, Some(prog2))) { dut =>
+    locally {
+      load(dut, prog2)
       idleCore(dut)
       var ok = false
       for (_ <- 0 until 80 if !ok) {
@@ -435,7 +463,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "replay dependents on load miss (D-064) and still commit correct values" in {
+  it should "replay dependents on load miss (D-064) and still commit correct values" in report("t10")
+  shared("t10", 5) { (dut, note) =>
     // Mem at 0x1100 = 0x00000007. Program:
     //   lui x2,1; addi x2,x2,0x100 -> 0x1100
     //   lw  x1,0(x2); addi x3,x1,1; addi x4,x0,9
@@ -454,14 +483,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16),
       BigInt("00000013", 16)
     )
-    simulate(
-      new Core(
-        c,
-        Some(prog),
-        dmemInit = Some((BigInt(0x1000), mem.toSeq)),
-        dmemReadLatency = 5
-      )
-    ) { dut =>
+    locally {
+      load(dut, prog, mem.toSeq)
       idleCore(dut)
       var gotX3 = false
       var gotX4 = false
@@ -492,7 +515,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "not spuriously replay when dmemReadLatency=0" in {
+  it should "not spuriously replay when dmemReadLatency=0" in report("t11")
+  shared("t11", 0) { (dut, note) =>
     val mem = Array.fill(0x200)(0)
     mem(0x100) = 0x05
     val prog = Seq(
@@ -503,14 +527,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00000013", 16),
       BigInt("00000013", 16)
     )
-    simulate(
-      new Core(
-        c,
-        Some(prog),
-        dmemInit = Some((BigInt(0x1000), mem.toSeq)),
-        dmemReadLatency = 0
-      )
-    ) { dut =>
+    locally {
+      load(dut, prog, mem.toSeq)
       idleCore(dut)
       var done = false
       for (_ <- 0 until 80 if !done) {
@@ -530,13 +548,15 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "issue dependent loads at the hit latency via speculative wakeup (D-078)" in {
+  it should "issue dependent loads at the hit latency via speculative wakeup (D-078)" in report("t12")
+  shared("t12", 0) { (dut, note) =>
     // Pointer chase: mem[0x1100] = 0x1100; eight `lw x1,0(x1)` each depend on the previous one.
     val mem = Array.fill(0x200)(0)
     mem(0x101) = 0x11
     val prog = Seq(BigInt("000010b7", 16), BigInt("10008093", 16)) ++ // lui x1,1; addi x1,x1,0x100
       Seq.fill(8)(BigInt("0000a083", 16)) ++ Seq.fill(6)(BigInt("00000013", 16))
-    simulate(new Core(c, Some(prog), dmemInit = Some((BigInt(0x1000), mem.toSeq)))) { dut =>
+    locally {
+      load(dut, prog, mem.toSeq)
       idleCore(dut)
       val loadCommitCycle = scala.collection.mutable.Map.empty[BigInt, Int]
       for (cyc <- 0 until 120 if loadCommitCycle.size < 8) {
@@ -560,7 +580,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "recover an ordering violation from the load and learn it in the predictor (D-015)" in {
+  it should "recover an ordering violation from the load and learn it in the predictor (D-015)" in report("t13")
+  shared("t13", 0) { (dut, note) =>
     // Store address comes from a 3-mul chain, so the younger lw to the same address runs ahead on
     // the first iteration (violation). The predictor then makes the same lw wait: one violation total.
     val prog = Seq(
@@ -582,8 +603,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       "00000013",
       "00000013"
     ).map(BigInt(_, 16))
-    simulate(new Core(c, Some(prog), dmemInit = Some((BigInt(0x1000), Seq.fill(0x200)(0))))) {
-      dut =>
+    locally {
+      load(dut, prog, Seq.fill(0x200)(0))
         idleCore(dut)
         val lwVals = ArrayBuffer.empty[BigInt]
         for (_ <- 0 until 300 if lwVals.size < 2) {
@@ -600,7 +621,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "access devices only on the right path, once each, in program order (spec Devices)" in {
+  it should "access devices only on the right path, once each, in program order (spec Devices)" in report("t14")
+  shared("t14", 0) { (dut, note) =>
     val prog = Seq(
       BigInt("100000b7", 16), // 0x1000: lui  x1, 0x10000      UART base
       BigInt("04100113", 16), // 0x1004: addi x2, x0, 0x41
@@ -614,7 +636,8 @@ class CoreExecSpec extends AnyFlatSpec with ChiselSim {
       BigInt("00100413", 16)  // 0x1024: addi x8, x0, 1
     ) ++ Seq.fill(8)(BigInt("00000013", 16))
 
-    simulate(new Core(c, Some(prog))) { dut =>
+    locally {
+      load(dut, prog)
       idleCore(dut)
       val events  = ArrayBuffer.empty[(Boolean, Long, Long)] // (write, addr, data)
       val commits = ArrayBuffer.empty[(Long, Int, Long)]

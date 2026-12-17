@@ -50,6 +50,13 @@ class IdealDMem(
     (BigInt(b0) | (BigInt(b1) << 8) | (BigInt(b2) << 16) | (BigInt(b3) << 24)).U(32.W)
   }
   val mem = RegInit(VecInit(initWords))
+  /** Loader (D-095): writes two words at once, for a test bench while the core is not active. */
+  val init = IO(Flipped(Valid(new MemInit)))
+  when(init.valid) {
+    val w = (init.bits.addr - baseAddr.U)(wIdxBit + 1, 2) & ~1.U(wIdxBit.W)
+    mem(w)       := init.bits.data(31, 0)
+    mem(w + 1.U) := init.bits.data(63, 32)
+  }
 
   def readWord(addr: UInt): UInt = {
     val rOff  = addr - baseAddr.U

@@ -196,6 +196,7 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
         // reset, then write the image 8 bytes a cycle while the core is not active
         dut.io.active.poke(false.B)
         dut.io.memInit.valid.poke(false.B)
+        dut.io.memInit.bits.dataSide.poke(false.B)
         dut.reset.poke(true.B)
         dut.clock.step()
         dut.reset.poke(false.B)

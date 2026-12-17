@@ -57,6 +57,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Role:** Combinational word-ROM instruction cache model for early verification (M2–M3).
 - **I/O:** Flipped `LineMemPort(c.icacheLineBytes)`.
 - **Cycle / Latency:** **0 cycles** (combinational response on `req.fire`). Returns `fault=true` if `lineAddr < base` or out of range.
+- **Loader (D-095):** with `loadWords` > 0, a memory of that many words, empty after reset, instead of the ROM; `init` writes two words at once (`Core.io.memInit` with `dataSide` = 0), and the range ends after the last word written.
 
 ### `ICache` (`src/main/scala/ooo/frontend/ICache.scala`) — M5
 - **Role:** RSD's I$ (`ICache.sv`): `icacheBytes` (4 KiB), `icacheWays` (2) ways, 8-byte lines (one memory entry), NRU replacement (RSD `UpdateNRUState` / `DecideWayToEvictByNRUState`), one miss at a time. Used by `Core` unless `idealCaches` (unit tests that count core cycles).
@@ -208,11 +209,12 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Role:** Ideal D-mem for M3/M4. `readLatencyCycles=0` (default): combinational read. `N>0`: single outstanding pipelined read (D-064 miss model).
 - **I/O:** `read{addr,reqValid,data,respValid}`, `write{en,addr,data,size}`.
 - **Cycle / Latency:** read **0** or **N**; write **1**.
+- **Loader (D-095):** `init` writes two words at once (`Core.io.memInit` with `dataSide` = 1), for a test bench while the core is not active.
 
 ### `MainMemory` (`src/main/scala/ooo/mem/MainMemory.scala`) — M5
 - **Role:** main memory with RSD's timing (`Memory.sv` + `MemoryLatencySimulator.sv`, fixed delay, D-042): one 64-bit entry per request.
 - **Timing:** `req.ready` when not busy; busy 2 cycles after a read or a write. Taken in cycle t: the array is read or written in t + 1; read data in t + 7 with the request's serial (`nextSerial`, RSD `nextMemReadSerial`); `writeDone` in t + 4.
-- **Loader:** `init` writes one entry at once, for a test bench while the core is not active (`Core.io.memInit`, D-094).
+- **Loader:** `init` writes one entry at once, for a test bench while the core is not active (`Core.io.memInit`, D-094). `MemInit.dataSide` is for the ideal caches (D-095); one main memory takes both.
 - **Use:** in `Core` (unless `idealCaches`) one memory for instructions and data: the program image from `imemBase`, and `dmemInit` where the image has nothing; at least 8 KiB. Requests from the `ICache` first, then the `DCache` (RSD `MemoryAccessController`).
 
 ### `DCache` (`src/main/scala/ooo/mem/DCache.scala`) — M5

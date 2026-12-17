@@ -14,8 +14,10 @@ import scala.collection.mutable.ArrayBuffer
   * A program is first run without interrupts. The same program is then run with timer interrupts that
   * arrive at many different cycles. Without the instructions of the interrupt handler, both runs must
   * give the same events, and each interrupt's `mepc` must be the pc of the next event.
+  *
+  * All tests run on one compiled core (D-095): each run resets it and loads its program.
   */
-class InterruptSpec extends AnyFlatSpec with ChiselSim {
+class InterruptSpec extends AnyFlatSpec with ChiselSim with SharedSim[Core] {
   implicit val c: CoreConfig = CoreConfig.RsdMatched
 
   private def m(v: Int, hi: Int, lo: Int): Long = (v.toLong >> lo) & ((1L << (hi - lo + 1)) - 1)
@@ -125,16 +127,18 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  private def core(main: Seq[BigInt]) =
-    new Core(c, Some(image(main)), dmemInit = Some((BigInt(0x1000), Seq.fill(0x200)(0))))
-
-  private def baseline(main: Seq[BigInt], n: Int): Seq[Ev] = {
+  /** One core for every test (D-095): main memory from 0x1000, which each run fills (`load`). */
+  protected def sharedModel(variant: Int) = new Core(c, memImage = Some((BigInt(0x1000), 8192)))
+  /** Resets the core and loads `image(main)`; the data at 0x1100 is 0. */
+  private def load(dut: Core, main: Seq[BigInt]): Unit = {
+    idle(dut)
+    SharedSim.loadCore(dut, 0x1000, image(main))
+  }
+  private def baseline(dut: Core, main: Seq[BigInt], n: Int): Seq[Ev] = {
     val ev = ArrayBuffer.empty[Ev]
-    simulate(core(main)) { dut =>
-      idle(dut)
-      var cyc = 0
-      while (ev.size < n && cyc < 40 * n) { ev ++= step(dut)._1; cyc += 1 }
-    }
+    load(dut, main)
+    var cyc = 0
+    while (ev.size < n && cyc < 40 * n) { ev ++= step(dut)._1; cyc += 1 }
     assert(ev.size >= n, s"only ${ev.size} events without interrupts")
     ev.toSeq
   }
@@ -144,14 +148,15 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
     * Returns, for each interrupt, the last events before it (newest first, in the slots in which they really
     * retired) and the event that it came before (in its slot without interrupts).
     */
-  private def check(main: Seq[BigInt], gaps: Seq[Int], n: Int = 1500, drain: Boolean = false, bound: Int = 300): Seq[(Seq[Ev], Ev)] = {
-    val gold  = baseline(main, n)
+  private def check(dut: Core, note: ArrayBuffer[String], main: Seq[BigInt], gaps: Seq[Int], n: Int = 1500,
+      drain: Boolean = false, bound: Int = 300): Seq[(Seq[Ev], Ev)] = {
+    val gold  = baseline(dut, main, n)
     val first = gold.indexWhere(_.pc >= mainPc)
     val seen  = ArrayBuffer.empty[(Seq[Ev], Ev)]
     var last  = Seq.empty[Ev]
     var worst = 0
-    simulate(core(main)) { dut =>
-      idle(dut)
+    locally {
+      load(dut, main)
       var idx = 0
       def plain(ev: Seq[Ev]): Unit = ev.foreach { e =>
         assert(e == gold(idx), s"event $idx after ${seen.size} interrupts, the last one before ${seen.lastOption.map(_._2)}")
@@ -205,7 +210,7 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
       val end = idx + 50
       while (idx < end) plain(step(dut)._1)
     }
-    info(s"${seen.size} interrupts, taken at most $worst cycles after they arrive")
+    note += s"${seen.size} interrupts, taken at most $worst cycles after they arrive"
     assert(seen.size == gaps.size, "the program is too short for all gaps")
     seen.toSeq
   }
@@ -214,45 +219,52 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
   private def opcode(e: Ev)   = (e.inst & 0x7f).toInt
   private def taken(p: (Seq[Ev], Ev)) = p._2.pc != p._1.head.pc + 4
 
-  "An interrupt" should "return to the instruction after both slots of a dual commit" in {
-    val seen = check(Seq.tabulate(1000)(k => addi(5 + k % 4, 5 + k % 4, k % 100)), 0 until 8, n = 950, drain = true)
+  "An interrupt" should "return to the instruction after both slots of a dual commit" in report("t1")
+  shared("t1") { (dut, note) =>
+    val seen = check(dut, note, Seq.tabulate(1000)(k => addi(5 + k % 4, 5 + k % 4, k % 100)), 0 until 8, n = 950, drain = true)
     assert(seen.count(_._1.head.slot == 1) > 3)
   }
 
-  it should "return to the target of a taken branch" in {
+  it should "return to the target of a taken branch" in report("t2")
+  shared("t2") { (dut, note) =>
     // beq to the next line, again and again: cold predictor, so every one is mispredicted.
-    val seen = check(Seq(addi(5, 5, 1), b(0, 0, 0, 12), nop, nop, b(0, 0, 0, -16)), 0 until 40)
+    val seen = check(dut, note, Seq(addi(5, 5, 1), b(0, 0, 0, 12), nop, nop, b(0, 0, 0, -16)), 0 until 40)
     assert(seen.exists(p => opcode(p._1.head) == 0x63 && taken(p)))
   }
 
-  it should "return to the target of jal and jalr" in {
-    val seen = check(Seq(jal(1, 12), addi(5, 5, 1), jal(0, -8), addi(6, 6, 1), jalr(0, 1)), 0 until 40)
+  it should "return to the target of jal and jalr" in report("t3")
+  shared("t3") { (dut, note) =>
+    val seen = check(dut, note, Seq(jal(1, 12), addi(5, 5, 1), jal(0, -8), addi(6, 6, 1), jalr(0, 1)), 0 until 40)
     assert(seen.exists(p => opcode(p._1.head) == 0x6f) && seen.exists(p => opcode(p._1.head) == 0x67))
   }
 
-  it should "return to the target of an mret" in {
-    val seen = check(Seq(addi(5, 5, 1), ecall, jal(0, -8)), 0 until 60)
+  it should "return to the target of an mret" in report("t4")
+  shared("t4") { (dut, note) =>
+    val seen = check(dut, note, Seq(addi(5, 5, 1), ecall, jal(0, -8)), 0 until 60)
     // `mret` sets MIE at the end of the cycle in which it redirects fetch, so one group (the jal) still runs.
     assert(seen.exists(p => p._1.take(2).exists(isMret)))
   }
 
-  it should "be taken in a bounded time in a loop that keeps the ROB busy" in {
+  it should "be taken in a bounded time in a loop that keeps the ROB busy" in report("t5")
+  shared("t5") { (dut, note) =>
     // Dependent divides are slower than fetch, so without a hold the ROB never gets empty.
     val body = Seq(addi(6, 0, 3), addi(5, 0, -7)) ++ Seq.fill(4)(Seq(r(1, 6, 5, 4, 7), r(1, 6, 7, 6, 5))).flatten
-    check(body :+ jal(0, -4 * (body.size - 1)), (0 until 30).map(_ * 3), bound = 1500)
+    check(dut, note, body :+ jal(0, -4 * (body.size - 1)), (0 until 30).map(_ * 3), bound = 1500)
   }
 
-  it should "be taken between two instructions that retire together without it" in {
+  it should "be taken between two instructions that retire together without it" in report("t6")
+  shared("t6") { (dut, note) =>
     // The divide is the second one of its fetch group and late, so it retires together with the first one of
     // the next group, and so on: the interrupt stops fetch between two groups, which is between the two slots.
     val body = Seq(addi(6, 0, 3), r(1, 6, 5, 5, 7)) ++ Seq.tabulate(12)(k => addi(8 + k % 4, 8 + k % 4, 1 + k))
-    val seen = check(body :+ jal(0, -4 * body.size), 0 until 40, n = 3000) // the loop jal is predicted once trained
+    val seen = check(dut, note, body :+ jal(0, -4 * body.size), 0 until 40, n = 3000) // the loop jal is predicted once trained
     val n    = seen.count(_._2.slot == 1)
-    info(s"$n of them between the two slots")
+    note += s"$n of them between the two slots"
     assert(n > 3)
   }
 
-  it should "be precise at any cycle of a mixed program" in {
+  it should "be precise at any cycle of a mixed program" in report("t7")
+  shared("t7") { (dut, note) =>
     val main = Seq(
       addi(5, 5, 1), //          0x1080
       addi(6, 6, 2),
@@ -276,12 +288,13 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
       r(1, 10, 10, 0, 10), //    mul
       jalr(0, 1) //              0x10d0
     )
-    val seen = check(main, (0 until 150).map(k => (k * 37) % 150 / 2), n = 5000)
-    info(s"distinct boundaries: ${seen.map(p => (p._1.head.pc, p._2.pc)).distinct.size}")
+    val seen = check(dut, note, main, (0 until 150).map(k => (k * 37) % 150 / 2), n = 5000)
+    note += (s"distinct boundaries: ${seen.map(p => (p._1.head.pc, p._2.pc)).distinct.size}")
     assert(seen.count(p => p._2.trap) > 0, "no interrupt right before an ecall / ebreak")
   }
 
-  "mtval" should "be the pc, the instruction word or 0, by the cause (T3-02)" in {
+  "mtval" should "be the pc, the instruction word or 0, by the cause (T3-02)" in report("t8")
+  shared("t8") { (dut, note) =>
     val badCsr = csrrw(0, 0x7c0, 5) // no such CSR
     val main = Seq(
       ecall, //       0x1080
@@ -298,8 +311,8 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
       (0x108cL, 2L, csrrwi(0, 0xc00, 1).toLong),
       (0x80000L, 1L, 0x80000L)
     )
-    simulate(core(main)) { dut =>
-      idle(dut)
+    locally {
+      load(dut, main)
       val traps = ArrayBuffer.empty[(Long, Long)]
       val regs  = Array.fill(32)(0L)
       val got   = ArrayBuffer.empty[(Long, Long, Long)]
@@ -321,13 +334,13 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
     * exceptions as the handler reads them (mepc, mcause, mtval), the same from `trapTrace` (pc, cause,
     * tval), the retired pcs, and the last value written to each register.
     */
-  private def runTraps(main: Seq[BigInt], until: Long): (Seq[(Long, Long, Long)], Seq[(Long, Long, Long)], Seq[Long], Array[Long]) = {
+  private def runTraps(dut: Core, main: Seq[BigInt], until: Long): (Seq[(Long, Long, Long)], Seq[(Long, Long, Long)], Seq[Long], Array[Long]) = {
     val read  = ArrayBuffer.empty[(Long, Long, Long)]
     val trace = ArrayBuffer.empty[(Long, Long, Long)]
     val pcs   = ArrayBuffer.empty[Long]
     val regs  = Array.fill(32)(0L)
-    simulate(core(main)) { dut =>
-      idle(dut)
+    locally {
+      load(dut, main)
       var cyc = 0
       while (!pcs.contains(until) && cyc < 3000) {
         val tc = dut.io.trapTrace.bits.cause.peek().litValue.toLong
@@ -347,7 +360,8 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
     (read.toSeq, trace.toSeq, pcs.toSeq, regs)
   }
 
-  "An illegal instruction" should "trap with mtval = the word and not retire; every legal form retires (T3-02)" in {
+  "An illegal instruction" should "trap with mtval = the word and not retire; every legal form retires (T3-02)" in report("t9")
+  shared("t9") { (dut, note) =>
     val illegal = Seq(
       "ffffffff", // no opcode
       "00000000", // low bits not 11
@@ -372,7 +386,7 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
     ).map(BigInt(_, 16))
     val main = illegal ++ legal :+ jal(0, 0)
     val end  = mainPc + 4L * (main.size - 1)
-    val (read, trace, pcs, _) = runTraps(main, end)
+    val (read, trace, pcs, _) = runTraps(dut, main, end)
     val want = illegal.zipWithIndex.map { case (w, k) => (mainPc + 4L * k, 2L, w.toLong) }
     assert(read == want, "(mepc, mcause, mtval) as the handler reads them")
     assert(trace == want, "(pc, cause, tval) in trapTrace")
@@ -383,7 +397,8 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  "A misaligned load, store or jump" should "trap with mtval = the address or target, and change nothing (T3-02)" in {
+  "A misaligned load, store or jump" should "trap with mtval = the address or target, and change nothing (T3-02)" in report("t10")
+  shared("t10") { (dut, note) =>
     // x2 = 0x1100 (setup); memory there is 0
     val main = Seq(
       addi(5, 0, 0x55), //   0x1080
@@ -403,7 +418,7 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
       lw(10, 0, 2), //       0x10b8
       jal(0, 0) //           0x10bc
     )
-    val (read, trace, pcs, regs) = runTraps(main, 0x10bc)
+    val (read, trace, pcs, regs) = runTraps(dut, main, 0x10bc)
     val want = Seq(
       (0x1088L, 4L, 0x1102L),
       (0x108cL, 4L, 0x1101L),
@@ -421,7 +436,8 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
     assert(regs(9) == 0x55 && regs(10) == 0x55, "a misaligned store changed memory")
   }
 
-  "A CSR write to minstret" should "replace the count of the instruction that writes it (T3-04)" in {
+  "A CSR write to minstret" should "replace the count of the instruction that writes it (T3-04)" in report("t11")
+  shared("t11") { (dut, note) =>
     val main = Seq(
       addi(14, 0, 100),
       csrrw(0, 0xb02, 14), // minstret = 100
@@ -434,11 +450,12 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
       csrr(18, 0xb02), //     105 + csrr x16, addi, csrrw (not counted), csrr x17 = 108
       jal(0, 0)
     )
-    val (_, _, _, regs) = runTraps(main, mainPc + 4L * 12)
+    val (_, _, _, regs) = runTraps(dut, main, mainPc + 4L * 12)
     assert((regs(15), regs(16), regs(17), regs(18)) == ((100L, 105L, 7L, 108L)))
   }
 
-  "A CSR op, fence, mret or wfi" should "execute with no younger instruction executed past it (spec, D-090)" in {
+  "A CSR op, fence, mret or wfi" should "execute with no younger instruction executed past it (spec, D-090)" in report("t12")
+  shared("t12") { (dut, note) =>
     // Each serialized op follows a long divide, so without serialization the younger addi runs ahead and
     // retires right after it. With it, the addi is renamed only after the serialized op has retired.
     val div = r(1, 6, 5, 4, 7) // div x7, x5, x6
@@ -455,8 +472,8 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
       jal(0, 0) //                                     0x10c8
     )
     val cycleOf = scala.collection.mutable.Map.empty[Long, Int]
-    simulate(core(main)) { dut =>
-      idle(dut)
+    locally {
+      load(dut, main)
       var cyc = 0
       while (!cycleOf.contains(0x10c8) && cyc < 2000) {
         step(dut)._1.foreach(e => if (!e.trap) cycleOf.getOrElseUpdate(e.pc, cyc))
@@ -465,7 +482,7 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim {
     }
     for ((ser, next) <- Seq(0x108cL -> 0x1090L, 0x1098L -> 0x109cL, 0x10a4L -> 0x10a8L, 0x10c0L -> 0x10c4L)) {
       val gap = cycleOf(next) - cycleOf(ser)
-      info(f"0x$ser%x to 0x$next%x: $gap cycles")
+      note += f"0x$ser%x to 0x$next%x: $gap cycles"
       assert(gap >= 6, f"the instruction after the serialized op at 0x$ser%x retired $gap cycles after it")
     }
   }

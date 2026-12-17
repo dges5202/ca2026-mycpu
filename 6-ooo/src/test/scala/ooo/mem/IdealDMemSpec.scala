@@ -9,6 +9,7 @@ class IdealDMemSpec extends AnyFlatSpec with ChiselSim {
   "IdealDMem" should "return combinational reads when readLatencyCycles=0" in {
     val init = Seq.fill(16)(0) ++ Seq(0x11, 0x22, 0x33, 0x44)
     simulate(new IdealDMem(sizeBytes = 256, baseAddr = 0x1000, initBytes = init, readLatencyCycles = 0)) { dut =>
+      dut.init.valid.poke(false.B)
       dut.io.write.en.poke(false.B)
       dut.io.read.reqValid.poke(false.B)
       dut.io.read.addr.poke(0x1010.U)
@@ -20,6 +21,7 @@ class IdealDMemSpec extends AnyFlatSpec with ChiselSim {
   it should "delay reads by N cycles when readLatencyCycles=N" in {
     val init = Seq.fill(16)(0) ++ Seq(0xaa, 0xbb, 0xcc, 0xdd)
     simulate(new IdealDMem(sizeBytes = 256, baseAddr = 0x1000, initBytes = init, readLatencyCycles = 3)) { dut =>
+      dut.init.valid.poke(false.B)
       dut.io.write.en.poke(false.B)
       dut.io.read.reqValid.poke(false.B)
       dut.io.read.addr.poke(0x1010.U)
