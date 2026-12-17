@@ -22,7 +22,9 @@
 | I-5 | 只加大 PRF（約 96，D-074） | rename 比較不會因為沒有空暫存器而停 | PRF 面積；編號變 7 bit | 額外實驗 |
 | I-6 | 更寬的取指 / rename / commit | IPC 上限提高 | 埠數變多；8B line 要跨 line 取指 | 歸因：width、跨 line 取指 |
 | I-7 | Store sets | 相依預測更準，少誤擋和重來 | 表格和 store 追蹤 | 選做 |
-| I-8 | 指令融合（例如 `lui`+`addi`） | 省 IQ / ROB 的格子 | `minstret` 和逐條比對仍要算兩條 | 不在必做清單 |
+| I-8 | 指令融合（例如 `lui`+`addi`）；另外同運算元的 `div`+`rem` 共用一次除法（學生提出，2026-12-17） | 省 IQ / ROB 的格子；縮短相依鏈（例如查表的 `slli`+`add`+`lw`）；`div`+`rem` 省一整個除法（約 34 拍） | `minstret` 和逐條比對仍要算兩條；兩條要在同一個取指 line 才好合；例外要能拆開；`div`+`rem` 寫兩個 rd | 不在必做清單 |
+
+I-8 的統計（Embench 19 個程式、6491 萬條指令，每千條出現幾次；`comparison/results/fusion-pairs.md`，`scripts/fusion_stats.py`）：`lui+addi` 7.7、`lui`+load/store 5.9、`add`+load 5.9、`slli+add` 5.5、`slli+srli` 5.0、`auipc+addi` 0.3、`auipc+jalr` 0；比較加分支（`slt`+分支）0（編譯器直接用 `blt` / `bge`）；`div`+`rem` 同運算元 0.8，只在 cubic、minver、nbody、st、wikisort（軟體浮點）；ud 的除法每千條 33.8 個但沒有成對。全部加起來約 3%，兩條在同一個 8 byte line 的約 1.3%。
 | I-9 | 迴圈預測（D-072） | 固定圈數的長迴圈 | 圈數要還原；先用軟體模型評估 | 不在必做清單 |
 | I-10 | 最舊優先的挑選（D-023）**← 保留給學生手寫（D-086）** | 關鍵路徑上的指令先走 | 年齡矩陣（D-022） | 額外實驗 |
 | I-11 | 完整 bypass（含乘除，D-020） | 乘除結果早點可用 | bypass 線路變多 | 額外實驗 |
