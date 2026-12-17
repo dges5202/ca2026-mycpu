@@ -5,6 +5,7 @@
 workload,config,mycpu_instret,mycpu_cycles,mycpu_ipc,rsd_instret,rsd_cycles,rsd_ipc,delta_pct,notes
 dhrystone,RsdMatched,1070020,764919,1.3989,1088019,798806,1.3621,+2.70,same Lab dhrystone.c; within 5%
 coremark,RsdMatched,299893,279935,1.0713,299879,316006,0.9490,+12.89,instret matched; see coremark-gap.md
-embench-crc32,RsdMatched,3831162,2558799,1.4973,4006422,2551080,1.5709,-4.68,Embench source; within 5%; crt differs
+embench-crc32,RsdMatched,3831162,2558799,1.4973,4006422,2551080,1.5709,-4.68,within 5%; crt differs
+embench-matmult-int,RsdMatched,3670169,2764167,1.3278,4368162,3098193,1.4101,-5.84,slightly outside 5%; crt differs
 embench-geo,RsdMatched,,,,,,,partial — need full integer set on MyCPU
 duremark,RsdMatched,1084946,1004068,1.0806,,,,,interim only
