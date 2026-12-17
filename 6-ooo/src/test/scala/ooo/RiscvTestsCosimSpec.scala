@@ -138,29 +138,42 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
     info(s"$name: RSD matched Spike (PC + 32 registers per commit)")
   }
 
-  /** `t2Div`: with T2's divider (`divEarlyOut = false`, D-081); no RSD leg, and the result line is not
-    * the "1-to-1 in" one that the cycle totals are taken from.
-    */
-  private def runCoreCosim(name: String, suite: String = "rv32ui", t2Div: Boolean = false): Unit = {
-    val t = compileAndRunSpike(name, suite)
-    implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = BigInt(t.startPc), divEarlyOut = !t2Div)
-    val lineBytes   = c.icacheLineBytes
-    val alignedBase = BigInt(t.basePc) & ~BigInt(lineBytes - 1)
-    val leadZeros   = ((BigInt(t.basePc) - alignedBase) / 4).toInt
-    val rawWords    = Seq.fill(leadZeros)(BigInt(0)) ++ t.words
-    val wpl         = c.wordsPerLine
-    val tailPad     = (wpl - (rawWords.length % wpl)) % wpl + wpl
-    val paddedWords = rawWords ++ Seq.fill(tailPad)(BigInt(0x00000013))
+  private val Base     = BigInt("80000000", 16)
+  private val MemBytes = 8192
 
-    simulate(new Core(c, Some(paddedWords), Some(alignedBase), Some((BigInt(t.basePc), t.allBytes)))) { dut =>
+  private val tests: Seq[(String, String)] =
+    Seq("add", "addi", "beq", "lw", "sw", "ld_st", "st_ld", "simple", "lui", "auipc", "and", "andi", "or", "ori",
+      "xor", "xori", "sub", "slt", "slti", "sltiu", "sltu", "sll", "slli", "srl", "srli", "sra", "srai", "bne", "blt",
+      "bge", "bltu", "bgeu", "jal", "jalr", "lb", "lbu", "lh", "lhu", "sb", "sh").map(_ -> "rv32ui") ++
+      Seq("mul", "mulh", "mulhsu", "mulhu", "div", "divu", "rem", "remu").map(_ -> "rv32um")
+
+  /** `COSIM_ONLY=add,lw` runs only those tests. */
+  private val only: Option[Set[String]] = sys.env.get("COSIM_ONLY").map(_.split(",").map(_.trim).toSet)
+
+  /** Runs the tests on one Core model (D-094): reset, write the program into main memory, run from `_env_start`
+    * (as Spike and RSD), and compare every commit from `_start` with Spike. A mismatch or a time-out
+    * is collected, and the next test runs. Returns the failures.
+    * `t2Div`: with T2's divider (`divEarlyOut = false`, D-081); the result line is not the "1-to-1 in" one that
+    * the cycle totals are taken from.
+    */
+  private def runCoreCosims(sel: Seq[(String, String, CompiledTest)], t2Div: Boolean): Seq[String] = {
+    // The core starts at Base, where the loader puts `j _env_start` (`_env_start` is the first byte of the
+    // image, after the ELF headers, and moves a little from test to test). The jump commits before `_start`.
+    implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = Base, divEarlyOut = !t2Div)
+    def jal0(off: Long): BigInt = {
+      val i = off & 0x1fffff
+      BigInt((((i >> 20) & 1) << 31) | (((i >> 1) & 0x3ff) << 21) | (((i >> 11) & 1) << 20) | (((i >> 12) & 0xff) << 12) | 0x6f)
+    }
+    val fails = ArrayBuffer.empty[String]
+    simulate(new Core(c, memImage = Some((Base, MemBytes)))) { dut =>
       dut.io.hartId.poke(0.U)
-      dut.io.active.poke(true.B)
       dut.io.redirect.valid.poke(false.B)
       dut.io.redirect.target.poke(0.U)
       dut.io.stall.poke(false.B)
       dut.io.msip.poke(false.B)
       dut.io.mtip.poke(false.B)
       dut.io.meip.poke(false.B)
+      dut.io.time.poke(0.U)
       dut.io.recoveryStart.valid.poke(false.B)
       dut.io.recoveryStart.bits.target.poke(0.U)
       dut.io.recoveryStart.bits.gh.poke(0.U)
@@ -176,242 +189,84 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
         dut.io.recoveryUndoIn(i).prd.poke(0.U)
       }
 
-      val maxCycles = t.golden.size * 12 + 200
-      var idx       = 0
-      var cyc       = 0
-      while (idx < t.golden.size && cyc < maxCycles) {
+      for ((name, _, t) <- sel) {
+        val off = (t.basePc - Base).toInt
+        assert(off >= 8 && off + t.allBytes.length <= MemBytes, s"[$name] image must start after the jump and fit")
+        // reset, then write the image 8 bytes a cycle while the core is not active
+        dut.io.active.poke(false.B)
+        dut.io.memInit.valid.poke(false.B)
+        dut.reset.poke(true.B)
         dut.clock.step()
-        cyc += 1
-        for (i <- 0 until c.commitWidth if idx < t.golden.size) {
-          if (dut.io.commitTrace(i).valid.peek().litToBoolean) {
-            val pc    = dut.io.commitTrace(i).bits.pc.peek().litValue.toLong & 0xffffffffL
-            val rd    = dut.io.commitTrace(i).bits.rd.peek().litValue.toInt
-            val rdVal = dut.io.commitTrace(i).bits.rdVal.peek().litValue.toLong & 0xffffffffL
-            val (gPc, gRd, gVal) = t.golden(idx)
-            assert(
-              (pc, rd, rdVal) == (gPc, gRd, gVal),
-              f"[$name] MISMATCH at commit #$idx (cycle $cyc): " +
-                f"DUT=(pc=0x$pc%08x, x$rd=0x$rdVal%08x) vs Spike=(pc=0x$gPc%08x, x$gRd=0x$gVal%08x)"
-            )
-            idx += 1
+        dut.reset.poke(false.B)
+        for (e <- off / 8 until (off + t.allBytes.length + 7) / 8) {
+          val v = (0 until 8).map(b => BigInt(t.allBytes.lift(8 * e + b - off).getOrElse(0)) << (8 * b)).sum
+          dut.io.memInit.valid.poke(true.B)
+          dut.io.memInit.bits.addr.poke((Base + 8 * e).U)
+          dut.io.memInit.bits.data.poke(v.U)
+          dut.clock.step()
+        }
+        dut.io.memInit.valid.poke(true.B)
+        dut.io.memInit.bits.addr.poke(Base.U)
+        dut.io.memInit.bits.data.poke((BigInt(0x00000013) << 32 | jal0(off)).U)
+        dut.clock.step()
+        dut.io.memInit.valid.poke(false.B)
+        dut.io.active.poke(true.B)
+
+        val maxCycles = t.golden.size * 12 + 400
+        var idx       = 0
+        var cyc       = 0
+        var started   = false // commits before `_start` are the environment's (not in the Spike trace)
+        var err: Option[String] = None
+        while (err.isEmpty && idx < t.golden.size && cyc < maxCycles) {
+          dut.clock.step()
+          cyc += 1
+          for (i <- 0 until c.commitWidth if err.isEmpty && idx < t.golden.size) {
+            if (dut.io.commitTrace(i).valid.peek().litToBoolean) {
+              val pc    = dut.io.commitTrace(i).bits.pc.peek().litValue.toLong & 0xffffffffL
+              started ||= pc == t.startPc
+              if (started) {
+                val rd    = dut.io.commitTrace(i).bits.rd.peek().litValue.toInt
+                val rdVal = dut.io.commitTrace(i).bits.rdVal.peek().litValue.toLong & 0xffffffffL
+                val (gPc, gRd, gVal) = t.golden(idx)
+                if ((pc, rd, rdVal) != (gPc, gRd, gVal))
+                  err = Some(
+                    f"[$name] MISMATCH at commit #$idx (cycle $cyc): " +
+                      f"DUT=(pc=0x$pc%08x, x$rd=0x$rdVal%08x) vs Spike=(pc=0x$gPc%08x, x$gRd=0x$gVal%08x)"
+                  )
+                idx += 1
+              }
+            }
           }
         }
+        if (err.isEmpty && idx < t.golden.size) err = Some(s"[$name] Timed out at commit $idx / ${t.golden.size} after $cyc cycles")
+        err match {
+          case Some(e) => fails += e; info(e)
+          case None =>
+            if (t2Div) info(f"$name with T2's divider: ${t.golden.size} commits matched Spike, $cyc cycles")
+            else info(f"$name: ${t.golden.size} commits matched Spike 1-to-1 in $cyc cycles (IPC=${t.golden.size.toDouble / cyc}%.2f)")
+        }
       }
-      assert(
-        idx == t.golden.size,
-        s"[$name] Timed out at commit $idx / ${t.golden.size} after $cyc cycles"
-      )
-      if (t2Div) info(f"$name with T2's divider: ${t.golden.size} commits matched Spike, $cyc cycles")
-      else info(f"$name: ${t.golden.size} commits matched Spike 1-to-1 in $cyc cycles (IPC=${t.golden.size.toDouble / cyc}%.2f)")
     }
-    if (!t2Div) rsdAgreesWithSpike(name, suite)
+    fails.toSeq
   }
 
-  "Core co-sim against Spike" should "pass rv32ui/add 1-to-1" in {
-    runCoreCosim("add")
+  "Core co-sim against Spike" should "pass every rv32ui and rv32um test 1-to-1, on one model (D-094), and RSD too" in {
+    val sel   = tests.filter(t => only.forall(_(t._1))).map { case (n, s) => (n, s, compileAndRunSpike(n, s)) }
+    val fails = runCoreCosims(sel, t2Div = false)
+    // second golden leg: RSD on the same tests, four at a time
+    import scala.concurrent.{Await, Future}
+    import scala.concurrent.duration.Duration
+    import scala.concurrent.ExecutionContext.Implicits.global
+    val rsd = sel.grouped(4).flatMap { g =>
+      Await.result(Future.sequence(g.map { case (n, s, _) => Future(scala.util.Try(rsdAgreesWithSpike(n, s))) }), Duration.Inf)
+        .collect { case scala.util.Failure(e) => e.getMessage }
+    }.toSeq
+    assert(fails.isEmpty && rsd.isEmpty, (fails ++ rsd).mkString("\n"))
   }
 
-  it should "pass rv32ui/addi 1-to-1" in {
-    runCoreCosim("addi")
-  }
-
-  it should "pass rv32ui/beq 1-to-1" in {
-    runCoreCosim("beq")
-  }
-
-  it should "pass rv32ui/lw 1-to-1" in {
-    runCoreCosim("lw")
-  }
-
-  it should "pass rv32ui/sw 1-to-1" in {
-    runCoreCosim("sw")
-  }
-
-  it should "pass rv32ui/ld_st 1-to-1" in {
-    runCoreCosim("ld_st")
-  }
-
-  it should "pass rv32ui/st_ld 1-to-1" in {
-    runCoreCosim("st_ld")
-  }
-
-  it should "pass rv32ui/simple 1-to-1" in {
-    runCoreCosim("simple")
-  }
-
-  it should "pass rv32ui/lui 1-to-1" in {
-    runCoreCosim("lui")
-  }
-
-  it should "pass rv32ui/auipc 1-to-1" in {
-    runCoreCosim("auipc")
-  }
-
-  it should "pass rv32ui/and 1-to-1" in {
-    runCoreCosim("and")
-  }
-
-  it should "pass rv32ui/andi 1-to-1" in {
-    runCoreCosim("andi")
-  }
-
-  it should "pass rv32ui/or 1-to-1" in {
-    runCoreCosim("or")
-  }
-
-  it should "pass rv32ui/ori 1-to-1" in {
-    runCoreCosim("ori")
-  }
-
-  it should "pass rv32ui/xor 1-to-1" in {
-    runCoreCosim("xor")
-  }
-
-  it should "pass rv32ui/xori 1-to-1" in {
-    runCoreCosim("xori")
-  }
-
-  it should "pass rv32ui/sub 1-to-1" in {
-    runCoreCosim("sub")
-  }
-
-  it should "pass rv32ui/slt 1-to-1" in {
-    runCoreCosim("slt")
-  }
-
-  it should "pass rv32ui/slti 1-to-1" in {
-    runCoreCosim("slti")
-  }
-
-  it should "pass rv32ui/sltiu 1-to-1" in {
-    runCoreCosim("sltiu")
-  }
-
-  it should "pass rv32ui/sltu 1-to-1" in {
-    runCoreCosim("sltu")
-  }
-
-  it should "pass rv32ui/sll 1-to-1" in {
-    runCoreCosim("sll")
-  }
-
-  it should "pass rv32ui/slli 1-to-1" in {
-    runCoreCosim("slli")
-  }
-
-  it should "pass rv32ui/srl 1-to-1" in {
-    runCoreCosim("srl")
-  }
-
-  it should "pass rv32ui/srli 1-to-1" in {
-    runCoreCosim("srli")
-  }
-
-  it should "pass rv32ui/sra 1-to-1" in {
-    runCoreCosim("sra")
-  }
-
-  it should "pass rv32ui/srai 1-to-1" in {
-    runCoreCosim("srai")
-  }
-
-  it should "pass rv32ui/bne 1-to-1" in {
-    runCoreCosim("bne")
-  }
-
-  it should "pass rv32ui/blt 1-to-1" in {
-    runCoreCosim("blt")
-  }
-
-  it should "pass rv32ui/bge 1-to-1" in {
-    runCoreCosim("bge")
-  }
-
-  it should "pass rv32ui/bltu 1-to-1" in {
-    runCoreCosim("bltu")
-  }
-
-  it should "pass rv32ui/bgeu 1-to-1" in {
-    runCoreCosim("bgeu")
-  }
-
-  it should "pass rv32ui/jal 1-to-1" in {
-    runCoreCosim("jal")
-  }
-
-  it should "pass rv32ui/jalr 1-to-1" in {
-    runCoreCosim("jalr")
-  }
-
-  it should "pass rv32ui/lb 1-to-1" in {
-    runCoreCosim("lb")
-  }
-
-  it should "pass rv32ui/lbu 1-to-1" in {
-    runCoreCosim("lbu")
-  }
-
-  it should "pass rv32ui/lh 1-to-1" in {
-    runCoreCosim("lh")
-  }
-
-  it should "pass rv32ui/lhu 1-to-1" in {
-    runCoreCosim("lhu")
-  }
-
-  it should "pass rv32ui/sb 1-to-1" in {
-    runCoreCosim("sb")
-  }
-
-  it should "pass rv32ui/sh 1-to-1" in {
-    runCoreCosim("sh")
-  }
-
-  it should "pass rv32um/mul 1-to-1" in {
-    runCoreCosim("mul", "rv32um")
-  }
-
-  it should "pass rv32um/mulh 1-to-1" in {
-    runCoreCosim("mulh", "rv32um")
-  }
-
-  it should "pass rv32um/mulhsu 1-to-1" in {
-    runCoreCosim("mulhsu", "rv32um")
-  }
-
-  it should "pass rv32um/mulhu 1-to-1" in {
-    runCoreCosim("mulhu", "rv32um")
-  }
-
-  it should "pass rv32um/div 1-to-1" in {
-    runCoreCosim("div", "rv32um")
-  }
-
-  it should "pass rv32um/divu 1-to-1" in {
-    runCoreCosim("divu", "rv32um")
-  }
-
-  it should "pass rv32um/rem 1-to-1" in {
-    runCoreCosim("rem", "rv32um")
-  }
-
-  it should "pass rv32um/remu 1-to-1" in {
-    runCoreCosim("remu", "rv32um")
-  }
-
-  it should "pass rv32um/div 1-to-1 with T2's divider (D-081)" in {
-    runCoreCosim("div", "rv32um", t2Div = true)
-  }
-
-  it should "pass rv32um/divu 1-to-1 with T2's divider (D-081)" in {
-    runCoreCosim("divu", "rv32um", t2Div = true)
-  }
-
-  it should "pass rv32um/rem 1-to-1 with T2's divider (D-081)" in {
-    runCoreCosim("rem", "rv32um", t2Div = true)
-  }
-
-  it should "pass rv32um/remu 1-to-1 with T2's divider (D-081)" in {
-    runCoreCosim("remu", "rv32um", t2Div = true)
+  it should "pass rv32um div, divu, rem, remu 1-to-1 with T2's divider (D-081)" in {
+    val sel = Seq("div", "divu", "rem", "remu").filter(n => only.forall(_(n))).map(n => (n, "rv32um", compileAndRunSpike(n, "rv32um")))
+    val fails = runCoreCosims(sel, t2Div = true)
+    assert(fails.isEmpty, fails.mkString("\n"))
   }
 }

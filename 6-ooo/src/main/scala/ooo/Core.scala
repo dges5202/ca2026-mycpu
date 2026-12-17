@@ -9,7 +9,7 @@ import ooo.config.CoreConfig
 import ooo.csr.{CsrFile, CsrOp, CycleStatus, HpmClassifier, Trap}
 import ooo.exec.{DivUnit, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
 import ooo.frontend.{Frontend, ICache, IdealICache}
-import ooo.mem.{DCache, DevPort, IdealDMem, LoadResp, Lsq, LsqViolation, MainMemory}
+import ooo.mem.{DCache, DevPort, IdealDMem, LoadResp, Lsq, LsqViolation, MainMemory, MemInit}
 
 /** Per-commit architectural store side-effect (Lab TrapRetire.mem shape). */
 class CommitMemTrace extends Bundle {
@@ -46,7 +46,9 @@ class Core(
     val imemWords: Option[Seq[BigInt]] = None,
     val imemBase: Option[BigInt] = None,
     val dmemInit: Option[(BigInt, Seq[Int])] = None,
-    val dmemReadLatency: Int = 0
+    val dmemReadLatency: Int = 0,
+    /** (base, bytes): an empty main memory that the test bench fills through `io.memInit` (D-094). */
+    val memImage: Option[(BigInt, Int)] = None
 ) extends Module {
   implicit val c: CoreConfig = conf
   require(
@@ -62,6 +64,8 @@ class Core(
   val io = IO(new Bundle {
     val hartId         = Input(UInt(32.W))
     val active         = Input(Bool())
+    /** Writes one 64-bit entry of main memory, while the core is not active (with `memImage`, D-094). */
+    val memInit        = Flipped(Valid(new MemInit))
     val redirect       = Input(new Redirect)
     val stall          = Input(Bool())
     val msip           = Input(Bool())
@@ -115,7 +119,7 @@ class Core(
   val replayQ  = Module(new ReplayQueue(nLanes))
   val alus     = Seq.fill(nInt)(Module(new IntAlu))
   /** Main memory with RSD's timing behind RSD's I$ and D$ (M5); otherwise the ideal ones (unit tests). */
-  private val realMem = imemWords.isDefined && !c.idealCaches
+  private val realMem = (imemWords.isDefined || memImage.isDefined) && !c.idealCaches
   val lsq      = Module(new Lsq(dcache = realMem))
   val mul      = Module(new MulUnit)
   val div      = Module(DivUnit())
@@ -126,19 +130,16 @@ class Core(
       Module(new IdealDMem(sizeBytes = 8192, baseAddr = conf.resetPc, readLatencyCycles = dmemReadLatency))
   }
 
-  imemWords match {
-    case Some(words) if !realMem =>
-      val imem = Module(new IdealICache(words, imemBase.getOrElse(conf.resetPc)))
-      frontend.io.imem <> imem.io
-    case Some(words) =>
+  if (realMem) {
       // One memory for instructions and data: the program image, and `dmemInit` where the image has nothing.
-      // At least 8 KiB (as IdealDMem). Fetch outside the image faults, as with IdealICache.
-      val iBase  = imemBase.getOrElse(conf.resetPc)
-      val iBytes = words.flatMap(w => (0 until 4).map(b => ((w >> (8 * b)) & 0xff).toInt))
+      // At least 8 KiB (as IdealDMem). Fetch outside the image faults, as with IdealICache. With `memImage`: an
+      // empty memory that the test bench fills (D-094); fetch outside it faults.
+      val iBase  = memImage.map(_._1).getOrElse(imemBase.getOrElse(conf.resetPc))
+      val iBytes = imemWords.getOrElse(Seq.empty).flatMap(w => (0 until 4).map(b => ((w >> (8 * b)) & 0xff).toInt))
       val (dBase, dBytes) = dmemInit.getOrElse((iBase, Seq.empty[Int]))
       val lo     = (iBase min dBase) & ~BigInt(7)
       val hi     = (iBase + iBytes.length) max (dBase + dBytes.length)
-      val size   = 1 << log2Ceil(((hi - lo).toInt max 8192))
+      val size   = 1 << log2Ceil(((hi - lo).toInt max 8192 max memImage.map(_._2).getOrElse(0)))
       val image  = (0 until (hi - lo).toInt).map { i =>
         val a = lo + i
         if (a >= iBase && a < iBase + iBytes.length) iBytes((a - iBase).toInt)
@@ -146,7 +147,8 @@ class Core(
         else 0
       }
       val memory = Module(new MainMemory(size, lo, image))
-      val iEnd   = iBase + iBytes.length
+      memory.io.init := io.memInit
+      val iEnd   = if (memImage.isDefined) lo + size else iBase + iBytes.length
       val icache = Module(new ICache(memory.serialBits, a => a >= iBase.U && a < iEnd.U))
       val dcache = Module(new DCache(memory.serialBits))
       frontend.io.imem <> icache.io.fetch
@@ -164,6 +166,10 @@ class Core(
       dcache.io.flushTag     := lsq.io.flushTag
       dcache.io.load  <> lsq.io.dcLoad
       dcache.io.store <> lsq.io.dcStore
+  } else imemWords match {
+    case Some(words) =>
+      val imem = Module(new IdealICache(words, imemBase.getOrElse(conf.resetPc)))
+      frontend.io.imem <> imem.io
     case None =>
       frontend.io.imem.req.ready       := false.B
       frontend.io.imem.resp.valid      := false.B
@@ -841,6 +847,8 @@ class CoreTop(
   core.io.recoveryStart.bits.youngerCount := 0.U
   core.io.recoveryUndoIn.foreach(_ := 0.U.asTypeOf(new UndoRecord))
   core.io.time           := 0.U
+  core.io.memInit.valid  := false.B
+  core.io.memInit.bits   := 0.U.asTypeOf(new MemInit)
   core.io.dev.req.ready  := true.B // no devices here: writes are dropped, and a device read never answers
   core.io.dev.resp.valid := false.B
   core.io.dev.resp.bits  := 0.U

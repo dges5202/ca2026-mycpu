@@ -10,6 +10,12 @@ class MemEntryReq extends Bundle {
   val data  = UInt(64.W)
 }
 
+/** A write of one entry from outside the core, before it runs (D-094: tests load programs at run time). */
+class MemInit extends Bundle {
+  val addr = UInt(32.W)
+  val data = UInt(64.W)
+}
+
 class MemEntryResp(val serialBits: Int) extends Bundle {
   val data   = UInt(64.W)
   val serial = UInt(serialBits.W)
@@ -40,6 +46,8 @@ class MainMemory(val bytes: Int, val base: BigInt, init: Seq[Int] = Seq.empty, v
     val writeDone       = Valid(UInt(serialBits.W))
     val nextSerial      = Output(UInt(serialBits.W))
     val nextWriteSerial = Output(UInt(serialBits.W))
+    /** Loader: writes an entry at once, for a test bench while the core is not active (D-094). */
+    val init            = Flipped(Valid(new MemInit))
   })
 
   private def entryOf(e: Int): BigInt =
@@ -64,6 +72,7 @@ class MainMemory(val bytes: Int, val base: BigInt, init: Seq[Int] = Seq.empty, v
   val s1Req  = RegNext(io.req.bits)
   val s1Ser  = RegNext(Mux(io.req.bits.write, wSerial, rSerial))
   when(s1 && s1Req.write)(mem(index(s1Req.addr)) := s1Req.data)
+  when(io.init.valid)(mem(index(io.init.bits.addr)) := io.init.bits.data)
   val s1Data = mem(index(s1Req.addr))
 
   // t + 2 .. t + 7: the block RAM's output register, then the 5-stage read pipeline.

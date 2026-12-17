@@ -53,6 +53,8 @@ class CoreSystem(
   core.io.mtip                            := clint.io.mtip
   core.io.meip                            := simCtrl.io.meip || uart.io.irq
   core.io.time                            := clint.io.time
+  core.io.memInit.valid                   := false.B
+  core.io.memInit.bits                    := 0.U.asTypeOf(new ooo.mem.MemInit)
   core.io.recoveryStart.valid             := false.B
   core.io.recoveryStart.bits.target       := 0.U
   core.io.recoveryStart.bits.gh           := 0.U

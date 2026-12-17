@@ -59,7 +59,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** **0 cycles** (combinational response on `req.fire`). Returns `fault=true` if `lineAddr < base` or out of range.
 
 ### `ICache` (`src/main/scala/ooo/frontend/ICache.scala`) — M5
-- **Role:** RSD's I$ (`ICache.sv`): `icacheBytes` (4 KiB), `icacheWays` (2) ways, 8-byte lines (one memory entry), NRU replacement (RSD `UpdateNRUState` / `DecideWayToEvictByNRUState`), one miss at a time. Used by `Core` unless `idealICache` (unit tests that count core cycles).
+- **Role:** RSD's I$ (`ICache.sv`): `icacheBytes` (4 KiB), `icacheWays` (2) ways, 8-byte lines (one memory entry), NRU replacement (RSD `UpdateNRUState` / `DecideWayToEvictByNRUState`), one miss at a time. Used by `Core` unless `idealCaches` (unit tests that count core cycles).
 - **I/O:** Flipped `LineMemPort` to `Fetch`; `mem` (Decoupled `MemEntryReq`), `memSerial`, `memResp` to `MainMemory`; `missStart`.
 - **Timing:** a request is looked up when made and answered in the same cycle, as `IdealICache`; `Fetch` registers the line (RSD reads the arrays in NP and compares in IF: same cycles). A request that misses is not taken, so `Fetch` asks again each cycle (RSD's stall). RSD's phases: READ_CACHE, MISS_READ_MEM_REQUEST (the cycle after the miss is seen in IF), MISS_READ_MEM_RECEIVE (until the entry with its serial), MISS_WRITE_CACHE; a hit only when RSD would be in READ_CACHE in the request's IF cycle. A miss waits 10 cycles (`ICacheSpec`); `icmiss` 11 per line on both cores.
 - **Difference:** RSD picks the victim from the NRU state of the set NP reads the cycle before the refill; ours from the missed set.
@@ -211,6 +211,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 ### `MainMemory` (`src/main/scala/ooo/mem/MainMemory.scala`) — M5
 - **Role:** main memory with RSD's timing (`Memory.sv` + `MemoryLatencySimulator.sv`, fixed delay, D-042): one 64-bit entry per request.
 - **Timing:** `req.ready` when not busy; busy 2 cycles after a read or a write. Taken in cycle t: the array is read or written in t + 1; read data in t + 7 with the request's serial (`nextSerial`, RSD `nextMemReadSerial`); `writeDone` in t + 4.
+- **Loader:** `init` writes one entry at once, for a test bench while the core is not active (`Core.io.memInit`, D-094).
 - **Use:** in `Core` (unless `idealCaches`) one memory for instructions and data: the program image from `imemBase`, and `dmemInit` where the image has nothing; at least 8 KiB. Requests from the `ICache` first, then the `DCache` (RSD `MemoryAccessController`).
 
 ### `DCache` (`src/main/scala/ooo/mem/DCache.scala`) — M5
