@@ -28,3 +28,6 @@ claudedocs/
 
 # Agent worktrees
 /.claude/
+
+# Local bootcamp answers / study copy — do not submit on GitHub
+notes/chisel-bootcamp-study/

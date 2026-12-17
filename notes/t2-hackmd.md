@@ -20,6 +20,81 @@
 
 ## 2. Test logs
 
+### Public logs refresh (**2026-12-17**, origin quiz `27c13e7`)
+
+Raw capture under `build/t2-logs-refresh/`.
+
+#### `make test-programs` (ARCH=`rv32im`)
+
+```text
+PASS add (exit 0, 1 lines, cycles=570 instret=570)
+PASS lw (exit 0, 1 lines, cycles=355 instret=355)
+PASS beq (exit 0, 1 lines, cycles=211 instret=211)
+PASS fibonacci (exit 0, 6 lines, cycles=2552640 instret=2552640)
+PASS quicksort (exit 0, 2 lines, cycles=26150 instret=25606)
+PASS sb (exit 0, 11 lines, cycles=14661 instret=10037)
+PASS strings (exit 0, 9 lines, cycles=13602 instret=8570)
+PASS muldiv (exit 0, 31 lines, cycles=176920 instret=92354)
+PASS jit (exit 42, 1 lines, cycles=792 instret=792)
+PASS qrcode (exit 0, 132 lines, cycles=3704176 instret=3205294)
+PASS dhrystone (exit 0, 17 lines, cycles=272217 instret=270653)
+PASS duremark (exit 0, 7 lines, cycles=941560 instret=938432)
+PASS quiz-arith (exit 0, 7 lines, cycles=3681631 instret=3401335)
+PASS quiz-sine (exit 0, 5 lines, cycles=4844971 instret=4841843)
+PASS quiz-nn (exit 0, 7 lines, cycles=4155803 instret=4147779)
+PASS quiz-enc (exit 0, 11 lines, cycles=4413463 instret=4409723)
+check-model (expected): PASS (16 programs, T2, rv32im)
+```
+
+#### `make check-rv32emu`
+
+```text
+PASS add (exit 0, a0 0, 1 lines, cycles=570 instret=570)
+PASS lw (exit 0, a0 0, 1 lines, cycles=355 instret=355)
+PASS beq (exit 0, a0 0, 1 lines, cycles=211 instret=211)
+PASS fibonacci (exit 0, a0 0, 6 lines, cycles=2552640 instret=2552640)
+PASS quicksort (exit 0, a0 0, 2 lines, cycles=26150 instret=25606)
+PASS sb (exit 0, a0 0, 11 lines, cycles=14661 instret=10037)
+PASS strings (exit 0, a0 0, 9 lines, cycles=13602 instret=8570)
+PASS muldiv (exit 0, a0 0, 31 lines, cycles=176920 instret=92354)
+PASS jit (exit 42, a0 42, 1 lines, cycles=792 instret=792)
+PASS qrcode (exit 0, a0 0, 132 lines, cycles=3704176 instret=3205294)
+PASS dhrystone (exit 0, a0 0, 17 lines, cycles=272217 instret=270653)
+PASS duremark (exit 0, a0 0, 7 lines, cycles=941560 instret=938432)
+PASS quiz-arith (exit 0, a0 0, 7 lines, cycles=3681631 instret=3401335)
+PASS quiz-sine (exit 0, a0 0, 5 lines, cycles=4844971 instret=4841843)
+PASS quiz-nn (exit 0, a0 0, 7 lines, cycles=4155803 instret=4147779)
+PASS quiz-enc (exit 0, a0 0, 11 lines, cycles=4413463 instret=4409723)
+check-model (rv32emu): PASS (16 programs, T2, rv32im)
+```
+
+#### `make check-uart`
+
+```text
+PASS uart (console on the UART): 62 bytes echoed in order, cycles=16731 instret=16595
+PASS uart (console on PUTC): 62 bytes echoed in order, cycles=11768 instret=11632
+check-model (uart): PASS
+```
+
+#### `make cosim-programs`
+
+```text
+PASS quicksort: 25606 records in 26150 cycles (544 without a record) agree with the golden model, exit 0
+PASS sb: 10037 records in 14661 cycles (4624 without a record) agree with the golden model, exit 0
+PASS strings: 8570 records in 13602 cycles (5032 without a record) agree with the golden model, exit 0
+PASS muldiv: 92354 records in 176920 cycles (84566 without a record) agree with the golden model, exit 0
+PASS qrcode: 3205294 records in 3704176 cycles (498882 without a record) agree with the golden model, exit 0
+PASS dhrystone: 270653 records in 272217 cycles (1564 without a record) agree with the golden model, exit 0
+PASS duremark: 938432 records in 941560 cycles (3128 without a record) agree with the golden model, exit 0
+PASS quiz-arith: 3401335 records in 3681631 cycles (280296 without a record) agree with the golden model, exit 0
+PASS quiz-sine: 4841843 records in 4844971 cycles (3128 without a record) agree with the golden model, exit 0
+PASS quiz-nn: 4147779 records in 4155803 cycles (8024 without a record) agree with the golden model, exit 0
+PASS quiz-enc: 4409723 records in 4413463 cycles (3740 without a record) agree with the golden model, exit 0
+PASS fibonacci: 2552640 records in 2552640 cycles (0 without a record) agree with the golden model, exit 0
+PASS jit: 792 records in 792 cycles (0 without a record) agree with the golden model, exit 42
+```
+
+
 ### `make test` (from `2-rv32im/`)
 
 ```text
@@ -51,7 +126,7 @@ All four mutants from `make list-mutants` fail as required (`EXIT:2`):
 
 ### `make test-programs`
 
-Raw per-program archive was not kept under `build/t2-logs/` (only extra-mutant scraps). Measured gate for this note (stub era): C programs **PASS**, quiz-* **FAIL**. Quizzes are now complete on origin `27c13e7`; refreshed T1 PASS blocks live in `notes/t1-hackmd.md` / `build/t1-logs-quiz-refresh/`.
+Raw per-program archive was not kept under `build/t2-logs/` (only extra-mutant scraps). Earlier stub-era note (superseded by 2026-12-17 refresh below): C programs **PASS**, quiz-* **FAIL**. Quizzes are now complete on origin `27c13e7`; refreshed T1 PASS blocks live in `notes/t1-hackmd.md` / `build/t1-logs-quiz-refresh/`.
 
 ### `make check-rv32emu`
 

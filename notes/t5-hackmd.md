@@ -22,11 +22,48 @@
    - `Axi4LiteRam` / `Axi4LiteRom` / `MemPortSlave` (5.4–5.5): wait-state RAM; ROM; MemPort shell (find-the-bug 5.5 fixed).
    - `Vga` (5.6–5.8): timing wrap on **`VTotal`** (not `VVisible`); pixel fetch / shift APIs for framebuffer reads.
 2. Public logs, ACT4×3, `check-vga` / `check-shell`, lint, and `t5.csv` captured under `build/t5-verify/` and `build/bench/t5.csv`.
-3. Notes: `quiz-{arith,sine,nn,enc}` are implemented on origin `27c13e7` (T1 quiz-grade **95.1/100**). Non-quiz SoC programs used for evidence PASS. Early `check-qr` in the verify script failed once with `uv: command not found`; later `check-shell` QR cases PASS. Older verify logs below may still mention quiz stubs.
+3. Notes: `quiz-{arith,sine,nn,enc}` are implemented on origin `27c13e7` (T1 quiz-grade **95.1/100**). Non-quiz SoC programs used for evidence PASS. Early `check-qr` in the verify script failed once with `uv: command not found`; later `check-shell` QR cases PASS. Fresh quiz PASS blocks are in **Quiz test-programs refresh (2026-12-17)** below.
 
 ---
 
 ## 2. Test logs
+
+### Quiz `test-programs` refresh (**2026-12-17**)
+
+All four quiz programs **PASS** on Stall / Forward / EarlyBranch after `27c13e7`. `q2-jalr` / `q3-minstret` still lack `expected.txt` (known).
+
+#### VARIANT=Forward
+
+```text
+PASS quiz-arith (exit 0, 7 lines, cycles=6369981 instret=3401271)
+PASS quiz-sine (exit 0, 5 lines, cycles=8907952 instret=4841849)
+PASS quiz-nn (exit 0, 7 lines, cycles=7372500 instret=4147769)
+PASS quiz-enc (exit 0, 11 lines, cycles=7581352 instret=4409698)
+FAIL q2-jalr: missing programs/q2-jalr/expected.txt
+FAIL q3-minstret: missing programs/q3-minstret/expected.txt
+```
+
+#### VARIANT=Stall
+
+```text
+PASS quiz-arith (exit 0, 7 lines, cycles=8290221 instret=3401271)
+PASS quiz-sine (exit 0, 5 lines, cycles=11633388 instret=4841871)
+PASS quiz-nn (exit 0, 7 lines, cycles=9178830 instret=4147791)
+PASS quiz-enc (exit 0, 11 lines, cycles=10027824 instret=4409698)
+FAIL q2-jalr: missing programs/q2-jalr/expected.txt
+FAIL q3-minstret: missing programs/q3-minstret/expected.txt
+```
+
+#### VARIANT=EarlyBranch
+
+```text
+PASS quiz-arith (exit 0, 7 lines, cycles=6209028 instret=3401271)
+PASS quiz-sine (exit 0, 5 lines, cycles=8764177 instret=4841849)
+PASS quiz-nn (exit 0, 7 lines, cycles=6934957 instret=4147769)
+PASS quiz-enc (exit 0, 11 lines, cycles=7259324 instret=4409698)
+FAIL q2-jalr: missing programs/q2-jalr/expected.txt
+FAIL q3-minstret: missing programs/q3-minstret/expected.txt
+```
 
 ### Unit / SoC specs (`make test` from `5-soc/`)
 
