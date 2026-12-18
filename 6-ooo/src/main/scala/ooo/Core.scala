@@ -99,6 +99,9 @@ class Core(
     val irqValid       = Output(Bool())
     val replayCountLoadMiss = Output(UInt(32.W))
     val violationCount      = Output(UInt(32.W))
+    /** Test visibility (M6 counters): a branch mispredict found at execute / a redirect found at decode, this cycle. */
+    val brMissExec          = Output(Bool())
+    val brMissDecode        = Output(Bool())
     /** Test visibility: a flush squashed a live uop in this stage (bits in `StageHit`). */
     val flushHit            = Output(UInt(StageHit.n.W))
     /** Test visibility: lanes that the issue queue issues on this cycle. */
@@ -339,6 +342,8 @@ class Core(
     violCount := violCount + 1.U
   }
   io.violationCount := violCount
+  io.brMissExec     := exMispValid
+  io.brMissDecode   := frontend.io.decodeRedirect.valid
 
   for (i <- 0 until c.renameWidth) {
     val u = frontend.io.out(i)

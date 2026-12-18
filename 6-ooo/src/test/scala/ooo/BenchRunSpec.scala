@@ -47,7 +47,7 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
     }
   }
 
-  private case class Result(exit: Int, console: String, cycles: Int, retired: Long)
+  private case class Result(exit: Int, console: String, cycles: Int, retired: Long, brExec: Long, brDec: Long)
 
   private def runElf(dut: CoreSystem, elf: Path, maxCycles: Int): Result = {
     dut.io.active.poke(false.B)
@@ -75,14 +75,18 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
     var exit    = -1
     var cyc     = 0
     var retired = 0L
+    var brExec  = 0L
+    var brDec   = 0L
     while (exit < 0 && cyc < maxCycles) {
       if (dut.io.putc.valid.peek().litToBoolean) console += dut.io.putc.bits.peek().litValue.toChar
       if (dut.io.exit.valid.peek().litToBoolean) exit = dut.io.exit.bits.peek().litValue.toInt
       for (i <- 0 until c.commitWidth) if (dut.io.commitTrace(i).valid.peek().litToBoolean) retired += 1
+      if (dut.io.brMissExec.peek().litToBoolean) brExec += 1
+      if (dut.io.brMissDecode.peek().litToBoolean) brDec += 1
       dut.clock.step()
       cyc += 1
     }
-    Result(exit, console.toString, cyc, retired)
+    Result(exit, console.toString, cyc, retired, brExec, brDec)
   }
 
   /** Freeze build first (`build/bench-sw`), else Lab MyCPU build. */
@@ -115,10 +119,17 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
       case _ =>
         note += "  timed region: no perf: cycles/instret lines"
     }
+    val k = r.retired.max(1).toDouble / 1000
+    note += f"  whole-sim: br_miss(exec)=${r.brExec} (${r.brExec / k}%.3f MPKI) br@decode=${r.brDec} (${r.brDec / k}%.3f MPKI) commits=${r.retired}"
+
   }
 
-  "Dhrystone" should "PASS on CoreSystem and print timed IPC" in report("dhrystone")
-  shared("dhrystone") { (dut, note) =>
+  /** `BENCH_ONLY=coremark,dhrystone` limits which bodies run (they share one model). */
+  private val only: Set[String] = sys.env.get("BENCH_ONLY").map(_.split(',').map(_.trim).filter(_.nonEmpty).toSet).getOrElse(Set.empty)
+  private def want(n: String): Boolean = only.isEmpty || only.contains(n)
+
+  if (want("dhrystone")) "Dhrystone" should "PASS on CoreSystem and print timed IPC" in report("dhrystone")
+  if (want("dhrystone")) shared("dhrystone") { (dut, note) =>
     val elf = elfOrCancel("dhrystone")
     val r   = runElf(dut, elf, 50000000)
     noteRun("dhrystone", elf, r, note)
@@ -130,8 +141,8 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
     assert(pins.exists(_ >= 100000), s"timed region too short for fair measure (${pins.get} instret; need ≥100000)")
   }
 
-  "DureMark (CoreMark-class interim)" should "match checksum and print timed IPC" in report("duremark")
-  shared("duremark") { (dut, note) =>
+  if (want("duremark")) "DureMark (CoreMark-class interim)" should "match checksum and print timed IPC" in report("duremark")
+  if (want("duremark")) shared("duremark") { (dut, note) =>
     val elf = elfOrCancel("duremark")
     val r   = runElf(dut, elf, 50000000)
     noteRun("duremark", elf, r, note)
@@ -142,8 +153,8 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
     assert(pcyc.exists(_ > 0) && pins.exists(_ > 0), "missing perf: Cycles / Instret")
   }
 
-  "Official CoreMark" should "validate CRCs and print timed IPC" in report("coremark")
-  shared("coremark") { (dut, note) =>
+  if (want("coremark")) "Official CoreMark" should "validate CRCs and print timed IPC" in report("coremark")
+  if (want("coremark")) shared("coremark") { (dut, note) =>
     val elf = elfOrCancel("coremark")
     val r   = runElf(dut, elf, 50000000)
     noteRun("coremark", elf, r, note)

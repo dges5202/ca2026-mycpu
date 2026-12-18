@@ -29,6 +29,9 @@ class CoreSystem(
   val io = IO(new Bundle {
     val active      = Input(Bool())
     val commitTrace = Output(Vec(c.commitWidth, Valid(new CommitTrace)))
+    /** Test visibility (M6): mispredict found at execute / redirect found at decode in this cycle. */
+    val brMissExec   = Output(Bool())
+    val brMissDecode = Output(Bool())
     val exit        = Output(Valid(UInt(8.W)))
     val putc        = Output(Valid(UInt(8.W)))
     val mark        = Output(Bool())
@@ -72,4 +75,6 @@ class CoreSystem(
   io.putc        := simCtrl.io.putc
   io.mark        := simCtrl.io.mark
   io.commitTrace := core.io.commitTrace
+  io.brMissExec   := core.io.brMissExec
+  io.brMissDecode := core.io.brMissDecode
 }

@@ -131,7 +131,7 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 - [ ] CoreMark (IPC only), Dhrystone, Embench subset running on both (Dhrystone + CoreMark ✓; Embench crc32 ✓ on MyCPU — expand integer set)
 - [x] Pipeline split, issue ports and select policy as in RSD (D-079); no "not yet" left in `docs/02-rsd-matched-params.md` (intentional differs only)
 - [x] Branch predictor training on and the remaining RSD mismatches fixed (PROGRESS items 0a / 0c, 2026-12-15..16; D-073 training deferral lifted for RSD-matched)
-- [ ] `RsdMatched` vs RSD ≤5% (D-085): Dhrystone **+2.7%** OK; CoreMark **+12.9%** (see `coremark-gap.md`); Embench crc32 **−4.7%** OK; geo-mean pending
+- [ ] `RsdMatched` vs RSD ≤5% (D-085): Dhrystone **+2.7%** OK; CoreMark **+12.9%** (see `coremark-gap.md`: MyCPU mispredicts ~34% fewer exec / ~9x fewer decode redirects than RSD; root cause open); Embench crc32 **−4.7%** OK; geo-mean pending
 - [ ] Tables checked into `comparison/` — `ipc.csv` + `coremark-gap.md` + `ooo-harness.md`
 
 **Lab3 seeds:** `hpm-events.md` / `HpmEvents` (extend); co-sim helpers from M3
