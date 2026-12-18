@@ -1464,3 +1464,16 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Result: `DividerSpec` 6/6 (reference results and latency n + 2, n = significant bits of the 33-bit dividend); latency probe `div1` 8 / 8 and `div16` 38 / 38 (RSD / MyCPU); `IssueQueueSpec`, `CoreExecSpec` pass.
 - Affects: `src/main/scala/ooo/exec/Divider.scala`, `DividerSpec`, `docs/02`, supersedes D-083's "keep early termination". Phase 2 may bring the old divider back as a replacement module (D-084).
 
+## D-097: Comparison binaries share source, flags and link order; Embench and CoreMark run the MyCPU sources on RSD
+
+- Date: 2026-12-18
+- Status: Decided
+- Area: comparison
+- Context: with "the same Embench source" the instruction counts still differed (crc32 -4.4%, matmult -16%, sha256 -8%). Cause: Lab `link.ld` defines `gp`, so the linker relaxed global accesses to `gp`-relative ones, one instruction less per access on MyCPU only (RSD's script has no `gp`). The IPC compare was then wrong, not the cores.
+- Options considered: compare cycles instead of IPC when the counts differ; or make both builds the same.
+- Decision: the same build on both cores. MyCPU links with `--no-relax-gp`; RSD runs the MyCPU sources (`scripts/rsd-run-embench-mycpu.sh`, `scripts/rsd-run-coremark-mycpu.sh`: same `main.c`, `boardsupport.c`, Lab libc / printf, flags, link order; only the platform glue differs). Result: Δinstret equal within 8 instructions on every bench.
+- Reason: student: 「同一份binary吧」. CoreMark layout A/B (same pads on both cores, 10 layouts) replaced the uniform-shift pad noise of D-044.
+- Proposed by / decided by: proposed by Claude Code; decided by the student.
+- Not done: `picojpeg` and `wikisort` do not fit RSD's 64 KiB ROM with Lab's libc; they are reported for MyCPU only and left out of the geo-mean.
+- Affects: `comparison/results/ipc.csv`, `docs/ooo-harness.md`, M6 exit.
+

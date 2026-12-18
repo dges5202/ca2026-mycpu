@@ -1,15 +1,24 @@
 # Fair IPC (Δminstret / Δmcycle). See docs/ooo-harness.md and results/toolchain.txt.
 # dhrystone: same Lab dhrystone.c LOOPS=2000
-# coremark: same External rev d5fad6bd, ITERATIONS=1, -O3 -fno-builtin
-# embench-*: MyCPU via build-embench-mycpu.sh; RSD from comparison/raw/rsd-embench-run (not identical crt — same Embench source)
+# coremark: same source, flags and link order on both cores (bench/coremark-mycpu*, scripts/rsd-run-coremark-mycpu.sh); pad0; layout sweep in coremark-gap.md
+# embench-*: the same main.c / boardsupport.c / Lab libc+printf / flags on both cores (D-097); --no-relax-gp on MyCPU so that the instruction counts agree
+# divider: RSD QuickDivider port (D-096)
 workload,config,mycpu_instret,mycpu_cycles,mycpu_ipc,rsd_instret,rsd_cycles,rsd_ipc,delta_pct,notes
-dhrystone,RsdMatched,1070020,764919,1.3989,1088019,798806,1.3621,+2.70,same Lab dhrystone.c; within 5%
-coremark,RsdMatched,299893,279935,1.0713,299879,316006,0.9490,+12.89,instret matched; see coremark-gap.md
-embench-crc32,RsdMatched,3831162,2558799,1.4973,4006422,2551080,1.5709,-4.68,within 5%; crt differs
-embench-matmult-int,RsdMatched,3670169,2764167,1.3278,4368162,3098193,1.4101,-5.84,slightly outside 5%; crt differs
-embench-aha-mont64,RsdMatched,4530842,3788523,1.1959,4530831,3730254,1.2146,-1.54,within 5%; crt differs
-embench-ud,RsdMatched,916421,681489,1.3447,917887,917403,1.0005,+34.39,divider differs (D-083: RSD div16 38 cyc vs ours 22); same instret
-embench-nsichneu,RsdMatched,2236762,12985467,0.1723,2236750,15047413,0.1486,+15.9,same instret; large code, cause not measured (BTB/I$ layout suspected)
-embench-nettle-sha256,RsdMatched,4013817,10565723,0.3799,4382878,10643756,0.4118,-7.7,instret differs 8% (libc/crt); cycles within 0.7%
-embench-geo,RsdMatched,,,,,,,partial — 3/15 integer benches on MyCPU (crc32, matmult-int, aha-mont64)
-duremark,RsdMatched,1084946,1004068,1.0806,,,,,interim only
+dhrystone,RsdMatched,1088023,770445,1.4122,1088019,798806,1.3621,+3.68,same Lab dhrystone.c; within 5%
+coremark,RsdMatched,299894,276290,1.0854,299886,325379,0.9217,+17.76,pad0; same source; 10-pad sweep: MyCPU mean 1.0826, RSD mean 0.9284 (+16.6%)
+embench-aha-mont64,RsdMatched,4530846,3765231,1.2033,4530838,3748395,1.2087,-0.45,
+embench-crc32,RsdMatched,4005413,2686728,1.4908,4005405,2550515,1.5704,-5.07,
+embench-edn,RsdMatched,3433967,2091502,1.6419,3433959,2115581,1.6232,+1.15,
+embench-huffbench,RsdMatched,2317709,3093106,0.7493,2317701,3567792,0.6496,+15.35,
+embench-matmult-int,RsdMatched,3670173,2764521,1.3276,3670165,2836209,1.2940,+2.59,
+embench-nettle-aes,RsdMatched,4350896,3941316,1.1039,4350888,4199846,1.0360,+6.56,
+embench-nettle-sha256,RsdMatched,4014768,10599163,0.3788,4014760,10603140,0.3786,+0.04,
+embench-nsichneu,RsdMatched,2236765,12985485,0.1723,2236757,15043762,0.1487,+15.85,
+embench-picojpeg,RsdMatched,3577317,3067527,1.1662,,,,,no RSD side (ROM overflow)
+embench-qrduino,RsdMatched,2803487,3701647,0.7574,2803479,4776686,0.5869,+29.04,
+embench-sglib-combined,RsdMatched,2295597,3751113,0.6120,2295589,5023998,0.4569,+33.93,
+embench-slre,RsdMatched,2428628,2010308,1.2081,2428620,2614737,0.9288,+30.07,
+embench-statemate,RsdMatched,1626258,1074299,1.5138,1626250,1108985,1.4664,+3.23,
+embench-ud,RsdMatched,917902,814791,1.1265,917894,916930,1.0011,+12.54,
+embench-wikisort,RsdMatched,1050350,1663761,0.6313,,,,,no RSD side (ROM overflow)
+embench-geo,RsdMatched,,,,,,,+10.47,geo-mean of IPC ratios over 13 benches with an RSD side (same source; picojpeg and wikisort do not fit RSD's 64 KiB ROM)

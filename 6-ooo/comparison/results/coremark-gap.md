@@ -74,3 +74,18 @@ Findings:
 **Do not claim “within 5% on CoreMark” yet.** The gap is explained to the mispredict level
 (MyCPU predicts better than the RSD it should match); fixing it means either aligning the
 predictor to RSD (Phase 1 intent) or recording it as an intentional difference (decision needed).
+
+
+## Update 2026-12-18 (D-096 divider, D-097 same binary)
+
+Same source, flags and link order on both cores; `PAD` bytes inserted between `core_matrix.o` and `core_state.o`:
+
+| pad | 0 | 128 | 256 | 384 | 512 | 640 | 768 | 1024 | 1280 | 1536 | mean |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| MyCPU IPC | 1.0854 | 1.0837 | 1.0773 | 1.0892 | 1.0778 | 1.0817 | 1.0844 | 1.0849 | 1.0730 | 1.0882 | **1.0826** |
+| RSD IPC | 0.9217 | 0.9360 | 0.9311 | 0.9421 | 0.9305 | 0.9314 | 0.9303 | 0.9255 | 0.9153 | 0.9200 | **0.9284** |
+
+- Gap **+16.6 %** on the means; layout moves each core by about ±1.5 %. "RSD had bad layout luck" is refuted.
+- RSD decode redirects are 4636 to 5002 in every layout; MyCPU's are 464 to 547.
+- RSD BTB lookups of the hot `ret` in `core_state_transition` hit almost always; the decode flush comes from the BTB target (last return address) disagreeing with the RAS. MyCPU has the same structure on paper, so the difference is still not root-caused.
+- Other benches show the same pattern (see `ipc.csv`): `qrduino` +29 %, `sglib-combined` +34 %, `slre` +30 %, `huffbench` +15 %, `nsichneu` +16 %, `ud` +12.5 %, all with equal instruction counts. They are call / return / branch heavy.

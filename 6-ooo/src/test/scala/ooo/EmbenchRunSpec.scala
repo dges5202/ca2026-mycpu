@@ -68,10 +68,12 @@ class EmbenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSyste
     var exit    = -1
     var cyc     = 0
     var retired = 0L
+    var lastPc  = BigInt(0)
     while (exit < 0 && cyc < maxCycles) {
       if (dut.io.putc.valid.peek().litToBoolean) console += dut.io.putc.bits.peek().litValue.toChar
       if (dut.io.exit.valid.peek().litToBoolean) exit = dut.io.exit.bits.peek().litValue.toInt
-      for (i <- 0 until c.commitWidth) if (dut.io.commitTrace(i).valid.peek().litToBoolean) retired += 1
+      for (i <- 0 until c.commitWidth) if (dut.io.commitTrace(i).valid.peek().litToBoolean) { retired += 1; lastPc = dut.io.commitTrace(i).bits.pc.peek().litValue }
+      if (cyc % 500000 == 0 && cyc > 0) println(f"[progress ${elf.getFileName}] cycle $cyc retired $retired lastPc 0x$lastPc%08x")
       dut.clock.step()
       cyc += 1
     }
