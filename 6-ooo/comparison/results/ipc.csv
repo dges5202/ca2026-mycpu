@@ -8,5 +8,8 @@ coremark,RsdMatched,299893,279935,1.0713,299879,316006,0.9490,+12.89,instret mat
 embench-crc32,RsdMatched,3831162,2558799,1.4973,4006422,2551080,1.5709,-4.68,within 5%; crt differs
 embench-matmult-int,RsdMatched,3670169,2764167,1.3278,4368162,3098193,1.4101,-5.84,slightly outside 5%; crt differs
 embench-aha-mont64,RsdMatched,4530842,3788523,1.1959,4530831,3730254,1.2146,-1.54,within 5%; crt differs
+embench-ud,RsdMatched,916421,681489,1.3447,917887,917403,1.0005,+34.39,divider differs (D-083: RSD div16 38 cyc vs ours 22); same instret
+embench-nsichneu,RsdMatched,2236762,12985467,0.1723,2236750,15047413,0.1486,+15.9,same instret; large code, cause not measured (BTB/I$ layout suspected)
+embench-nettle-sha256,RsdMatched,4013817,10565723,0.3799,4382878,10643756,0.4118,-7.7,instret differs 8% (libc/crt); cycles within 0.7%
 embench-geo,RsdMatched,,,,,,,partial — 3/15 integer benches on MyCPU (crc32, matmult-int, aha-mont64)
 duremark,RsdMatched,1084946,1004068,1.0806,,,,,interim only
