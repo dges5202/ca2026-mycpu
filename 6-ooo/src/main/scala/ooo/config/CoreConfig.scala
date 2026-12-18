@@ -35,6 +35,7 @@ case class CoreConfig(
     btbTargetBits: Int = 13, // target bits [14:2] stored (RSD); higher bits from lookup PC
     rasEntries: Int = 4,
     rasRestore: Boolean = true, // D-012 / D-027 intentional vs RSD
+    gateUncondByPht: Boolean = false, // true: jal/jalr/ret with a BTB hit are predicted taken only if the PHT says taken (RSD)
     // Schedule
     selectPolicy: String = "rsdInterleaved", // "rsdInterleaved" | "oldestFirst"
     bypassComplex: Boolean = false,

@@ -89,3 +89,24 @@ Same source, flags and link order on both cores; `PAD` bytes inserted between `c
 - RSD decode redirects are 4636 to 5002 in every layout; MyCPU's are 464 to 547.
 - RSD BTB lookups of the hot `ret` in `core_state_transition` hit almost always; the decode flush comes from the BTB target (last return address) disagreeing with the RAS. MyCPU has the same structure on paper, so the difference is still not root-caused.
 - Other benches show the same pattern (see `ipc.csv`): `qrduino` +29 %, `sglib-combined` +34 %, `slre` +30 %, `huffbench` +15 %, `nsichneu` +16 %, `ud` +12.5 %, all with equal instruction counts. They are call / return / branch heavy.
+
+
+## Predictor trace, same-source CoreMark pad0 (2026-12-19)
+
+Both cores run the same binary (`coremark-pad0`); RSD with `DECFLUSH-dump.patch` (decode flushes, with time) and `BTBTRACE-dump.patch`
+(BTB lookups and writes); MyCPU with `BENCH_DECLOG`. Raw: `comparison/raw/cm-trace-pad0/`.
+
+- Decode flushes (whole run, incl. UART printing): RSD 4311, MyCPU 496. Without the UART polling and printf (`serial_out_char`,
+  `platform_putchar`, `ee_printf`, `number`, about 1355 in RSD) the gap stays: `core_state_transition` 1396 vs 62,
+  `core_bench_state` 531 vs 33, `core_bench_list` 460 vs 21.
+- Most RSD flushes are `jal` (ttype 1) at sites that flush hundreds of times: `core_state_transition+628` (`j 307c`) 204 times, MyCPU once.
+- At that site the BTB has the entry (BTB write 322 times, lookup `hit=1` 1076 of 1086) and 193 of 204 flushes come 2 cycles after a
+  `hit=1` lookup, with `pred = pc+4`: the jal is predicted **not taken despite the BTB hit**.
+- Cause in RSD: `brPredTaken = PHT[MSB] && btbHit` (`Gshare.sv`), for every BTB hit, jal / jalr / ret included. A jal needs a taken PHT
+  counter at (pc ^ history). The RSD trace shows PHT counter < 2 on 8744 of 28671 BTB-hit unconditional lookups (30 %); the same
+  count in MyCPU is 8 % (476 + 487 of 12762 lookups).
+- MyCPU predicted every BTB-hit jal / jalr / ret as taken regardless of the PHT. Not a recorded decision. `gateUncondByPht = true`
+  (this commit, default off) makes MyCPU RSD-like. Measured with it on: Dhrystone 770448 cycles (was 770445), CoreMark 277567 (was
+  276290, -0.5 %), slre IPC 1.1833 (was 1.2081, RSD 0.9288), ud unchanged. So the missing gate is real but explains only a
+  fraction; the larger part is that RSD's PHT counters at these entries are much lower than MyCPU's for the same program
+  (open: wrong-path training, history pollution, PHT write path).
