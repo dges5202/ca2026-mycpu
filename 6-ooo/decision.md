@@ -1500,3 +1500,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
   With both on, CoreMark (pad0) 277567 -> 312789 cycles, IPC 0.9588 vs RSD 0.9217 (+4.0 %, was +17.2 %); EX mispredicts
   6672 vs RSD 7394. Not a new choice by the student; recorded here because it follows from this decision.
 
+
+## D-099: `picojpeg` and `wikisort` are exceptions in the Embench comparison
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: comparison
+- Context: with Lab's libc and printf, `picojpeg` and `wikisort` do not fit RSD's 64 KiB ROM (D-097), so they have no RSD number. MyCPU runs both.
+- Options considered: (1) list them as exceptions and take the geo-mean over the 13 that run on both; (2) a bigger ROM on RSD; (3) a smaller printf on both cores.
+- Decision: option 1. The two are run and reported on MyCPU only, marked "no RSD side" in `ipc.csv`, and left out of the geo-mean against RSD.
+- Reason: student: 「用例外吧」. Changing RSD's ROM or the shared libc would move the comparison away from the frozen RSD.
+- Proposed by / decided by: proposed by Claude Code; decided by the student.
+- Affects: `comparison/results/ipc.csv` (`embench-geo`), `MILESTONES.md` (M6 exit).
