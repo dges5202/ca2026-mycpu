@@ -106,7 +106,7 @@ Both cores run the same binary (`coremark-pad0`); RSD with `DECFLUSH-dump.patch`
   counter at (pc ^ history). The RSD trace shows PHT counter < 2 on 8744 of 28671 BTB-hit unconditional lookups (30 %); the same
   count in MyCPU is 8 % (476 + 487 of 12762 lookups).
 - MyCPU predicted every BTB-hit jal / jalr / ret as taken regardless of the PHT. Not a recorded decision. `gateUncondByPht = true`
-  (this commit, default off) makes MyCPU RSD-like. Measured with it on: Dhrystone 770448 cycles (was 770445), CoreMark 277567 (was
+  (on by default since D-098; `BP_NOGATE=1` in the bench specs gives the old behaviour) makes MyCPU RSD-like. Measured with it on: Dhrystone 770448 cycles (was 770445), CoreMark 277567 (was
   276290, -0.5 %), slre IPC 1.1833 (was 1.2081, RSD 0.9288), ud unchanged. So the missing gate is real but explains only a
   fraction; the larger part is that RSD's PHT counters at these entries are much lower than MyCPU's for the same program
   (open: wrong-path training, history pollution, PHT write path).

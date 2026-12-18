@@ -18,7 +18,7 @@ import java.nio.{ByteBuffer, ByteOrder}
   */
 class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem] {
   private val Base = BigInt("80000000", 16)
-  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = Base, gateUncondByPht = sys.env.contains("BP_GATE"))
+  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = Base, gateUncondByPht = !sys.env.contains("BP_NOGATE"))
 
   protected def sharedModel(variant: Int) = new CoreSystem(c, memImage = Some((Base, 4 << 20)))
 
