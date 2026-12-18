@@ -102,6 +102,8 @@ class Core(
     /** Test visibility (M6 counters): a branch mispredict found at execute / a redirect found at decode, this cycle. */
     val brMissExec          = Output(Bool())
     val brMissDecode        = Output(Bool())
+    val brDecodePc          = Output(UInt(32.W))
+    val brDecodeKind        = Output(UInt(2.W))
     /** Test visibility: a flush squashed a live uop in this stage (bits in `StageHit`). */
     val flushHit            = Output(UInt(StageHit.n.W))
     /** Test visibility: lanes that the issue queue issues on this cycle. */
@@ -344,6 +346,8 @@ class Core(
   io.violationCount := violCount
   io.brMissExec     := exMispValid
   io.brMissDecode   := frontend.io.decodeRedirect.valid
+  io.brDecodePc     := frontend.io.decodeInfoPc
+  io.brDecodeKind   := frontend.io.decodeInfoKind
 
   for (i <- 0 until c.renameWidth) {
     val u = frontend.io.out(i)

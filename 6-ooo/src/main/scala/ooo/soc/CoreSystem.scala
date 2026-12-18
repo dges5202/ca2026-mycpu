@@ -32,6 +32,8 @@ class CoreSystem(
     /** Test visibility (M6): mispredict found at execute / redirect found at decode in this cycle. */
     val brMissExec   = Output(Bool())
     val brMissDecode = Output(Bool())
+    val brDecodePc   = Output(UInt(32.W))
+    val brDecodeKind = Output(UInt(2.W))
     val exit        = Output(Valid(UInt(8.W)))
     val putc        = Output(Valid(UInt(8.W)))
     val mark        = Output(Bool())
@@ -77,4 +79,6 @@ class CoreSystem(
   io.commitTrace := core.io.commitTrace
   io.brMissExec   := core.io.brMissExec
   io.brMissDecode := core.io.brMissDecode
+  io.brDecodePc   := core.io.brDecodePc
+  io.brDecodeKind := core.io.brDecodeKind
 }

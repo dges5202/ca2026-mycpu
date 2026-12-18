@@ -39,6 +39,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val undo     = Input(Vec(c.renameWidth, new UndoRecord))
     val commit   = Input(Vec(c.commitWidth, Valid(new CommitRecord)))
     val decodeRedirect = Output(new Redirect)
+    val decodeInfoPc   = Output(UInt(32.W))
+    val decodeInfoKind = Output(UInt(2.W))
     /** Branch results from the int lanes' WB, to train the BTB and PHT (RSD `brResult`). */
     val bpUpd        = Input(Vec(c.intIssueWidth, Valid(new BrResult)))
     val ghRestore  = Input(Valid(UInt(c.historyBits.W)))
@@ -64,6 +66,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
   val idU     = RegInit(VecInit(Seq.fill(c.renameWidth)(0.U.asTypeOf(new MicroOp))))
   val rnU     = RegInit(VecInit(Seq.fill(c.renameWidth)(0.U.asTypeOf(new MicroOp))))
   val rnRedir = RegInit(0.U.asTypeOf(new Redirect)) // correction found in ID by the group now in RN
+  val rnInfoPc   = RegInit(0.U(32.W))
+  val rnInfoKind = RegInit(0.U(2.W))
 
   // ==== Stall and clear ====
   val clear    = io.redirect.valid
@@ -78,6 +82,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
   fetchRedir.target := Mux(clear, io.redirect.target, rnRedir.target)
   io.decodeRedirect.valid  := decFire && !clear
   io.decodeRedirect.target := rnRedir.target
+  io.decodeInfoPc   := rnInfoPc
+  io.decodeInfoKind := rnInfoKind
 
   fetch.io.imem      <> io.imem
   fetch.io.active    := io.active
@@ -163,6 +169,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
   when(!stall) {
     rnU     := afterKill
     rnRedir := decRedir.io.redirect
+    rnInfoPc := decRedir.io.infoPc
+    rnInfoKind := decRedir.io.infoKind
   }
 
   // ==== RN ====

@@ -1,0 +1,23 @@
+diff --git a/Processor/Src/Decoder/DecodedBranchResolver.sv b/Processor/Src/Decoder/DecodedBranchResolver.sv
+index 372f500..80a1dac 100644
+--- a/Processor/Src/Decoder/DecodedBranchResolver.sv
++++ b/Processor/Src/Decoder/DecodedBranchResolver.sv
+@@ -41,6 +41,18 @@ output
+     RAS_IndexPath rasPtr;
+     RAS_IndexPath nextRAS_Ptr;
+ 
++`ifndef RSD_SYNTHESIS
++    // EXPERIMENT (decode-flush dump)
++    always_ff @(posedge clk) begin
++        if (!rst && decodeComplete && flushTriggered) begin
++            $display("DECFLUSH pc=%08x pred=%08x dec=%08x ttype=%0d opc=%0d incorrect=%0d stall=%0d ret=%0d call=%0d",
++                pc[addrCheckLane], brPredIn[addrCheckLane].predAddr, decodedPC[addrCheckLane],
++                brTargetType[addrCheckLane], isfU[addrCheckLane].opCode, addrIncorrect, stall,
++                insnInfo[addrCheckLane].isReturn, insnInfo[addrCheckLane].isCall);
++        end
++    end
++`endif
++
+     always_ff@(posedge clk) begin
+         if (rst) begin
+             for (int i = 0; i < RAS_ENTRY_NUM; i++) begin

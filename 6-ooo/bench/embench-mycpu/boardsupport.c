@@ -25,3 +25,12 @@ void __attribute__((noinline)) stop_trigger(void)
   ca2026_measured_cycles = end_cycle - start_cycle;
   ca2026_measured_instret = end_instret - start_instret;
 }
+
+/* slre needs strchr; the Lab runtime libc lacks it. */
+char *strchr(const char *s, int c)
+{
+  for (;; s++) {
+    if (*s == (char)c) return (char *)s;
+    if (*s == 0) return 0;
+  }
+}

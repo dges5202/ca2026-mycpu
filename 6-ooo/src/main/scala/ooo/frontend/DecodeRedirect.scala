@@ -19,6 +19,9 @@ class DecodeRedirect(implicit c: CoreConfig) extends Module {
     val out      = Output(Vec(c.renameWidth, new MicroOp)) // `in` with the corrected prediction
     val redirect = Output(new Redirect)
     val kill     = Output(Vec(c.renameWidth, Bool())) // younger after redirecting slot
+    /** Test visibility: pc and kind (0 false BTB hit, 1 jal, 2 branch target, 3 return) of the redirecting slot. */
+    val infoPc   = Output(UInt(32.W))
+    val infoKind = Output(UInt(2.W))
   })
 
   // An unpredicted jalr ends the sequential path: its target is only known at execute, so every
@@ -60,6 +63,14 @@ class DecodeRedirect(implicit c: CoreConfig) extends Module {
   io.redirect.valid  := io.fire && any
   io.redirect.target := Mux1H(UIntToOH(first, c.renameWidth), tgt)
 
+  io.infoPc := Mux1H(UIntToOH(first, c.renameWidth), io.in.map(_.pc))
+  io.infoKind := Mux1H(
+    UIntToOH(first, c.renameWidth),
+    io.in.zipWithIndex.map { case (u, i) =>
+      val falseHit = u.valid && u.predValid && u.predTaken && !u.isBranch && !u.isJal && !u.isJalr && !u.isReturn
+      Mux(falseHit, 0.U(2.W), Mux(u.isJal, 1.U(2.W), Mux(u.isReturn, 3.U(2.W), 2.U(2.W))))
+    }
+  )
   for (i <- 0 until c.renameWidth) {
     io.kill(i) := (any && (i.U > first)) || blocked(i)
     io.out(i)  := io.in(i)

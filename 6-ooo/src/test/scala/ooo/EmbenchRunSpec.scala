@@ -107,16 +107,13 @@ class EmbenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSyste
     assert(pcyc.exists(_ > 0) && pins.exists(_ > 0), "missing perf: Cycles / Instret")
   }
 
-  if (want("crc32")) {
-    "Embench crc32" should "verify and print timed IPC" in report("crc32")
-    shared("crc32")(runBench("crc32"))
-  }
-  if (want("matmult-int")) {
-    "Embench matmult-int" should "verify and print timed IPC" in report("matmult-int")
-    shared("matmult-int")(runBench("matmult-int"))
-  }
-  if (want("aha-mont64")) {
-    "Embench aha-mont64" should "verify and print timed IPC" in report("aha-mont64")
-    shared("aha-mont64")(runBench("aha-mont64"))
+  /** The 15 integer Embench-IoT benches (D-046: cubic, minver, nbody, st are soft-float). */
+  private val integerBenches = Seq(
+    "aha-mont64", "crc32", "edn", "huffbench", "matmult-int", "nettle-aes", "nettle-sha256", "nsichneu",
+    "picojpeg", "qrduino", "sglib-combined", "slre", "statemate", "ud", "wikisort"
+  )
+  for (b <- integerBenches if want(b)) {
+    s"Embench $b" should "verify and print timed IPC" in report(b)
+    shared(b)(runBench(b))
   }
 }

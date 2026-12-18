@@ -77,15 +77,21 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
     var retired = 0L
     var brExec  = 0L
     var brDec   = 0L
+    // BENCH_DECLOG=<dir>: decode-redirect events (pc, kind) of this run, file <dir>/<elf name>.decflush
+    val decLog = sys.env.get("BENCH_DECLOG").map(d => { Files.createDirectories(Paths.get(d)); new java.io.PrintWriter(Paths.get(d).resolve(elf.getFileName.toString + ".decflush").toFile) })
     while (exit < 0 && cyc < maxCycles) {
       if (dut.io.putc.valid.peek().litToBoolean) console += dut.io.putc.bits.peek().litValue.toChar
       if (dut.io.exit.valid.peek().litToBoolean) exit = dut.io.exit.bits.peek().litValue.toInt
       for (i <- 0 until c.commitWidth) if (dut.io.commitTrace(i).valid.peek().litToBoolean) retired += 1
       if (dut.io.brMissExec.peek().litToBoolean) brExec += 1
-      if (dut.io.brMissDecode.peek().litToBoolean) brDec += 1
+      if (dut.io.brMissDecode.peek().litToBoolean) {
+        brDec += 1
+        decLog.foreach(_.println(f"DECFLUSH pc=${dut.io.brDecodePc.peek().litValue}%08x kind=${dut.io.brDecodeKind.peek().litValue}"))
+      }
       dut.clock.step()
       cyc += 1
     }
+    decLog.foreach(_.close())
     Result(exit, console.toString, cyc, retired, brExec, brDec)
   }
 

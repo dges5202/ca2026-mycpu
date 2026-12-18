@@ -9,7 +9,7 @@ BOARD="$ROOT/bench/embench-mycpu"
 LAB_RT="$LAB3/software/runtime"
 OUT="$ROOT/build/bench-sw/sw/mycpu/rv32im_zicsr"
 
-DEFAULT_BENCHES=(crc32 matmult-int aha-mont64 ud edn)
+DEFAULT_BENCHES=(aha-mont64 crc32 edn huffbench matmult-int nettle-aes nettle-sha256 nsichneu picojpeg qrduino sglib-combined slre statemate ud wikisort)
 BENCHES=("${@:-${DEFAULT_BENCHES[@]}}")
 
 test -d "$EMB/src" || { echo "missing $EMB (scripts/fetch-embench.sh)"; exit 1; }
@@ -27,7 +27,7 @@ CFLAGS=(
   -DMYCPU -DCPU_MHZ=1 -DWARMUP_HEAT=1
   -DHAVE_BOARDSUPPORT_H
   -isystem "$LAB_RT/include"
-  -I"$BOARD"
+  -I"$BOARD" -I"$BOARD/include"
   -I"$EMB/support"
   -I"$EMB/config/riscv32/chips/generic"
   -I"$LAB_RT"
