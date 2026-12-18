@@ -26,7 +26,7 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | IQ entry allocation | free list, in release order; flushed entries return 2 per cycle, rename waits | the same | yes | D-088 ([ADR-0007](decisions/ADR-0007-issue-lanes.md)) |
 | Flush / age | head–tail range | wrap-bit age tag | equiv | D-021 / D-022 |
 | Int issue pipes | 2 | 2 | yes | own lanes since slice 00c ([ADR-0007](decisions/ADR-0007-issue-lanes.md)) |
-| Complex (mul/div) | 1 | 1 | yes | mul 3-stage (D-013); div early termination (D-059) |
+| Complex (mul/div) | 1 | 1 | yes | mul 3-stage (D-013); div: port of RSD `QuickDivider` since D-096 (D-059 early termination commented out) |
 | Load / store pipes | 1 / 1 | 1 / 1 | yes | CSR, `mret`, `wfi`, fence use the load lane, as in RSD |
 | Pipeline stages | NP IF PD ID RN DS SC, then IS, RR, EX, WB (mem adds MT, MA) | the same | yes | D-016; [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md), [ADR-0008](decisions/ADR-0008-frontend-stages.md). Measured on both cores: see the latency probe below |
 | Serialized ops (CSR, fence, ecall, ebreak, mret, wfi) | alone in rename; rename waits for an empty ROB, then until the op has retired (fence: and an empty SQ) | the same; the op is split off at fetch instead of decode | yes | D-090 ([ADR-0008](decisions/ADR-0008-frontend-stages.md)) |
@@ -51,7 +51,6 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | RAS recovery | Whole-RAS snapshot ([D-012](../decision.md)); RSD does not restore |
 | Ordering violation recovery | From the violating load, at once ([D-015](../decision.md)); RSD flushes after the store when the store commits |
 | Post-matched BP | Fetch-time RAS etc. only in non-`RsdMatched` configs after M6 measure ([D-028](../decision.md), leaderboard) |
-| Divider microarch | Both shorten the iteration count (RSD `QuickDivider`; ours D-059 / [D-083](../decision.md)), but not the same way: RSD iterates over the significant bits of the dividend, ours over the length of the quotient, so ours is never much slower and often faster (probe below) |
 
 ## Latency probe (2026-12-15, after D-088; cache rows 2026-12-16)
 
@@ -68,8 +67,8 @@ Run it with `sbt "testOnly *LatencyProbeSpec"`. Both cores must commit the same 
 | `mispfull` | operand of a mispredicted branch to its target, window full of wrong path | 42 | 40 | both wait for the ROB walk |
 | `viol` | operand of a store to the violating load, window full | 45 | 43 | both wait for the ROB walk |
 | `misp` | as `mispfull`, empty pipeline | 23 | 18 | RSD's target waited 5 cycles in the IQ (entry order). Rename goes on 10 cycles after the recovery on both (D-088; 16 in total before) |
-| `div1` | divide to divide, 1-bit quotient, dividend 1 | 8 | 7 | divider (D-083) |
-| `div16` | divide to divide, 16-bit quotient, 31-bit dividend | 38 | 22 | divider (D-083) |
+| `div1` | divide to divide, 1-bit quotient, dividend 1 | 8 | 8 | same since D-096 (7 before) |
+| `div16` | divide to divide, 16-bit quotient, 31-bit dividend | 38 | 38 | same since D-096 (22 before) |
 | `csr` | ALU, CSR read, ALU | 21 | 18 | serialized as RSD since D-090 (9 before); the rest is not traced yet |
 | `par` | 32 ALU ops that wait for one result | 27 | 15 | not a fixed latency: depends on which entries are free. RSD gave 17 in another layout of the probe; ours took 35 before D-088 |
 | `icmiss` | straight-line code, I$ miss on every 8-byte line (per line) | 11 | 11 | same since the I$ (M5): RSD's `ICache.sv` on RSD's memory timing. `ICacheSpec`: a fetch that misses waits 10 cycles |

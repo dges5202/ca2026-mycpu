@@ -1450,3 +1450,17 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: proposed by Claude Code; decided by the student.
 - Affects: `InterruptSpec`, `CoreExecSpec`, `BackendPipeSpec`, `CoreSystemSpec` and the other specs that build `Core`;
   the loader ports they need.
+
+## D-096: `RsdMatched` uses a port of RSD's `QuickDivider`; the early-termination divider is commented out (revises D-083)
+
+- Date: 2026-12-18
+- Status: Decided
+- Area: RTL / comparison
+- Context: with the early-termination divider (D-059 / D-083) the Embench `ud` bench ran +34% faster than on RSD (917887 instructions on both cores; 681489 vs 917403 cycles), outside the 5% bar (D-085). The latency probe showed why: `div16` 38 cycles on RSD, 22 on MyCPU.
+- Options considered: (a) keep D-083's divider and record `ud` as an intentional difference; (b) match RSD's divider timing in `RsdMatched`.
+- Decision: (b). `Divider` is now a port of RSD `QuickDivider` (non-restoring, 33-bit, digit count from the significant bits of the dividend, divide by zero and signed overflow take the same time). The former early-termination `Divider` is kept in `Divider.scala` as a block comment (disabled), not deleted. `IterDivider` (T2) is unchanged.
+- Reason: student: 「改回RSD等級 這個先用註解先駐掉」 (answer to Claude Code's list of gaps to RSD).
+- Proposed by / decided by: gap found by Claude Code; decided by the student.
+- Result: `DividerSpec` 6/6 (reference results and latency n + 2, n = significant bits of the 33-bit dividend); latency probe `div1` 8 / 8 and `div16` 38 / 38 (RSD / MyCPU); `IssueQueueSpec`, `CoreExecSpec` pass.
+- Affects: `src/main/scala/ooo/exec/Divider.scala`, `DividerSpec`, `docs/02`, supersedes D-083's "keep early termination". Phase 2 may bring the old divider back as a replacement module (D-084).
+

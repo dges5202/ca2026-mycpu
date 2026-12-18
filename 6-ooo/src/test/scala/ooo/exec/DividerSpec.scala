@@ -30,16 +30,14 @@ class DividerSpec extends AnyFlatSpec with ChiselSim {
     (r & (TWO32 - 1)).toLong
   }
 
-  /** Expected latency in cycles from fire to response (see Divider doc). */
+  /** Expected latency from fire to response (RSD QuickDivider, D-096): n + 2, n = significant bits of the 33-bit dividend. */
   def expLatency(op: Int, a: Long, b: Long): Int = {
     val signed = op == 0 || op == 2
-    val ua = BigInt(a & 0xffffffffL)
-    val ub = BigInt(b & 0xffffffffL)
-    val xm = if (signed && ua >= (TWO32 >> 1)) TWO32 - ua else ua
-    val ym = if (signed && ub >= (TWO32 >> 1)) TWO32 - ub else ub
-    val special = ub == 0 || (signed && ua == (TWO32 >> 1) && ub == TWO32 - 1)
-    if (special || xm < ym) 2
-    else 3 + (xm.bitLength - ym.bitLength)
+    val ua     = BigInt(a & 0xffffffffL)
+    val z      = if (signed && ua >= (TWO32 >> 1)) ua - TWO32 else ua // value of the 33-bit dividend
+    // all bits equal the sign bit: 0 or -1 -> 1; else bit length of the magnitude-like form + 1
+    val n = if (z == 0 || z == -1) 1 else (if (z > 0) z.bitLength else (-z - 1).bitLength) + 1
+    n + 2
   }
 
   private def idle(dut: DivUnit): Unit = {
@@ -90,7 +88,7 @@ class DividerSpec extends AnyFlatSpec with ChiselSim {
   // The same reference tests for both dividers (D-081).
   for (
     (name, gen, expLat) <- Seq[(String, () => DivUnit, (Int, Long, Long) => Int)](
-      ("Divider (early termination)", () => new Divider, expLatency),
+      ("Divider (RSD QuickDivider)", () => new Divider, expLatency),
       ("IterDivider (T2)", () => new IterDivider, iterLatency)
     )
   ) {
