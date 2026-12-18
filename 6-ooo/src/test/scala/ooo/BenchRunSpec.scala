@@ -171,4 +171,15 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
     val (pcyc, pins) = parsePerf(r.console)
     assert(pcyc.exists(_ > 0) && pins.exists(_ > 0), "missing perf: Cycles / Instret")
   }
+
+  /** `BENCH_PADS=0,128,...`: the CoreMark layout variants `coremark-pad<N>.elf` (D-097, `PAD=N scripts/build-coremark-mycpu.sh`). */
+  for (pad <- sys.env.get("BENCH_PADS").toSeq.flatMap(_.split(',').map(_.trim).filter(_.nonEmpty))) {
+    s"CoreMark layout pad $pad" should "validate CRCs and print timed IPC" in report(s"coremark-pad$pad")
+    shared(s"coremark-pad$pad") { (dut, note) =>
+      val elf = elfOrCancel(s"coremark-pad$pad")
+      val r   = runElf(dut, elf, 50000000)
+      noteRun(s"coremark-pad$pad", elf, r, note)
+      assert(r.exit == 0 && r.console.contains("Correct operation validated"), "CoreMark validation failed")
+    }
+  }
 }

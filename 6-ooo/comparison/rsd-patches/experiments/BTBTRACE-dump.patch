@@ -1,0 +1,25 @@
+diff --git a/Processor/Src/FetchUnit/BTB.sv b/Processor/Src/FetchUnit/BTB.sv
+index 279d880..4b112ae 100644
+--- a/Processor/Src/FetchUnit/BTB.sv
++++ b/Processor/Src/FetchUnit/BTB.sv
+@@ -90,6 +90,20 @@ module BTB(
+         end
+     end
+ 
++`ifndef RSD_SYNTHESIS
++    // EXPERIMENT (BTB trace): every BTB write and every fetch lookup, with time
++    always_ff @(posedge port.clk) begin
++        if (!port.rst) begin
++            for (int i = 0; i < INT_ISSUE_WIDTH; i++) begin
++                if (btbWE[i]) $display("BTBW t=%0t idx=%0d tag=%0d data=%x cond=%0d", $time, btbWA[i], btbWV[i].tag, btbWV[i].data, btbWV[i].isCondBr);
++            end
++            for (int i = 0; i < FETCH_WIDTH; i++) begin
++                $display("BTBR t=%0t pc=%08x hit=%0d", $time, tagReg[i], btbHit[i]);
++            end
++        end
++    end
++`endif
++
+     always_ff @(posedge port.clk) begin
+         // Push btb Queue
+         if (port.rst) begin

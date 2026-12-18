@@ -4,6 +4,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LAB3="${LAB3:-$ROOT/../ca2026-mycpu}"
 ITERATIONS="${ITERATIONS:-1}"
+# PAD (bytes, D-097 layout A/B): a zero-filled .text object between core_matrix.o and core_state.o; output coremark-pad<PAD>.elf
+PAD="${PAD:-}"
+NAME="coremark${PAD:+-pad$PAD}"
 CM_EXT="${COREMARK_EXTERNAL:-$ROOT/third_party/rsd/Processor/Src/Verification/TestCode/Coremark/External}"
 BOARD="$ROOT/bench/coremark-mycpu"
 OUT="$ROOT/build/bench-sw/sw/mycpu/rv32im_zicsr"
@@ -39,6 +42,7 @@ SRCS=(
   "$CM_EXT/core_list_join.c"
   "$CM_EXT/core_main.c"
   "$CM_EXT/core_matrix.c"
+  ${PAD:+"$OBJ/pad_$PAD.S"}
   "$CM_EXT/core_state.c"
   "$CM_EXT/core_util.c"
   "$BOARD/core_portme.c"
@@ -51,6 +55,7 @@ SRCS=(
 )
 
 objs=()
+if [[ -n "$PAD" ]]; then printf '\t.text\n\t.skip %s\n' "$PAD" > "$OBJ/pad_$PAD.S"; fi
 for f in "${SRCS[@]}"; do
   base=$(basename "$f")
   base=${base%.*}
@@ -64,9 +69,9 @@ for f in "${SRCS[@]}"; do
 done
 
 "$CC" -march=rv32im_zicsr -mabi=ilp32 -nostdlib -static \
-  -T "$LAB_RT/link.ld" -Wl,--no-warn-rwx-segments \
-  -Wl,-Map="$OUT/coremark.map" \
-  -o "$OUT/coremark.elf" "${objs[@]}" -lgcc
+  -T "$LAB_RT/link.ld" -Wl,--no-warn-rwx-segments -Wl,--no-relax-gp \
+  -Wl,-Map="$OUT/$NAME.map" \
+  -o "$OUT/$NAME.elf" "${objs[@]}" -lgcc
 
-"$OBJDUMP" -d "$OUT/coremark.elf" > "$OUT/coremark.dis"
-echo "Built $OUT/coremark.elf (ITERATIONS=$ITERATIONS)"
+"$OBJDUMP" -d "$OUT/$NAME.elf" > "$OUT/$NAME.dis"
+echo "Built $OUT/$NAME.elf (ITERATIONS=$ITERATIONS)"

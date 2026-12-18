@@ -66,7 +66,7 @@ build_one() {
   done
 
   "$CC" -march=rv32im_zicsr_zifencei -mabi=ilp32 -nostdlib -static \
-    -T "$LAB_RT/link.ld" -Wl,--no-warn-rwx-segments \
+    -T "$LAB_RT/link.ld" -Wl,--no-warn-rwx-segments -Wl,--no-relax-gp \
     -Wl,-Map="$OUT/embench-$b.map" \
     -o "$OUT/embench-$b.elf" "${objs[@]}" -lgcc
 
