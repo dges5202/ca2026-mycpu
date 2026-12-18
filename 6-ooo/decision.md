@@ -1477,3 +1477,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Not done: `picojpeg` and `wikisort` do not fit RSD's 64 KiB ROM with Lab's libc; they are reported for MyCPU only and left out of the geo-mean.
 - Affects: `comparison/results/ipc.csv`, `docs/ooo-harness.md`, M6 exit.
 
+## D-098: `RsdMatched` gates jal / jalr / ret by the PHT as RSD; keep following RSD as closely as we can
+
+- Date: 2026-12-19
+- Status: Decided (RTL change not made yet: PROGRESS item 3c, for Cursor)
+- Area: RTL / branch prediction
+- Context: the same-binary CoreMark trace (`comparison/results/coremark-gap.md`, commit `e4236b4`) showed that RSD predicts a branch taken only when the BTB hits **and** the PHT counter's MSB is set, for every branch, `jal`, `jalr` and `ret` included (`Gshare.sv`: `brPredTaken[i] = phtRV[i][PHT_ENTRY_WIDTH - 1] && next.btbHit[i]`). MyCPU predicted a BTB-hit `jal` / `jalr` / `ret` taken regardless of the PHT, which was not a recorded decision. Cursor added `gateUncondByPht` (default off); with it on: CoreMark 276290 → 277567 cycles (-0.5 %), slre IPC 1.2081 → 1.1833 (RSD 0.9288), Dhrystone and ud unchanged. The larger part of the gap (RSD's PHT counters at these entries are lower: < 2 on 30 % of BTB-hit unconditional lookups, MyCPU 8 %) is still open.
+- Options considered: keep the gate off and record it as a difference; or turn it on in `RsdMatched` (D-027: copy RSD except RAS recovery).
+- Decision: turn it on in `RsdMatched` (`gateUncondByPht = true` by default); and in phase 1 keep following RSD's route, as close to RSD as we can.
+- Reason: student: 「打開 記決定 然後我們先走RSD的路線 所以盡量差不多? 你註記在工作那邊 我讓CURSOR跑」 (answer to Claude Code's question whether to turn it on per D-027).
+- Proposed by / decided by: gap found by Cursor; question by Claude Code; decided by the student. Cursor makes the RTL change and runs the measurements.
+- Affects: `CoreConfig.gateUncondByPht`, `docs/02`, `BenchRunSpec` / `EmbenchRunSpec`, co-sim cycle baseline, `comparison/results/ipc.csv`.
