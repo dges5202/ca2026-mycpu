@@ -86,6 +86,9 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
     simulate(new BranchPredictor) { dut =>
       dut.io.lookupEn.foreach(_.poke(false.B))
       dut.io.lookupFire.poke(false.B)
+      dut.io.lineValid.foreach(_.poke(false.B))
+      dut.io.ifStallPrev.poke(false.B)
+      dut.io.ghRestoreShift.poke(false.B)
       dut.io.lookupPc.foreach(_.poke(0.U))
       dut.io.ghRestore.valid.poke(false.B)
       dut.io.ghRestore.bits.poke(0.U)
@@ -114,6 +117,7 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
       dut.clock.step(1)
       dut.io.upd.foreach(_.valid.poke(false.B))
       dut.io.lookupEn.foreach(_.poke(true.B))
+      dut.io.lineValid.foreach(_.poke(true.B))
       dut.io.lookupPc(0).poke(0x1000.U)
       dut.io.lookupPc(1).poke(0x1004.U)
       dut.io.predValid(0).expect(true.B)
@@ -121,7 +125,10 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
       dut.clock.step(1)
 
       dut.io.lookupEn(0).poke(true.B)
+
+      dut.io.lineValid(0).poke(true.B)
       dut.io.lookupEn(1).poke(true.B)
+      dut.io.lineValid(1).poke(true.B)
       dut.io.lookupPc(0).poke(0x1000.U)
       dut.io.lookupPc(1).poke(0x1004.U)
       dut.io.predValid(0).expect(true.B)
@@ -178,6 +185,9 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
     simulate(new BranchPredictor) { dut =>
       dut.io.lookupEn.foreach(_.poke(false.B))
       dut.io.lookupFire.poke(false.B)
+      dut.io.lineValid.foreach(_.poke(false.B))
+      dut.io.ifStallPrev.poke(false.B)
+      dut.io.ghRestoreShift.poke(false.B)
       dut.io.lookupPc.foreach(_.poke(0.U))
       dut.io.ghRestore.valid.poke(false.B)
       dut.io.ghRestore.bits.poke(0.U)
@@ -197,6 +207,7 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
       dut.clock.step(1)
       dut.io.upd(0).valid.poke(false.B)
       dut.io.lookupEn(0).poke(true.B)
+      dut.io.lineValid(0).poke(true.B)
       dut.io.lookupPc(0).poke(0x1000.U)
       dut.io.predValid(0).expect(true.B)
       dut.io.predTarget(0).expect(0x7000.U)

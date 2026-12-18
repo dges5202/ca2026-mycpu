@@ -314,6 +314,7 @@ class Core(
   // Training deferred (D-073 / D-075).
   // frontend.io.bpUpd: driven from the int lanes' WB below
   frontend.io.ghRestore.valid := recovery.io.ghRestore.valid || exMispValid || violValid || takeRefetch || fiValid
+  frontend.io.ghRestoreShift  := !recovery.io.ghRestore.valid && !fiValid && !violValid && !takeRefetch && exMispValid
   frontend.io.ghRestore.bits := Mux(
     recovery.io.ghRestore.valid,
     recovery.io.ghRestore.bits,

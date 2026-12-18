@@ -1,0 +1,33 @@
+--- a/src/main/scala/ooo/Core.scala
++++ b/src/main/scala/ooo/Core.scala
+@@ -536,6 +536,11 @@
+     upd.bits.isCond  := wbU(p).isBranch
+     upd.bits.gh      := wbU(p).ghSnap
+     upd.bits.phtPrev := wbU(p).phtPrev
++    when(wbV(p) && (wbU(p).isBranch || wbU(p).isJal || wbU(p).isJalr)) {
++      printf("MPHTU lane=%d pc=%x idx=%d prev=%d taken=%d cond=%d mispred=%d killed=%d hist=%d\n", p.U, wbU(p).pc,
++        ooo.frontend.Gshare.index(wbU(p).pc, wbU(p).ghSnap, c.historyBits), wbU(p).phtPrev, wbTaken(p), wbU(p).isBranch,
++        wbMisp(p), killed(wbU(p).robTag), wbU(p).ghSnap)
++    }
+ 
+     prf.io.write(p).en   := wbV(p) && wbU(p).hasRd && !wbFault(p)
+     prf.io.write(p).addr := wbU(p).prd
+--- a/src/main/scala/ooo/frontend/BpTables.scala
++++ b/src/main/scala/ooo/frontend/BpTables.scala
+@@ -54,6 +54,7 @@
+     io.predTaken(i) := ctr(1)
+     io.phtPrev(i)   := ctr
+     io.phtIdx(i)    := idx
++    when(hit && io.lookupEn(i)) { printf("MPHTR pc=%x idx=%d ctr=%d cond=%d\n", pc, idx, ctr, e.isCond) }
+   }
+ 
+   // Training from the int lanes' WB, as RSD `Gshare` / `BTB`: the first result of the cycle writes; the
+@@ -89,7 +90,7 @@
+     w.value := sat(u.bits.phtPrev, u.bits.taken)
+     w
+   }
+-  train(io.upd.map(_.valid), phtW, (w: PhtWrite) => pht(w.idx) := w.value)
++  train(io.upd.map(_.valid), phtW, (w: PhtWrite) => { pht(w.idx) := w.value; printf("MPHTW idx=%d v=%d\n", w.idx, w.value) })
+   val btbW = io.upd.map { u =>
+     val w = Wire(new BtbWrite)
+     w.idx   := btbIndex(u.bits.pc)

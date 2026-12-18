@@ -6,7 +6,8 @@ LAB3="${LAB3:-$ROOT/../ca2026-mycpu}"
 ITERATIONS="${ITERATIONS:-1}"
 # PAD (bytes, D-097 layout A/B): a zero-filled .text object between core_matrix.o and core_state.o; output coremark-pad<PAD>.elf
 PAD="${PAD:-}"
-NAME="coremark${PAD:+-pad$PAD}"
+NAME="${NAME:-coremark${PAD:+-pad$PAD}}"
+# LDSCRIPT: linker script (default Lab link.ld; bench/coremark-mycpu/link-rsdlayout.ld = RSD addresses mod 64 KiB)
 CM_EXT="${COREMARK_EXTERNAL:-$ROOT/third_party/rsd/Processor/Src/Verification/TestCode/Coremark/External}"
 BOARD="$ROOT/bench/coremark-mycpu"
 OUT="$ROOT/build/bench-sw/sw/mycpu/rv32im_zicsr"
@@ -69,7 +70,7 @@ for f in "${SRCS[@]}"; do
 done
 
 "$CC" -march=rv32im_zicsr -mabi=ilp32 -nostdlib -static \
-  -T "$LAB_RT/link.ld" -Wl,--no-warn-rwx-segments -Wl,--no-relax-gp \
+  -T "${LDSCRIPT:-$LAB_RT/link.ld}" -Wl,--no-warn-rwx-segments -Wl,--no-relax-gp \
   -Wl,-Map="$OUT/$NAME.map" \
   -o "$OUT/$NAME.elf" "${objs[@]}" -lgcc
 

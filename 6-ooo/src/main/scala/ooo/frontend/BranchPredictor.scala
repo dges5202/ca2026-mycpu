@@ -14,6 +14,9 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
     val lookupPc   = Input(Vec(n, UInt(32.W)))
     val lookupEn   = Input(Vec(n, Bool()))
     val lookupFire = Input(Bool()) // the group leaves fetch this cycle: shift the history once
+    val lineValid  = Input(Vec(n, Bool())) // slots of the line before the fetch kills (`ghShiftAfterJump`)
+    val ifStallPrev = Input(Bool())         // the group in IF was held last cycle (RSD `regStall`)
+    val ghRestoreShift = Input(Bool())      // `ghRestore` is an EX mispredict (`ghShiftOnRestore`)
     val predValid  = Output(Vec(n, Bool()))
     val predTaken  = Output(Vec(n, Bool()))
     val predTarget = Output(Vec(n, UInt(32.W)))
@@ -51,19 +54,33 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
   io.rasSnap.sp    := ras.io.sp
 
   // History as RSD `Gshare`: each BTB-hit conditional slot shifts in its predicted direction, up to and
-  // including the first one predicted taken.
-  var g    = tables.io.ghOut
-  var any  = false.B
-  var stop = false.B
-  for (i <- 0 until n) {
-    val sh = tables.io.hit(i) && tables.io.isCond(i) && !stop
-    g = Mux(sh, Cat(g(c.historyBits - 2, 0), tables.io.predTaken(i).asUInt), g)
-    any = any || sh
-    stop = stop || (sh && tables.io.predTaken(i))
+  // including the first one predicted taken. With `ghShiftAfterJump` the slots are the line's, as RSD's IF
+  // lanes, so a slot after a predicted-taken jump shifts too.
+  def shifted(from: UInt): (UInt, Bool) = {
+    var g    = from
+    var any  = false.B
+    var stop = false.B
+    for (i <- 0 until n) {
+      val en = if (c.ghShiftAfterJump) io.lineValid(i) && tables.io.rawHit(i) else tables.io.hit(i)
+      val sh = en && tables.io.isCond(i) && !stop
+      g = Mux(sh, Cat(g(c.historyBits - 2, 0), tables.io.predTaken(i).asUInt), g)
+      any = any || sh
+      stop = stop || (sh && tables.io.predTaken(i))
+    }
+    (g, any)
   }
+  val (g, any) = shifted(tables.io.ghOut)
   tables.io.ghSpecValid := io.lookupFire && any
   tables.io.ghSpecNext  := g
-  tables.io.ghRestore   := io.ghRestore
+  // RSD restores the history at the mispredicted branch's WB and redirects fetch one cycle later; the group
+  // in IF in between shifts the restored history (if IF was not held the cycle before).
+  val (gr, anyR) = shifted(io.ghRestore.bits)
+  tables.io.ghRestore.valid := io.ghRestore.valid
+  tables.io.ghRestore.bits := Mux(
+    (c.ghShiftOnRestore.B && io.ghRestoreShift && !io.ifStallPrev && anyR),
+    gr,
+    io.ghRestore.bits
+  )
   tables.io.upd         := io.upd
 
   ras.io.push    := io.rasPush

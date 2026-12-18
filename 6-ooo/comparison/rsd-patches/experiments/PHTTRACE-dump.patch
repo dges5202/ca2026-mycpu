@@ -1,0 +1,34 @@
+diff --git a/Processor/Src/FetchUnit/Gshare.sv b/Processor/Src/FetchUnit/Gshare.sv
+index 4fb2e72..1df6ab3 100644
+--- a/Processor/Src/FetchUnit/Gshare.sv
++++ b/Processor/Src/FetchUnit/Gshare.sv
+@@ -105,6 +105,29 @@ module Gshare(
+         end
+     end
+ 
++
++`ifndef RSD_SYNTHESIS
++    // EXPERIMENT (PHT trace, D-098 3c): BTB-hit lookups with the counter read, every branch result, every PHT write
++    PC_Path dbgPcReg;
++    always_ff @(posedge port.clk) begin
++        dbgPcReg <= pcIn;
++        if (!port.rst) begin
++            for (int i = 0; i < FETCH_WIDTH; i++)
++                if (next.btbHit[i])
++                    $display("PHTR t=%0t pc=%08x idx=%0d ctr=%0d cond=%0d", $time, dbgPcReg + i*4,
++                        ToPHT_Index_Global(dbgPcReg + i*4, regBrGlobalHistory), phtRV[i], next.readIsCondBr[i]);
++            for (int i = 0; i < INT_ISSUE_WIDTH; i++)
++                if (port.brResult[i].valid)
++                    $display("PHTU t=%0t lane=%0d pc=%08x idx=%0d prev=%0d taken=%0d cond=%0d mispred=%0d hist=%0d", $time, i,
++                        port.brResult[i].brAddr, phtWA[i], port.brResult[i].phtPrevValue, port.brResult[i].execTaken,
++                        port.brResult[i].isCondBr, port.brResult[i].mispred, port.brResult[i].globalHistory);
++            for (int i = 0; i < INT_ISSUE_WIDTH; i++)
++                if (phtWE[i]) $display("PHTW t=%0t port=%0d idx=%0d v=%0d q=%0d", $time, i, phtWA[i], phtWV[i], (i == 0 && popPhtQueue));
++            if (pushPhtQueue) $display("PHTQ t=%0t idx=%0d v=%0d", $time, phtWA[INT_ISSUE_WIDTH-1], phtWV[INT_ISSUE_WIDTH-1]);
++        end
++    end
++`endif
++
+     always_ff @(posedge port.clk) begin
+         // update Branch Global History.
+         if (port.rst) begin

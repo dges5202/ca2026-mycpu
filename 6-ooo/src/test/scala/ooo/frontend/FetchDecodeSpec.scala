@@ -155,6 +155,7 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
       }
       fe.io.ghRestore.valid := false.B
       fe.io.ghRestore.bits  := 0.U
+      fe.io.ghRestoreShift := false.B
       fe.io.rasRestore.valid := false.B
       fe.io.rasRestore.bits  := 0.U.asTypeOf(new RasSnapshot)
       io.decodeRedirect := fe.io.decodeRedirect
@@ -219,6 +220,7 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
     fe.io.bpUpd(0).bits.phtPrev := 2.U
     fe.io.ghRestore.valid  := false.B
     fe.io.ghRestore.bits   := 0.U
+    fe.io.ghRestoreShift  := false.B
     fe.io.rasRestore.valid := false.B
     fe.io.rasRestore.bits  := 0.U.asTypeOf(new RasSnapshot)
     io.out := fe.io.out

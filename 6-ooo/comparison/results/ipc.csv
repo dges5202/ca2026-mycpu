@@ -3,9 +3,10 @@
 # coremark: same source, flags and link order on both cores (bench/coremark-mycpu*, scripts/rsd-run-coremark-mycpu.sh); pad0; layout sweep in coremark-gap.md
 # embench-*: the same main.c / boardsupport.c / Lab libc+printf / flags on both cores (D-097); --no-relax-gp on MyCPU so that the instruction counts agree
 # divider: RSD QuickDivider port (D-096)
+# D-098 (gate + RSD history timing) reruns: dhrystone, coremark done; embench-* rows are still from before D-098 until the reruns finish
 workload,config,mycpu_instret,mycpu_cycles,mycpu_ipc,rsd_instret,rsd_cycles,rsd_ipc,delta_pct,notes
-dhrystone,RsdMatched,1088023,770445,1.4122,1088019,798806,1.3621,+3.68,same Lab dhrystone.c; within 5%
-coremark,RsdMatched,299894,276290,1.0854,299886,325379,0.9217,+17.76,pad0; same source; 10-pad sweep: MyCPU mean 1.0826, RSD mean 0.9284 (+16.6%)
+dhrystone,RsdMatched,1088023,773463,1.4067,1088019,798806,1.3621,+3.27,same Lab dhrystone.c; D-098 history; within 5%
+coremark,RsdMatched,299894,312789,0.9588,299886,325379,0.9217,+4.03,pad0; same source; D-098 history; RSD's layout (link-rsdlayout.ld) 0.9531 (+3.4%)
 embench-aha-mont64,RsdMatched,4530846,3765231,1.2033,4530838,3748395,1.2087,-0.45,
 embench-crc32,RsdMatched,4005413,2686728,1.4908,4005405,2550515,1.5704,-5.07,
 embench-edn,RsdMatched,3433967,2091502,1.6419,3433959,2115581,1.6232,+1.15,

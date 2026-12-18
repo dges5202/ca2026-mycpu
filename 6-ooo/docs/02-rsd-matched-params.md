@@ -35,6 +35,8 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 | gshare PHT | 2048 × 2-bit | 2048 × 2-bit | yes | hist 10 (D-027) |
 | BTB | 1024, partial tag, target bits [14:2] | the same | yes | target bits since item 0c; decode checks a predicted-taken branch's target, as RSD |
 | taken on a BTB hit | only if the PHT counter says taken, `jal` / `jalr` / `ret` included (`Gshare.sv`) | the same | yes | D-098 |
+| history after an EX mispredict | restored at the branch's WB, fetch redirected a cycle later, so that cycle's IF group shifts it again | the same (`ghShiftOnRestore`) | yes | D-098 |
+| history in the slot after a predicted-taken jump | shifted by a BTB-hit conditional branch there (only a taken conditional branch stops the lanes) | the same (`ghShiftAfterJump`) | yes | D-098 |
 | BP training | at WB, wrong path included, 32-entry queues | the same (queue full: ours drops) | yes | item 0a, 2026-12-15 |
 | RAS depth | 4 | 4 | yes | |
 | RAS recovery | RSD: none | **full snapshot** | **no** | D-012 / D-027 intentional |

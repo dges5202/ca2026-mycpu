@@ -110,3 +110,26 @@ Both cores run the same binary (`coremark-pad0`); RSD with `DECFLUSH-dump.patch`
   276290, -0.5 %), slre IPC 1.1833 (was 1.2081, RSD 0.9288), ud unchanged. So the missing gate is real but explains only a
   fraction; the larger part is that RSD's PHT counters at these entries are much lower than MyCPU's for the same program
   (open: wrong-path training, history pollution, PHT write path).
+
+
+## Root cause: RSD's global history (2026-12-19, D-098 follow-up)
+
+PHT traces on both cores (RSD `PHTTRACE-dump.patch`, MyCPU `comparison/mycpu-patches/PHTTRACE-printf.patch`; raw in
+`comparison/raw/pht-trace/`; per-branch table `scripts/pht-trace-mispredicts.py`):
+
+- The gap is EX mispredicts, not decode redirects: RSD 7394, MyCPU 4511 on the same 299894 instructions. Turning
+  RSD's PHT gate off (RSD experiment) cut its decode flushes 4743 -> 1763 but cost 2300 cycles, so decode flushes are cheap.
+- The extra mispredicts are on the same conditional branches, executed the same number of times on both cores (for
+  example `core_state_transition+24`: 1024 executions, RSD 274 mispredicts, MyCPU 56); wrong-path PHT updates are few.
+- Layout: the two linker scripts order the functions differently (RSD's `*(.text)` puts `main` last). A MyCPU build
+  with RSD's addresses modulo 64 KiB (`bench/coremark-mycpu/link-rsdlayout.ld`, `NAME=coremark-rsdlayout
+  LDSCRIPT=... scripts/build-coremark-mycpu.sh`) gives IPC 1.0402 instead of 1.0804 and 4978 mispredicts: about a
+  quarter of the gap.
+- With the same addresses, the history seen at a branch still differs: at `core_state_transition+24` RSD has 187
+  distinct histories over the 1024 executions, MyCPU 47. RSD restores the history at the branch's WB, but fetch is
+  redirected one cycle later (`RecoveryManager`: `toRecoveryPhase` in `PHASE_RECOVER_0`), and the wrong-path IF group of
+  that cycle shifts the restored history (`Gshare.sv` takes `updateBrHistory = !regStall && valid`). In the trace, the
+  first lookup at the new path had the restored history shifted by one more bit after 1581 of the 7100 mispredicts.
+  RSD also shifts for a BTB-hit conditional branch in the slot after a predicted-taken jump.
+- MyCPU with both (`ghShiftOnRestore`, `ghShiftAfterJump`, D-098): CoreMark 312789 cycles, IPC 0.9588 vs RSD 0.9217
+  (**+4.0 %**), mispredicts 6672; with RSD's layout 0.9531 (+3.4 %), 6748.

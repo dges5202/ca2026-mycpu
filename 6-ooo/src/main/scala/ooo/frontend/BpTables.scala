@@ -15,6 +15,7 @@ class BpTables(implicit c: CoreConfig) extends Module {
     val lookupPc  = Input(Vec(n, UInt(32.W)))
     val lookupEn  = Input(Vec(n, Bool()))
     val hit       = Output(Vec(n, Bool()))
+    val rawHit    = Output(Vec(n, Bool())) // `hit` without `lookupEn`
     val target    = Output(Vec(n, UInt(32.W)))
     val isCond    = Output(Vec(n, Bool()))
     val predTaken = Output(Vec(n, Bool())) // raw PHT MSB (ignore if !hit || !isCond)
@@ -49,6 +50,7 @@ class BpTables(implicit c: CoreConfig) extends Module {
     val e   = btb(bi)
     val hit = e.valid && e.tag === btbTag(pc)
     io.hit(i)       := hit && io.lookupEn(i)
+    io.rawHit(i)    := hit
     io.isCond(i)    := e.isCond
     io.target(i)    := Cat(pc(31, c.btbTargetBits + 2), e.target, 0.U(2.W)) // RSD ToRawAddrFromBTB_Addr
     io.predTaken(i) := ctr(1)

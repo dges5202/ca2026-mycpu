@@ -25,6 +25,8 @@ class Fetch(implicit c: CoreConfig) extends Module {
     val predTaken  = Input(Vec(c.fetchWidth, Bool()))
     val predTarget = Input(Vec(c.fetchWidth, UInt(32.W)))
     val deq        = Decoupled(Vec(c.fetchWidth, Valid(new FetchedInst)))
+    /** Slots in the line before the prediction and serialization kills (RSD's IF lanes). */
+    val lineValid  = Output(Vec(c.fetchWidth, Bool()))
     /** PC of the group that leaves the line buffer next (RSD `NextPCStageIF.pcOut`). */
     val nextPc     = Output(UInt(32.W))
   })
@@ -112,6 +114,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
   }
 
   io.nextPc    := pc
+  io.lineValid := VecInit(group.map(_.valid))
   io.deq.valid := bufValid
   io.deq.bits  := outGroup
 

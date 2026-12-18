@@ -1488,3 +1488,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: student: 「打開 記決定 然後我們先走RSD的路線 所以盡量差不多? 你註記在工作那邊 我讓CURSOR跑」 (answer to Claude Code's question whether to turn it on per D-027).
 - Proposed by / decided by: gap found by Cursor; question by Claude Code; decided by the student. Cursor makes the RTL change and runs the measurements.
 - Affects: `CoreConfig.gateUncondByPht`, `docs/02`, `BenchRunSpec` / `EmbenchRunSpec`, co-sim cycle baseline, `comparison/results/ipc.csv`.
+- Follow-up (2026-12-19, Cursor, under this decision's "follow RSD as closely as we can"): the PHT write trace (PROGRESS 3c)
+  found the main cause of the CoreMark gap in RSD's global history, not in the PHT write path. Two RSD behaviours from
+  `Gshare.sv` / `FetchStage.sv` / `RecoveryManager.sv` are copied, each behind a `CoreConfig` flag, on by default:
+  - `ghShiftOnRestore`: RSD restores the history at the mispredicted branch's WB and redirects fetch one cycle later
+    (`PHASE_RECOVER_0`); the IF group of that cycle shifts the restored history again. In the RSD trace, 1541 + 40 of
+    the 7100 EX mispredicts were followed by such a shift.
+  - `ghShiftAfterJump`: RSD's IF lanes all shift the history (only a predicted-taken conditional branch stops it), so
+    a BTB-hit conditional branch in the slot after a predicted-taken `jal` / `jalr` / `ret` shifts it too; MyCPU's
+    fetch had already killed that slot.
+  With both on, CoreMark (pad0) 277567 -> 312789 cycles, IPC 0.9588 vs RSD 0.9217 (+4.0 %, was +17.2 %); EX mispredicts
+  6672 vs RSD 7394. Not a new choice by the student; recorded here because it follows from this decision.
+

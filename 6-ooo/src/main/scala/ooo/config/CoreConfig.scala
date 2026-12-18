@@ -36,6 +36,12 @@ case class CoreConfig(
     rasEntries: Int = 4,
     rasRestore: Boolean = true, // D-012 / D-027 intentional vs RSD
     gateUncondByPht: Boolean = true, // jal/jalr/ret with a BTB hit are predicted taken only if the PHT says taken, as RSD (D-098)
+    // RSD `Gshare`: the history restored at an EX mispredict is shifted again by the group in IF in the
+    // recovery cycle (RSD restores at WB and redirects fetch one cycle later) (D-098)
+    ghShiftOnRestore: Boolean = true,
+    // RSD `Gshare`: every slot of the fetch line shifts the history, also one after a predicted-taken jump
+    // (only a predicted-taken conditional branch stops it) (D-098)
+    ghShiftAfterJump: Boolean = true,
     // Schedule
     selectPolicy: String = "rsdInterleaved", // "rsdInterleaved" | "oldestFirst"
     bypassComplex: Boolean = false,

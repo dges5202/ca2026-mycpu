@@ -44,6 +44,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
     /** Branch results from the int lanes' WB, to train the BTB and PHT (RSD `brResult`). */
     val bpUpd        = Input(Vec(c.intIssueWidth, Valid(new BrResult)))
     val ghRestore  = Input(Valid(UInt(c.historyBits.W)))
+    val ghRestoreShift = Input(Bool()) // `ghRestore` is an EX mispredict (RSD `Gshare` timing, D-098)
     val rasRestore = Input(Valid(new RasSnapshot))
     /** IF, PD, ID, RN hold an instruction (bit 0 = IF). */
     val occupied   = Output(UInt(4.W))
@@ -98,6 +99,11 @@ class Frontend(implicit c: CoreConfig) extends Module {
     bp.io.lookupPc(i) := fetch.io.deq.bits(i).bits.pc
   }
   bp.io.lookupFire    := fetch.io.deq.fire
+  for (i <- 0 until c.fetchWidth) {
+    bp.io.lineValid(i) := fetch.io.deq.valid && fetch.io.lineValid(i)
+  }
+  bp.io.ifStallPrev    := RegNext(fetch.io.deq.valid && !fetch.io.deq.ready, false.B)
+  bp.io.ghRestoreShift := io.ghRestoreShift
   fetch.io.predTaken  := bp.io.predTaken
   fetch.io.predTarget := bp.io.predTarget
 
