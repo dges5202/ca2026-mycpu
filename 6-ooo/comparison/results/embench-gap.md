@@ -51,6 +51,42 @@ the `ipc.csv` rows. The tables further down use the earlier Lab layout.
 - slre against RSD with the RAS restored (BPW-7, 2272418 cycles) is still +7.4 %. The +5.4 % further down used
   `bench/coremark-mycpu/link-rsdlayout.ld`, which places the runtime differently. The rest is not traced (open).
 
+## Where the remaining gaps come from (D-104, 2026-12-19)
+
+Whole-run event counts at the same code addresses. MyCPU: `scripts/run-bench-sim.py`; RSD: the counters at the end of
+`verilator.log`. "Cycles" is RSD minus MyCPU in the timed region. D$ = loads that got an MSHR, counted alike on both.
+
+| bench | cycles | EX mispredicts MyCPU / RSD | decode redirects | I$ misses (RSD: stalls) | D$ load misses | violations |
+|-------|-------:|---------------------------:|-----------------:|------------------------:|---------------:|-----------:|
+| slre | +498103 | 39819 / 70881 | 20062 / 56054 | 3875 / 9960 | 46 / 76 | 7 / 7 |
+| sglib-combined | +412962 | 176839 / 198007 | 106668 / 174975 | 9803 / 14499 | 2797 / 3367 | 20 / 1323 |
+| qrduino | +315030 | 172141 / 187674 | 34826 / 69105 | 13144 / 14936 | 120 / 143 | 4 / 30 |
+| nettle-aes | +266292 | 3141 / 3200 | 127 / 275 | 11650 / 11753 | 174044 / 171874 | 3 / 77 |
+| crc32 | -143095 | 245 / 278 | 84 / 944 | 297 / 326 | 154 / 176 | 2 / 1 |
+
+An EX mispredict costs about 14.5 cycles: RSD with the RAS restored (BPW-7) saves 344216 cycles for 24333 fewer mispredicts on
+slre and 123619 for 8602 on sglib-combined. A decode redirect costs about nothing in the same fit.
+
+- **slre, sglib-combined, qrduino: RSD mispredicts more.** At 14.5 cycles the extra mispredicts are about 450k of slre's 498k,
+  307k of sglib's 413k (1303 more violations at ud's 68 cycles add about 89k) and 225k of qrduino's 315k.
+  - Part of it is the RAS: RSD mispredicts 14334 `ret` on slre and 9237 on sglib, MyCPU 893 and 153 (RSD's per-branch
+    trace also counts some wrong-path branches). RSD does not restore the RAS (D-012 / D-027, intended).
+  - The rest is spread over nearly every conditional branch. On slre with the RAS restored on both cores a branch sees on average 249
+    distinct histories on RSD and 159 on MyCPU. Why is **open**. Checked and equal per event: an extra history bit after a mispredict (RSD 17.5 %,
+    MyCPU 17.1 %), and after a jump that decode corrects (51.6 % / 48.6 %).
+  - Tried and refuted: RSD also updates the RAS from a decode group that is being cleared. Masking that on top of BPW-7
+    leaves slre at 2311140 cycles and 46416 mispredicts (BPW-7: 2309035 and 46548).
+- **nettle-aes: a D$ miss costs more on RSD when misses overlap.** The misses are equal, and the gap is 1.5 cycles per miss. A kernel
+  of independent loads that each miss (4 loads and 4 adds per iteration) gives 85561 cycles on MyCPU and 98941 on RSD for the same 10.3k
+  misses, 1.3 cycles per miss, while one miss at a time costs 21 cycles on both (`dcmiss` probe). Which part of RSD's
+  MSHR or replay path adds them is not traced.
+  (Kernels: `verif/probe/kernels`, built with `EMB=$PWD/verif/probe/kernels` for both build scripts, benches `missind` and `seedmul`.)
+- **crc32: MyCPU is slower, and no event explains it** (0.8 cycles per iteration of 23 instructions). The iterations carry a
+  `lw` / `mul` / `sw` chain through `seed`. Suspected, not confirmed: the load is predicted dependent, and MyCPU then wakes
+  its consumers only when the data returns (`Core.scala`), while RSD releases the load at the store's issue (as in
+  D-101). A kernel with only that chain shows 12.2 cycles per iteration on MyCPU and 12.0 on RSD, so it is at most part
+  of the gap.
+
 ## Code layout
 
 The two builds put the same code at different addresses: RSD's `benchmark_body` (and every function after it) is

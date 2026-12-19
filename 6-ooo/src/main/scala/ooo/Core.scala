@@ -106,6 +106,10 @@ class Core(
     val brDecodeKind        = Output(UInt(2.W))
     /** Test visibility: an I$ miss starts this cycle (never with `idealCaches`). */
     val icMiss              = Output(Bool())
+    /** Test visibility: a load that missed the D$ gets an MSHR this cycle (RSD's `loadMiss`; never with `idealCaches`). */
+    val dcMiss              = Output(Bool())
+    /** Test visibility: the branch of `brMissExec`. */
+    val brMissExecPc        = Output(UInt(32.W))
     /** Test visibility: a flush squashed a live uop in this stage (bits in `StageHit`). */
     val flushHit            = Output(UInt(StageHit.n.W))
     /** Test visibility: lanes that the issue queue issues on this cycle. */
@@ -187,11 +191,13 @@ class Core(
       dcache.io.memWriteDone := memory.io.writeDone
       dcache.io.flushTag     := lsq.io.flushTag
       dcache.io.load  <> lsq.io.dcLoad
+      io.dcMiss := dcache.io.missStart
       dcache.io.store <> lsq.io.dcStore
       flushMgr.io.ic <> icache.io.flush
       flushMgr.io.dc <> dcache.io.flush
   } else {
     io.icMiss := false.B
+    io.dcMiss := false.B
     dmem.init.valid := io.memInit.valid && io.memInit.bits.dataSide
     dmem.init.bits  := io.memInit.bits
     (imemWords, memImage) match {
@@ -222,6 +228,7 @@ class Core(
   val exMispValid  = RegInit(false.B)
   val exMispTag    = Reg(UInt(c.robTagBits.W))
   val exMispTarget = Reg(UInt(32.W))
+  val exMispPc     = Reg(UInt(32.W)) // only for io.brMissExecPc
   val exMispGh     = Reg(UInt(c.historyBits.W))
   val exMispRas    = Reg(new RasSnapshot)
 
@@ -350,6 +357,7 @@ class Core(
   }
   io.violationCount := violCount
   io.brMissExec     := exMispValid
+  io.brMissExecPc   := exMispPc
   io.brMissDecode   := frontend.io.decodeRedirect.valid
   io.brDecodePc     := frontend.io.decodeInfoPc
   io.brDecodeKind   := frontend.io.decodeInfoKind
@@ -634,6 +642,7 @@ class Core(
     }
   val mispU = wbU(mispSel)
   exMispValid  := mispAny && !killed(mispU.robTag)
+  exMispPc     := mispU.pc
   exMispTag    := mispU.robTag
   exMispTarget := wbTarget(mispSel)
   // RSD `Gshare`: a mispredicted conditional branch restores its history with its real direction shifted in

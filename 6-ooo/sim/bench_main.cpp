@@ -4,6 +4,8 @@
 // cycle for cycle, without a Scala round trip per signal per cycle. One process per program, so memory starts clean.
 //
 // Usage: bench-sim <program.elf> [max cycles, default 80000000] [+verilator+rand+reset+2 +verilator+seed+<n>]
+// +events=<file> writes one line per event: `X pc` mispredict found at execute, `D pc` redirect found at decode, and
+// with +commits=<from>:<to> also `C cycle pc` for every instruction that commits in those cycles.
 // State without a reset value starts at 0; the +verilator options start it at random instead.
 // Exit status: the program's own EXIT code; 124 if it did not exit in time; 2 for a bad ELF.
 #include <cinttypes>
@@ -69,9 +71,12 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "usage: %s <program.elf> [max cycles]\n", argv[0]);
     return 2;
   }
-  uint64_t maxCycles = 80000000;
+  uint64_t maxCycles = 80000000, commitFrom = 0, commitTo = 0;
+  FILE* events = nullptr;
   for (int i = 2; i < argc; i++)
-    if (argv[i][0] != '+') maxCycles = std::strtoull(argv[i], nullptr, 0);  // +verilator+... is for Verilator
+    if (std::strncmp(argv[i], "+events=", 8) == 0) events = std::fopen(argv[i] + 8, "w");
+    else if (std::strncmp(argv[i], "+commits=", 9) == 0) std::sscanf(argv[i] + 9, "%" SCNu64 ":%" SCNu64, &commitFrom, &commitTo);
+    else if (argv[i][0] != '+') maxCycles = std::strtoull(argv[i], nullptr, 0);  // +verilator+... is for Verilator
   std::vector<Segment> segs;
   try {
     segs = loadElf(argv[1]);
@@ -110,7 +115,7 @@ int main(int argc, char** argv) {
   t.eval();
 
   int exitCode = -1;
-  uint64_t cycles = 0, retired = 0, brExec = 0, brDecode = 0, icMiss = 0;
+  uint64_t cycles = 0, retired = 0, brExec = 0, brDecode = 0, icMiss = 0, dcMiss = 0;
   while (exitCode < 0 && cycles < maxCycles && !ctx.gotFinish()) {
     if (t.io_putc_valid) std::putchar(t.io_putc_bits);
     if (t.io_exit_valid) exitCode = t.io_exit_bits;
@@ -118,12 +123,22 @@ int main(int argc, char** argv) {
     brExec += t.io_brMissExec;
     brDecode += t.io_brMissDecode;
     icMiss += t.io_icMiss;
+    dcMiss += t.io_dcMiss;
+    if (events) {
+      if (t.io_brMissExec) std::fprintf(events, "X %08x\n", t.io_brMissExecPc);
+      if (t.io_brMissDecode) std::fprintf(events, "D %08x\n", t.io_brDecodePc);
+      if (cycles >= commitFrom && cycles < commitTo) {
+        if (t.io_commitTrace_0_valid) std::fprintf(events, "C %" PRIu64 " %08x\n", cycles, t.io_commitTrace_0_bits_pc);
+        if (t.io_commitTrace_1_valid) std::fprintf(events, "C %" PRIu64 " %08x\n", cycles, t.io_commitTrace_1_bits_pc);
+      }
+    }
     step(t);
     cycles++;
   }
   std::printf("\nsim: exit %d cycles %" PRIu64 " retired %" PRIu64 " br_miss_exec %" PRIu64 " br_miss_decode %" PRIu64
-              " ic_miss %" PRIu64 " violations %u\n",
-              exitCode, cycles, retired, brExec, brDecode, icMiss, t.io_violationCount);
+              " ic_miss %" PRIu64 " dc_load_miss %" PRIu64 " violations %u\n",
+              exitCode, cycles, retired, brExec, brDecode, icMiss, dcMiss, t.io_violationCount);
+  if (events) std::fclose(events);
   t.final();
   return exitCode < 0 ? 124 : exitCode;
 }

@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 CHECKS = [("dhrystone", "check: PASS"), ("coremark", "Correct operation validated"), ("embench-", "Embench verify: OK")]
-COLS = ["program", "status", "instret", "cycles", "ipc", "br_miss_exec", "br_miss_decode", "ic_miss", "violations"]
+COLS = ["program", "status", "instret", "cycles", "ipc", "br_miss_exec", "br_miss_decode", "ic_miss", "dc_load_miss", "violations"]
 
 
 def run(sim, elf, out, extra):

@@ -51,6 +51,9 @@ scripts/run-bench-sim.py -j 4 build/bench-sw/sw/mycpu/rv32im_zicsr/{coremark,dhr
 LDSCRIPT=bench/embench-mycpu/link-rsdlayout.ld OUT=$PWD/build/bench-sw/sw/mycpu/rv32im_zicsr-rsdlayout scripts/build-embench-mycpu.sh
 scripts/run-bench-sim.py -j 4 build/bench-sw/sw/mycpu/rv32im_zicsr-rsdlayout/embench-*.elf
 
+# Per-branch events of one program (X pc: EX mispredict, D pc: decode redirect, C cycle pc: commits in a window):
+build/bench-sim/bench-sim <program.elf> +events=<file> [+commits=<from>:<to>]
+
 # Cross-check on ChiselSim (about 15 times slower, same cycles):
 sbt "testOnly ooo.BenchRunSpec"
 EMBENCH_ONLY=crc32 sbt "testOnly ooo.EmbenchRunSpec"
