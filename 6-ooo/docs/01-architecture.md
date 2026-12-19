@@ -36,7 +36,209 @@ RSD-matched 只需要 gshare；TAGE 是之後「贏過 RSD」的歸因實驗之�
 
 ## 2. 整體架構圖
 
-移到 [`11-architecture-diagrams.md`](11-architecture-diagrams.md)：現在的核心一張，M7 要加的東西一張。12-08 的草案圖在 git 歷史裡。
+> 這一節是現在的核心，依 RTL 和 [`09-module-spec.md`](09-module-spec.md) 更新（2026-12-19，Claude Code）。RTL 的結構改了，就在同一個 commit 更新這裡。
+> 每張圖有兩種畫法：方塊圖（`docs/img/`，由 `scripts/draw-arch.py` 產生）和流程圖（mermaid，恢復路徑也畫在裡面）。
+
+### 2.1 現在的核心（`CoreConfig.RsdMatched`）
+
+![現在的核心](img/arch-current.svg)
+
+```mermaid
+flowchart LR
+  subgraph FE["前端 (in-order)，每拍 2 條"]
+    NP["NP：下一個 PC"] --> F["IF：取指<br/>gshare 2048 + BTB 1024"]
+    F --> PD["PD：解碼"]
+    PD --> ID["ID：RAS 4<br/>修正跳躍目標"]
+    ID --> R["RN：Rename<br/>RenameMap + FreeList"]
+    R --> DS["DS：Dispatch"]
+  end
+
+  subgraph BE["後端 (out-of-order)，每拍最多發射 5 條"]
+    DS --> IQ["SC：IssueQueue 16<br/>wakeup + select"]
+    IQ --> RR["IS → RR<br/>PRF 64 + bypass"]
+    RQ["ReplayQueue 20"] -- "優先於 IQ" --> RR
+    RR --> ALU0["ALU 0"]
+    RR --> ALU1["ALU 1"]
+    RR --> CX["Complex<br/>MUL 3 拍 / DIV 提早結束"]
+    RR --> LD["Load pipe<br/>也做 CSR / fence"]
+    RR --> ST["Store pipe"]
+    ALU0 --> WB["WB：寫 PRF"]
+    ALU1 --> WB
+    CX --> WB
+    LD --> WB
+  end
+
+  subgraph MEM["記憶體"]
+    LD <--> LQ["LoadQueue 16"]
+    ST -- "位址 + 資料" --> SQ["StoreQueue 16"]
+    SQ -- "store-to-load forwarding" --> LD
+    LD <--> DC["D$ 4KiB 2-way WB<br/>2 MSHR, non-blocking"]
+    SQ -- "commit 後寫入" --> DC
+    MDP["記憶體相依預測表 1024"]
+  end
+
+  R -- "配置" --> ROB["ROB 64"]
+  WB -- "完成" --> ROB
+  ST -- "完成" --> ROB
+  ROB --> CM["CM：Commit 2-wide<br/>CommitMap / CSR / 例外"]
+  IC["I$ 4KiB 2-way"] --> F
+  IC <--> BUS["64-bit 主記憶體<br/>固定延遲"]
+  DC <--> BUS
+  LQ <--> DEV["UART / CLINT / SimCtrl<br/>load 只在 ROB head，store 在 commit 後"]
+  SQ --> DEV
+
+  IQ -. "select 時依延遲提早喚醒（D-019）" .-> IQ
+  LD -. "D$ miss → 拿到無效資料的指令（D-087）" .-> RQ
+  MDP -. "RN 讀：這個 load 要不要等" .-> R
+  LQ -. "順序違規 → 記住這個 load" .-> MDP
+  LQ -. "順序違規 → 從該 load flush（D-015）" .-> ROB
+  ID -. "跳躍目標錯 → 重新取指" .-> NP
+  WB -. "分支猜錯 → 重導 PC + 還原歷史 / RAS" .-> NP
+  WB -. "分支猜錯 → 清掉較新的指令" .-> ROB
+  ROB -. "ROB walk → 還原 RenameMap + FreeList（D-008）" .-> R
+  CM -. "例外 / 中斷 → 重導 PC" .-> NP
+```
+
+- 相依指令最快隔幾拍發射：ALU 1、load hit 3、mul 5。bypass 來源是 int 的 EX、WB 和 mem 的 MA、WB，乘除沒有（[D-020](../decision.md)）。
+- 預測會撞到較舊 store 的 load（`mdpWait`）先發射，再留在 LoadQueue 等；資料回來才喚醒後面的指令。RSD 不一樣，見 [`embench-gap.md`](../comparison/results/embench-gap.md) 的 crc32。
+
+圖上三條容易看混的路徑：
+
+- **寫入 store 資料**（Store pipe → StoreQueue）和 **store-to-load forwarding**（StoreQueue → Load pipe）是兩件事：
+  前者是 store 把位址和資料放進佇列，後者是較新的 load 直接拿還沒寫進 D$ 的資料。
+- **推測喚醒和 replay 是一對**：IQ 先假設 load 會 hit 就喚醒相依指令（D-019）。D$ miss 時，資料帶著「無效」
+  標記往下傳，只有拿到無效資料的指令（和它們的相依指令）進 ReplayQueue 重送（D-087）。
+- **分支猜錯要還原的不只 PC**：分支歷史和 RAS 用快照還原，RenameMap 和 FreeList 用 ROB walk 還原（D-008，不是 checkpoint）。
+
+出錯時怎麼恢復：
+
+| 發生什麼 | 在哪裡發現 | 清掉什麼 | 怎麼還原 |
+|---|---|---|---|
+| 跳躍目標錯（`jal`、`ret`、BTB 誤中） | ID | IF、PD、ID | NP 用正確的目標重新取指 |
+| 分支猜錯 | int 的 WB，下一拍動作 | 比它新的全部 | 分支歷史、RAS 用快照；RenameMap、FreeList 用 ROB walk，每拍退 2 條 |
+| 順序違規（store 撞到已經拿到資料的較新 load） | store 的 MT，下一拍動作 | 從那個 load 開始 | 同分支猜錯；相依預測表記住這個 load 的 PC |
+| load D$ miss | load 的 MT | 不清 | 拿到無效資料的相依指令進 ReplayQueue，之後重新發射 |
+| 例外 | ROB head | 全部 | 跳到 `mtvec`，ROB walk |
+| 中斷 | 停止取指，等管線空 | 沒有東西要清 | 跳到 `mtvec` |
+
+- CSR、`mret`、`wfi`、`fence` 在 RN 單獨走，等 ROB 和 StoreQueue 空了，後面的才繼續（[D-090](../decision.md)）。
+- 和 RSD 故意不同的地方：CAM 喚醒（D-009）、猜錯時還原 RAS（D-012）、violation 從 load 開始清（D-015）。完整清單在 [`02-rsd-matched-params.md`](02-rsd-matched-params.md)。
+
+純文字版（HackMD 或不支援 mermaid 時用）：
+
+```text
+ [NP: next PC]
+        |
+     [IF: gshare, BTB] <-- I$ (4KiB, 2-way, 8B line)
+        |
+     [PD: decode] -> [ID: RAS, jump target fix]
+        |
+     [RN: rename] -- RenameMap / FreeList; allocates ROB, LQ, SQ
+        |
+    [DS] -----------------------> ROB (64) ---------> [Commit x2] -> CommitMap, CSR, devices
+        |          \                ^                      |
+        v           +-> LQ(16)/SQ(16)                       +-- trap / ordering violation -> flush, redirect NP
+   IssueQueue (16)  <--- wakeup tags ---+
+        | select                         |
+     [RegRead] <- PRF (64)               |
+        |                                |
+  +-----+------+-------+--------+------+ |
+  ALU0  ALU1  Complex  Load     Store    |
+  |     |     MUL/DIV  |  ^      |       |
+  +-----+-----+--------+  |      |       |
+        [Writeback] ------+------+-------+
+                          D$ (4KiB, 2-way, WB, 2 MSHR) <-> 64-bit memory
+
+ Mispredict (from Writeback): flush younger, redirect NP, restore GH + RAS, ROB walk -> RenameMap + FreeList
+ D$ miss: uops that received invalid data -> ReplayQueue (20) -> issued again
+ Store pipe -> SQ: write address + data;  SQ -> Load pipe: store-to-load forwarding
+```
+
+### 2.2 M7：在上面加的東西
+
+圖上加的東西都還沒有 RTL。**綠色**是規格要求的歸因項目，一定要量。**黃色虛線**是已經記下來的候選，要做哪些由學生決定，記在 `decision.md`。
+
+![M7 要加上去的東西](img/arch-m7.svg)
+
+```mermaid
+flowchart LR
+  subgraph FE["前端 (in-order)，每拍 2 條"]
+    NP["NP：下一個 PC"] --> F["IF：取指<br/>gshare + BTB 1024"]
+    F --> PD["PD：解碼"]
+    PD --> ID["ID：RAS 4<br/>修正跳躍目標"]
+    ID --> R["RN：Rename<br/>RenameMap + FreeList"]
+    R --> DS["DS：Dispatch"]
+  end
+
+  subgraph BE["後端 (out-of-order)，每拍最多發射 5 條"]
+    DS --> IQ["SC：IssueQueue 16<br/>wakeup + select"]
+    IQ --> RR["IS → RR<br/>PRF 64 + bypass"]
+    RQ["ReplayQueue 20"] -- "優先於 IQ" --> RR
+    RR --> ALU0["ALU 0"]
+    RR --> ALU1["ALU 1"]
+    RR --> CX["Complex<br/>MUL 3 拍 / DIV 提早結束"]
+    RR --> LD["Load pipe<br/>也做 CSR / fence"]
+    RR --> ST["Store pipe"]
+    ALU0 --> WB["WB：寫 PRF"]
+    ALU1 --> WB
+    CX --> WB
+    LD --> WB
+  end
+
+  subgraph MEM["記憶體"]
+    LD <--> LQ["LoadQueue 16"]
+    ST -- "位址 + 資料" --> SQ["StoreQueue 16"]
+    SQ -- "store-to-load forwarding" --> LD
+    LD <--> DC["D$ 4KiB 2-way WB<br/>2 MSHR, non-blocking"]
+    SQ -- "commit 後寫入" --> DC
+    MDP["記憶體相依預測表 1024"]
+  end
+
+  R -- "配置" --> ROB["ROB 64"]
+  WB -- "完成" --> ROB
+  ST -- "完成" --> ROB
+  ROB --> CM["CM：Commit 2-wide<br/>CommitMap / CSR / 例外"]
+  IC["I$ 4KiB 2-way"] --> F
+  IC <--> BUS["64-bit 主記憶體<br/>固定延遲"]
+  DC <--> BUS
+
+  T1["① TAGE<br/>取代 gshare，儲存量一樣大"] ==> F
+  T2["② 跨 line 取指"] ==> F
+  T3["③ 加寬<br/>取指 / rename / 退休"] ==> F & R & CM
+  T4["④ 加大視窗<br/>ROB / IQ / LQ / SQ / PRF"] ==> ROB & IQ & LQ & SQ & RR
+  I3["I-3 取指階段的 RAS"] -.-> F
+  I18["I-18 前端 queue"] -.-> R
+  I17["I-17 checkpoint 還原"] -.-> R
+  I10["I-10 最舊優先<br/>學生手寫"] -.-> IQ
+  I5["I-5 PRF 約 96"] -.-> RR
+  I11["I-11 乘除 bypass"] -.-> CX
+  I20["I-20 miss 資料回來就重讀"] -.-> DC
+  I7["I-7 store sets"] -.-> MDP
+
+  classDef must fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#111
+  classDef cand fill:#fff3c4,stroke:#b7791f,stroke-dasharray:5 4,color:#111
+  class T1,T2,T3,T4 must
+  class I3,I18,I17,I10,I5,I11,I20,I7 cand
+```
+
+| 標號 | 加什麼 | 狀態 | 已知的數字 |
+|---|---|---|---|
+| ① | TAGE | 規格要求 | 在 RSD 上試：CoreMark×10 +13.8%，Dhrystone −4.9%（D-048；假設一拍查完） |
+| ② | 跨 line 取指 | 規格要求 | 沒有量過 |
+| ③ | 加寬（寬度未定） | 規格要求 | 沒有量過 |
+| ④ | 加大視窗（大小未定） | 規格要求 | 沒有量過 |
+| I-3 | 取指階段的 RAS + 還原 | 候選 | 在 RSD 上試：CoreMark×10 +0.7%，Dhrystone +2.1%（`08-branch-prediction.md`） |
+| I-5 | PRF 約 96 | 候選（D-074 註記） | 沒有量過 |
+| I-7 | store sets | 候選 | 沒有量過 |
+| I-10 | 最舊優先挑選 | 保留給學生手寫（D-023、D-086） | 沒有量過 |
+| I-11 | 乘除 bypass | 候選（D-020，有時間才做） | 沒有量過 |
+| I-17 | checkpoint 還原 | 候選 | 沒有量過 |
+| I-18 | 前端 queue | 候選 | 沒有量過 |
+| I-20 | miss 資料回來就重讀 | 候選 | 每次 miss 少 4 拍（延遲測試推算） |
+
+圖上只放會改到這張圖的候選。其他想法（I-1、I-2、I-8、I-9、I-12～I-16、I-19、I-21）在 [`10-ideas.md`](10-ideas.md)。
+
+每一項先單獨加在 `RsdMatched` 上量，再量合在一起的效果。設定只看 CoreMark 選，選定並 commit 之後才跑 Dhrystone 和 Embench（[D-103、D-105](../decision.md)）。
 
 ## 3. 管線階段（照 RSD 切，深度之後是參數）
 
