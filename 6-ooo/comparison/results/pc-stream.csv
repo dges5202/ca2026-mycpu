@@ -1,0 +1,18 @@
+# Committed PCs in the timed region, MyCPU vs RSD (scripts/pc-stream-compare.py, 2026-12-19). "same": every PC (function + offset)
+# and instruction equal, in order. Counts are a few below instret in ipc.csv: the counter-reading code is left out.
+program,result,mycpu_commits,rsd_commits,note
+coremark,same,299874,299874,main..main; 1614 static
+dhrystone,same,1088010,1088010,Proc0..Proc0; 253 static
+embench-aha-mont64,same,4530826,4530826,main..main; 488 static
+embench-crc32,same,4005393,4005393,main..main; 55 static
+embench-edn,same,3433947,3433947,main..main; 586 static
+embench-huffbench,same,2317689,2317689,main..main; 702 static
+embench-matmult-int,same,3670153,3670153,main..main; 102 static
+embench-nettle-aes,same,4350876,4350876,main..main; 1045 static
+embench-nettle-sha256,same,4014748,4014748,main..main; 1959 static
+embench-nsichneu,same,2236745,2236745,main..main; 1835 static
+embench-qrduino,same,2803467,2803467,main..main; 3905 static
+embench-sglib-combined,same,2295577,2295577,main..main; 1075 static
+embench-slre,same,2428608,2428608,main..main; 615 static
+embench-statemate,same,1626238,1626238,main..main; 527 static
+embench-ud,same,917882,917882,main..main; 446 static

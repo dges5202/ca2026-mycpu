@@ -1,0 +1,45 @@
+diff --git a/Processor/Src/Decoder/DecodedBranchResolver.sv b/Processor/Src/Decoder/DecodedBranchResolver.sv
+index 372f500..172e785 100644
+--- a/Processor/Src/Decoder/DecodedBranchResolver.sv
++++ b/Processor/Src/Decoder/DecodedBranchResolver.sv
+@@ -244,5 +244,8 @@ output
+         end
+     end // always_comb
+ 
++
++    always_ff @(posedge clk)
++        if (!rst && !stall && decodeComplete && flushTriggered) $display("D %08x", pc[addrCheckLane]);
+ endmodule
+ 
+diff --git a/Processor/Src/FetchUnit/Gshare.sv b/Processor/Src/FetchUnit/Gshare.sv
+index 4fb2e72..43b2d2d 100644
+--- a/Processor/Src/FetchUnit/Gshare.sv
++++ b/Processor/Src/FetchUnit/Gshare.sv
+@@ -255,4 +255,8 @@ module Gshare(
+         end
+     end
+ 
++
++    always_ff @(posedge port.clk)
++        if (!port.rst) for (int i = 0; i < INT_ISSUE_WIDTH; i++)
++            if (port.brResult[i].valid && port.brResult[i].mispred) $display("X %08x", port.brResult[i].brAddr);
+ endmodule : Gshare
+diff --git a/Processor/Src/Pipeline/CommitStage.sv b/Processor/Src/Pipeline/CommitStage.sv
+index 5c9063d..d626825 100644
+--- a/Processor/Src/Pipeline/CommitStage.sv
++++ b/Processor/Src/Pipeline/CommitStage.sv
+@@ -416,5 +416,14 @@ module CommitStage(
+     // The test benches monitor commit progress using per-test limits.
+ 
+ 
++
++    // SCRATCH: commit trace in a cycle window
++    longint cfrom, cto, cyc;
++    initial begin cfrom = 0; cto = 0; void'($value$plusargs("CFROM=%d", cfrom)); void'($value$plusargs("CTO=%d", cto)); end
++    always_ff @(posedge port.clk) begin
++        cyc <= port.rst ? 0 : cyc + 1;
++        for (int i = 0; i < COMMIT_WIDTH; i++)
++            if (!port.rst && commit[i] && cyc >= cfrom && cyc < cto) $display("C %0d %08x", cyc, alReadData[i].pc);
++    end
+ endmodule : CommitStage
+ 

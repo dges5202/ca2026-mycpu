@@ -25,15 +25,15 @@ See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../decision.
 
 | Suite | MyCPU source / binary | RSD | Notes |
 |-------|----------------------|-----|--------|
-| Dhrystone | Lab MyCPU `software/benchmarks/dhrystone/dhrystone.c` (same file on both cores) | `scripts/rsd-run-mycpu-dhrystone.sh` (`bench/mycpu-dhrystone-rsd/`) | LOOPS=2000; MyCPU IPC **1.399** vs RSD **1.362** (+2.7%, within 5%) |
-| CoreMark | `scripts/build-coremark-mycpu.sh` (`bench/coremark-mycpu/`, External rev `d5fad6bd`) | RSD `Verification/TestCode/Coremark` + [0002](../comparison/rsd-patches/0002-ca2026-bench-minstret.patch) | ITER=1, `-O3 -fno-builtin`; MyCPU IPC **1.071** vs RSD **0.949** (**+12.9%**, outside 5% — explain) |
+| Dhrystone | Lab MyCPU `software/benchmarks/dhrystone/dhrystone.c` (same file on both cores) | `scripts/rsd-run-mycpu-dhrystone.sh` (`bench/mycpu-dhrystone-rsd/`) | LOOPS=2000; MyCPU IPC **1.407** vs RSD **1.362** (+3.3%, within 5%) |
+| CoreMark | `scripts/build-coremark-mycpu.sh` (`bench/coremark-mycpu/`, External rev `d5fad6bd`) | RSD `Verification/TestCode/Coremark` + [0002](../comparison/rsd-patches/0002-ca2026-bench-minstret.patch) | ITER=1, `-O3 -fno-builtin`; same source on both cores (D-097); MyCPU IPC **0.959** vs RSD **0.922** (+4.0%, within 5%) |
 | Embench-IoT | `scripts/build-embench-mycpu.sh` (at RSD's code addresses, D-100) + the C++ harness (D-102) ([`bench/embench-mycpu/`](../bench/embench-mycpu/)) | `scripts/rsd-run-embench.sh` | Integer set; soft-float separate ([D-046](../decision.md)) |
 
 ## IPC protocol
 
 1. Timed region marked in software (`perf:` lines from Lab runtime, or RSD `Fair IPC`).
 2. IPC = Δ`minstret` / Δ`mcycle` (64-bit high/low/high on MyCPU; 32-bit unsigned wrap on RSD per D-043).
-3. Same instruction stream in the timed region: Kanata commit PCs (still open).
+3. Same instruction stream in the timed region: checked on the commit PCs of both cores, all 15 programs equal ([`pc-stream.csv`](../comparison/results/pc-stream.csv)). The PCs come from the commit stages directly, not from Kanata files; MyCPU has no Kanata output yet.
 4. M7 changes: the same binaries before and after, on 3 code layouts; CoreMark only until the best configuration is committed, then Dhrystone and Embench ([D-103, D-105](../decision.md)).
 
 ## How to run (MyCPU)
@@ -65,9 +65,16 @@ On ChiselSim: one compiled `CoreSystem` model (D-095); each test resets and load
 `build/bench-sw/...`, else Lab `build/sw/...`. Asserts `check: PASS` / checksum + `perf:` IPC.
 Numbers go into [`comparison/results/ipc.csv`](../comparison/results/ipc.csv).
 
+## Checking the instruction streams
+
+```bash
+# An RSD tree with the freeze patches and comparison/rsd-patches/experiments/EVENTTRACE-dump.patch, built with `make`
+scripts/pc-stream-compare.py --rsd-root <RSD tree> <MyCPU ELF> <RSD ELF> ...
+```
+
+RSD ELFs: `comparison/raw/rsd-embench-mycpu-src/<bench>/code.elf`, `comparison/raw/rsd-coremark-mycpu-src/coremark-pad0/code.elf`.
+
 ## Still open for M6 exit
 
-- CoreMark +12.9%: draft explain in [`comparison/results/coremark-gap.md`](../comparison/results/coremark-gap.md); optionally confirm with br_miss MPKI / Kanata.
-- Kanata from MyCPU + PC-stream match.
-- Timed-code pad to I$ way size (2 KiB).
-- Embench: finish full integer set on MyCPU; geo-mean ≤5% vs RSD (D-085).
+- The cause of crc32's gap (MyCPU 5.3 % slower, [`embench-gap.md`](../comparison/results/embench-gap.md)).
+- Kanata output from MyCPU (samples are an M7 item).
