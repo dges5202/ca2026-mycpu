@@ -6,7 +6,7 @@ import chisel3.util._
 import ooo.commit.{RecoveryManager, Rob, RobComplete}
 import ooo.common.{AgeTag, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
-import ooo.csr.{CsrFile, CsrOp, CycleStatus, HpmClassifier, Trap}
+import ooo.csr.{CsrFile, CsrOp, CycleState, CycleStatus, HpmClassifier, Trap}
 import ooo.exec.{DivUnit, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
 import ooo.frontend.{Frontend, ICache, IdealICache}
 import ooo.mem.{CacheFlushManager, DCache, DevPort, IdealDMem, LoadResp, Lsq, LsqViolation, MainMemory, MemInit}
@@ -110,6 +110,8 @@ class Core(
     val fetched             = Output(UInt(log2Ceil(conf.fetchWidth + 1).W))
     /** Test visibility: a load that missed the D$ gets an MSHR this cycle (RSD's `loadMiss`; never with `idealCaches`). */
     val dcMiss              = Output(Bool())
+    /** For the cycle accounting: what holds in this cycle. */
+    val cycleState          = Output(new CycleState)
     /** Test visibility: the branch of `brMissExec`. */
     val brMissExecPc        = Output(UInt(32.W))
     /** Test visibility: a flush squashed a live uop in this stage (bits in `StageHit`). */
@@ -133,6 +135,7 @@ class Core(
   val replayQ  = Module(new ReplayQueue(nLanes))
   val alus     = Seq.fill(nInt)(Module(new IntAlu))
   io.fetched := frontend.io.fetched
+  private val icBusy = Wire(Bool())
   /** Main memory with RSD's timing behind RSD's I$ and D$ (M5); otherwise the ideal ones (unit tests). */
   private val realMem = (imemWords.isDefined || memImage.isDefined) && !c.idealCaches
   val lsq      = Module(new Lsq(dcache = realMem))
@@ -179,6 +182,7 @@ class Core(
       val iEnd   = if (memImage.isDefined) lo + size else iBase + iBytes.length
       val icache = Module(new ICache(memory.serialBits, a => a >= iBase.U && a < iEnd.U))
       io.icMiss := icache.io.missStart
+      icBusy    := icache.io.missBusy
       val dcache = Module(new DCache(memory.serialBits))
       frontend.io.imem <> icache.io.fetch
       // RSD MemoryAccessController: the I$ first, then the D$
@@ -200,6 +204,7 @@ class Core(
       flushMgr.io.dc <> dcache.io.flush
   } else {
     io.icMiss := false.B
+    icBusy    := false.B
     io.dcMiss := false.B
     dmem.init.valid := io.memInit.valid && io.memInit.bits.dataSide
     dmem.init.bits  := io.memInit.bits
@@ -862,6 +867,35 @@ class Core(
   st.trap_taken := takeTrap
   hpm.io.status := st
   csr.io.events := hpm.io.events
+
+  // ---- cycle accounting: raw conditions, no priority ----
+  val cs     = io.cycleState
+  val refill = RegInit(false.B) // nothing renamed since the last flush
+  when(flushValid) { refill := true.B }.elsewhen(cs.renamed =/= 0.U)(refill := false.B)
+  val headInst = rob.io.trapInst
+  val headMulDiv = headInst(6, 0) === "h33".U && headInst(31, 25) === 1.U
+  cs.renamed   := PopCount(rob.io.enq.map(_.valid))
+  cs.headKind  := Mux(headInst(6, 0) === "h03".U, 1.U, Mux(headMulDiv, Mux(headInst(14), 2.U, 3.U), 0.U))
+  cs.headValid := rob.io.headValid
+  cs.headBusy  := rob.io.headBusy
+  cs.headMiss  := lsq.io.headMiss
+  cs.headDev   := lsq.io.headDev
+  cs.serial    := serStall || (rob.io.headValid && rob.io.headSerialize)
+  cs.trap      := takeTrap || takeRefetch || mretRedir || fiValid
+  cs.robFull   := rob.io.count > (c.robEntries - c.renameWidth).U
+  cs.iqFull    := !iqRoom && !iq.io.renameHold
+  cs.lqFull    := lsq.io.lqFull
+  cs.sqFull    := lsq.io.sqFull
+  cs.noReg     := frontend.io.rnNoReg
+  cs.iqReturn  := iq.io.renameHold
+  cs.walk      := rob.io.walkBusy
+  cs.rnHas     := frontend.io.occupied(3)
+  cs.refill    := flushValid || refill
+  cs.icMiss    := icBusy
+  cs.intLeft   := iq.io.intLeft
+  cs.intIdle   := !(0 until nInt).map(p => iq.io.issue(p).valid).reduce(_ && _)
+  cs.loadLeft  := iq.io.loadLeft
+  cs.retireMore := rob.io.retireMore
 
   io.recoveryBusy := recovery.io.busy
   io.lastPenalty  := recovery.io.lastPenalty

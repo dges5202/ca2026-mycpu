@@ -143,6 +143,11 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     /** History and RAS snapshot of the load at the ROB head, for a device-load refetch (D-092). */
     val headGh      = Output(UInt(c.historyBits.W))
     val headRas     = Output(new RasSnapshot)
+    /** For the cycle accounting: the load at the ROB head missed the D$ / is a device load, and has no data yet. */
+    val headMiss    = Output(Bool())
+    val headDev     = Output(Bool())
+    val lqFull      = Output(Bool())
+    val sqFull      = Output(Bool())
   })
 
   def killedNow(tag: UInt): Bool =
@@ -419,6 +424,12 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   val headOh = VecInit(lq.map(e => e.valid && e.robTag === io.robHeadTag))
   io.headGh  := Mux1H(headOh, lq.map(_.ghSnap))
   io.headRas := Mux1H(headOh, lq.map(_.rasSnap))
+  private def headLoad(p: LqEntry => Bool): Bool =
+    VecInit(lq.zip(headOh).map { case (e, h) => h && e.addrValid && !e.done && p(e) }).asUInt.orR
+  io.headMiss := headLoad(e => !DevPort.isDevice(e.addr) && (e.own || e.wConf || e.wFull))
+  io.headDev  := headLoad(e => DevPort.isDevice(e.addr))
+  io.lqFull   := lqCount > (c.lqEntries - c.renameWidth).U
+  io.sqFull   := sqCount > (c.sqEntries - c.renameWidth).U
 
   // ---- Ordering violation: an applied store vs younger loads that already have data ----
   val violVec = VecInit((0 until c.lqEntries).map { li =>

@@ -44,6 +44,8 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
     val memResp   = Flipped(Valid(new MemEntryResp(serialBits)))
     /** Cycles in which a miss started (RSD sees it in Fetch), for the event counters. */
     val missStart = Output(Bool())
+    /** A miss is being handled. */
+    val missBusy  = Output(Bool())
     val flush     = new CacheFlushPort
   })
 
@@ -85,6 +87,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   val ifAddr   = RegNext(req.bits.addr)
   val newMiss  = phase === Phase.Read && ifMiss && !io.flush.req // a flush request comes first
   io.missStart := newMiss
+  io.missBusy  := newMiss || phase.isOneOf(Phase.MissReq, Phase.MissRecv, Phase.MissWrite)
   // RSD's phase in the next cycle, when this request is in Fetch
   val nextRead = (phase === Phase.Read && !newMiss && !io.flush.req) || phase === Phase.MissWrite ||
     (phase === Phase.FlushComplete && io.flush.allDone)

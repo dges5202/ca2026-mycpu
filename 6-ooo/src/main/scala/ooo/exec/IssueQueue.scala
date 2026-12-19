@@ -40,6 +40,9 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     val count      = Output(UInt(log2Ceil(c.iqEntries + 1).W))
     /** Flushed entries are returning to the free list: rename must wait. Starts after the flush cycle. */
     val renameHold = Output(Bool())
+    /** For the cycle accounting: ready and not selected. */
+    val intLeft    = Output(Bool())
+    val loadLeft   = Output(Bool())
   })
 
   val valids  = RegInit(VecInit(Seq.fill(c.iqEntries)(false.B)))
@@ -93,6 +96,10 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   pick(c.loadLane, c.loadIssueWidth, _.onLoadLane)
   pick(c.storeLane, c.storeIssueWidth, _.isStore)
   val issuedAny = pickedMask.reduce(_ | _)
+  private def left(inClass: MicroOp => Bool): Bool =
+    VecInit((0 until c.iqEntries).map(i => readyVec(i) && !issuedAny(i) && inClass(entries(i)))).asUInt.orR
+  io.intLeft  := left(_.onIntLane)
+  io.loadLeft := left(_.onLoadLane)
 
   // Allocation: the next entries of the free list, in order.
   val enqSlotMask = Wire(Vec(c.renameWidth, UInt(c.iqEntries.W)))

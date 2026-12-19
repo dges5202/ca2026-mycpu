@@ -7,6 +7,8 @@
 // +events=<file> writes one line per event: `X pc` mispredict found at execute, `D pc` redirect found at decode, and
 // with +commits=<from>:<to> also `C cycle pc` for every instruction that commits in those cycles;
 // +full adds `inst rd rdVal memValid memWrite memAddr memBytes memData` to each (scripts/spike-compare.py).
+// +states=<file> writes how many cycles had each `CycleState` with each number of commits: `commits state cycles`
+// (scripts/cycle-partition.py).
 // State without a reset value starts at 0; the +verilator options start it at random instead.
 // Exit status: the program's own EXIT code; 124 if it did not exit in time; 2 for a bad ELF.
 #include <cinttypes>
@@ -18,6 +20,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "VCoreSystem.h"
@@ -88,8 +91,10 @@ int main(int argc, char** argv) {
   uint64_t maxCycles = 80000000, commitFrom = 0, commitTo = 0;
   FILE* events = nullptr;
   bool full = false;
+  const char* statesPath = nullptr;
   for (int i = 2; i < argc; i++)
     if (std::strncmp(argv[i], "+events=", 8) == 0) events = std::fopen(argv[i] + 8, "w");
+    else if (std::strncmp(argv[i], "+states=", 8) == 0) statesPath = argv[i] + 8;
     else if (std::strncmp(argv[i], "+commits=", 9) == 0) std::sscanf(argv[i] + 9, "%" SCNu64 ":%" SCNu64, &commitFrom, &commitTo);
     else if (std::strcmp(argv[i], "+full") == 0) full = true;
     else if (argv[i][0] != '+') maxCycles = std::strtoull(argv[i], nullptr, 0);  // +verilator+... is for Verilator
@@ -132,10 +137,12 @@ int main(int argc, char** argv) {
 
   int exitCode = -1;
   uint64_t cycles = 0, retired = 0, brExec = 0, brDecode = 0, icMiss = 0, dcMiss = 0, fetchGroups = 0, fetched = 0;
+  std::unordered_map<uint64_t, uint64_t> states;  // commits << 32 | CycleState -> cycles
   while (exitCode < 0 && cycles < maxCycles && !ctx.gotFinish()) {
     if (t.io_putc_valid) std::putchar(t.io_putc_bits);
     if (t.io_exit_valid) exitCode = t.io_exit_bits;
     retired += t.io_commitTrace_0_valid + t.io_commitTrace_1_valid;
+    if (statesPath) states[(uint64_t(t.io_commitTrace_0_valid + t.io_commitTrace_1_valid) << 32) | t.io_cycleState]++;
     brExec += t.io_brMissExec;
     brDecode += t.io_brMissDecode;
     icMiss += t.io_icMiss;
@@ -158,6 +165,12 @@ int main(int argc, char** argv) {
               " fetch_groups %" PRIu64 " fetched %" PRIu64 "\n",
               exitCode, cycles, retired, brExec, brDecode, icMiss, dcMiss, t.io_violationCount, fetchGroups, fetched);
   if (events) std::fclose(events);
+  if (statesPath) {
+    FILE* f = std::fopen(statesPath, "w");
+    for (const auto& s : states)
+      if (f) std::fprintf(f, "%u %08x %" PRIu64 "\n", unsigned(s.first >> 32), unsigned(s.first), s.second);
+    if (f) std::fclose(f);
+  }
   t.final();
   return exitCode < 0 ? 124 : exitCode;
 }

@@ -76,9 +76,8 @@ ROB 128, IQ 32, LQ 32, SQ 32, 128 physical registers (D-110). The replay queue s
 - **Cause, confirmed by a control build:** after a flush the IQ returns its entries to the free list 2 a cycle over the whole queue, and rename waits for
   all of them (RSD's rule, D-088). With 16 entries that is 8 cycles and one more; with 32 it is 16 and one more, after every mispredict. `WindowRet4`
   returns 4 a cycle, so the wait is as long as in `RsdMatched`: -0.8 % and -1.1 %.
-- **So even then the larger window does not help CoreMark.** Why is not traced. To be checked with the cycle accounting: how often the ROB, the IQ or the LSQ is
-  full at all in `TageCrossLine`; the ROB walk (2 entries a cycle) has more to undo; the position-based select (RSD's) picks less often the oldest of 32
-  entries (I-10, reserved for the student, D-086).
+- **So even then the larger window does not help CoreMark.** The [cycle accounting](m7-cycle-accounting.md) shows why: the ROB is almost never full, and the IQ is full as
+  often with 32 entries as with 16, because its instructions wait for operands. Meanwhile the ROB walk after a flush has more to undo.
 - With `WindowRet4` the layouts differ by up to 6 %, more than in the other configurations.
 - Cost, not measured yet (M9): wakeup and select over 32 entries, the LQ and SQ address comparisons, and the register file's ports are the likely critical
   paths. The student named this risk in D-110.

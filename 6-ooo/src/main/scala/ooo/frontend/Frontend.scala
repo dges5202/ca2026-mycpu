@@ -55,6 +55,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
     /** RN holds a serialized op (alone, in slot 0), and whether it is a fence (D-090). */
     val rnSerial   = Output(Bool())
     val rnFence    = Output(Bool())
+    /** The group in RN needs more physical registers than are free. */
+    val rnNoReg    = Output(Bool())
   })
 
   val fetch    = Module(new Fetch)
@@ -75,6 +77,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
   // ==== Stall and clear ====
   val clear    = io.redirect.valid
   val rnAny    = rnU.map(_.valid).reduce(_ || _)
+  io.rnNoReg  := rnAny && !rename.io.ready
   val stall    = rnAny && (!rename.io.ready || io.stall)
   val decFire  = rnRedir.valid && !stall // waits with its group, as RSD: an RN stall wins over the flush
   val clearUp  = clear || decFire        // empties IF, PD and ID

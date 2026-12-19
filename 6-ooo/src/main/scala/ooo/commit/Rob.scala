@@ -62,6 +62,9 @@ class Rob(implicit c: CoreConfig) extends Module {
     val headValid = Output(Bool())
     val headPc    = Output(UInt(32.W))
     val headBusy  = Output(Bool())
+    val headSerialize = Output(Bool())
+    /** For the cycle accounting: every commit slot is used and the next instruction could commit too. */
+    val retireMore = Output(Bool())
     val trapValid = Output(Bool())
     val trapPc    = Output(UInt(32.W))
     val trapInst  = Output(UInt(32.W))
@@ -210,6 +213,7 @@ class Rob(implicit c: CoreConfig) extends Module {
   io.headValid := headE.valid
   io.headPc    := headE.pc
   io.headBusy  := headE.valid && headE.busy
+  io.headSerialize := headE.serialize
 
   // Do not gate on flushTag: Core drives flush from trapValid (would comb-loop).
   io.trapValid := headReady && headE.exception
@@ -259,6 +263,8 @@ class Rob(implicit c: CoreConfig) extends Module {
     io.commit(i).bits  := commitB(i)
   }
 
+  private val afterE = entries(headIdx + c.commitWidth.U)
+  io.retireMore := commitV.asUInt.andR && afterE.valid && !afterE.busy && !afterE.exception && !afterE.refetch
   val nCommit = PopCount(commitV.asUInt)
   when(nCommit =/= 0.U && !io.flushTag.valid && !io.trapDrop) {
     for (i <- 0 until c.commitWidth) {
