@@ -131,7 +131,7 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 - [ ] CoreMark (IPC only), Dhrystone, Embench subset running on both (Dhrystone + CoreMark ✓; Embench 15/15 on MyCPU, 13/15 on RSD — picojpeg, wikisort do not fit RSD's ROM)
 - [x] Pipeline split, issue ports and select policy as in RSD (D-079); no "not yet" left in `docs/02-rsd-matched-params.md` (intentional differs only)
 - [x] Branch predictor training on and the remaining RSD mismatches fixed (PROGRESS items 0a / 0c, 2026-12-15..16; D-073 training deferral lifted for RSD-matched)
-- [ ] `RsdMatched` vs RSD ≤5% (D-085): Dhrystone **+3.7%** OK; CoreMark **+16.6%** (10 layouts) (see `coremark-gap.md`: MyCPU mispredicts ~34% fewer exec / ~9x fewer decode redirects than RSD; root cause open); Embench geo-mean **+10.5%** over 13 (6 benches within 5%; qrduino, sglib, slre +29 to +34%)
+- [ ] `RsdMatched` vs RSD ≤5% (D-085): Dhrystone **+3.3%** OK; CoreMark **+4.0%** OK (D-098) (see `coremark-gap.md`: MyCPU mispredicts ~34% fewer exec / ~9x fewer decode redirects than RSD; root cause open); Embench geo-mean **+4.8%** over 13 (D-099: picojpeg, wikisort exceptions); 7 of 13 within 5%; still over: nsichneu +15%, slre +16%, ud +12%, qrduino +9%, sglib +10%, nettle-aes +6%, crc32 -5.1%
 - [ ] Tables checked into `comparison/` — `ipc.csv` + `coremark-gap.md` + `ooo-harness.md`
 
 **Lab3 seeds:** `hpm-events.md` / `HpmEvents` (extend); co-sim helpers from M3
