@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build Embench integer benches for MyCPU link.ld → build/bench-sw/.../embench-<name>.elf
 # Usage: scripts/build-embench-mycpu.sh [bench ...]
-# LDSCRIPT: linker script (default Lab link.ld; bench/coremark-mycpu/link-rsdlayout.ld = RSD addresses mod 64 KiB)
+# LDSCRIPT: linker script (default Lab link.ld; bench/embench-mycpu/link-rsdlayout.ld = RSD's code addresses mod 64 KiB, D-100)
 # OUT: output directory
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

@@ -1512,3 +1512,38 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: student: 「用例外吧」. Changing RSD's ROM or the shared libc would move the comparison away from the frozen RSD.
 - Proposed by / decided by: proposed by Claude Code; decided by the student.
 - Affects: `comparison/results/ipc.csv` (`embench-geo`), `MILESTONES.md` (M6 exit).
+
+## D-100: MyCPU's Embench is built at RSD's code addresses for the comparison
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: comparison
+- Context: the two linker scripts put the same code `0x15e4` bytes apart (4 modulo 8), so the I$ lines, fetch groups,
+  I$ sets and PHT / BTB indexes differ. nsichneu's whole +15.2 % is this (RSD with its code at MyCPU's alignment:
+  +0.0 %), and the layout alone moves other benches by up to 14 points (`comparison/results/embench-gap.md`).
+- Options considered: (1) build MyCPU's Embench with `bench/coremark-mycpu/link-rsdlayout.ld` (code at RSD's
+  addresses modulo 64 KiB) and rerun MyCPU; (2) pad RSD to MyCPU's alignment (qrduino no longer fits RSD's ROM, data
+  addresses still differ); (3) keep both layouts and report an average over several pads.
+- Decision: option 1. RSD stays as it is. Data addresses still differ (RSD `.data` at `0x80000000`).
+- Reason: student chose option 1 (Cursor's recommendation) when asked.
+- Proposed by / decided by: options by Cursor; decided by the student.
+- Affects: `scripts/build-embench-mycpu.sh` (`LDSCRIPT`), MyCPU Embench rows in `comparison/results/ipc.csv`,
+  `docs/02` checklist (timed code address).
+
+## D-101: ud's gap is recorded as an intended difference (RSD's replay releases a dependent load)
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: comparison / RTL
+- Context: on ud RSD has 1478 store-load order violations, MyCPU 4. In RSD a store whose data is a divide result issues
+  early and goes to the replay queue; a load the MDT predicts dependent waits only on the issue-queue bits of older
+  stores, so it is released when the store issues and runs before the replayed store. MyCPU's predicted-dependent load
+  waits in the LSQ until every older store has its address, and a divide wakes its consumers only at write-back
+  (D-019). Not the predictor and not the layout (`comparison/results/embench-gap.md`).
+- Options considered: (1) an exception like D-099; (2) copy RSD's behaviour into `RsdMatched` (release at the store's
+  issue, wake divide consumers early with a replay); (3) record it as an intended difference and keep ud in the
+  geo-mean.
+- Decision: option 3. MyCPU's scheduler stays as it is; ud stays in the geo-mean, with this difference noted.
+- Reason: student chose option 3 when asked.
+- Proposed by / decided by: options by Cursor; decided by the student.
+- Affects: `comparison/results/ipc.csv` (ud note), `comparison/results/embench-gap.md`.
