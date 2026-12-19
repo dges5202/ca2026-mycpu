@@ -34,6 +34,7 @@ See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../decision.
 1. Timed region marked in software (`perf:` lines from Lab runtime, or RSD `Fair IPC`).
 2. IPC = Δ`minstret` / Δ`mcycle` (64-bit high/low/high on MyCPU; 32-bit unsigned wrap on RSD per D-043).
 3. Same instruction stream in the timed region: Kanata commit PCs (still open).
+4. M7 changes: the same binaries before and after, on 3 code layouts; CoreMark first, then Embench for the promising ones ([D-103](../decision.md)).
 
 ## How to run (MyCPU)
 

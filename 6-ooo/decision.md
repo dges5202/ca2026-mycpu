@@ -1563,3 +1563,18 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: student: 「可以 我其實可以讓CURSOR那邊停下來 重新跑這個 因為那邊要跑的東西真的太久了」.
 - Proposed by / decided by: proposed by Claude Code; decided by the student.
 - Affects: `docs/ooo-harness.md`, `comparison/results/ipc.csv`. `EmbenchRunSpec` / `BenchRunSpec` stay as a cross-check.
+
+## D-103: each M7 change is measured on three code layouts, CoreMark first
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: comparison
+- Context: the code layout alone moves a bench by up to 14 points (`comparison/results/embench-gap.md`), more than the
+  gain expected from one M7 change, so a single layout can show luck as a gain. With the C++ harness (D-102) three
+  layouts are affordable: CoreMark takes seconds per run, the Embench set about 8 minutes per layout.
+- Decision: run CoreMark on 3 layouts for every M7 change; run Embench on 3 layouts only for the changes that look
+  promising on CoreMark. The same binaries are used before and after a change.
+- Reason: student agreed (「同意」) to Claude Code's recommendation.
+- Proposed by / decided by: proposed by Claude Code; decided by the student.
+- Not decided yet: which three layouts, and what CoreMark gain counts as promising.
+- Affects: `MILESTONES.md` (M7), `docs/ooo-harness.md`.
