@@ -1591,3 +1591,19 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
   是我們自己搞得 所以有差距是必然 有辦法解釋即可嗎?」. Claude Code confirmed that D-085 already allows larger gaps that are explained.
 - Proposed by / decided by: the student.
 - Affects: M6 exit criterion (`MILESTONES.md`), `comparison/results/embench-gap.md`.
+
+## D-105: M7 picks its configuration on CoreMark alone; Embench runs only after that commit (changes D-103)
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: comparison / M7
+- Context: D-103 let promising changes run Embench before the choice. That conflicts with the M7 rule (`MILESTONES.md`):
+  the best configuration is chosen by CoreMark IPC alone and committed before the other suites run. Claude Code missed
+  this when proposing D-103.
+- Decision: (1) each change runs CoreMark only, on 3 code layouts, judged by the average; (2) the best configuration is
+  chosen on that and committed; (3) only then do Dhrystone and Embench run, also on 3 layouts, for the best configuration and
+  for the single changes. Those results explain the contributions and do not change the choice.
+- Reason: student: 「可以 GOGO」 to Claude Code's corrected proposal.
+- Proposed by / decided by: proposed by Claude Code; decided by the student.
+- Supersedes: the Embench part of D-103.
+- Affects: `docs/ooo-harness.md`, `PROGRESS.md` (M7).
