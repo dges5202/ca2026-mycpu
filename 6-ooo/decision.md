@@ -1578,3 +1578,16 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: proposed by Claude Code; decided by the student.
 - Not decided yet: which three layouts, and what CoreMark gain counts as promising.
 - Affects: `MILESTONES.md` (M7), `docs/ooo-harness.md`.
+
+## D-104: remaining gaps to RSD are explained, not tuned away
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: comparison / M6
+- Context: after the D-100 rerun the suites are within D-085's 5 % (CoreMark +4.0 %, Dhrystone +3.3 %, Embench geo-mean
+  +4.78 %), but 6 of 13 Embench benches are outside it: slre, ud, sglib-combined, qrduino, nettle-aes, crc32.
+- Decision: stop changing `RsdMatched` to push single benches under 5 %. Find the cause of each gap and write it down.
+- Reason: student: 「不要一直壓超過的地方了 我感覺 就把問題找出來 寫原因就好 因為我們就不是直接把RSD的架構 根據他的SV轉成Chisel
+  是我們自己搞得 所以有差距是必然 有辦法解釋即可嗎?」. Claude Code confirmed that D-085 already allows larger gaps that are explained.
+- Proposed by / decided by: the student.
+- Affects: M6 exit criterion (`MILESTONES.md`), `comparison/results/embench-gap.md`.

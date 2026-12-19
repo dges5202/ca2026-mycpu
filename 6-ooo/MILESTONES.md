@@ -131,7 +131,7 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 - [ ] CoreMark (IPC only), Dhrystone, Embench subset running on both (Dhrystone + CoreMark ✓; Embench 15/15 on MyCPU, 13/15 on RSD — picojpeg, wikisort do not fit RSD's ROM)
 - [x] Pipeline split, issue ports and select policy as in RSD (D-079); no "not yet" left in `docs/02-rsd-matched-params.md` (intentional differs only)
 - [x] Branch predictor training on and the remaining RSD mismatches fixed (PROGRESS items 0a / 0c, 2026-12-15..16; D-073 training deferral lifted for RSD-matched)
-- [ ] `RsdMatched` vs RSD ≤5% (D-085): Dhrystone **+3.3%** OK; CoreMark **+4.0%** OK (D-098) (cause: RSD global-history timing, `coremark-gap.md`); Embench geo-mean **+4.8%** over 13 at RSD's code addresses (D-100, D-102; D-099: picojpeg, wikisort exceptions); 7 of 13 within 5%; still over: slre +24%, ud +12%, sglib +9%, qrduino +7%, nettle-aes +7%, crc32 -5.3%
+- [ ] `RsdMatched` vs RSD ≤5%, larger gaps explained, not tuned away (D-085, D-104): Dhrystone **+3.3%** OK; CoreMark **+4.0%** OK (D-098) (cause: RSD global-history timing, `coremark-gap.md`); Embench geo-mean **+4.8%** over 13 at RSD's code addresses (D-100, D-102; D-099: picojpeg, wikisort exceptions); 7 of 13 within 5%; still over: slre +24%, ud +12%, sglib +9%, qrduino +7%, nettle-aes +7%, crc32 -5.3%
 - [ ] Tables checked into `comparison/` — `ipc.csv` + `coremark-gap.md` + `ooo-harness.md`
 
 **Lab3 seeds:** `hpm-events.md` / `HpmEvents` (extend); co-sim helpers from M3
