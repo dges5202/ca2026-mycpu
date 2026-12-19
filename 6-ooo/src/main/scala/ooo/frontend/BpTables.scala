@@ -5,10 +5,11 @@ import chisel3._
 import chisel3.util._
 import ooo.config.CoreConfig
 
-/** Shared BTB + gshare state with `fetchWidth` combinatorial read ports. */
+/** Shared BTB + gshare (or TAGE, `predictor`) state with `fetchWidth` combinatorial read ports. */
 class BpTables(implicit c: CoreConfig) extends Module {
   val n = c.fetchWidth
-  require(isPow2(c.phtEntries) && c.historyBits == c.phtIdxBits - 1)
+  val useTage = c.predictor == "tage"
+  require(useTage || (isPow2(c.phtEntries) && c.historyBits == c.phtIdxBits - 1))
   require(isPow2(c.btbEntries))
 
   val io = IO(new Bundle {
@@ -28,7 +29,6 @@ class BpTables(implicit c: CoreConfig) extends Module {
     val upd       = Input(Vec(c.intIssueWidth, Valid(new BrResult)))
   })
 
-  val pht = RegInit(VecInit(Seq.fill(c.phtEntries)(2.U(2.W))))
   val gh  = RegInit(0.U(c.historyBits.W))
   val btb = RegInit(VecInit(Seq.fill(c.btbEntries)(0.U.asTypeOf(new BtbEntry))))
 
@@ -44,8 +44,6 @@ class BpTables(implicit c: CoreConfig) extends Module {
 
   for (i <- 0 until n) {
     val pc  = io.lookupPc(i)
-    val idx = Gshare.index(pc, gh, c.historyBits)
-    val ctr = pht(idx)
     val bi  = btbIndex(pc)
     val e   = btb(bi)
     val hit = e.valid && e.tag === btbTag(pc)
@@ -53,9 +51,6 @@ class BpTables(implicit c: CoreConfig) extends Module {
     io.rawHit(i)    := hit
     io.isCond(i)    := e.isCond
     io.target(i)    := Cat(pc(31, c.btbTargetBits + 2), e.target, 0.U(2.W)) // RSD ToRawAddrFromBTB_Addr
-    io.predTaken(i) := ctr(1)
-    io.phtPrev(i)   := ctr
-    io.phtIdx(i)    := idx
   }
 
   // Training from the int lanes' WB, as RSD `Gshare` / `BTB`: the first result of the cycle writes; the
@@ -85,13 +80,37 @@ class BpTables(implicit c: CoreConfig) extends Module {
       write(q.io.deq.bits)
     }
   }
-  val phtW = io.upd.map { u =>
-    val w = Wire(new PhtWrite)
-    w.idx   := Gshare.index(u.bits.pc, u.bits.gh, c.historyBits)
-    w.value := sat(u.bits.phtPrev, u.bits.taken)
-    w
+  if (useTage) {
+    // `phtPrev` carries the provider's number. Conditional branches only; same one write a cycle as below.
+    val tage = Module(new Tage)
+    tage.io.lookupPc := io.lookupPc
+    tage.io.gh       := gh
+    io.predTaken     := tage.io.predTaken
+    io.phtPrev       := tage.io.provider
+    io.phtIdx.foreach(_ := 0.U)
+    tage.io.upd.valid := false.B
+    tage.io.upd.bits  := io.upd(0).bits
+    train(
+      io.upd.map(u => u.valid && u.bits.isCond),
+      io.upd.map(_.bits),
+      (u: BrResult) => { tage.io.upd.valid := true.B; tage.io.upd.bits := u }
+    )
+  } else {
+    val pht = RegInit(VecInit(Seq.fill(c.phtEntries)(2.U(2.W))))
+    for (i <- 0 until n) {
+      val idx = Gshare.index(io.lookupPc(i), gh, c.historyBits)
+      io.predTaken(i) := pht(idx)(1)
+      io.phtPrev(i)   := pht(idx)
+      io.phtIdx(i)    := idx
+    }
+    val phtW = io.upd.map { u =>
+      val w = Wire(new PhtWrite)
+      w.idx   := Gshare.index(u.bits.pc, u.bits.gh, c.historyBits)
+      w.value := sat(u.bits.phtPrev, u.bits.taken)
+      w
+    }
+    train(io.upd.map(_.valid), phtW, (w: PhtWrite) => pht(w.idx) := w.value)
   }
-  train(io.upd.map(_.valid), phtW, (w: PhtWrite) => pht(w.idx) := w.value)
   val btbW = io.upd.map { u =>
     val w = Wire(new BtbWrite)
     w.idx   := btbIndex(u.bits.pc)
@@ -108,7 +127,8 @@ class BrResult(implicit c: CoreConfig) extends Bundle {
   val taken   = Bool()
   val isCond  = Bool()
   val gh      = UInt(c.historyBits.W) // history at fetch
-  val phtPrev = UInt(2.W)
+  val phtPrev = UInt(2.W) // gshare: the counter read at fetch; TAGE: the provider
+  val misp    = Bool()
 }
 
 class PhtWrite(implicit c: CoreConfig) extends Bundle {

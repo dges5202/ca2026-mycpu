@@ -156,7 +156,7 @@ flowchart LR
 
 ### 2.2 M7：在上面加的東西
 
-圖上加的東西都還沒放進核心。**綠色**是規格要求的歸因項目，一定要量。**黃色虛線**是已經記下來的候選，要做哪些由學生決定，記在 `decision.md`。
+① TAGE 已經做好，用設定切換（`CoreConfig.Tage`）；其他都還沒放進核心。**綠色**是規格要求的歸因項目，一定要量。**黃色虛線**是已經記下來的候選，要做哪些由學生決定，記在 `decision.md`。
 
 ![M7 要加上去的東西](img/arch-m7.svg)
 
@@ -202,7 +202,7 @@ flowchart LR
   IC <--> BUS["64-bit 主記憶體<br/>固定延遲"]
   DC <--> BUS
 
-  T1["① TAGE<br/>取代 gshare，儲存量一樣大"] ==> F
+  T1["① TAGE<br/>取代 gshare，同樣 4096 bit"] ==> F
   T2["② 跨 line 取指"] ==> F
   T3["③ 加寬<br/>取指 / rename / 退休"] ==> F & R & CM
   T4["④ 加大視窗<br/>ROB / IQ / LQ / SQ / PRF"] ==> ROB & IQ & LQ & SQ & RR
@@ -224,7 +224,7 @@ flowchart LR
 
 | 標號 | 加什麼 | 狀態 | 已知的數字 |
 |---|---|---|---|
-| ① | TAGE | 規格要求 | 在 RSD 上試：CoreMark×10 +13.8%，Dhrystone −4.9%（D-048；假設一拍查完） |
+| ① | TAGE | 規格要求 | **我們的核心上：CoreMark +14.8%**（三種擺放平均，假設一拍查完，[結果](../comparison/results/m7-attribution.md)）。在 RSD 上試：CoreMark×10 +13.8%，Dhrystone −4.9%（D-048） |
 | ② | 跨 line 取指 | 規格要求 | 沒有量過 |
 | ③ | 加寬（寬度未定） | 規格要求 | 沒有量過 |
 | ④ | 加大視窗（大小未定） | 規格要求 | 沒有量過 |

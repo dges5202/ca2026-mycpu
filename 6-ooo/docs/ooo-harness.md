@@ -34,7 +34,7 @@ See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../decision.
 1. Timed region marked in software (`perf:` lines from Lab runtime, or RSD `Fair IPC`).
 2. IPC = Δ`minstret` / Δ`mcycle` (64-bit high/low/high on MyCPU; 32-bit unsigned wrap on RSD per D-043).
 3. Same instruction stream in the timed region: checked on the commit PCs of both cores, all 15 programs equal ([`pc-stream.csv`](../comparison/results/pc-stream.csv)). The PCs come from the commit stages directly, not from Kanata files; MyCPU has no Kanata output yet.
-4. M7 changes: the same binaries before and after, on 3 code layouts (CoreMark with `PAD` 0, 640, 1280, D-107; starting point in [`m7-baseline.csv`](../comparison/results/m7-baseline.csv)); CoreMark only until the best configuration is committed, then Dhrystone and Embench ([D-103, D-105](../decision.md)).
+4. M7 changes: the same binaries before and after, on 3 code layouts (CoreMark with `PAD` 0, 644, 1280, D-108; starting point in [`m7-baseline.csv`](../comparison/results/m7-baseline.csv)); CoreMark only until the best configuration is committed, then Dhrystone and Embench ([D-103, D-105](../decision.md)).
 
 ## How to run (MyCPU)
 
@@ -46,6 +46,7 @@ scripts/build-embench-mycpu.sh crc32 matmult-int aha-mont64
 
 # IPC numbers: the C++ harness (D-102). Rebuild after any RTL change; a program then takes seconds to minutes.
 scripts/build-bench-sim.sh
+CONFIG=Tage scripts/build-bench-sim.sh build/bench-sim-tage   # another configuration
 scripts/run-bench-sim.py -j 4 build/bench-sw/sw/mycpu/rv32im_zicsr/{coremark,dhrystone}.elf
 # Embench at RSD's code addresses (D-100):
 LDSCRIPT=bench/embench-mycpu/link-rsdlayout.ld OUT=$PWD/build/bench-sw/sw/mycpu/rv32im_zicsr-rsdlayout scripts/build-embench-mycpu.sh

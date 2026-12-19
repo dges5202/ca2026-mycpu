@@ -2,7 +2,7 @@
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#455a64"/></marker></defs>
 <rect width="1480" height="945" fill="#ffffff"/>
 <text x="60" y="36" font-size="20" fill="#1c262b" font-weight="700" text-anchor="start">圖 1：現在的核心（RsdMatched）</text>
-<text x="60" y="60" font-size="14" fill="#546e7a" font-weight="400" text-anchor="start">大小和 RSD v1.2.0 對齊。每一格是一個管線階段或佇列。結果寫回 PRF 的線沒有畫。</text>
+<text x="60" y="60" font-size="14" fill="#546e7a" font-weight="400" text-anchor="start">大小和 RSD v1.2.0 對齊。每一格是一個管線階段或佇列。CSR、mret、wfi、fence.i 只在 ROB 最前面執行。結果寫回 PRF 的線沒有畫。</text>
 <rect x="40" y="165" width="1150" height="135" rx="10" fill="#f6f8f9" stroke="#cfd8dc"/>
 <text x="54" y="187" font-size="14" fill="#546e7a" font-weight="700" text-anchor="start">前端：依序，每拍 2 條</text>
 <rect x="60" y="200" width="155" height="80" rx="6" fill="#e3eaee" stroke="#78909c" stroke-width="1.3"/>
@@ -33,8 +33,9 @@
 <text x="1087.5" y="254.5" font-size="13" fill="#37474f" font-weight="400" text-anchor="middle">寫進 IQ</text>
 <path d="M975 240L1010 240" fill="none" stroke="#455a64" stroke-width="1.5" marker-end="url(#a)"/>
 <rect x="1270" y="200" width="160" height="80" rx="6" fill="#e3eaee" stroke="#78909c" stroke-width="1.3"/>
-<text x="1350.0" y="235.5" font-size="15" fill="#1c262b" font-weight="700" text-anchor="middle">ROB 64</text>
-<text x="1350.0" y="254.5" font-size="13" fill="#37474f" font-weight="400" text-anchor="middle">依程式順序</text>
+<text x="1350.0" y="226.0" font-size="15" fill="#1c262b" font-weight="700" text-anchor="middle">ROB 64</text>
+<text x="1350.0" y="245.0" font-size="13" fill="#37474f" font-weight="400" text-anchor="middle">依程式順序</text>
+<text x="1350.0" y="264.0" font-size="13" fill="#37474f" font-weight="400" text-anchor="middle">猜錯時往回 walk 還原</text>
 <path d="M930 200L930 140L1350 140L1350 200" fill="none" stroke="#455a64" stroke-width="1.5" marker-end="url(#a)"/>
 <text x="1230" y="133" font-size="12.5" fill="#37474f" font-weight="400" text-anchor="middle">配置</text>
 <rect x="1270" y="350" width="160" height="100" rx="6" fill="#e3eaee" stroke="#78909c" stroke-width="1.3"/>
@@ -118,8 +119,9 @@
 <text x="1350.0" y="584.5" font-size="13" fill="#37474f" font-weight="400" text-anchor="middle">RN 讀：load 要不要等</text>
 <path d="M1175 780L1350 780L1350 610" fill="none" stroke="#455a64" stroke-width="1.5" marker-end="url(#a)"/>
 <text x="1262" y="772" font-size="12.5" fill="#37474f" font-weight="400" text-anchor="middle">順序違規</text>
-<rect x="1270" y="830" width="160" height="70" rx="6" fill="#e3eaee" stroke="#78909c" stroke-width="1.3"/>
-<text x="1350.0" y="860.5" font-size="15" fill="#1c262b" font-weight="700" text-anchor="middle">裝置</text>
-<text x="1350.0" y="879.5" font-size="13" fill="#37474f" font-weight="400" text-anchor="middle">UART, CLINT, SimCtrl</text>
+<rect x="1270" y="825" width="160" height="80" rx="6" fill="#e3eaee" stroke="#78909c" stroke-width="1.3"/>
+<text x="1350.0" y="851.0" font-size="15" fill="#1c262b" font-weight="700" text-anchor="middle">裝置</text>
+<text x="1350.0" y="870.0" font-size="13" fill="#37474f" font-weight="400" text-anchor="middle">UART, CLINT, SimCtrl</text>
+<text x="1350.0" y="889.0" font-size="13" fill="#37474f" font-weight="400" text-anchor="middle">只在 ROB 最前面存取</text>
 <path d="M1175 815L1225 815L1225 865L1270 865" fill="none" stroke="#455a64" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)" stroke-dasharray="5 4"/>
 </svg>

@@ -1,0 +1,72 @@
+# Configurations
+
+Required by the spec: every configuration's parameters, what cannot be matched and why, and the committed choice of the best configuration.
+Source of the values: `CoreConfig.named` in `src/main/scala/ooo/config/CoreConfig.scala`. Build one with `CONFIG=<name> scripts/build-bench-sim.sh <dir>`.
+
+Every configuration in the first table has to pass every test of the spec's Verification section, so only what is needed is listed there.
+
+## Parameters
+
+| Parameter | RSD v1.2.0 (FP off) | `RsdMatched` | `Tage` |
+|---|---|---|---|
+| Fetch, decode, rename, dispatch width | 2 | 2 | = |
+| Commit width | 2 | 2 | = |
+| Lines a fetch may span | 1 | 1 | = |
+| Issue pipes: int / complex / load / store | 2 / 1 / 1 / 1 | 2 / 1 / 1 / 1 | = |
+| Reorder buffer | 64 | 64 | = |
+| Issue queue | 16 | 16 | = |
+| Load queue / store queue | 16 / 16 | 16 / 16 | = |
+| Physical registers | 64 | 64 | = |
+| Replay queue | 20 | 20 | = |
+| Direction predictor | gshare | gshare | **TAGE** |
+| Its tables | 2048 x 2 bit | 2048 x 2 bit | **512 x 2 + 128 x 12 + 64 x 12 + 64 x 12 bit** |
+| Its storage | 4096 bit | 4096 bit | 4096 bit |
+| Global history | 10 | 10 | **44** (tables use 0 / 5 / 15 / 44) |
+| BTB | 1024, 4-bit tag | 1024, 4-bit tag | = |
+| Return-address stack | 4 | 4 | = |
+| Memory dependence table | 1024 | 1024 | = |
+| I$ and D$ | 4 KiB, 2-way, 8-byte line | the same | = |
+| D$ MSHRs | 2 | 2 | = |
+| Multiplier / divider | 3 stages / early termination | the same | = |
+
+`=` means as `RsdMatched`. Front-end depth is fixed in the RTL at RSD's stages; it is not a parameter yet, although the spec lists it as one.
+
+Still to come, each `RsdMatched` plus one change, then the combination: fetch across lines, width, window. Their sizes are not decided.
+
+Also measured on CoreMark, not decided whether they are candidates: `TageTag8` (8-bit tags, 4352 bit, so not the same storage as gshare) and
+`TageNoGate` (`Tage`, and a jump that hits the BTB is always predicted taken).
+
+## What does not match RSD, and why
+
+Full comparison, row by row: [`02-rsd-matched-params.md`](02-rsd-matched-params.md).
+
+| Item | RSD | `RsdMatched` | Why |
+|---|---|---|---|
+| Issue queue wakeup | dependency matrix | tag comparison | [D-009](../decision.md); same wakeup timing |
+| Return-address stack after a mispredict | not restored | restored from a snapshot | [D-012](../decision.md); the spec requires it |
+| Memory ordering violation | refetch after the store, when the store commits | refetch from the load, the next cycle | [D-015](../decision.md), [ADR-0005](decisions/ADR-0005-true-spec-wakeup-and-ordering.md) |
+| Load that misses | replayed itself, waits on its MSHR | waits in the load queue; only its dependents are replayed | [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md); same miss latency (21 cycles) |
+| Load predicted to depend on a store | stays in the issue queue until older stores have issued | issues, then waits in the load queue | [D-106](../decision.md): RSD's rule is an M7 candidate |
+
+## Mechanisms the spec asks to state
+
+- **Replay:** only instructions that read invalid data are issued again. Their own result is invalid too, so dependents of dependents are covered.
+  The spec describes RSD as squashing everything issued after the load; RSD v1.2.0's source replays only uops with an invalid operand
+  ([D-087](../decision.md)), and this core follows the source. Replays are counted in total, **not yet by cause**.
+- **Recovery:** reorder-buffer walk, 2 instructions per cycle, no checkpoints ([D-008](../decision.md)). Global history and return-address stack come back from
+  the snapshot that the branch carries.
+- **Execution at the head of the reorder buffer only:** CSR instructions, `mret`, `wfi`, `fence.i`, and loads from the UART, CLINT and SimCtrl
+  ([D-092](../decision.md)). Stores to them leave the store queue in order after they commit.
+
+## Choice of the best configuration
+
+**Not chosen yet.** Rule (spec, D-103, D-105): the highest CoreMark IPC, mean of the three layouts of D-108; a tie goes to the first name in ASCII order.
+The choice is written here and committed before Dhrystone or Embench run for IPC.
+
+| Configuration | mean CoreMark IPC |
+|---|---|
+| `RsdMatched` | 0.9673 |
+| `Tage` | 1.1102 |
+
+Dhrystone and `ud` have already been run on `Tage` and `TageNoGate`, only to compare their commits with Spike. Their cycle counts were not looked at
+and play no part in the choice.

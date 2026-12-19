@@ -29,7 +29,12 @@ case class CoreConfig(
     // Branch prediction (RSD-matched defaults; improvements are other named configs)
     predictor: String = "gshare", // "gshare" | "tage"
     phtEntries: Int = 2048,
-    historyBits: Int = 10,
+    historyBits: Int = 10, // gshare: phtIdxBits - 1; TAGE: at least the longest of `tageHist`
+    // TAGE: a base table of 2-bit counters and tagged tables of valid + useful + 3-bit counter + tag
+    tageBaseEntries: Int = 512,
+    tageEntries: Seq[Int] = Seq(128, 64, 64),
+    tageHist: Seq[Int] = Seq(5, 15, 44),
+    tageTagBits: Int = 7,
     btbEntries: Int = 1024,
     btbTagBits: Int = 4,    // RSD partial tag
     btbTargetBits: Int = 13, // target bits [14:2] stored (RSD); higher bits from lookup PC
@@ -65,6 +70,10 @@ case class CoreConfig(
   require(fetchWidth >= 1 && renameWidth >= 1 && commitWidth >= 1)
   require(robEntries >= 2 && iqEntries >= 1 && physRegs > archRegs)
   require(predictor == "gshare" || predictor == "tage")
+  if (predictor == "tage") {
+    require(tageEntries.size == tageHist.size && tageEntries.size <= 3) // the provider number takes 2 bits
+    require(historyBits >= tageHist.max)
+  }
   require(selectPolicy == "rsdInterleaved" || selectPolicy == "oldestFirst")
 
   /** Issue lanes, in this order: int, complex, load, store (RSD `ISSUE_WIDTH`). */
@@ -79,6 +88,9 @@ case class CoreConfig(
   def sqTagBits: Int  = log2Ceil(sqEntries) + 1
   def prfIdxBits: Int = log2Ceil(physRegs)
   def phtIdxBits: Int = log2Ceil(phtEntries)
+  /** Bits of the direction predictor's tables (spec: counters, tags, useful bits; TAGE's valid bits count too). */
+  def directionBits: Int =
+    if (predictor == "gshare") phtEntries * 2 else tageBaseEntries * 2 + tageEntries.sum * (5 + tageTagBits)
   def btbIdxBits: Int = log2Ceil(btbEntries)
   def wordsPerLine: Int = icacheLineBytes / 4
   def lineOffsetBits: Int = log2Ceil(icacheLineBytes)
@@ -91,10 +103,15 @@ object CoreConfig {
     */
   val RsdMatched: CoreConfig = CoreConfig(name = "RsdMatched")
 
-  /** Post-matched IPC-oriented direction: same sizes, fetch-RAS intent + TinyTAGE v2 class. */
-  val BestIpc: CoreConfig = CoreConfig(
-    name = "BestIpc",
-    predictor = "tage",
-    rasRestore = true
-  )
+  /** M7: `RsdMatched` with TAGE in place of gshare, at the same 4096 bits (D-041 layout, D-048 rules). */
+  val Tage: CoreConfig = RsdMatched.copy(name = "Tage", predictor = "tage", historyBits = 44)
+
+  /** `Tage` with 8-bit tags, the size tried on RSD in D-048: 4352 bits. */
+  val TageTag8: CoreConfig = Tage.copy(name = "TageTag8", tageTagBits = 8)
+
+  /** `Tage`, with jumps that hit the BTB always predicted taken: TAGE is not trained by jumps. */
+  val TageNoGate: CoreConfig = Tage.copy(name = "TageNoGate", gateUncondByPht = false)
+
+  /** Configurations that can be built by name (`scripts/build-bench-sim.sh`). */
+  val named: Map[String, CoreConfig] = Seq(RsdMatched, Tage, TageTag8, TageNoGate).map(c => c.name -> c).toMap
 }

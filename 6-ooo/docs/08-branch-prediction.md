@@ -77,6 +77,8 @@
 - 長 history 的推測更新與還原：用環形 history buffer + 「折疊 history」（把長 history 壓成索引寬度），猜錯時只要還原 buffer 指標。
 - 4 Kbit 很小：要決定表的數量、每張大小、tag 寬度，讓總 bit 數 ≤ 4096，並逐表列出。
 
+**2026-12-19：已經做進核心（`CoreConfig.Tage`，剛好 4096 bit）。** 配置、逐表的 bit 數和 CoreMark 結果在 [`m7-attribution.md`](../comparison/results/m7-attribution.md)。history 是直接帶著 44 bit 走、猜錯就整個還原，沒有用環形 buffer；假設一拍查完，時序還沒驗。
+
 ## 7. 要學生決定的（建議順序）
 
 | # | 題目 | 選項 | Claude 建議 | **學生決定** |

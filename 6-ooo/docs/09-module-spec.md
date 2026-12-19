@@ -30,7 +30,8 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Role:** Single source of truth for all microarchitectural parameters.
 - **Named configs:**
   - `CoreConfig.RsdMatched`: `resetPc=0x1000`, `fetchWidth=2`, `renameWidth=2`, `commitWidth=2`, `robEntries=64`, `iqEntries=16`, `physRegs=64`, `archRegs=32`, `gshareEntries=2048`, `historyBits=10`, `btbEntries=1024`, `btbTagBits=4`, `btbTargetBits=13`, `rasEntries=4`, `rasRestore=true`, `icacheLineBytes=8` (2 words/line).
-  - `CoreConfig.BestIpc`: parameterized wider/TAGE target (reserved for M7).
+  - `CoreConfig.Tage`: `RsdMatched` with `predictor="tage"` (4096 bits, 44-bit history). `TageTag8`, `TageNoGate`: variants measured in M7.
+  - `CoreConfig.named`: the configurations that can be built by name. `directionBits`: storage of the direction predictor. The best M7 combination gets its own name when it is chosen.
 - **Derived widths:** `robIdxBits`, `robTagBits = robIdxBits + 1` (wrap bit, D-021), `prfIdxBits`, `wordsPerLine`, `lineOffsetBits`.
 
 ### `Bundles` / `MemPort` / `MemMap` / `AgeTag` (`src/main/scala/ooo/common/`)
@@ -85,6 +86,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 ### `Gshare` / `Btb` / `Ras` / `BpTables` / `BranchPredictor` (`src/main/scala/ooo/frontend/`)
 - **Role:**
   - `BpTables`: shared 2048-entry 2-bit PHT (`idx = Cat(pc(12,3) ^ gh, pc(2))`), 10-bit GH register, 1024-entry BTB (4-bit tag, target bits [14:2] as RSD) with `fetchWidth` combinational read ports. Trained from the int lanes' WB (`upd`, one `BrResult` per lane) as RSD: the first result of a cycle writes, the last lane's waits in a 32-entry queue (one for the PHT, one for the BTB) that writes in a cycle with no direct write; a push to a full queue is dropped. Every branch and jump updates the PHT (fetch-time counter +-1); taken ones write the BTB.
+  - `Tage` (`predictor = "tage"`, in place of the PHT): 512 x 2-bit base table, tagged tables of 128 / 64 / 64 entries with history 5 / 15 / 44; combinational read; `provider` (0 = base) travels in `phtPrev`. Trained by conditional branches only, one a cycle through the same kind of queue. Useful bits are cleared every 2^18 cycles.
   - `Ras`: 4-entry return address stack with full `RasSnapshot` save/restore (`c.rasRestore`, D-012/D-027).
   - `BranchPredictor`: wraps `BpTables` + `Ras`; shifts the GH once for each BTB-hit conditional slot, up to the first predicted taken (RSD `Gshare`).
 - **I/O (`BranchPredictor`):**

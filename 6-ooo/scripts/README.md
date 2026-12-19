@@ -7,7 +7,7 @@ Keep CLI documented in this file.
 |--------|---------|
 | `ooo-env.sh` | Source toolchain / RSD env |
 | `check-env.sh` | Smoke-check tools |
-| `build-bench-sim.sh [out]` | Build the C++ benchmark harness (`sim/bench_main.cpp`) around the current `CoreSystem` (D-102) |
+| `build-bench-sim.sh [out]` | Build the C++ benchmark harness (`sim/bench_main.cpp`) around the current `CoreSystem` (D-102); `CONFIG=Tage` picks a named configuration |
 | `run-bench-sim.py [-j N] ELF ...` | Run ELFs on it in parallel; one CSV row each, consoles under `build/bench-sim/logs/` |
 | `draw-arch.py` | Draw `docs/img/arch-current.svg` and `arch-m7.svg` (`docs/01-architecture.md`) |
 | `spike-compare.py PROGRAM.elf ...` | Compare every commit of whole benchmark programs with Spike |

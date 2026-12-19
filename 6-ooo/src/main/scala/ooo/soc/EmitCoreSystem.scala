@@ -9,13 +9,15 @@ import ooo.config.CoreConfig
   * Same system as `EmbenchRunSpec` / `BenchRunSpec`: `RsdMatched`, code at 0x80000000, 4 MiB of RAM loaded through
   * `io.memInit`. `BP_NOGATE=1` turns the D-098 PHT gate off, as in the specs.
   *
-  * {{{ sbt "runMain ooo.soc.EmitCoreSystem <output directory>" }}}
+  * {{{ sbt "runMain ooo.soc.EmitCoreSystem <output directory> [configuration name, default RsdMatched]" }}}
   */
 object EmitCoreSystem {
   def main(args: Array[String]): Unit = {
     val base = BigInt("80000000", 16)
     implicit val c: CoreConfig =
-      CoreConfig.RsdMatched.copy(resetPc = base, gateUncondByPht = !sys.env.contains("BP_NOGATE"))
+      CoreConfig.named(args.lift(1).getOrElse("RsdMatched")) match {
+        case n => n.copy(resetPc = base, gateUncondByPht = n.gateUncondByPht && !sys.env.contains("BP_NOGATE"))
+      }
     ChiselStage.emitSystemVerilogFile(
       new CoreSystem(c, memImage = Some((base, 4 << 20))),
       args = Array("--target-dir", args(0)),

@@ -1641,3 +1641,16 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: proposed by Claude Code; decided by the student.
 - Not decided yet: the matching layouts for Embench and Dhrystone.
 - Affects: `docs/ooo-harness.md`, `PROGRESS.md` (M7).
+
+## D-108: M7 layouts are pads 0, 644 and 1280; TAGE is the first M7 item
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: comparison / M7
+- Context: the pads of D-107 are all multiples of 8, so none changes which instructions share an 8-byte fetch line. 644 does.
+- Options considered: keep 0, 640, 1280; or replace 640 by 644 (both cores already measured there).
+- Decision: 0, 644, 1280, and TAGE first (student: 「可以 換吧 然後先TAGE」).
+- Reason: student agreed to Claude Code's recommendation.
+- Supersedes: the pads of D-107.
+- Proposed by / decided by: proposed by Claude Code; decided by the student.
+- Affects: `docs/ooo-harness.md`, `comparison/results/m7-baseline.csv`, `PROGRESS.md` (M7).

@@ -151,6 +151,9 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
   /** `COSIM_ONLY=add,lw` runs only those tests. */
   private val only: Option[Set[String]] = sys.env.get("COSIM_ONLY").map(_.split(",").map(_.trim).toSet)
 
+  /** `COSIM_CONFIG=Tage` runs them on that configuration (`CoreConfig.named`). */
+  private val cfg: CoreConfig = CoreConfig.named(sys.env.getOrElse("COSIM_CONFIG", "RsdMatched"))
+
   /** Runs the tests on one Core model (D-094): reset, write the program into main memory, run from `_env_start`
     * (as Spike and RSD), and compare every commit from `_start` with Spike. A mismatch or a time-out
     * is collected, and the next test runs. Returns the failures.
@@ -160,7 +163,7 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
   private def runCoreCosims(sel: Seq[(String, String, CompiledTest)], t2Div: Boolean): Seq[String] = {
     // The core starts at Base, where the loader puts `j _env_start` (`_env_start` is the first byte of the
     // image, after the ELF headers, and moves a little from test to test). The jump commits before `_start`.
-    implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = Base, divEarlyOut = !t2Div)
+    implicit val c: CoreConfig = cfg.copy(resetPc = Base, divEarlyOut = !t2Div)
     def jal0(off: Long): BigInt = {
       val i = off & 0x1fffff
       BigInt((((i >> 20) & 1) << 31) | (((i >> 1) & 0x3ff) << 21) | (((i >> 11) & 1) << 20) | (((i >> 12) & 0xff) << 12) | 0x6f)

@@ -549,6 +549,7 @@ class Core(
     upd.bits.isCond  := wbU(p).isBranch
     upd.bits.gh      := wbU(p).ghSnap
     upd.bits.phtPrev := wbU(p).phtPrev
+    upd.bits.misp    := wbMisp(p)
 
     prf.io.write(p).en   := wbV(p) && wbU(p).hasRd && !wbFault(p)
     prf.io.write(p).addr := wbU(p).prd

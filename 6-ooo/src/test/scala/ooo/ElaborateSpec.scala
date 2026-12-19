@@ -17,8 +17,8 @@ class ElaborateSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  it should "elaborate BestIpc named config" in {
-    simulate(new CoreTop(CoreConfig.BestIpc)) { dut =>
+  it should "elaborate the Tage config" in {
+    simulate(new CoreTop(CoreConfig.Tage)) { dut =>
       dut.io.active.poke(false.B)
       dut.clock.step(1)
     }
