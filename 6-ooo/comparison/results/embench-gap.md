@@ -23,6 +23,34 @@ Whole-run event counts. MyCPU: `EmbenchRunSpec` prints `whole-sim: br_miss(exec)
 | nsichneu | MyCPU | 61794 | 112414 | 1184444 | 1 |
 | nsichneu | RSD | 60576 | 82341 | 1355009 | 0 |
 
+## Result at RSD's code addresses (D-100, 2026-12-19)
+
+MyCPU built with `bench/embench-mycpu/link-rsdlayout.ld` and run on the C++ harness (D-102); RSD unchanged. These are
+the `ipc.csv` rows. The tables further down use the earlier Lab layout.
+
+| bench | MyCPU cycles | RSD cycles | MyCPU vs RSD IPC |
+|-------|-------------:|-----------:|-----------------:|
+| aha-mont64 | 3747259 | 3748395 | +0.03 % |
+| crc32 | 2693610 | 2550515 | -5.31 % |
+| edn | 2063609 | 2115581 | +2.52 % |
+| huffbench | 3462285 | 3567792 | +3.05 % |
+| matmult-int | 2797681 | 2836209 | +1.38 % |
+| nettle-aes | 3933554 | 4199846 | +6.77 % |
+| nettle-sha256 | 10567469 | 10603140 | +0.34 % |
+| nsichneu | 15027261 | 15043762 | +0.11 % |
+| qrduino | 4461656 | 4776686 | +7.06 % |
+| sglib-combined | 4611036 | 5023998 | +8.96 % |
+| slre | 2116634 | 2614737 | +23.53 % |
+| statemate | 1059374 | 1108985 | +4.68 % |
+| ud | 819618 | 916930 | +11.87 % |
+| geo-mean (13) | | | +4.78 % |
+
+- 7 of 13 are within 5 %. Outside: crc32 (slower), nettle-aes, qrduino, sglib-combined, slre, ud.
+- nsichneu is level (+0.1 %; 1353288 I$ misses, the I$ trace of RSD has 1355009), as expected for a pure layout gap.
+- slre is the largest gap. Without slre the geo-mean is +3.4 %; without slre and ud it is +2.6 %.
+- slre against RSD with the RAS restored (BPW-7, 2272418 cycles) is still +7.4 %. The +5.4 % further down used
+  `bench/coremark-mycpu/link-rsdlayout.ld`, which places the runtime differently. The rest is not traced (open).
+
 ## Code layout
 
 The two builds put the same code at different addresses: RSD's `benchmark_body` (and every function after it) is
@@ -95,9 +123,9 @@ not fit RSD's ROM with the pad.
   `memcmp+12` (157 vs 0), `bar+336` (144 vs 0), `match_op+104` (a `ret`, 111 vs 0), and 100 to 600 more on many
   conditional branches in `bar`, `foo`, `match_op`. Not traced further yet.
 
-## Run-order effect in the MyCPU harness (open)
+## Initial memory contents (slre)
 
-`EmbenchRunSpec` runs the benches one after another in one Verilator model (SharedSim). Every predictor, cache and
-memory-timing state is reset between benches, but main memory outside the ELF segments (stack, heap) keeps the previous
-bench's data. slre run first: 2268117 cycles; run after nsichneu (the `ipc.csv` row): 2256252 (-0.5 %). ud gives the
-same count either way. RSD starts every bench from its zero-padded image.
+`EmbenchRunSpec` gave 2268117 cycles for slre run first and 2256252 for slre run after nsichneu. The C++ harness (D-102)
+runs one program per process from zeroed memory, as RSD does: 2256252, and the same with two random seeds for all state
+without a reset value (`+verilator+rand+reset+2`). With that state all ones it is 2260294 (+0.2 %), so slre depends a little on
+values it never wrote. Where the 2268117 came from was not found. Benchmark numbers use the zeroed start.

@@ -27,7 +27,7 @@ See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../decision.
 |-------|----------------------|-----|--------|
 | Dhrystone | Lab MyCPU `software/benchmarks/dhrystone/dhrystone.c` (same file on both cores) | `scripts/rsd-run-mycpu-dhrystone.sh` (`bench/mycpu-dhrystone-rsd/`) | LOOPS=2000; MyCPU IPC **1.399** vs RSD **1.362** (+2.7%, within 5%) |
 | CoreMark | `scripts/build-coremark-mycpu.sh` (`bench/coremark-mycpu/`, External rev `d5fad6bd`) | RSD `Verification/TestCode/Coremark` + [0002](../comparison/rsd-patches/0002-ca2026-bench-minstret.patch) | ITER=1, `-O3 -fno-builtin`; MyCPU IPC **1.071** vs RSD **0.949** (**+12.9%**, outside 5% — explain) |
-| Embench-IoT | `scripts/build-embench-mycpu.sh` + `EmbenchRunSpec` ([`bench/embench-mycpu/`](../bench/embench-mycpu/)) | `scripts/rsd-run-embench.sh` | Integer set; soft-float separate ([D-046](../decision.md)) |
+| Embench-IoT | `scripts/build-embench-mycpu.sh` (at RSD's code addresses, D-100) + the C++ harness (D-102) ([`bench/embench-mycpu/`](../bench/embench-mycpu/)) | `scripts/rsd-run-embench.sh` | Integer set; soft-float separate ([D-046](../decision.md)) |
 
 ## IPC protocol
 
@@ -43,13 +43,21 @@ scripts/build-bench-sw.sh          # Dhrystone LOOPS=2000 + DureMark
 scripts/build-coremark-mycpu.sh    # official CoreMark ITERATIONS=1
 scripts/build-embench-mycpu.sh crc32 matmult-int aha-mont64
 
+# IPC numbers: the C++ harness (D-102). Rebuild after any RTL change; a program then takes seconds to minutes.
+scripts/build-bench-sim.sh
+scripts/run-bench-sim.py -j 4 build/bench-sw/sw/mycpu/rv32im_zicsr/{coremark,dhrystone}.elf
+# Embench at RSD's code addresses (D-100):
+LDSCRIPT=bench/embench-mycpu/link-rsdlayout.ld OUT=$PWD/build/bench-sw/sw/mycpu/rv32im_zicsr-rsdlayout scripts/build-embench-mycpu.sh
+scripts/run-bench-sim.py -j 4 build/bench-sw/sw/mycpu/rv32im_zicsr-rsdlayout/embench-*.elf
+
+# Cross-check on ChiselSim (about 15 times slower, same cycles):
 sbt "testOnly ooo.BenchRunSpec"
 EMBENCH_ONLY=crc32 sbt "testOnly ooo.EmbenchRunSpec"
 # RSD same-source Dhrystone:
 source scripts/ooo-env.sh && scripts/rsd-run-mycpu-dhrystone.sh 2000
 ```
 
-One compiled `CoreSystem` model (D-095); each test resets and loads the ELF. Prefers
+On ChiselSim: one compiled `CoreSystem` model (D-095); each test resets and loads the ELF. Prefers
 `build/bench-sw/...`, else Lab `build/sw/...`. Asserts `check: PASS` / checksum + `perf:` IPC.
 Numbers go into [`comparison/results/ipc.csv`](../comparison/results/ipc.csv).
 

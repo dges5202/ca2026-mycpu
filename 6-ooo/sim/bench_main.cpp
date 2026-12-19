@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: MIT
+// C++ harness for benchmark runs on CoreSystem (D-102): load an ELF through io.memInit, run to the SimCtrl EXIT and
+// print the program's output and the whole-run counters. It does what runElf in EmbenchRunSpec / BenchRunSpec does,
+// cycle for cycle, without a Scala round trip per signal per cycle. One process per program, so memory starts clean.
+//
+// Usage: bench-sim <program.elf> [max cycles, default 80000000] [+verilator+rand+reset+2 +verilator+seed+<n>]
+// State without a reset value starts at 0; the +verilator options start it at random instead.
+// Exit status: the program's own EXIT code; 124 if it did not exit in time; 2 for a bad ELF.
+#include <cinttypes>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "VCoreSystem.h"
+#include "verilated.h"
+
+namespace {
+
+void step(VCoreSystem& t) {
+  t.clock = 1;
+  t.eval();
+  t.clock = 0;
+  t.eval();
+}
+
+struct Segment {
+  uint32_t paddr;
+  std::vector<uint8_t> bytes;  // .bss included, as zeros
+};
+
+template <typename T>
+T rd(const std::vector<uint8_t>& f, size_t off) {
+  if (off + sizeof(T) > f.size()) throw std::string("truncated ELF");
+  T v;
+  std::memcpy(&v, f.data() + off, sizeof v);
+  return v;
+}
+
+std::vector<Segment> loadElf(const char* path) {
+  std::ifstream in(path, std::ios::binary);
+  if (!in) throw std::string("cannot open the file");
+  const std::vector<uint8_t> f((std::istreambuf_iterator<char>(in)), {});
+  if (f.size() < 52 || std::memcmp(f.data(), "\x7f" "ELF\x01\x01", 6) != 0) throw std::string("not ELF32 little-endian");
+  const uint32_t phoff = rd<uint32_t>(f, 28);
+  const uint16_t phsz = rd<uint16_t>(f, 42), phn = rd<uint16_t>(f, 44);
+  std::vector<Segment> segs;
+  for (int k = 0; k < phn; k++) {
+    const size_t p = phoff + size_t(k) * phsz;
+    if (rd<uint32_t>(f, p) != 1) continue;  // PT_LOAD
+    const uint32_t off = rd<uint32_t>(f, p + 4), fsz = rd<uint32_t>(f, p + 16), msz = rd<uint32_t>(f, p + 20);
+    if (size_t(off) + fsz > f.size() || msz < fsz) throw std::string("bad program header");
+    Segment s{rd<uint32_t>(f, p + 12), std::vector<uint8_t>(msz, 0)};
+    std::copy(f.begin() + off, f.begin() + off + fsz, s.bytes.begin());
+    segs.push_back(std::move(s));
+  }
+  return segs;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc < 2) {
+    std::fprintf(stderr, "usage: %s <program.elf> [max cycles]\n", argv[0]);
+    return 2;
+  }
+  uint64_t maxCycles = 80000000;
+  for (int i = 2; i < argc; i++)
+    if (argv[i][0] != '+') maxCycles = std::strtoull(argv[i], nullptr, 0);  // +verilator+... is for Verilator
+  std::vector<Segment> segs;
+  try {
+    segs = loadElf(argv[1]);
+  } catch (const std::string& e) {
+    std::fprintf(stderr, "%s: %s\n", argv[1], e.c_str());
+    return 2;
+  }
+
+  VerilatedContext ctx;
+  ctx.commandArgs(argc, argv);
+  auto top = std::make_unique<VCoreSystem>(&ctx);
+  VCoreSystem& t = *top;
+  t.clock = 0;
+  t.io_active = 0;
+  t.io_rxd = 1;
+  t.io_memInit_valid = 0;
+  t.io_memInit_bits_dataSide = 0;
+  t.reset = 1;
+  t.eval();
+  step(t);
+  t.reset = 0;
+  t.io_memInit_valid = 1;
+  for (const Segment& s : segs) {  // 64-bit entries
+    const uint32_t lo = s.paddr & ~7u, pad = s.paddr - lo;
+    for (size_t e = 0; e < pad + s.bytes.size(); e += 8) {
+      uint64_t v = 0;
+      for (size_t i = 0; i < 8; i++)
+        if (e + i >= pad && e + i - pad < s.bytes.size()) v |= uint64_t(s.bytes[e + i - pad]) << (8 * i);
+      t.io_memInit_bits_addr = uint32_t(lo + e);
+      t.io_memInit_bits_data = v;
+      step(t);
+    }
+  }
+  t.io_memInit_valid = 0;
+  t.io_active = 1;
+  t.eval();
+
+  int exitCode = -1;
+  uint64_t cycles = 0, retired = 0, brExec = 0, brDecode = 0, icMiss = 0;
+  while (exitCode < 0 && cycles < maxCycles && !ctx.gotFinish()) {
+    if (t.io_putc_valid) std::putchar(t.io_putc_bits);
+    if (t.io_exit_valid) exitCode = t.io_exit_bits;
+    retired += t.io_commitTrace_0_valid + t.io_commitTrace_1_valid;
+    brExec += t.io_brMissExec;
+    brDecode += t.io_brMissDecode;
+    icMiss += t.io_icMiss;
+    step(t);
+    cycles++;
+  }
+  std::printf("\nsim: exit %d cycles %" PRIu64 " retired %" PRIu64 " br_miss_exec %" PRIu64 " br_miss_decode %" PRIu64
+              " ic_miss %" PRIu64 " violations %u\n",
+              exitCode, cycles, retired, brExec, brDecode, icMiss, t.io_violationCount);
+  t.final();
+  return exitCode < 0 ? 124 : exitCode;
+}

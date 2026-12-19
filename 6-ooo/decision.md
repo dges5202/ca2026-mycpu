@@ -1547,3 +1547,19 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: student chose option 3 when asked.
 - Proposed by / decided by: options by Cursor; decided by the student.
 - Affects: `comparison/results/ipc.csv` (ud note), `comparison/results/embench-gap.md`.
+
+## D-102: MyCPU benchmark IPC is measured with a C++ Verilator harness
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: verification / comparison
+- Context: `EmbenchRunSpec` / `BenchRunSpec` (ChiselSim) read several signals from Scala every cycle, a round trip to
+  the simulator process each. They run 1400 to 1800 cycles/s, so the 15 Embench benches take about 9 hours for one
+  code layout. A C++ harness around the same `CoreSystem` gives the same timed cycles (CoreMark 312789, Dhrystone
+  773463, ud 816441, slre 2256252) at about 25000 cycles/s with three other simulations running.
+- Decision: benchmark numbers for MyCPU come from the C++ harness (`sim/bench_main.cpp`,
+  `scripts/build-bench-sim.sh`, `scripts/run-bench-sim.py`). Co-simulation and the unit tests stay on ChiselSim. The
+  D-100 rerun of Embench uses the new harness in place of Cursor's ChiselSim runs.
+- Reason: student: 「可以 我其實可以讓CURSOR那邊停下來 重新跑這個 因為那邊要跑的東西真的太久了」.
+- Proposed by / decided by: proposed by Claude Code; decided by the student.
+- Affects: `docs/ooo-harness.md`, `comparison/results/ipc.csv`. `EmbenchRunSpec` / `BenchRunSpec` stay as a cross-check.

@@ -7,6 +7,8 @@ Keep CLI documented in this file.
 |--------|---------|
 | `ooo-env.sh` | Source toolchain / RSD env |
 | `check-env.sh` | Smoke-check tools |
+| `build-bench-sim.sh [out]` | Build the C++ benchmark harness (`sim/bench_main.cpp`) around the current `CoreSystem` (D-102) |
+| `run-bench-sim.py [-j N] ELF ...` | Run ELFs on it in parallel; one CSV row each, consoles under `build/bench-sim/logs/` |
 | `rsd-extract-counters.py` | Parse `TestMain` counters (+ optional MPKI) from verilator/make logs |
 | `rsd-run-benches.sh <label>` | Run CoreMark + Dhrystone benches; save under `comparison/raw/<label>/` |
 | `rsd-run-coremark-iters.sh <label> <N>` | CoreMark with `ITERATIONS=N` (score from RSD mcycle line) |
