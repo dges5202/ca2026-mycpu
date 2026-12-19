@@ -38,3 +38,4 @@ After the fix: `RsdMatched` takes the same cycles on all 19 programs; on the cho
 the chosen configuration take the same cycles.
 
 Checks on the fixed RTL, both configurations: CoreMark (three layouts), Dhrystone and all 15 Embench programs commit the same as Spike, instruction by instruction. `TageWidth4Alu4Slot` passes the 49 co-simulation tests.
+The other 19 measured configurations were rebuilt with the fix too: all 57 CoreMark runs take the same cycles as in [`m7-coremark.csv`](m7-coremark.csv), and huffbench commits the same as Spike on all of them.
