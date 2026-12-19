@@ -178,6 +178,10 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   }
   sqTail := sTail
 
+  // The entry of a store that has not committed. A committed store can wait for the D$ until the ROB has gone round twice
+  // and its tag belongs to a younger instruction, so a committed entry must not match.
+  private def isStoreOf(e: SqEntry, tag: UInt): Bool = e.valid && !e.committed && e.robTag === tag
+
   // EX -> MT stage register; the store applies to the SQ in MT.
   val stg  = Reg(Vec(c.storeIssueWidth, new StoreExecReq))
   val stgV = RegInit(VecInit(Seq.fill(c.storeIssueWidth)(false.B)))
@@ -193,7 +197,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     io.storeDone(p).bits  := stg(p).robTag
     when(applyV(p)) {
       for (i <- 0 until c.sqEntries) {
-        when(sq(i).valid && sq(i).robTag === stg(p).robTag) {
+        when(isStoreOf(sq(i), stg(p).robTag)) {
           sq(i).addrValid := true.B
           sq(i).addr      := stg(p).addr
           sq(i).data      := stg(p).data
@@ -210,7 +214,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     val hitData = Wire(Vec(c.sqEntries, UInt(32.W)))
     val hitBytes = Wire(Vec(c.sqEntries, UInt(3.W)))
     for (i <- 0 until c.sqEntries) {
-      val matchTag = sq(i).valid && sq(i).addrValid && sq(i).robTag === cm.bits.robTag
+      val matchTag = isStoreOf(sq(i), cm.bits.robTag) && sq(i).addrValid
       hit(i) := matchTag
       hitAddr(i) := sq(i).addr
       hitData(i) := sq(i).data
@@ -224,7 +228,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
 
     when(cm.valid) {
       for (i <- 0 until c.sqEntries) {
-        when(sq(i).valid && sq(i).robTag === cm.bits.robTag) {
+        when(isStoreOf(sq(i), cm.bits.robTag)) {
           sq(i).committed := true.B
         }
       }

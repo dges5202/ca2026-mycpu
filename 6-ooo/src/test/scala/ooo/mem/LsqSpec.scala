@@ -305,4 +305,53 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       assert(seen, "re-issued load never responded")
     }
   }
+
+  it should "leave a committed store alone when a younger instruction gets the same tag" in {
+    // A committed store can wait for the D$ while the ROB goes round twice; then its tag is in use again.
+    simulate(new Lsq(dcache = true)) { dut =>
+      val io = dut.io
+      io.storeEnq.foreach { e => e.valid.poke(false.B); e.bits.poke(5.U) }
+      io.loadEnq.foreach { e => e.valid.poke(false.B); e.bits.poke(0.U) }
+      io.storeExec.foreach { e => e.valid.poke(false.B); e.bits.poke(0.U.asTypeOf(new StoreExecReq)) }
+      io.loadExec.foreach { e => e.valid.poke(false.B); e.bits.poke(0.U.asTypeOf(new LoadExecReq)) }
+      io.commit.foreach { e => e.valid.poke(false.B); e.bits.poke(0.U.asTypeOf(new ooo.common.CommitRecord)) }
+      io.respHold.poke(false.B); io.flushTag.valid.poke(false.B); io.flushTag.bits.poke(0.U); io.robHeadTag.poke(0.U)
+      io.dmemRead.respValid.poke(false.B); io.dmemRead.data.poke(0.U)
+      io.dev.req.ready.poke(false.B); io.dev.resp.valid.poke(false.B); io.dev.resp.bits.poke(0.U)
+      val d = io.dcLoad
+      Seq(d.hit, d.alloc, d.conflict, d.conflictSameLine, d.full).foreach(_.poke(false.B))
+      Seq(d.data, d.allocId, d.conflictId).foreach(_.poke(0.U))
+      d.mshrValid.foreach(_.poke(false.B)); d.mshrHasLine.foreach(_.poke(false.B))
+      io.dcStore.done.poke(false.B) // the D$ does not take the store
+
+      def store(addr: Int, data: Int): Unit = { // both stores get tag 5
+        io.storeEnq(0).valid.poke(true.B); dut.clock.step(); io.storeEnq(0).valid.poke(false.B)
+        io.storeExec(0).valid.poke(true.B)
+        io.storeExec(0).bits.robTag.poke(5.U); io.storeExec(0).bits.size.poke(2.U)
+        io.storeExec(0).bits.addr.poke(addr.U); io.storeExec(0).bits.data.poke(data.U)
+        dut.clock.step(); io.storeExec(0).valid.poke(false.B); dut.clock.step()
+      }
+      def commitTag5(isStore: Boolean): Unit = {
+        io.commit(0).valid.poke(true.B); io.commit(0).bits.robTag.poke(5.U)
+        io.commitStore(0).valid.expect(isStore.B)
+        if (isStore) io.commitStore(0).bits.addr.expect(0x2000.U)
+        dut.clock.step(); io.commit(0).valid.poke(false.B)
+      }
+      def atDCache(addr: Int): Unit = { io.dcStore.req.valid.expect(true.B); io.dcStore.req.bits.addr.expect(addr.U) }
+
+      store(0x1000, 11)
+      io.commit(0).valid.poke(true.B); io.commit(0).bits.robTag.poke(5.U)
+      io.commitStore(0).bits.addr.expect(0x1000.U)
+      dut.clock.step(); io.commit(0).valid.poke(false.B)
+      atDCache(0x1000)
+      commitTag5(isStore = false) // an instruction that is no store
+      store(0x2000, 22)
+      atDCache(0x1000) // not overwritten
+      io.dcStore.req.bits.data.expect(11.U)
+      commitTag5(isStore = true)
+      io.dcStore.done.poke(true.B); dut.clock.step(); io.dcStore.done.poke(false.B)
+      atDCache(0x2000)
+      io.dcStore.req.bits.data.expect(22.U)
+    }
+  }
 }
