@@ -1654,3 +1654,16 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Supersedes: the pads of D-107.
 - Proposed by / decided by: proposed by Claude Code; decided by the student.
 - Affects: `docs/ooo-harness.md`, `comparison/results/m7-baseline.csv`, `PROGRESS.md` (M7).
+
+## D-109: fetch across lines, at most 2 lines a cycle, is the second M7 item
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: RTL / M7
+- Context: the spec requires fetch across lines as one of the four attribution changes, and asks to state how many lines a fetch may span.
+  With 8-byte lines a fetch that starts at the second word of a line delivers one instruction.
+- Options considered: one proposal, at most 2 lines a cycle, which is enough for 2 instructions from any start.
+- Decision: do it next, with 2 lines (student: 「好 開始」).
+- Reason: student agreed to Claude Code's recommendation.
+- Proposed by / decided by: proposed by Claude Code; decided by the student.
+- Affects: `Fetch`, `ICache`, `CoreConfig.CrossLine`, `docs/ooo-configs.md`.

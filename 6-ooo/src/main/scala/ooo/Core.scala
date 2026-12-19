@@ -106,6 +106,8 @@ class Core(
     val brDecodeKind        = Output(UInt(2.W))
     /** Test visibility: an I$ miss starts this cycle (never with `idealCaches`). */
     val icMiss              = Output(Bool())
+    /** Test visibility: instructions that leave IF this cycle (`Frontend.io.fetched`). */
+    val fetched             = Output(UInt(log2Ceil(conf.fetchWidth + 1).W))
     /** Test visibility: a load that missed the D$ gets an MSHR this cycle (RSD's `loadMiss`; never with `idealCaches`). */
     val dcMiss              = Output(Bool())
     /** Test visibility: the branch of `brMissExec`. */
@@ -130,6 +132,7 @@ class Core(
   val iq       = Module(new IssueQueue)
   val replayQ  = Module(new ReplayQueue(nLanes))
   val alus     = Seq.fill(nInt)(Module(new IntAlu))
+  io.fetched := frontend.io.fetched
   /** Main memory with RSD's timing behind RSD's I$ and D$ (M5); otherwise the ideal ones (unit tests). */
   private val realMem = (imemWords.isDefined || memImage.isDefined) && !c.idealCaches
   val lsq      = Module(new Lsq(dcache = realMem))

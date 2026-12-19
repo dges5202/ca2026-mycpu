@@ -29,7 +29,7 @@ class PredictedInst(implicit c: CoreConfig) extends Bundle {
   */
 class Frontend(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
-    val imem     = new LineMemPort(c.icacheLineBytes)
+    val imem     = new LineMemPort(c.icacheLineBytes, c.fetchMaxLines)
     val active   = Input(Bool())
     val redirect = Input(new Redirect) // external (EX mispredict / recovery)
     /** With `redirect`: rename the instruction at the target as a serialized op (device-load refetch, D-092). */
@@ -50,6 +50,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val occupied   = Output(UInt(4.W))
     /** With no instruction in IF to RN and none in the ROB: the pc of the next instruction to execute. */
     val nextPc     = Output(UInt(32.W))
+    /** Instructions that leave IF in this cycle (0: no group leaves). */
+    val fetched    = Output(UInt(log2Ceil(c.fetchWidth + 1).W))
     /** RN holds a serialized op (alone, in slot 0), and whether it is a fence (D-090). */
     val rnSerial   = Output(Bool())
     val rnFence    = Output(Bool())
@@ -92,6 +94,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
   fetch.io.serialNext := clear && io.serialNext
   fetch.io.deq.ready := !stall
   io.nextPc          := fetch.io.nextPc
+  io.fetched := Mux(fetch.io.deq.fire && !clearUp, PopCount(fetch.io.deq.bits.map(_.valid)), 0.U)
 
   // ==== IF: prediction ====
   for (i <- 0 until c.fetchWidth) {

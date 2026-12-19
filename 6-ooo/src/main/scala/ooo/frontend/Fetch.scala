@@ -6,7 +6,7 @@ import chisel3.util._
 import ooo.common.{FetchedInst, LineMemPort, Redirect}
 import ooo.config.CoreConfig
 
-/** Line-based fetch: up to `fetchWidth` words from one I$ line (`fetchCrossLine=false`).
+/** Line-based fetch: up to `fetchWidth` consecutive words, from one I$ line (RSD) or from up to `fetchMaxLines`.
   *
   * The next-PC selection and the I$ request are RSD's NextPC stage; the line buffer is its Fetch stage.
   * A redirect selects the request address in its own cycle, so the target is in the buffer one cycle later.
@@ -14,10 +14,11 @@ import ooo.config.CoreConfig
 class Fetch(implicit c: CoreConfig) extends Module {
   val wpl   = c.wordsPerLine
   val depth = 2
-  require(c.fetchWidth <= wpl)
+  val lines = c.fetchMaxLines
+  require(c.fetchWidth <= wpl * lines)
 
   val io = IO(new Bundle {
-    val imem       = new LineMemPort(c.icacheLineBytes)
+    val imem       = new LineMemPort(c.icacheLineBytes, c.fetchMaxLines)
     val active     = Input(Bool())
     val redirect   = Input(new Redirect)
     /** With `redirect`: the first instruction at the target goes alone and is renamed serialized (D-092). */
@@ -25,7 +26,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
     val predTaken  = Input(Vec(c.fetchWidth, Bool()))
     val predTarget = Input(Vec(c.fetchWidth, UInt(32.W)))
     val deq        = Decoupled(Vec(c.fetchWidth, Valid(new FetchedInst)))
-    /** Slots in the line before the prediction and serialization kills (RSD's IF lanes). */
+    /** Slots in the fetched line or lines before the prediction and serialization kills (RSD's IF lanes). */
     val lineValid  = Output(Vec(c.fetchWidth, Bool()))
     /** PC of the group that leaves the line buffer next (RSD `NextPCStageIF.pcOut`). */
     val nextPc     = Output(UInt(32.W))
@@ -42,7 +43,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
 
   val req  = io.imem.req
   val resp = io.imem.resp
-  req.bits.addr := reqLine
+  req.bits.addr := (if (lines == 1) reqLine else fetchPc) // with the word offset, to see which lines it needs
 
   val flush    = io.redirect.valid
   val inFlight = outstanding + req.fire.asUInt - resp.valid.asUInt
@@ -54,6 +55,8 @@ class Fetch(implicit c: CoreConfig) extends Module {
   val bufValid = RegInit(false.B)
   val bufData  = Reg(UInt((c.icacheLineBytes * 8).W))
   val bufFault = RegInit(false.B)
+  val bufMore  = Seq.fill(lines - 1)(RegInit(false.B))
+  val bufMoreD = Seq.fill(lines - 1)(Reg(UInt((c.icacheLineBytes * 8).W)))
   val bufPc    = RegInit(c.resetPc.U(32.W))
   val serFirst = RegInit(false.B) // the next group out starts at a target to serialize (D-092)
 
@@ -63,6 +66,10 @@ class Fetch(implicit c: CoreConfig) extends Module {
     bufValid := true.B
     bufData  := resp.bits.data
     bufFault := resp.bits.fault
+    for (k <- 0 until lines - 1) {
+      bufMore(k)  := io.imem.more(k)
+      bufMoreD(k) := io.imem.moreData(k)
+    }
     bufPc    := fetchPc
   }.elsewhen(io.deq.fire || flush) {
     bufValid := false.B
@@ -81,19 +88,18 @@ class Fetch(implicit c: CoreConfig) extends Module {
   }
 
   val startOff = bufPc(c.lineOffsetBits - 1, 2)
-  val words    = Wire(Vec(wpl, UInt(32.W)))
-  for (i <- 0 until wpl) {
-    words(i) := bufData(32 * (i + 1) - 1, 32 * i)
-  }
+  val lineWords = Seq(bufData) ++ bufMoreD
+  val words     = VecInit(lineWords.flatMap(l => (0 until wpl).map(i => l(32 * (i + 1) - 1, 32 * i))))
+  val nWords    = (1 until lines).map(k => Mux(bufMore(k - 1), wpl.U, 0.U)).foldLeft(wpl.U)(_ +& _)
 
   val group = Wire(Vec(c.fetchWidth, Valid(new FetchedInst)))
   for (i <- 0 until c.fetchWidth) {
     val wordIdx = startOff +& i.U
-    val ok      = bufValid && wordIdx < wpl.U
+    val ok      = bufValid && wordIdx < nWords
     val lineBase = bufPc & lineMask
     group(i).valid      := ok
     group(i).bits.pc    := lineBase + (wordIdx << 2)
-    group(i).bits.inst  := Mux(ok, words(wordIdx(c.lineOffsetBits - 3, 0)), 0.U)
+    group(i).bits.inst  := Mux(ok, words(wordIdx(log2Ceil(wpl * lines) - 1, 0)), 0.U)
     group(i).bits.fault := bufFault
     group(i).bits.serial := (i == 0).B && serFirst
   }

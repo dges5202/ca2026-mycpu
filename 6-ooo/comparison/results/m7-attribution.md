@@ -10,6 +10,8 @@ configuration is committed.
 | `Tage` | TAGE in place of gshare | 4096 | 1.1035 | 1.1120 | 1.1150 | **1.1102** | +14.8 % | +19.8 % |
 | `TageTag8` | TAGE, 8-bit tags | 4352 | 1.1105 | 1.1108 | 1.1231 | **1.1148** | +15.3 % | +20.3 % |
 | `TageNoGate` | TAGE, and jumps that hit the BTB are always predicted taken | 4096 | 1.1108 | 1.1235 | 1.1119 | **1.1154** | +15.3 % | +20.4 % |
+| `CrossLine` | fetch may span 2 lines | 4096 | 0.9621 | 0.9673 | 0.9592 | **0.9628** | -0.5 % | +3.9 % |
+| `TageCrossLine` | `Tage` and `CrossLine` | 4096 | 1.1187 | 1.1184 | 1.1348 | **1.1240** | +16.2 % | +21.3 % |
 | RSD | | 4096 | 0.9217 | 0.9431 | 0.9153 | **0.9267** | | |
 
 ## TAGE
@@ -39,3 +41,25 @@ Checks: `TageSpec` compares every prediction with a software model written from 
 used); CoreMark (pad 644), Dhrystone and ud match Spike on every commit on `Tage` and `TageNoGate`; the 49 co-simulation
 tests pass on `Tage` (`COSIM_CONFIG=Tage`). Not run on `Tage`: the other unit tests and ACT4 (M8).
 `RsdMatched` is unchanged: same Verilog except for the order of declarations and names, same CoreMark cycles on the three layouts.
+
+## Fetch across lines
+
+A fetch may span 2 lines (`fetchMaxLines = 2`, D-109). The next line comes along when it is in the I$ too; if not, the first line's instruction goes ahead alone
+and the next line is asked for in the next cycle, so a miss costs what it did. The I$ needs a second read port, always of the neighbouring set.
+
+| | `RsdMatched` | `CrossLine` | `TageCrossLine` |
+|---|---|---|---|
+| instructions delivered per fetch cycle | 1.77 | 1.86 | 1.86 |
+| EX mispredicts (mean of the three) | 6584 | 7074 | 3961 (`Tage`: 3851) |
+
+(A fetch cycle is one in which a group leaves IF; whole run, wrong path included.)
+
+- **Alone it gains nothing on CoreMark: -0.5 %.** More instructions arrive per fetch, but gshare mispredicts 7 % more often.
+  Two thirds of the extra mispredicts are in `core_state_transition`. Likely reason, not proven: both slots of a group look up with the history from before
+  the group, and with crossing the same branch is sometimes in slot 0 and sometimes in slot 1, so it trains more PHT entries.
+- **On top of TAGE it gains +1.2 %.** Interaction: +16.2 % together against +14.3 % if the two were independent.
+- Differences of about 1 % are as large as those between layouts, so only the sign on all three layouts says something: with TAGE all three gain; alone two of the three lose.
+
+Checks: `FetchCrossLineSpec` (random misses, stalls, predicted jumps and redirects against the expected instructions; 2 instructions from any start once the
+lines are cached; with 1 line it stops at the end of a line); CoreMark (pad 644), Dhrystone and ud match Spike on every commit on both
+configurations; the 49 co-simulation tests pass on `CrossLine`. `RsdMatched` has the same Verilog except for names and the new counter outputs.

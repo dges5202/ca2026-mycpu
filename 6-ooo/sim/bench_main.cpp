@@ -131,7 +131,7 @@ int main(int argc, char** argv) {
   t.eval();
 
   int exitCode = -1;
-  uint64_t cycles = 0, retired = 0, brExec = 0, brDecode = 0, icMiss = 0, dcMiss = 0;
+  uint64_t cycles = 0, retired = 0, brExec = 0, brDecode = 0, icMiss = 0, dcMiss = 0, fetchGroups = 0, fetched = 0;
   while (exitCode < 0 && cycles < maxCycles && !ctx.gotFinish()) {
     if (t.io_putc_valid) std::putchar(t.io_putc_bits);
     if (t.io_exit_valid) exitCode = t.io_exit_bits;
@@ -139,6 +139,8 @@ int main(int argc, char** argv) {
     brExec += t.io_brMissExec;
     brDecode += t.io_brMissDecode;
     icMiss += t.io_icMiss;
+    fetchGroups += t.io_fetched != 0;
+    fetched += t.io_fetched;
     dcMiss += t.io_dcMiss;
     if (events) {
       if (t.io_brMissExec) std::fprintf(events, "X %08x\n", t.io_brMissExecPc);
@@ -152,8 +154,9 @@ int main(int argc, char** argv) {
     cycles++;
   }
   std::printf("\nsim: exit %d cycles %" PRIu64 " retired %" PRIu64 " br_miss_exec %" PRIu64 " br_miss_decode %" PRIu64
-              " ic_miss %" PRIu64 " dc_load_miss %" PRIu64 " violations %u\n",
-              exitCode, cycles, retired, brExec, brDecode, icMiss, dcMiss, t.io_violationCount);
+              " ic_miss %" PRIu64 " dc_load_miss %" PRIu64 " violations %u"
+              " fetch_groups %" PRIu64 " fetched %" PRIu64 "\n",
+              exitCode, cycles, retired, brExec, brDecode, icMiss, dcMiss, t.io_violationCount, fetchGroups, fetched);
   if (events) std::fclose(events);
   t.final();
   return exitCode < 0 ? 124 : exitCode;

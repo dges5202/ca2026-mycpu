@@ -35,6 +35,7 @@ class CoreSystem(
     val brDecodePc   = Output(UInt(32.W))
     val brDecodeKind = Output(UInt(2.W))
     val icMiss       = Output(Bool())
+    val fetched      = Output(UInt(log2Ceil(conf.fetchWidth + 1).W))
     val dcMiss       = Output(Bool())
     val brMissExecPc = Output(UInt(32.W))
     val violationCount = Output(UInt(32.W))
@@ -86,6 +87,7 @@ class CoreSystem(
   io.brDecodePc   := core.io.brDecodePc
   io.brDecodeKind := core.io.brDecodeKind
   io.icMiss       := core.io.icMiss
+  io.fetched      := core.io.fetched
   io.dcMiss       := core.io.dcMiss
   io.brMissExecPc := core.io.brMissExecPc
   io.violationCount := core.io.violationCount

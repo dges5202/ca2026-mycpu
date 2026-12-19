@@ -16,7 +16,7 @@ class IdealICache(words: Seq[BigInt], base: BigInt = 0x1000, loadWords: Int = 0)
     extends Module {
   val lineBytes = c.icacheLineBytes
   val wpl       = c.wordsPerLine
-  val io        = IO(Flipped(new LineMemPort(lineBytes)))
+  val io        = IO(Flipped(new LineMemPort(lineBytes, c.fetchMaxLines)))
   val init      = IO(Flipped(Valid(new MemInit)))
   require(loadWords == 0 || (isPow2(loadWords) && words.isEmpty))
 
@@ -47,4 +47,9 @@ class IdealICache(words: Seq[BigInt], base: BigInt = 0x1000, loadWords: Int = 0)
   io.resp.valid      := io.req.fire
   io.resp.bits.data  := lineBits
   io.resp.bits.fault := io.req.fire && !inRange
+  for (k <- 0 until c.fetchMaxLines - 1) {
+    val first = baseWord + ((k + 1) * wpl).U
+    io.more(k)     := inRange && (first + (wpl - 1).U) < len
+    io.moreData(k) := VecInit((0 until wpl).map(i => rom((first + i.U)(idxBits - 1, 0)))).asUInt
+  }
 }

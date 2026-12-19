@@ -9,7 +9,7 @@ import ooo.mem.MainMemory
 import org.scalatest.flatspec.AnyFlatSpec
 
 class ICacheHarness(image: Seq[Int])(implicit c: CoreConfig) extends Module {
-  val io     = IO(Flipped(new LineMemPort(c.icacheLineBytes)))
+  val io     = IO(Flipped(new LineMemPort(c.icacheLineBytes, c.fetchMaxLines)))
   val memory = Module(new MainMemory(1 << 14, 0, image))
   val icache = Module(new ICache(memory.serialBits, _ => true.B))
   io <> icache.io.fetch

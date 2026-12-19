@@ -56,7 +56,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ### `IdealICache` (`src/main/scala/ooo/frontend/IdealICache.scala`)
 - **Role:** Combinational word-ROM instruction cache model for early verification (M2–M3).
-- **I/O:** Flipped `LineMemPort(c.icacheLineBytes)`.
+- **I/O:** Flipped `LineMemPort(c.icacheLineBytes, c.fetchMaxLines)`.
 - **Cycle / Latency:** **0 cycles** (combinational response on `req.fire`). Returns `fault=true` if `lineAddr < base` or out of range.
 - **Loader (D-095):** with `loadWords` > 0, a memory of that many words, empty after reset, instead of the ROM; `init` writes two words at once (`Core.io.memInit` with `dataSide` = 0), and the range ends after the last word written.
 
@@ -65,12 +65,13 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **I/O:** Flipped `LineMemPort` to `Fetch`; `mem` (Decoupled `MemEntryReq`), `memSerial`, `memResp` to `MainMemory`; `missStart`.
 - **Timing:** a request is looked up when made and answered in the same cycle, as `IdealICache`; `Fetch` registers the line (RSD reads the arrays in NP and compares in IF: same cycles). A request that misses is not taken, so `Fetch` asks again each cycle (RSD's stall). RSD's phases: READ_CACHE, MISS_READ_MEM_REQUEST (the cycle after the miss is seen in IF), MISS_READ_MEM_RECEIVE (until the entry with its serial), MISS_WRITE_CACHE; a hit only when RSD would be in READ_CACHE in the request's IF cycle. A miss waits 10 cycles (`ICacheSpec`); `icmiss` 11 per line on both cores.
 - **Flush (`fence.i`):** RSD's FLUSH_PREPARE, FLUSH_PROCESSING (one set a cycle made invalid, with its NRU state: 256 cycles), FLUSH_COMPLETE (until `allDone`). A flush request is taken in READ_CACHE before a new miss; `reqAck` is low from a miss or a flush until it ends. No hit and no miss while flushing.
+- **More lines (`fetchMaxLines` > 1, not RSD):** `more(k)` / `moreData(k)` bring the next lines if they hit as well; a missing one is not waited for and becomes the first line of the next request.
 - **Difference:** RSD picks the victim from the NRU state of the set NP reads the cycle before the refill; ours from the missed set.
 
 ### `Fetch` (`src/main/scala/ooo/frontend/Fetch.scala`)
-- **Role:** Line-based fetch unit (`depth=2` outstanding requests, no cross-line fetch). Packs up to `fetchWidth` words from one cache line; kills younger slots after a predicted-taken branch; ends the group at a serialized op (SYSTEM / MISC-MEM opcode), which leaves alone (D-090); drops in-flight responses on redirect and requests the target in the same cycle.
+- **Role:** Line-based fetch unit (`depth=2` outstanding requests). Packs up to `fetchWidth` words from one cache line, or from up to `fetchMaxLines` consecutive ones (D-109; 1 in `RsdMatched`); kills younger slots after a predicted-taken branch; ends the group at a serialized op (SYSTEM / MISC-MEM opcode), which leaves alone (D-090); drops in-flight responses on redirect and requests the target in the same cycle.
 - **I/O:**
-  - `imem`: `LineMemPort(c.icacheLineBytes)`
+  - `imem`: `LineMemPort(c.icacheLineBytes, c.fetchMaxLines)`
   - `active`: `Input(Bool)`
   - `redirect`: `Input(Redirect)`
   - `predTaken`: `Input(Vec(fetchWidth, Bool))`, `predTarget`: `Input(Vec(fetchWidth, UInt(32)))`

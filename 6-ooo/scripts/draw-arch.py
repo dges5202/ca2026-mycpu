@@ -134,7 +134,7 @@ def m7():
     s.text(182, 972, "規格要求的四項，一定要量：① TAGE（和 gshare 一樣大）  ② 跨 line 取指  ③ 加寬（取指、rename、退休）  ④ 加大視窗（ROB、IQ、LQ、SQ、PRF）", 14, anchor="start")
     s.chip(60, 990, 110, "黃色虛線", False)
     s.text(182, 1007, "候選：已經記在 docs/10-ideas.md，還沒決定要不要做。I-10 最舊優先保留給學生手寫（D-086）", 14, anchor="start")
-    s.text(60, 1043, "③、④ 的大小都還沒決定。① 已做好，用設定切換；其他標籤都還沒放進核心。", 14, "#546e7a", anchor="start")
+    s.text(60, 1043, "③、④ 的大小都還沒決定。①、② 已做好，用設定切換；其他標籤都還沒放進核心。", 14, "#546e7a", anchor="start")
     s.save("arch-m7.svg")
 
 

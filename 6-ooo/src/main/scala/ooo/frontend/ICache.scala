@@ -38,7 +38,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   require(isPow2(ways) && ways >= 1)
 
   val io = IO(new Bundle {
-    val fetch     = Flipped(new LineMemPort(c.icacheLineBytes))
+    val fetch     = Flipped(new LineMemPort(c.icacheLineBytes, c.fetchMaxLines))
     val mem       = Decoupled(new MemEntryReq)
     val memSerial = Input(UInt(serialBits.W)) // serial of a request taken in this cycle
     val memResp   = Flipped(Valid(new MemEntryResp(serialBits)))
@@ -101,6 +101,24 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   }
   when(req.fire && !outside) {
     nru(rSet) := nruUpdate(nru(rSet), hitWay)
+  }
+
+  // ---- the lines after it, for a fetch that crosses (`fetchMaxLines` > 1, not RSD) ----
+  // Each one is a second read port, always of another set. It comes along if it hits and the ones before it do;
+  // if not, `Fetch` asks for it as the first line of the next request, and only then is it a miss.
+  require(c.fetchMaxLines <= sets)
+  val offWord = req.bits.addr(offBits - 1, 2)
+  var before: Bool = !outside && arrHit
+  for (k <- 1 until c.fetchMaxLines) {
+    val a    = req.bits.addr + (k * c.icacheLineBytes).U
+    val hits = VecInit(arr.map(w => w(setOf(a)).valid && w(setOf(a)).tag === tagOf(a)))
+    val need = offWord +& c.fetchWidth.U > (k * c.wordsPerLine).U
+    before = before && need && hits.asUInt.orR && inRange(a)
+    io.fetch.more(k - 1)     := before
+    io.fetch.moreData(k - 1) := Mux1H(hits, arr.map(_(setOf(a)).data))
+    when(req.fire && before) {
+      nru(setOf(a)) := nruUpdate(nru(setOf(a)), PriorityEncoder(hits))
+    }
   }
 
   // ---- miss handling (RSD phases) ----

@@ -24,8 +24,7 @@ case class CoreConfig(
     archRegs: Int = 32,
     replayEntries: Int = 20,
     // Front end
-    fetchCrossLine: Boolean = false,
-    fetchMaxLines: Int = 1,
+    fetchMaxLines: Int = 1, // I$ lines one fetch may span; 1 = never crosses a line (RSD)
     // Branch prediction (RSD-matched defaults; improvements are other named configs)
     predictor: String = "gshare", // "gshare" | "tage"
     phtEntries: Int = 2048,
@@ -112,6 +111,13 @@ object CoreConfig {
   /** `Tage`, with jumps that hit the BTB always predicted taken: TAGE is not trained by jumps. */
   val TageNoGate: CoreConfig = Tage.copy(name = "TageNoGate", gateUncondByPht = false)
 
+  /** M7: `RsdMatched` with fetch across lines, at most 2 lines a cycle (D-109). */
+  val CrossLine: CoreConfig = RsdMatched.copy(name = "CrossLine", fetchMaxLines = 2)
+
+  /** Both changes, to see whether their gains add up. */
+  val TageCrossLine: CoreConfig = Tage.copy(name = "TageCrossLine", fetchMaxLines = 2)
+
   /** Configurations that can be built by name (`scripts/build-bench-sim.sh`). */
-  val named: Map[String, CoreConfig] = Seq(RsdMatched, Tage, TageTag8, TageNoGate).map(c => c.name -> c).toMap
+  val named: Map[String, CoreConfig] = 
+    Seq(RsdMatched, Tage, TageTag8, TageNoGate, CrossLine, TageCrossLine).map(c => c.name -> c).toMap
 }

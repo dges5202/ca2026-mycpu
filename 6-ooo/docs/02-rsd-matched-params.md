@@ -8,7 +8,7 @@ MyCPU column = `CoreConfig.RsdMatched` in `src/main/scala/ooo/config/CoreConfig.
 |-----------|---------------------|--------------------|--------|-------|
 | Fetch / decode / rename / dispatch width | 2 | 2 | yes | |
 | Commit width | 2 | 2 | yes | |
-| Fetch crosses I$ line? | No | No | yes | `fetchCrossLine=false` |
+| Fetch crosses I$ line? | No | No | yes | `fetchMaxLines=1` |
 | I$ line size | 8 B | 8 B | yes | |
 | I$ size / assoc | 4 KiB / 2-way | 4 KiB / 2-way | yes | index_base=9, line=8 → 512 lines × 2 ways |
 | D$ size / assoc | 4 KiB / 2-way | 4 KiB / 2-way | yes | WB |

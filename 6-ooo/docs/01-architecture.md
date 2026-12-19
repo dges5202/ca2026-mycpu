@@ -156,7 +156,7 @@ flowchart LR
 
 ### 2.2 M7：在上面加的東西
 
-① TAGE 已經做好，用設定切換（`CoreConfig.Tage`）；其他都還沒放進核心。**綠色**是規格要求的歸因項目，一定要量。**黃色虛線**是已經記下來的候選，要做哪些由學生決定，記在 `decision.md`。
+① TAGE 和 ② 跨 line 取指已經做好，用設定切換（`CoreConfig.Tage`、`CrossLine`）；其他都還沒放進核心。**綠色**是規格要求的歸因項目，一定要量。**黃色虛線**是已經記下來的候選，要做哪些由學生決定，記在 `decision.md`。
 
 ![M7 要加上去的東西](img/arch-m7.svg)
 
@@ -225,7 +225,7 @@ flowchart LR
 | 標號 | 加什麼 | 狀態 | 已知的數字 |
 |---|---|---|---|
 | ① | TAGE | 規格要求 | **我們的核心上：CoreMark +14.8%**（三種擺放平均，假設一拍查完，[結果](../comparison/results/m7-attribution.md)）。在 RSD 上試：CoreMark×10 +13.8%，Dhrystone −4.9%（D-048） |
-| ② | 跨 line 取指 | 規格要求 | 沒有量過 |
+| ② | 跨 line 取指 | 規格要求 | **已做（`CoreConfig.CrossLine`，一次最多 2 條 line）：CoreMark 單獨加 -0.5%，加在 TAGE 上 +1.2%**（[結果](../comparison/results/m7-attribution.md)） |
 | ③ | 加寬（寬度未定） | 規格要求 | 沒有量過 |
 | ④ | 加大視窗（大小未定） | 規格要求 | 沒有量過 |
 | I-3 | 取指階段的 RAS + 還原 | 候選 | 在 RSD 上試：CoreMark×10 +0.7%，Dhrystone +2.1%（`08-branch-prediction.md`） |
