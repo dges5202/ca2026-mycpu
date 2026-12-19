@@ -1,0 +1,10 @@
+# M7 starting point: CoreMark (1 iteration) of RsdMatched and RSD at each code layout, 2026-12-19, RTL as of eac2c96.
+# pad = bytes put between core_matrix.o and core_state.o (the code before it does not move). set = the three layouts of D-107.
+pad,set,mycpu_cycles,mycpu_ipc,rsd_cycles,rsd_ipc,gap_percent
+0,D-107,312789,0.9588,325379,0.9217,+4.03
+640,D-107,312842,0.9586,321983,0.9314,+2.92
+1280,D-107,310889,0.9646,327635,0.9153,+5.39
+4,,311236,0.9636,317899,0.9433,+2.14
+644,,306529,0.9784,317994,0.9431,+3.74
+1284,,312829,0.9587,326490,0.9185,+4.37
+mean,D-107,,0.9607,,0.9228,+4.11

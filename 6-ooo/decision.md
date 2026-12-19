@@ -1623,3 +1623,21 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: not stated by the student. Claude Code's recommendation was (b) because M7 chooses on CoreMark alone (D-105) and CoreMark gets slower.
 - Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
 - Affects: `docs/10-ideas.md` (I-22), `docs/01-architecture.md` 2.2, `PROGRESS.md`.
+
+## D-107: the three code layouts of M7 are CoreMark padded by 0, 640 and 1280 bytes
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: comparison / M7
+- Context: D-103 and D-105 need three layouts, chosen before the first measurement of a change.
+- Options considered: pads of 0, 640 and 1280 bytes (about evenly spread over the 2 KiB of an I$ way; both cores' CoreMark was
+  already built and RSD's already run).
+- Decision: 0, 640, 1280 (student: 「同意 GOGO」).
+- Reason: student agreed to Claude Code's recommendation.
+- Correction to what the student was told: Claude Code said the padding goes in front of the program. It goes between `core_matrix.o` and
+  `core_state.o`, so the list and matrix code and `main` stay where they are and the state, CRC and library code moves. All three pads
+  are multiples of 8, so none changes which instructions share an 8-byte fetch line. Pads of 4, 644 and 1284 were run for
+  comparison (`comparison/results/m7-baseline.csv`); replacing 640 by 644 is proposed to the student, not decided.
+- Proposed by / decided by: proposed by Claude Code; decided by the student.
+- Not decided yet: the matching layouts for Embench and Dhrystone.
+- Affects: `docs/ooo-harness.md`, `PROGRESS.md` (M7).
