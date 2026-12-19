@@ -40,7 +40,7 @@ class EmbenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSyste
     }
   }
 
-  private case class Result(exit: Int, console: String, cycles: Int, retired: Long)
+  private case class Result(exit: Int, console: String, cycles: Int, retired: Long, brExec: Long, brDec: Long, icMiss: Long, viol: Long)
 
   private def runElf(dut: CoreSystem, elf: Path, maxCycles: Int): Result = {
     dut.io.active.poke(false.B)
@@ -69,15 +69,19 @@ class EmbenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSyste
     var cyc     = 0
     var retired = 0L
     var lastPc  = BigInt(0)
+    var brExec, brDec, icMiss = 0L
     while (exit < 0 && cyc < maxCycles) {
       if (dut.io.putc.valid.peek().litToBoolean) console += dut.io.putc.bits.peek().litValue.toChar
       if (dut.io.exit.valid.peek().litToBoolean) exit = dut.io.exit.bits.peek().litValue.toInt
       for (i <- 0 until c.commitWidth) if (dut.io.commitTrace(i).valid.peek().litToBoolean) { retired += 1; lastPc = dut.io.commitTrace(i).bits.pc.peek().litValue }
+      if (dut.io.brMissExec.peek().litToBoolean) brExec += 1
+      if (dut.io.brMissDecode.peek().litToBoolean) brDec += 1
+      if (dut.io.icMiss.peek().litToBoolean) icMiss += 1
       if (cyc % 500000 == 0 && cyc > 0) println(f"[progress ${elf.getFileName}] cycle $cyc retired $retired lastPc 0x$lastPc%08x")
       dut.clock.step()
       cyc += 1
     }
-    Result(exit, console.toString, cyc, retired)
+    Result(exit, console.toString, cyc, retired, brExec, brDec, icMiss, dut.io.violationCount.peek().litValue.toLong)
   }
 
   private def parsePerf(console: String): (Option[Long], Option[Long]) = {
@@ -97,6 +101,7 @@ class EmbenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSyste
     val r = runElf(dut, elf, 80000000)
     val (pcyc, pins) = parsePerf(r.console)
     note += f"$name: exit ${r.exit}, ${r.retired} retired in ${r.cycles} sim cycles"
+    note += f"  whole-sim: br_miss(exec)=${r.brExec} br@decode=${r.brDec} I$$miss=${r.icMiss} violations=${r.viol} commits=${r.retired}"
     (pcyc, pins) match {
       case (Some(cyc), Some(i)) if cyc > 0 =>
         note += f"  timed region: Δinstret=$i Δmcycle=$cyc IPC=${i.toDouble / cyc}%.4f"

@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Build Embench integer benches for MyCPU link.ld → build/bench-sw/.../embench-<name>.elf
 # Usage: scripts/build-embench-mycpu.sh [bench ...]
+# LDSCRIPT: linker script (default Lab link.ld; bench/coremark-mycpu/link-rsdlayout.ld = RSD addresses mod 64 KiB)
+# OUT: output directory
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LAB3="${LAB3:-$ROOT/../ca2026-mycpu}"
 EMB="${EMB:-$ROOT/third_party/embench-iot}"
 BOARD="$ROOT/bench/embench-mycpu"
 LAB_RT="$LAB3/software/runtime"
-OUT="$ROOT/build/bench-sw/sw/mycpu/rv32im_zicsr"
+OUT="${OUT:-$ROOT/build/bench-sw/sw/mycpu/rv32im_zicsr}"
 
 DEFAULT_BENCHES=(aha-mont64 crc32 edn huffbench matmult-int nettle-aes nettle-sha256 nsichneu picojpeg qrduino sglib-combined slre statemate ud wikisort)
 BENCHES=("${@:-${DEFAULT_BENCHES[@]}}")
@@ -66,7 +68,7 @@ build_one() {
   done
 
   "$CC" -march=rv32im_zicsr_zifencei -mabi=ilp32 -nostdlib -static \
-    -T "$LAB_RT/link.ld" -Wl,--no-warn-rwx-segments -Wl,--no-relax-gp \
+    -T "${LDSCRIPT:-$LAB_RT/link.ld}" -Wl,--no-warn-rwx-segments -Wl,--no-relax-gp \
     -Wl,-Map="$OUT/embench-$b.map" \
     -o "$OUT/embench-$b.elf" "${objs[@]}" -lgcc
 

@@ -30,7 +30,7 @@ SECTIONS
 {
     .text : {
         KEEP(*(.text.start))
-        /* RSD layout (D-098 3c): the CoreMark code at the same addresses modulo 64 KiB as on RSD, where
+        /* RSD layout (D-098 3c): the CoreMark or Embench code at the same addresses modulo 64 KiB as on RSD, where
            rsd-crt.o ends at 0x162c and rsd-ld.script takes every .text first and the other text sections after. */
         . = 0x162c;
         EXCLUDE_FILE(*platform_*.o) *(.text)

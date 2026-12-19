@@ -104,6 +104,8 @@ class Core(
     val brMissDecode        = Output(Bool())
     val brDecodePc          = Output(UInt(32.W))
     val brDecodeKind        = Output(UInt(2.W))
+    /** Test visibility: an I$ miss starts this cycle (never with `idealCaches`). */
+    val icMiss              = Output(Bool())
     /** Test visibility: a flush squashed a live uop in this stage (bits in `StageHit`). */
     val flushHit            = Output(UInt(StageHit.n.W))
     /** Test visibility: lanes that the issue queue issues on this cycle. */
@@ -169,6 +171,7 @@ class Core(
       dmem.init.bits  := DontCare
       val iEnd   = if (memImage.isDefined) lo + size else iBase + iBytes.length
       val icache = Module(new ICache(memory.serialBits, a => a >= iBase.U && a < iEnd.U))
+      io.icMiss := icache.io.missStart
       val dcache = Module(new DCache(memory.serialBits))
       frontend.io.imem <> icache.io.fetch
       // RSD MemoryAccessController: the I$ first, then the D$
@@ -188,6 +191,7 @@ class Core(
       flushMgr.io.ic <> icache.io.flush
       flushMgr.io.dc <> dcache.io.flush
   } else {
+    io.icMiss := false.B
     dmem.init.valid := io.memInit.valid && io.memInit.bits.dataSide
     dmem.init.bits  := io.memInit.bits
     (imemWords, memImage) match {

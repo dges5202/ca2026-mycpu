@@ -34,6 +34,8 @@ class CoreSystem(
     val brMissDecode = Output(Bool())
     val brDecodePc   = Output(UInt(32.W))
     val brDecodeKind = Output(UInt(2.W))
+    val icMiss       = Output(Bool())
+    val violationCount = Output(UInt(32.W))
     val exit        = Output(Valid(UInt(8.W)))
     val putc        = Output(Valid(UInt(8.W)))
     val mark        = Output(Bool())
@@ -81,4 +83,6 @@ class CoreSystem(
   io.brMissDecode := core.io.brMissDecode
   io.brDecodePc   := core.io.brDecodePc
   io.brDecodeKind := core.io.brDecodeKind
+  io.icMiss       := core.io.icMiss
+  io.violationCount := core.io.violationCount
 }

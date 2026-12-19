@@ -1,0 +1,60 @@
+diff --git a/Processor/Src/Pipeline/DispatchStage.sv b/Processor/Src/Pipeline/DispatchStage.sv
+index f48c210..38d2794 100644
+--- a/Processor/Src/Pipeline/DispatchStage.sv
++++ b/Processor/Src/Pipeline/DispatchStage.sv
+@@ -322,4 +322,14 @@ module DispatchStage(
+ `endif
+     end
+ 
++`ifndef RSD_SYNTHESIS
++    // EXPERIMENT (MDP trace): every dispatched load with the MDT prediction it was given
++    always_ff @(posedge ctrl.clk) begin
++        if (!ctrl.rst)
++            for (int i = 0; i < DISPATCH_WIDTH; i++)
++                if (update[i] && opInfo[i].mopType == MOP_TYPE_MEM && opInfo[i].mopSubType.memType == MEM_MOP_TYPE_LOAD)
++                    $display("MDPD t=%0t lane=%0d pc=%08x pc0=%08x pred=%0d", $time, i, pipeReg[i].pc, pipeReg[0].pc, prev.memDependencyPred[i]);
++    end
++`endif
++
+ endmodule : DispatchStage
+diff --git a/Processor/Src/Pipeline/MemoryBackEnd/MemoryTagAccessStage.sv b/Processor/Src/Pipeline/MemoryBackEnd/MemoryTagAccessStage.sv
+index a5a43d4..05adc7c 100644
+--- a/Processor/Src/Pipeline/MemoryBackEnd/MemoryTagAccessStage.sv
++++ b/Processor/Src/Pipeline/MemoryBackEnd/MemoryTagAccessStage.sv
+@@ -745,6 +745,15 @@ module MemoryTagAccessStage(
+             end
+         end
+     end
++    // EXPERIMENT (MDP trace): every store-load order violation (store PC; MDPL has the load PC)
++    always @(posedge port.clk) begin
++        if (!port.rst)
++            for (int i = 0; i < STORE_ISSUE_WIDTH; i++)
++                if (memAccessOrderViolation[i])
++                    $display("MDPV t=%0t st=%08x", $time, stIqData[i].pc);
++                else if (stUpdate[i] && !stRegValid[i])
++                    $display("MDPS t=%0t st=%08x replay", $time, stIqData[i].pc);
++    end
+ `endif
+ 
+ endmodule : MemoryTagAccessStage
+diff --git a/Processor/Src/Scheduler/MemoryDependencyPredictor.sv b/Processor/Src/Scheduler/MemoryDependencyPredictor.sv
+index 797ce8f..fd9fdf6 100644
+--- a/Processor/Src/Scheduler/MemoryDependencyPredictor.sv
++++ b/Processor/Src/Scheduler/MemoryDependencyPredictor.sv
+@@ -36,6 +36,16 @@ module MemoryDependencyPredictor(
+         end
+     end
+ 
++`ifndef RSD_SYNTHESIS
++    // EXPERIMENT (MDP trace): violating load PC and the MDT index learned
++    always_ff @(posedge port.clk) begin
++        if (!port.rst)
++            for (int i = 0; i < STORE_ISSUE_WIDTH; i++)
++                if (loadStoreUnit.memAccessOrderViolation[i])
++                    $display("MDPL t=%0t ld=%08x idx=%0d", $time, loadStoreUnit.conflictLoadPC[i], ToMDT_Index(loadStoreUnit.conflictLoadPC[i]));
++    end
++`endif
++
+     generate
+         // NOTE: Need to implement write request queue when increase STORE_ISSUE_WIDTH
+         BlockMultiBankRAM #(
