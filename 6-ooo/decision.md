@@ -1730,3 +1730,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Cost named with the proposal: one more set of register-file ports and bypass paths; area and timing have to be shown by Vivado (M9).
 - Decided by: the student.
 - Affects: the candidates for the best configuration in `docs/ooo-configs.md`.
+
+## D-115: the larger window is not a candidate; the best configuration is `TageWidth4Alu4Slot`
+
+- Date: 2026-12-20
+- Status: Decided
+- Area: M7, choice of the best configuration
+- Context: the spec takes the candidate with the highest CoreMark IPC. With the larger window the mean of three layouts is 1.2476, without it 1.2429 (+0.4 %), but two of the three layouts are slower with it.
+- Options considered: A, the larger window is not a candidate (recommended by Claude Code: the difference is inside the layout noise, and it doubles ROB, IQ, LSQ and registers); B, it is a candidate and then has to be chosen.
+- Decision: A (student: 「A吧」). The best configuration is `TageWidth4Alu4Slot`.
+- To be stated in the report: the window was left out after its CoreMark result was seen. No Dhrystone or Embench IPC had been looked at for any M7 configuration.
+- Decided by: the student.
+- Affects: `docs/ooo-configs.md`. The window stays in the ablation results.

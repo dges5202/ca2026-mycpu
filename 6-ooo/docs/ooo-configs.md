@@ -59,7 +59,13 @@ Full comparison, row by row: [`02-rsd-matched-params.md`](02-rsd-matched-params.
 
 ## Choice of the best configuration
 
-**Not chosen yet.** Rule (spec, D-103, D-105): the highest CoreMark IPC, mean of the three layouts of D-108; a tie goes to the first name in ASCII order.
+**Chosen on 2026-12-20: `TageWidth4Alu4Slot`** ([D-115](../decision.md)): TAGE, a fetch spans 2 lines, 4 wide, 4 int ALUs, per-slot history, the window of `RsdMatched`. Mean CoreMark IPC 1.2429.
+Committed before Dhrystone or Embench ran for IPC on any M7 configuration.
+
+The larger window is not a candidate. With it (`TageWidth4Alu4SlotWindow`) the mean is 0.4 % higher, but two of three layouts are slower, so the difference is inside the layout noise, and it doubles
+ROB, IQ, LSQ and registers. This was decided after its CoreMark result was seen.
+
+Rule (spec, D-103, D-105): the highest CoreMark IPC, mean of the three layouts of D-108; a tie goes to the first name in ASCII order.
 The choice is written here and committed before Dhrystone or Embench run for IPC.
 
 All configurations measured so far (mean of the three layouts; the single values are in [`m7-coremark.csv`](../comparison/results/m7-coremark.csv)):
@@ -91,8 +97,8 @@ All configurations measured so far (mean of the three layouts; the single values
 
 - Window: "x2" doubles ROB, IQ, LQ, SQ and registers (D-110); "return 4" also returns 4 flushed IQ entries a cycle, not 2.
 - 3 programs = Spike: CoreMark (pad 644), Dhrystone and ud commit the same as Spike, instruction by instruction. 49 tests: riscv-tests and the project's own, against Spike and RSD.
-- **Candidates so far:** per-slot history may be part of the choice (D-113). Whether the variants `TageTag8`, `TageNoGate` and `…Train` are candidates is not decided. At 4 wide there are 4 int ALUs (D-114).
-  The chosen configuration has to pass every verification step first, as has every configuration that the final report lists.
+- **Candidates:** the configurations without the larger window (D-115). The variants `TageTag8`, `TageNoGate` and `…Train` are below the chosen one, so they do not change the choice.
+  The chosen configuration has to pass every verification step, as has every configuration that the final report lists.
 
 Dhrystone and `ud` have already been run on every configuration built so far except `TageTag8` and `CrossLineSlot`, only to compare their commits with Spike. Their cycle counts were not looked at
 and play no part in the choice.
