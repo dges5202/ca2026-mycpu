@@ -24,6 +24,7 @@ class Tage(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val lookupPc  = Input(Vec(n, UInt(32.W)))
     val gh        = Input(UInt(c.historyBits.W))
+    val earlier   = Input(Vec(n, UInt(log2Ceil(n + 1).W))) // as `BpTables.io.earlier`
     val predTaken = Output(Vec(n, Bool()))
     val provider  = Output(Vec(n, UInt(2.W)))
     val upd       = Input(Valid(new BrResult)) // conditional branches only
@@ -45,9 +46,10 @@ class Tage(implicit c: CoreConfig) extends Module {
   for (i <- 0 until n) {
     var taken: Bool = base(baseIndex(io.lookupPc(i)))(1)
     var prov: UInt  = 0.U(2.W)
+    val gh = if (c.ghPerSlot) (io.gh << io.earlier(i))(c.historyBits - 1, 0) else io.gh
     for (t <- 0 until nT) {
-      val e   = tables(t)(index(t, io.lookupPc(i), io.gh))
-      val hit = e.valid && e.tag === tag(t, io.lookupPc(i), io.gh)
+      val e   = tables(t)(index(t, io.lookupPc(i), gh))
+      val hit = e.valid && e.tag === tag(t, io.lookupPc(i), gh)
       taken = Mux(hit, e.ctr(2), taken)
       prov = Mux(hit, (t + 1).U(2.W), prov)
     }

@@ -39,6 +39,7 @@ class CoreSystem(
     val fetched      = Output(UInt(log2Ceil(conf.fetchWidth + 1).W))
     val dcMiss       = Output(Bool())
     val brMissExecPc = Output(UInt(32.W))
+    val commitMisp   = Output(UInt(c.commitWidth.W))
     val cycleState   = Output(UInt((new CycleState).getWidth.W))
     val violationCount = Output(UInt(32.W))
     val exit        = Output(Valid(UInt(8.W)))
@@ -92,6 +93,7 @@ class CoreSystem(
   io.fetched      := core.io.fetched
   io.dcMiss       := core.io.dcMiss
   io.brMissExecPc := core.io.brMissExecPc
+  io.commitMisp   := core.io.commitMisp.asUInt
   io.cycleState   := core.io.cycleState.asUInt
   io.violationCount := core.io.violationCount
 }

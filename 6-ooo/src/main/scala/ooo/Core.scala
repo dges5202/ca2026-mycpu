@@ -112,6 +112,8 @@ class Core(
     val dcMiss              = Output(Bool())
     /** For the cycle accounting: what holds in this cycle. */
     val cycleState          = Output(new CycleState)
+    /** Test visibility: this slot commits a branch or jump that execute had to correct. `brMissExec` counts the wrong path too. */
+    val commitMisp          = Output(Vec(c.commitWidth, Bool()))
     /** Test visibility: the branch of `brMissExec`. */
     val brMissExecPc        = Output(UInt(32.W))
     /** Test visibility: a flush squashed a live uop in this stage (bits in `StageHit`). */
@@ -442,6 +444,9 @@ class Core(
   iq.io.flushTag.bits   := flushTag
   rob.io.flushTag.valid := flushValid
   rob.io.flushTag.bits  := flushTag
+  rob.io.mispTag.valid  := exMispValid
+  rob.io.mispTag.bits   := exMispTag
+  io.commitMisp         := rob.io.commitMisp
 
   lsq.io.commit         := rob.io.commit
   lsq.io.flushTag.valid := flushValid

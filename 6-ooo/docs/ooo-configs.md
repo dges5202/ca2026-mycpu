@@ -76,6 +76,12 @@ The choice is written here and committed before Dhrystone or Embench run for IPC
 | `TageWidth4` | 1.2130 |
 | `TageWidth4Alu4` | 1.2234 |
 | `TageWidth4Window` | 1.2019 |
+| `CrossLineSlot` | 0.9706 |
+| `Width4Slot` | 1.0029 |
+| `Width4Train` | 0.9592 |
+| `Width4SlotTrain` | 0.9858 |
+| `TageWidth4Slot` | 1.2113 |
+| `TageWidth4Alu4Slot` | 1.2429 |
 
-Dhrystone and `ud` have already been run on every configuration built so far except `TageTag8`, only to compare their commits with Spike. Their cycle counts were not looked at
+Dhrystone and `ud` have already been run on every configuration built so far except `TageTag8` and `CrossLineSlot`, only to compare their commits with Spike. Their cycle counts were not looked at
 and play no part in the choice.

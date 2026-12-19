@@ -41,6 +41,7 @@ class RobEntry(implicit c: CoreConfig) extends Bundle {
   val cause     = UInt(5.W)
   val tval      = UInt(32.W)
   val refetch   = Bool() // device load to fetch again, serialized (D-092)
+  val misp      = Bool() // a branch or jump that execute found mispredicted (counted at commit)
   val wrap      = Bool()
 }
 
@@ -57,6 +58,8 @@ class Rob(implicit c: CoreConfig) extends Module {
     val enqTags   = Output(Vec(c.renameWidth, UInt(c.robTagBits.W)))
     val complete  = Input(Vec(nCmp, Valid(new RobComplete)))
     val flushTag  = Input(Valid(UInt(c.robTagBits.W))) // squash strictly younger
+    val mispTag   = Input(Valid(UInt(c.robTagBits.W))) // the mispredicted branch being recovered
+    val commitMisp = Output(Vec(c.commitWidth, Bool())) // test visibility: this slot commits one
     val commit    = Output(Vec(c.commitWidth, Valid(new CommitRecord)))
     val headTag   = Output(UInt(c.robTagBits.W))
     val headValid = Output(Bool())
@@ -157,6 +160,8 @@ class Rob(implicit c: CoreConfig) extends Module {
       }
     }
   }
+
+  when(io.mispTag.valid)(entries(AgeTag.index(io.mispTag.bits, c.robTagBits)).misp := true.B)
 
   // ---- Flush strictly younger than flushTag; retarget tail to flush+1 & start ROB-walk undo ----
   for (k <- 0 until c.renameWidth) {
@@ -270,6 +275,7 @@ class Rob(implicit c: CoreConfig) extends Module {
   for (i <- 0 until c.commitWidth) {
     io.commit(i).valid := commitV(i)
     io.commit(i).bits  := commitB(i)
+    io.commitMisp(i)   := commitV(i) && entries(headIdx + i.U).misp
   }
 
   private val afterE = entries(headIdx + c.commitWidth.U)

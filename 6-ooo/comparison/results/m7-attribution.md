@@ -109,3 +109,42 @@ rename width. All other sizes as `RsdMatched`.
 Checks: the unit specs of reorder buffer, front end and IQ at 2 wide; `RobWidthSpec` (software model, 2 and 4 wide) and `FetchCrossLineSpec` (4 wide) are new; IQ, rename, LSQ, core, system
 and interrupt specs on `Width4` (one IQ case is written for 2 int lanes and is skipped there; the random case covers 3); CoreMark (pad 644), Dhrystone and ud match Spike on every commit on all four
 configurations; the 49 co-simulation tests pass on `TageWidth4Alu4`. `RsdMatched` takes the same cycles as before on all three layouts.
+
+## Why the mispredicts rise
+
+Counted over whole runs, means of the three layouts. "At execute" is the number used above and includes wrong-path branches; "committed" counts only branches and jumps that commit
+(`br_miss_commit` of `bench-sim`).
+
+| Configuration | At execute | Committed | Mean IPC |
+|---|---:|---:|---:|
+| `RsdMatched` | 6585 | 6272 | 0.9673 |
+| `CrossLine` | 7074 | 6678 | 0.9628 |
+| `CrossLineSlot` | 6897 | 6507 | 0.9706 |
+| `Width4` | 8562 | 8030 | 0.9589 |
+| `Width4Slot` | 7744 | 7296 | 1.0029 |
+| `Width4Train` | 8406 | 7881 | 0.9592 |
+| `Width4SlotTrain` | 7973 | 7478 | 0.9858 |
+| `TageCrossLine` | 3961 | 3744 | 1.1240 |
+| `TageWidth4` | 4067 | 3883 | 1.2130 |
+| `TageWidth4Slot` | 3967 | 3790 | 1.2113 |
+| `TageWidth4Alu4Slot` | 3845 | 3751 | 1.2429 |
+| `TageWidth4Window` | 4743 | 4183 | 1.2019 |
+
+Two control builds, each one switch:
+
+- **`…Slot` (`ghPerSlot`): each slot of a fetch group is looked up with the history that includes the conditional branches before it in the group.** As RSD, the whole group uses the history from
+  before the group, so a branch sees another history, and trains another counter, depending on its slot. After a mispredict the group's earlier branches are also missing from the restored history.
+- **`…Train` (`phtTrainCurrent`):** gshare training adds to the counter in the table, not to the one read at fetch.
+
+Findings:
+
+- **The shared history is a cause, and not the only one.** With gshare the per-slot history takes back 42 % of the extra committed mispredicts of `Width4` and 42 % of those of
+  `CrossLine`; IPC +4.6 % and +0.8 %.
+- **How the counter is trained is not the cause:** -1.9 % committed mispredicts alone, +2.5 % on top of the per-slot history.
+- The rest of the rise with gshare is not explained. That more branches are fetched before one trains the table is only a guess.
+- **With TAGE there is little to take back:** `TageWidth4` commits +3.7 % mispredicts against `TageCrossLine`. The per-slot history changes IPC by -0.1 % with 3 int ALUs
+  (two layouts lose, one gains) and by +1.6 % with 4 (all three gain), so about the size of the layout noise. `TageWidth4Alu4Slot` has the highest mean so far, 1.2429 (+34.1 % vs RSD).
+- **The larger window's rise is half wrong path:** +16.6 % at execute, +7.7 % committed. The cause of the committed part is not traced.
+
+Checks: `RsdMatched` takes the same cycles, and the training switch leaves its Verilog unchanged; all front-end, ROB and recovery specs pass with the switches off; CoreMark (pad 644), Dhrystone and ud match Spike on every commit on `Width4Slot`, `Width4Train`,
+`Width4SlotTrain`, `TageWidth4Slot` and `TageWidth4Alu4Slot`. Not run on them: the 49 co-simulation tests; a unit test of `ghPerSlot`.

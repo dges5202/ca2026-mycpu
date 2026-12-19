@@ -124,7 +124,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
       pdI(i).predTaken  := bp.io.predTaken(i)
       pdI(i).predTarget := bp.io.predTarget(i)
       pdI(i).predValid  := bp.io.predValid(i)
-      pdI(i).ghSnap     := bp.io.ghSnap
+      pdI(i).ghSnap     := bp.io.ghSnap(i)
       pdI(i).phtPrev    := bp.io.phtPrev(i)
     }
   }

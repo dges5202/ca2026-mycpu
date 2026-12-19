@@ -23,7 +23,7 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
     val isCond     = Output(Vec(n, Bool()))
     val phtPrev    = Output(Vec(n, UInt(2.W)))
     val phtIdx     = Output(Vec(n, UInt(c.phtIdxBits.W)))
-    val ghSnap     = Output(UInt(c.historyBits.W))
+    val ghSnap     = Output(Vec(n, UInt(c.historyBits.W))) // the history each slot was looked up with
     val rasPeek    = Output(UInt(32.W))
     val rasSnap    = Output(new RasSnapshot)
     val ghRestore  = Input(Valid(UInt(c.historyBits.W)))
@@ -48,7 +48,7 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
     io.phtPrev(i) := tables.io.phtPrev(i)
     io.phtIdx(i)  := tables.io.phtIdx(i)
   }
-  io.ghSnap        := tables.io.ghOut
+  io.ghSnap        := tables.io.slotGh
   io.rasPeek       := ras.io.peek
   io.rasSnap.stack := ras.io.snapshot
   io.rasSnap.sp    := ras.io.sp
@@ -56,13 +56,16 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
   // History as RSD `Gshare`: each BTB-hit conditional slot shifts in its predicted direction, up to and
   // including the first one predicted taken. With `ghShiftAfterJump` the slots are the line's, as RSD's IF
   // lanes, so a slot after a predicted-taken jump shifts too.
+  private def shifts(i: Int): Bool =
+    (if (c.ghShiftAfterJump) io.lineValid(i) && tables.io.rawHit(i) else tables.io.hit(i)) && tables.io.isCond(i)
+  for (i <- 0 until n)
+    tables.io.earlier(i) := (if (c.ghPerSlot && i > 0) PopCount(VecInit((0 until i).map(shifts))) else 0.U)
   def shifted(from: UInt): (UInt, Bool) = {
     var g    = from
     var any  = false.B
     var stop = false.B
     for (i <- 0 until n) {
-      val en = if (c.ghShiftAfterJump) io.lineValid(i) && tables.io.rawHit(i) else tables.io.hit(i)
-      val sh = en && tables.io.isCond(i) && !stop
+      val sh = shifts(i) && !stop
       g = Mux(sh, Cat(g(c.historyBits - 2, 0), tables.io.predTaken(i).asUInt), g)
       any = any || sh
       stop = stop || (sh && tables.io.predTaken(i))

@@ -147,7 +147,7 @@ int main(int argc, char** argv) {
   t.eval();
 
   int exitCode = -1;
-  uint64_t cycles = 0, retired = 0, brExec = 0, brDecode = 0, icMiss = 0, dcMiss = 0, fetchGroups = 0, fetched = 0;
+  uint64_t cycles = 0, retired = 0, brExec = 0, brCommit = 0, brDecode = 0, icMiss = 0, dcMiss = 0, fetchGroups = 0, fetched = 0;
   std::unordered_map<uint64_t, uint64_t> states;  // commits << 32 | CycleState -> cycles
   while (exitCode < 0 && cycles < maxCycles && !ctx.gotFinish()) {
     if (t.io_putc_valid) std::putchar(t.io_putc_bits);
@@ -155,6 +155,7 @@ int main(int argc, char** argv) {
     retired += commits(t);
     if (statesPath) states[(uint64_t(commits(t)) << 32) | t.io_cycleState]++;
     brExec += t.io_brMissExec;
+    brCommit += __builtin_popcount(t.io_commitMisp);
     brDecode += t.io_brMissDecode;
     icMiss += t.io_icMiss;
     fetchGroups += t.io_fetched != 0;
@@ -177,8 +178,8 @@ int main(int argc, char** argv) {
   }
   std::printf("\nsim: exit %d cycles %" PRIu64 " retired %" PRIu64 " br_miss_exec %" PRIu64 " br_miss_decode %" PRIu64
               " ic_miss %" PRIu64 " dc_load_miss %" PRIu64 " violations %u"
-              " fetch_groups %" PRIu64 " fetched %" PRIu64 "\n",
-              exitCode, cycles, retired, brExec, brDecode, icMiss, dcMiss, t.io_violationCount, fetchGroups, fetched);
+              " fetch_groups %" PRIu64 " fetched %" PRIu64 " br_miss_commit %" PRIu64 "\n",
+              exitCode, cycles, retired, brExec, brDecode, icMiss, dcMiss, t.io_violationCount, fetchGroups, fetched, brCommit);
   if (events) std::fclose(events);
   if (statesPath) {
     FILE* f = std::fopen(statesPath, "w");

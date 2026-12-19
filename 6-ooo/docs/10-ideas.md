@@ -39,6 +39,7 @@ I-8 的統計（Embench 19 個程式、6491 萬條指令，每千條出現幾次
 | I-20 | D$ miss 的 load 在 MSHR 拿到資料的那一拍就從 LQ 重讀，不等 RSD 重走 IS→RR→EX 的 4 拍（D-093 的 C，學生提出放進清單，2026-12-16）。現在照 D-093 的 B：MSHR 有資料後 4 拍才重讀 | 每次 D$ miss 少 4 拍（延遲測試 `dcmiss` 21 → 17） | 跟 RSD 不同 | 額外實驗 |
 | I-21 | memory renaming（speculative memory bypassing）：rename 時預測「這個 load 會讀到前面某個 store 寫的值」，讓 load 的目的暫存器直接對應到 store 的資料暫存器，事後再驗證（學生提出，2026-12-18）。現在是 load 執行時查 SQ 拿資料（D-015） | 被 forward 的 load 不用等位址和查 SQ，後面的指令馬上能用 | 要一張 store/load 配對預測表；一個實體暫存器給兩個邏輯暫存器用，free list 要改成引用計數；猜錯要清管線；跟 RSD 不同 | 額外實驗 |
 | I-22 | 預測會撞到較舊 store 的 load，照 RSD 的規則：留在 IQ 等前面的 store 都發射，再發射並當成 hit 提早喚醒（D-106，2026-12-19）。現在是先發射、在 LQ 等，資料回來才喚醒 | 單一擺放量到的週期：crc32 −6.3%、ud −1.1%、Dhrystone 不變 | CoreMark +1.0%（變慢，原因沒查）；IQ 每格多一組 16 bit 的等待向量。修改檔已有：`verif/probe/held-load-wait-in-iq.patch`，和 Spike 逐條相同 | 額外實驗 |
+| I-23 | 同一個取指組裡，後面的分支查表時，歷史要包含前面的分支（`ghPerSlot`；Claude Code 查猜錯原因時做的對照組，2026-12-19，還沒決定採用） | gshare 4 寬 CoreMark +4.6 %；TAGE 4 寬：3 個 ALU -0.1 %、4 個 ALU +1.6 % | 和 RSD 不同；後面的格子要先知道前面有幾個條件分支才能查表，取指那一拍的路徑變長 | 額外實驗 |
 
 I-21 的統計（`comparison/results/memory-renaming.md`，`scripts/memren_stats.py`；佔全部 load 的百分比，上限、不限表大小）：前 64 條內同一個 store 寫了 load 的全部位元組的 load，CoreMark 7.7%、Dhrystone 7.7%、Embench 12.6%（各程式從 0 到 50%：crc32 50、cubic 45、minver 37，matmult / aes / edn 約 0）；這些 load 的位址和大小都和 store 一樣。只記上一次配對的預測器：猜對 5.2% / 7.6% / 9.0%，猜錯 2.4% / 0.0% / 3.6%（cubic 猜錯 24%）。store 到 load 多半隔 8～31 條，store 的資料多半已在 SQ，現在的 forward 不慢。粗估 CoreMark 每千條：猜對約 9 次、每次最多省 3～4 拍（load 在關鍵路徑上才省得到），猜錯約 4 次、每次清管線約 15 拍，不加信心計數器會變慢。過擬合的顧慮（學生提出）：配置只看 CoreMark 決定，所以三者分開看。
 

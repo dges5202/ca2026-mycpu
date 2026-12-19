@@ -15,6 +15,9 @@ class BpTables(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val lookupPc  = Input(Vec(n, UInt(32.W)))
     val lookupEn  = Input(Vec(n, Bool()))
+    /** Conditional branches before this slot in the group (`ghPerSlot`; else 0): they shift its history as not taken. */
+    val earlier   = Input(Vec(n, UInt(log2Ceil(n + 1).W)))
+    val slotGh    = Output(Vec(n, UInt(c.historyBits.W))) // the history of each slot's lookup
     val hit       = Output(Vec(n, Bool()))
     val rawHit    = Output(Vec(n, Bool())) // `hit` without `lookupEn`
     val target    = Output(Vec(n, UInt(32.W)))
@@ -36,6 +39,7 @@ class BpTables(implicit c: CoreConfig) extends Module {
   def btbTag(pc: UInt): UInt   = pc(11 + c.btbTagBits, 12)
 
   io.ghOut := gh
+  for (i <- 0 until n) io.slotGh(i) := (if (c.ghPerSlot) (gh << io.earlier(i))(c.historyBits - 1, 0) else gh)
   when(io.ghRestore.valid) {
     gh := io.ghRestore.bits
   }.elsewhen(io.ghSpecValid) {
@@ -91,6 +95,7 @@ class BpTables(implicit c: CoreConfig) extends Module {
     val tage = Module(new Tage)
     tage.io.lookupPc := io.lookupPc
     tage.io.gh       := gh
+    tage.io.earlier  := io.earlier
     io.predTaken     := tage.io.predTaken
     io.phtPrev       := tage.io.provider
     io.phtIdx.foreach(_ := 0.U)
@@ -104,7 +109,7 @@ class BpTables(implicit c: CoreConfig) extends Module {
   } else {
     val pht = RegInit(VecInit(Seq.fill(c.phtEntries)(2.U(2.W))))
     for (i <- 0 until n) {
-      val idx = Gshare.index(io.lookupPc(i), gh, c.historyBits)
+      val idx = Gshare.index(io.lookupPc(i), io.slotGh(i), c.historyBits)
       io.predTaken(i) := pht(idx)(1)
       io.phtPrev(i)   := pht(idx)
       io.phtIdx(i)    := idx
@@ -113,9 +118,10 @@ class BpTables(implicit c: CoreConfig) extends Module {
       val w = Wire(new PhtWrite)
       w.idx   := Gshare.index(u.bits.pc, u.bits.gh, c.historyBits)
       w.value := sat(u.bits.phtPrev, u.bits.taken)
+      w.taken.foreach(_ := u.bits.taken)
       w
     }
-    train(io.upd.map(_.valid), phtW, (w: PhtWrite) => pht(w.idx) := w.value)
+    train(io.upd.map(_.valid), phtW, (w: PhtWrite) => pht(w.idx) := w.taken.map(t => sat(pht(w.idx), t)).getOrElse(w.value))
   }
   val btbW = io.upd.map { u =>
     val w = Wire(new BtbWrite)
@@ -140,6 +146,7 @@ class BrResult(implicit c: CoreConfig) extends Bundle {
 class PhtWrite(implicit c: CoreConfig) extends Bundle {
   val idx   = UInt(c.phtIdxBits.W)
   val value = UInt(2.W)
+  val taken = if (c.phtTrainCurrent) Some(Bool()) else None
 }
 
 class BtbWrite(implicit c: CoreConfig) extends Bundle {

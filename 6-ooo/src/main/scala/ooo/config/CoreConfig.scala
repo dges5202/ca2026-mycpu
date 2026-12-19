@@ -47,6 +47,13 @@ case class CoreConfig(
     // RSD `Gshare`: every slot of the fetch line shifts the history, also one after a predicted-taken jump
     // (only a predicted-taken conditional branch stops it) (D-098)
     ghShiftAfterJump: Boolean = true,
+    // Each slot of a fetch group is looked up with the history that includes the conditional branches before it in the
+    // group (they are predicted not taken, or the slot would not be used). false: the whole group uses the history from
+    // before the group, as RSD.
+    ghPerSlot: Boolean = false,
+    // gshare training adds to the counter that is in the table now. false: to the one read at fetch, as RSD, so that of
+    // several branches in flight on one counter only the last one counts.
+    phtTrainCurrent: Boolean = false,
     // Schedule
     selectPolicy: String = "rsdInterleaved", // "rsdInterleaved" | "oldestFirst"
     bypassComplex: Boolean = false,
@@ -143,8 +150,18 @@ object CoreConfig {
   val TageWidth4Alu4: CoreConfig   = width4(TageCrossLine, "TageWidth4Alu4", 4)
   val TageWidth4Window: CoreConfig = width4(TageCrossWindowRet4, "TageWidth4Window")
 
+  /** Experiment: the same configurations with `ghPerSlot`. */
+  val perSlot: Seq[CoreConfig] =
+    Seq(RsdMatched, CrossLine, TageCrossLine, Width4, TageWidth4, TageWidth4Alu4, TageWidth4Window)
+      .map(c => c.copy(name = c.name + "Slot", ghPerSlot = true))
+
+  /** Experiment: `Width4` with `phtTrainCurrent`, and with both. */
+  val trainCurrent: Seq[CoreConfig] = Seq(
+    Width4.copy(name = "Width4Train", phtTrainCurrent = true),
+    Width4.copy(name = "Width4SlotTrain", ghPerSlot = true, phtTrainCurrent = true))
+
   /** Configurations that can be built by name (`scripts/build-bench-sim.sh`). */
   val named: Map[String, CoreConfig] =
     Seq(RsdMatched, Tage, TageTag8, TageNoGate, CrossLine, TageCrossLine, Window, WindowRet4, TageCrossWindow, TageCrossWindowRet4,
-      Width4, TageWidth4, TageWidth4Alu4, TageWidth4Window).map(c => c.name -> c).toMap
+      Width4, TageWidth4, TageWidth4Alu4, TageWidth4Window).concat(perSlot).concat(trainCurrent).map(c => c.name -> c).toMap
 }
