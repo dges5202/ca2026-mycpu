@@ -148,6 +148,8 @@
 <text x="810.0" y="109" font-size="13" fill="#1c262b" font-weight="400" text-anchor="middle">I-17  checkpoint</text>
 <rect x="368" y="472" width="160" height="24" rx="12" fill="#fff3c4" stroke="#b7791f" stroke-width="1.4" stroke-dasharray="5 3"/>
 <text x="448.0" y="489" font-size="13" fill="#1c262b" font-weight="400" text-anchor="middle">I-10  最舊優先</text>
+<rect x="280" y="503" width="248" height="24" rx="12" fill="#fff3c4" stroke="#b7791f" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="404.0" y="520" font-size="13" fill="#1c262b" font-weight="400" text-anchor="middle">I-22  等 store 發射就放行 load</text>
 <rect x="575" y="503" width="150" height="24" rx="12" fill="#fff3c4" stroke="#b7791f" stroke-width="1.4" stroke-dasharray="5 3"/>
 <text x="650.0" y="520" font-size="13" fill="#1c262b" font-weight="400" text-anchor="middle">I-5  PRF 約 96</text>
 <rect x="850" y="502" width="200" height="24" rx="12" fill="#fff3c4" stroke="#b7791f" stroke-width="1.4" stroke-dasharray="5 3"/>
@@ -162,5 +164,5 @@
 <rect x="60" y="990" width="110" height="24" rx="12" fill="#fff3c4" stroke="#b7791f" stroke-width="1.4" stroke-dasharray="5 3"/>
 <text x="115.0" y="1007" font-size="13" fill="#1c262b" font-weight="400" text-anchor="middle">黃色虛線</text>
 <text x="182" y="1007" font-size="14" fill="#1c262b" font-weight="400" text-anchor="start">候選：已經記在 docs/10-ideas.md，還沒決定要不要做。I-10 最舊優先保留給學生手寫（D-086）</text>
-<text x="60" y="1043" font-size="14" fill="#546e7a" font-weight="400" text-anchor="start">③、④ 的大小都還沒決定。這張圖上的標籤都還沒有 RTL。</text>
+<text x="60" y="1043" font-size="14" fill="#546e7a" font-weight="400" text-anchor="start">③、④ 的大小都還沒決定。這張圖上的標籤都還沒放進核心。</text>
 </svg>

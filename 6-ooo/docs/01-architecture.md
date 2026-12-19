@@ -156,7 +156,7 @@ flowchart LR
 
 ### 2.2 M7：在上面加的東西
 
-圖上加的東西都還沒有 RTL。**綠色**是規格要求的歸因項目，一定要量。**黃色虛線**是已經記下來的候選，要做哪些由學生決定，記在 `decision.md`。
+圖上加的東西都還沒放進核心。**綠色**是規格要求的歸因項目，一定要量。**黃色虛線**是已經記下來的候選，要做哪些由學生決定，記在 `decision.md`。
 
 ![M7 要加上去的東西](img/arch-m7.svg)
 
@@ -210,6 +210,7 @@ flowchart LR
   I18["I-18 前端 queue"] -.-> R
   I17["I-17 checkpoint 還原"] -.-> R
   I10["I-10 最舊優先<br/>學生手寫"] -.-> IQ
+  I22["I-22 等 store 發射就放行 load"] -.-> IQ
   I5["I-5 PRF 約 96"] -.-> RR
   I11["I-11 乘除 bypass"] -.-> CX
   I20["I-20 miss 資料回來就重讀"] -.-> DC
@@ -218,7 +219,7 @@ flowchart LR
   classDef must fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#111
   classDef cand fill:#fff3c4,stroke:#b7791f,stroke-dasharray:5 4,color:#111
   class T1,T2,T3,T4 must
-  class I3,I18,I17,I10,I5,I11,I20,I7 cand
+  class I3,I18,I17,I10,I5,I11,I20,I7,I22 cand
 ```
 
 | 標號 | 加什麼 | 狀態 | 已知的數字 |
@@ -235,6 +236,7 @@ flowchart LR
 | I-17 | checkpoint 還原 | 候選 | 沒有量過 |
 | I-18 | 前端 queue | 候選 | 沒有量過 |
 | I-20 | miss 資料回來就重讀 | 候選 | 每次 miss 少 4 拍（延遲測試推算） |
+| I-22 | 預測會撞的 load 等 store 發射就放行（RSD 的規則） | 候選（D-106），修改檔已有，沒放進核心 | crc32 −6.3%、ud −1.1%、Dhrystone 0、CoreMark +1.0% 週期（單一擺放） |
 
 圖上只放會改到這張圖的候選。其他想法（I-1、I-2、I-8、I-9、I-12～I-16、I-19、I-21）在 [`10-ideas.md`](10-ideas.md)。
 

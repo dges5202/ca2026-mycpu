@@ -1607,3 +1607,19 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Proposed by / decided by: proposed by Claude Code; decided by the student.
 - Supersedes: the Embench part of D-103.
 - Affects: `docs/ooo-harness.md`, `PROGRESS.md` (M7).
+
+## D-106: RSD's rule for predicted-dependent loads is an M7 candidate, not a change to `RsdMatched` now
+
+- Date: 2026-12-19
+- Status: Decided (candidate, not implemented)
+- Area: RTL / M7
+- Context: crc32 is 5.3 % slower than RSD because MyCPU wakes the users of a predicted-dependent load only when its data is back,
+  while RSD keeps the load in the issue queue until the older stores have issued and then wakes its users as for a hit. A control build with RSD's
+  rule (`verif/probe/held-load-wait-in-iq.patch`): crc32 -6.3 % cycles, ud -1.1 %, Dhrystone 0, CoreMark +1.0 %, one layout each; it matches
+  Spike on every commit (`comparison/results/embench-gap.md`).
+- Options considered: (a) put it in the core now: closer to RSD, but all M6 numbers have to be rerun; (b) record it as an M7
+  candidate and measure it with the other items.
+- Decision: (b) (student: 「候選好了」).
+- Reason: not stated by the student. Claude Code's recommendation was (b) because M7 chooses on CoreMark alone (D-105) and CoreMark gets slower.
+- Proposed by / decided by: options and recommendation by Claude Code; decided by the student.
+- Affects: `docs/10-ideas.md` (I-22), `docs/01-architecture.md` 2.2, `PROGRESS.md`.
