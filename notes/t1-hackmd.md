@@ -78,7 +78,6 @@ PASS quiz-enc (exit 0, 11 lines, cycles=5854971 instret=5854971)
 check-model (expected): PASS (16 programs, T1, rv32i)
 ```
 
-
 ### `make check-rv32emu`
 
 Re-run **2026-12-16** with rebuilt `PLATFORM=rv32emu` quiz ELFs (`build/t1-logs-quiz-refresh/04-check-rv32emu.log`).
@@ -103,7 +102,6 @@ PASS quiz-enc (exit 0, a0 0, 11 lines, cycles=5854971 instret=5854971)
 check-model (rv32emu): PASS (16 programs, T1, rv32i)
 ```
 
-
 ### `make check-uart`
 
 ```text
@@ -127,7 +125,6 @@ PASS quiz-sine: 6606396 records in 6606396 cycles (0 without a record) agree wit
 PASS quiz-nn: 5993211 records in 5993211 cycles (0 without a record) agree with the golden model, exit 0
 PASS quiz-enc: 5854971 records in 5854971 cycles (0 without a record) agree with the golden model, exit 0
 ```
-
 
 ### Bootcamp patch (`make bootcamp-patch` → `build/bootcamp.patch`)
 
@@ -335,7 +332,6 @@ a114889 2026-12-03 Predict T1 Q2 before RAM_BYTES=65536 run
 5160a3d 2026-12-03 Record T1 Q2 RAM_BYTES=65536 measurement
 e47a5f5 2026-12-03 Record T1 Q3 loop timing measurements
 ```
-
 
 ## Quiz routines (T1 measurement)
 
