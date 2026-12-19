@@ -150,3 +150,16 @@ Checks: `RsdMatched` takes the same cycles, and the training switch leaves its V
 `Width4SlotTrain`, `TageWidth4Slot` and `TageWidth4Alu4Slot`. The 49 co-simulation tests pass on `TageWidth4Alu4Slot`, not run on the others.
 `SlotHistorySpec` (random groups; gshare, TAGE and the switch off) checks the history of each slot. The front-end, ROB, recovery, system and interrupt specs run on `TageWidth4Alu4Slot`; two cases
 written for 2 wide or for the gshare module are skipped there. `RobWidthSpec` now also sends a second flush during a walk, at 2 and 4 wide.
+
+## Everything together
+
+`TageWidth4Alu4SlotWindow`: TAGE, cross-line, 4 wide with 4 int ALUs (D-114), per-slot history, and the larger window with 4 IQ entries returned per cycle.
+
+| pad | `TageWidth4Alu4Slot` | `TageWidth4Alu4SlotWindow` | change |
+|---:|---:|---:|---:|
+| 0 | 1.2237 | 1.2719 | +3.9 % |
+| 644 | 1.2441 | 1.2243 | -1.6 % |
+| 1280 | 1.2610 | 1.2466 | -1.1 % |
+| mean | 1.2429 | 1.2476 | +0.4 % |
+
+The mean is the highest, but two of three layouts are slower: the difference is inside the layout noise. CoreMark (pad 644), Dhrystone and ud match Spike on every commit; the 49 co-simulation tests were not run on it.

@@ -1718,3 +1718,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Cost named with the proposal: the lookup waits for the number of branches in the earlier slots, so the path in the fetch cycle gets longer; Vivado has to show it (M9).
 - Decided by: the student.
 - Affects: `docs/ooo-configs.md`, `docs/10-ideas.md` I-23.
+
+## D-114: the 4-wide core has 4 int ALUs
+
+- Date: 2026-12-20
+- Status: Decided
+- Area: RTL / M7
+- Context: left open in D-112. Mean CoreMark IPC with TAGE at 4 wide: 1.2130 with 3 int ALUs, 1.2234 with 4; with per-slot history (I-23) 1.2113 and 1.2429.
+- Options considered: 3; 4, recommended by Claude Code.
+- Decision: 4 (student: 「四個吧 我感覺計算是重要的 所以四個我是感覺會好一些?」).
+- Cost named with the proposal: one more set of register-file ports and bypass paths; area and timing have to be shown by Vivado (M9).
+- Decided by: the student.
+- Affects: the candidates for the best configuration in `docs/ooo-configs.md`.

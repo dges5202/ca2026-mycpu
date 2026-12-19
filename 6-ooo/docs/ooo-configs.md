@@ -86,11 +86,12 @@ All configurations measured so far (mean of the three layouts; the single values
 | `Width4Train` | gshare, trains the current counter | 2 | 4 | 3 | - | - | 0.9592 | -0.8 % | +3.5 % | yes | - |
 | `Width4SlotTrain` | gshare, trains the current counter | 2 | 4 | 3 | - | yes | 0.9858 | +1.9 % | +6.4 % | yes | - |
 | `TageWidth4Slot` | TAGE | 2 | 4 | 3 | - | yes | 1.2113 | +25.2 % | +30.7 % | yes | - |
-| `TageWidth4Alu4Slot` | TAGE | 2 | 4 | 4 | - | yes | **1.2429** | +28.5 % | +34.1 % | yes | yes |
+| `TageWidth4Alu4Slot` | TAGE | 2 | 4 | 4 | - | yes | 1.2429 | +28.5 % | +34.1 % | yes | yes |
+| `TageWidth4Alu4SlotWindow` | TAGE | 2 | 4 | 4 | x2, return 4 | yes | **1.2476** | +29.0 % | +34.6 % | yes | - |
 
 - Window: "x2" doubles ROB, IQ, LQ, SQ and registers (D-110); "return 4" also returns 4 flushed IQ entries a cycle, not 2.
 - 3 programs = Spike: CoreMark (pad 644), Dhrystone and ud commit the same as Spike, instruction by instruction. 49 tests: riscv-tests and the project's own, against Spike and RSD.
-- **Candidates so far:** per-slot history may be part of the choice (D-113). Whether the variants `TageTag8`, `TageNoGate` and `…Train` are candidates, and 3 or 4 int ALUs, is not decided.
+- **Candidates so far:** per-slot history may be part of the choice (D-113). Whether the variants `TageTag8`, `TageNoGate` and `…Train` are candidates is not decided. At 4 wide there are 4 int ALUs (D-114).
   The chosen configuration has to pass every verification step first, as has every configuration that the final report lists.
 
 Dhrystone and `ud` have already been run on every configuration built so far except `TageTag8` and `CrossLineSlot`, only to compare their commits with Spike. Their cycle counts were not looked at
