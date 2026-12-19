@@ -36,99 +36,11 @@ RSD-matched 只需要 gshare；TAGE 是之後「贏過 RSD」的歸因實驗之�
 
 ## 2. 整體架構圖
 
-```mermaid
-flowchart LR
-  subgraph FE["前端 (in-order)"]
-    NPC["NextPC<br/>BTB + gshare/TAGE + RAS"] --> F["Fetch<br/>I$ 4KiB 2-way"]
-    F --> D["Decode"]
-    D --> R["Rename<br/>RenameMap + FreeList"]
-    R --> DS["Dispatch"]
-  end
-
-  subgraph BE["後端 (out-of-order)"]
-    DS --> IQ["IssueQueue 16<br/>wakeup + select"]
-    IQ --> RR["RegRead<br/>PRF 64"]
-    RR --> ALU0["ALU 0"]
-    RR --> ALU1["ALU 1"]
-    RR --> CX["Complex<br/>MUL 管線 / DIV 迭代"]
-    RR --> LD["Load pipe"]
-    RR --> ST["Store pipe"]
-    ALU0 --> WB["Writeback<br/>寫 PRF + 喚醒"]
-    ALU1 --> WB
-    CX --> WB
-    LD --> WB
-    IQ -. "select 時依延遲提早廣播 tag（D-019）" .-> IQ
-    WB -. "bypass 旁路" .-> RR
-  end
-
-  subgraph MEM["記憶體"]
-    LD <--> LQ["LoadQueue 16"]
-    ST -- "寫入 store 位址 + 資料" --> SQ["StoreQueue 16"]
-    SQ -- "store-to-load forwarding<br/>（還沒寫進 D$ 的資料）" --> LD
-    LD <--> DC["D$ 4KiB 2-way WB<br/>2 MSHR, non-blocking"]
-    SQ -- "commit 後寫入" --> DC
-    DC -. "D$ miss → 拿到無效資料的指令 replay<br/>（D-087，ReplayQueue 20）" .-> IQ
-    MDP["記憶體相依預測表 1024"] -.-> IQ
-    ST -. "store 位址比對已執行的較新 load" .-> LQ
-    LQ -. "違規 → 更新預測表" .-> MDP
-  end
-
-  DS --> ROB["ROB 64"]
-  DS --> LQ
-  DS --> SQ
-  WB --> ROB
-  ST -- "位址/資料就緒、無例外 → 完成" --> ROB
-  LQ -. "順序違規 → 從該 load flush（D-015）" .-> ROB
-  ROB --> CM["Commit 2-wide<br/>精確例外 / CSR / 裝置"]
-  CM --> CMAP["CommitMap"]
-  WB -. "分支猜錯 → 重導 PC + 還原 GH / RAS" .-> NPC
-  WB -. "分支猜錯 → 清掉較新的指令" .-> ROB
-  ROB -. "ROB walk → 還原 RenameMap + FreeList（D-008）" .-> R
-  CM -. "例外 / 中斷 / 順序違規 → flush + 重導 PC" .-> NPC
-  DC <--> BUS["64-bit 匯流排 + 固定延遲記憶體"]
-  F <--> BUS
-  CM --> DEV["UART / CLINT / SimCtrl<br/>只在 ROB head 存取"]
-```
-
-圖上三條容易看混的路徑：
-
-- **寫入 store 資料**（Store pipe → StoreQueue）和 **store-to-load forwarding**（StoreQueue → Load pipe）是兩件事：
-  前者是 store 把位址和資料放進佇列，後者是較新的 load 直接拿還沒寫進 D$ 的資料。
-- **推測喚醒和 replay 是一對**：IQ 先假設 load 會 hit 就喚醒相依指令（D-019）。D$ miss 時，資料帶著「無效」
-  標記往下傳，只有拿到無效資料的指令（和它們的相依指令）進 ReplayQueue 重送（D-087）。
-- **分支猜錯要還原的不只 PC**：分支歷史和 RAS 用快照還原，RenameMap 和 FreeList 用 ROB walk 還原（D-008，不是 checkpoint）。
-
-純文字版（HackMD 或不支援 mermaid 時用）：
-
-```text
- [NextPC: BTB, gshare/TAGE, RAS]
-        |
-     [Fetch] <-- I$ (4KiB, 2-way, 8B line)
-        |
-     [Decode]
-        |
-     [Rename] -- RenameMap / FreeList
-        |
-    [Dispatch] -----------------> ROB (64) ---------> [Commit x2] -> CommitMap, CSR, devices
-        |          \                ^                      |
-        v           +-> LQ(16)/SQ(16)                       +-- trap / ordering violation -> flush, redirect NextPC
-   IssueQueue (16)  <--- wakeup tags ---+
-        | select                         |
-     [RegRead] <- PRF (64)               |
-        |                                |
-  +-----+------+-------+--------+------+ |
-  ALU0  ALU1  Complex  Load     Store    |
-  |     |     MUL/DIV  |  ^      |       |
-  +-----+-----+--------+  |      |       |
-        [Writeback] ------+------+-------+
-                          D$ (4KiB, 2-way, WB, 2 MSHR) <-> 64-bit memory
-
- Mispredict (from Writeback): flush younger, redirect NextPC, restore GH + RAS, ROB walk -> RenameMap + FreeList
- D$ miss: uops that received invalid data -> ReplayQueue (20) -> issued again
- Store pipe -> SQ: write address + data;  SQ -> Load pipe: store-to-load forwarding
-```
+移到 [`11-architecture-diagrams.md`](11-architecture-diagrams.md)：現在的核心一張，M7 要加的東西一張。12-08 的草案圖在 git 歷史裡。
 
 ## 3. 管線階段（照 RSD 切，深度之後是參數）
+
+> 這是 12-08 的草案。現在實際的階段是 NP、IF、PD、ID、RN、DS、SC、IS、RR、EX…，見 [`09-module-spec.md`](09-module-spec.md) 第 1 節。
 
 | # | 階段 | 做什麼 | RSD 對應 |
 |---|------|--------|----------|
