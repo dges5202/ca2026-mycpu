@@ -32,10 +32,7 @@ Every configuration in the first table has to pass every test of the spec's Veri
 
 `=` means as `RsdMatched`. Front-end depth is fixed in the RTL at RSD's stages; it is not a parameter yet, although the spec lists it as one.
 
-All four of the spec's changes are measured on CoreMark. Which combination is the best configuration, and which ones are candidates, is not decided.
-
-Also measured on CoreMark, not decided whether they are candidates: `TageTag8` (8-bit tags, 4352 bit, so not the same storage as gshare) and
-`TageCrossLine` (both changes), `TageCrossWindow` and `TageCrossWindowRet4` (all three), `TageWidth4`, `TageWidth4Alu4` and `TageWidth4Window` (with the width), `TageNoGate` (`Tage`, and a jump that hits the BTB is always predicted taken).
+All measured configurations are in one table under [Choice of the best configuration](#choice-of-the-best-configuration).
 
 ## What does not match RSD, and why
 
@@ -54,8 +51,8 @@ Full comparison, row by row: [`02-rsd-matched-params.md`](02-rsd-matched-params.
 - **Replay:** only instructions that read invalid data are issued again. Their own result is invalid too, so dependents of dependents are covered.
   The spec describes RSD as squashing everything issued after the load; RSD v1.2.0's source replays only uops with an invalid operand
   ([D-087](../decision.md)), and this core follows the source. Replays are counted in total, **not yet by cause**.
-- **Fetch:** a fetch may span 1 line in `RsdMatched` and 2 in `CrossLine`; 1.77 and 1.86 instructions per fetch cycle on CoreMark.
-- **Recovery:** reorder-buffer walk, 2 instructions per cycle, no checkpoints ([D-008](../decision.md)). Global history and return-address stack come back from
+- **Fetch:** a fetch may span 1 line in `RsdMatched` and 2 in `CrossLine` and all 4-wide configurations; 1.77, 1.86 and 3.1 instructions per fetch cycle on CoreMark.
+- **Recovery:** reorder-buffer walk, as many instructions per cycle as the rename width (2 or 4), no checkpoints ([D-008](../decision.md)). Global history and return-address stack come back from
   the snapshot that the branch carries.
 - **Execution at the head of the reorder buffer only:** CSR instructions, `mret`, `wfi`, `fence.i`, and loads from the UART, CLINT and SimCtrl
   ([D-092](../decision.md)). Stores to them leave the store queue in order after they commit.
@@ -65,23 +62,36 @@ Full comparison, row by row: [`02-rsd-matched-params.md`](02-rsd-matched-params.
 **Not chosen yet.** Rule (spec, D-103, D-105): the highest CoreMark IPC, mean of the three layouts of D-108; a tie goes to the first name in ASCII order.
 The choice is written here and committed before Dhrystone or Embench run for IPC.
 
-| Configuration | mean CoreMark IPC |
-|---|---|
-| `RsdMatched` | 0.9673 |
-| `Tage` | 1.1102 |
-| `CrossLine` | 0.9628 |
-| `Window` | 0.8537 |
-| `WindowRet4` | 0.9597 |
-| `Width4` | 0.9589 |
-| `TageWidth4` | 1.2130 |
-| `TageWidth4Alu4` | 1.2234 |
-| `TageWidth4Window` | 1.2019 |
-| `CrossLineSlot` | 0.9706 |
-| `Width4Slot` | 1.0029 |
-| `Width4Train` | 0.9592 |
-| `Width4SlotTrain` | 0.9858 |
-| `TageWidth4Slot` | 1.2113 |
-| `TageWidth4Alu4Slot` | 1.2429 |
+All configurations measured so far (mean of the three layouts; the single values are in [`m7-coremark.csv`](../comparison/results/m7-coremark.csv)):
+
+| Configuration | Predictor | Lines per fetch | Width | Int ALUs | Window | Per-slot history | CoreMark IPC | vs `RsdMatched` | vs RSD | 3 programs = Spike | 49 tests = Spike |
+|---|---|---|---|---|---|---|---:|---:|---:|---|---|
+| RSD v1.2.0 | gshare | 1 | 2 | 2 | - | - | 0.9267 | -4.2 % | | | |
+| `RsdMatched` | gshare | 1 | 2 | 2 | - | - | 0.9673 | +0.0 % | +4.4 % | yes | yes |
+| `Tage` | TAGE | 1 | 2 | 2 | - | - | 1.1102 | +14.8 % | +19.8 % | yes | yes |
+| `CrossLine` | gshare | 2 | 2 | 2 | - | - | 0.9628 | -0.5 % | +3.9 % | yes | yes |
+| `Window` | gshare | 1 | 2 | 2 | x2 | - | 0.8537 | -11.7 % | -7.9 % | yes | - |
+| `WindowRet4` | gshare | 1 | 2 | 2 | x2, return 4 | - | 0.9597 | -0.8 % | +3.6 % | yes | yes |
+| `Width4` | gshare | 2 | 4 | 3 | - | - | 0.9589 | -0.9 % | +3.5 % | yes | - |
+| `TageTag8` | TAGE, 8-bit tags (4352 bit) | 1 | 2 | 2 | - | - | 1.1148 | +15.3 % | +20.3 % | - | - |
+| `TageNoGate` | TAGE, jumps not gated | 1 | 2 | 2 | - | - | 1.1154 | +15.3 % | +20.4 % | yes | - |
+| `TageCrossLine` | TAGE | 2 | 2 | 2 | - | - | 1.1240 | +16.2 % | +21.3 % | yes | - |
+| `TageCrossWindow` | TAGE | 2 | 2 | 2 | x2 | - | 1.0198 | +5.4 % | +10.0 % | yes | - |
+| `TageCrossWindowRet4` | TAGE | 2 | 2 | 2 | x2, return 4 | - | 1.1120 | +15.0 % | +20.0 % | yes | - |
+| `TageWidth4` | TAGE | 2 | 4 | 3 | - | - | 1.2130 | +25.4 % | +30.9 % | yes | - |
+| `TageWidth4Alu4` | TAGE | 2 | 4 | 4 | - | - | 1.2234 | +26.5 % | +32.0 % | yes | yes |
+| `TageWidth4Window` | TAGE | 2 | 4 | 3 | x2, return 4 | - | 1.2019 | +24.3 % | +29.7 % | yes | - |
+| `CrossLineSlot` | gshare | 2 | 2 | 2 | - | yes | 0.9706 | +0.3 % | +4.7 % | - | - |
+| `Width4Slot` | gshare | 2 | 4 | 3 | - | yes | 1.0029 | +3.7 % | +8.2 % | yes | - |
+| `Width4Train` | gshare, trains the current counter | 2 | 4 | 3 | - | - | 0.9592 | -0.8 % | +3.5 % | yes | - |
+| `Width4SlotTrain` | gshare, trains the current counter | 2 | 4 | 3 | - | yes | 0.9858 | +1.9 % | +6.4 % | yes | - |
+| `TageWidth4Slot` | TAGE | 2 | 4 | 3 | - | yes | 1.2113 | +25.2 % | +30.7 % | yes | - |
+| `TageWidth4Alu4Slot` | TAGE | 2 | 4 | 4 | - | yes | **1.2429** | +28.5 % | +34.1 % | yes | yes |
+
+- Window: "x2" doubles ROB, IQ, LQ, SQ and registers (D-110); "return 4" also returns 4 flushed IQ entries a cycle, not 2.
+- 3 programs = Spike: CoreMark (pad 644), Dhrystone and ud commit the same as Spike, instruction by instruction. 49 tests: riscv-tests and the project's own, against Spike and RSD.
+- **Candidates so far:** per-slot history may be part of the choice (D-113). Whether the variants `TageTag8`, `TageNoGate` and `…Train` are candidates, and 3 or 4 int ALUs, is not decided.
+  The chosen configuration has to pass every verification step first, as has every configuration that the final report lists.
 
 Dhrystone and `ud` have already been run on every configuration built so far except `TageTag8` and `CrossLineSlot`, only to compare their commits with Spike. Their cycle counts were not looked at
 and play no part in the choice.

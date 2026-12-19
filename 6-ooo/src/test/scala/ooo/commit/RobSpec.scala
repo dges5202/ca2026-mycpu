@@ -69,6 +69,7 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
   behavior of "Rob"
 
   it should "keep the undo walk pointer when a second flush arrives mid-walk" in {
+    assume(c.renameWidth == 2, "the steps below are for 2 undos per cycle; RobWidthSpec covers this at 4")
     simulate(new Rob) { dut =>
       dut.io.flushTag.valid.poke(false.B)
       dut.io.flushTag.bits.poke(0.U)

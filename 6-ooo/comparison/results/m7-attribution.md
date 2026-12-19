@@ -147,4 +147,6 @@ Findings:
 - **The larger window's rise is half wrong path:** +16.6 % at execute, +7.7 % committed. The cause of the committed part is not traced.
 
 Checks: `RsdMatched` takes the same cycles, and the training switch leaves its Verilog unchanged; all front-end, ROB and recovery specs pass with the switches off; CoreMark (pad 644), Dhrystone and ud match Spike on every commit on `Width4Slot`, `Width4Train`,
-`Width4SlotTrain`, `TageWidth4Slot` and `TageWidth4Alu4Slot`. Not run on them: the 49 co-simulation tests; a unit test of `ghPerSlot`.
+`Width4SlotTrain`, `TageWidth4Slot` and `TageWidth4Alu4Slot`. The 49 co-simulation tests pass on `TageWidth4Alu4Slot`, not run on the others.
+`SlotHistorySpec` (random groups; gshare, TAGE and the switch off) checks the history of each slot. The front-end, ROB, recovery, system and interrupt specs run on `TageWidth4Alu4Slot`; two cases
+written for 2 wide or for the gshare module are skipped there. `RobWidthSpec` now also sends a second flush during a walk, at 2 and 4 wide.

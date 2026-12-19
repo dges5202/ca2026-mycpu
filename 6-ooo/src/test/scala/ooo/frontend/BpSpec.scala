@@ -25,6 +25,7 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
   }
 
   it should "reset counters to weak taken and update ±1" in {
+    assume(c.predictor == "gshare", "the gshare module needs gshare's history length")
     simulate(new Gshare) { dut =>
       dut.io.lookupPc.poke(0x1000.U)
       dut.io.ghRestore.valid.poke(false.B)

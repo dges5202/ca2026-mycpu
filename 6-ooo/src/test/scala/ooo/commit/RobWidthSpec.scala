@@ -7,7 +7,7 @@ import ooo.config.CoreConfig
 import org.scalatest.flatspec.AnyFlatSpec
 
 /** The ROB at 2 and 4 instructions per cycle against a software model: random groups, completions, exceptions at the head and
-  * flushes. Checks which instructions commit, in which slot, and the order of the undo records.
+  * flushes, also while the walk of an earlier flush is still running. Checks which instructions commit, in which slot, and the order of the undo records.
   */
 class RobWidthSpec extends AnyFlatSpec with ChiselSim {
   private case class E(pc: Int, tag: Int, prd: Int, serialize: Boolean, var done: Boolean = false)
@@ -22,6 +22,7 @@ class RobWidthSpec extends AnyFlatSpec with ChiselSim {
       var n         = 0
       val byCount   = Array.fill(w + 1)(0)
       var undoFull  = 0
+      var midWalk   = 0 // flushes during a walk
       dut.io.trapDrop.poke(false.B)
       for (_ <- 0 until 4000) {
         // complete up to two random instructions
@@ -33,7 +34,7 @@ class RobWidthSpec extends AnyFlatSpec with ChiselSim {
           dut.io.complete(p).bits.exception.poke(false.B)
           dut.io.complete(p).bits.refetch.poke(false.B)
         }
-        val flush = if (undo.isEmpty && rob.nonEmpty && rnd.nextInt(12) == 0) Some(rnd.nextInt(rob.size)) else None
+        val flush = if (rob.nonEmpty && rnd.nextInt(if (undo.isEmpty) 12 else 4) == 0) Some(rnd.nextInt(rob.size)) else None
         dut.io.flushTag.valid.poke(flush.isDefined.B)
         flush.foreach(i => dut.io.flushTag.bits.poke(rob(i).tag.U))
 
@@ -73,14 +74,16 @@ class RobWidthSpec extends AnyFlatSpec with ChiselSim {
         val tags = if (room) news.indices.map(i => dut.io.enqTags(i).peek().litValue.toInt) else Nil
         dut.clock.step()
 
-        undo = undo.drop(w)
+        if (flush.isEmpty) undo = undo.drop(w) // no undo in a flush cycle
+        else if (undo.nonEmpty) midWalk += 1
         fin.foreach(_.done = true)
-        flush.foreach { i => undo = rob.drop(i + 1).reverse.toSeq; rob.remove(i + 1, rob.size - i - 1) }
+        flush.foreach { i => undo = undo ++ rob.drop(i + 1).reverse; rob.remove(i + 1, rob.size - i - 1) }
         rob.remove(0, k)
         if (room) rob ++= news.zip(tags).map { case (m, t) => E(m, t, m % 64, m % 9 == 0) }
       }
       assert(byCount.forall(_ > 20), byCount.mkString("commits per cycle: ", " ", ""))
       assert(undoFull > 20)
+      assert(midWalk > 20)
     }
   }
 }

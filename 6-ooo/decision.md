@@ -1705,3 +1705,16 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Open: the number of int ALUs was not chosen. Claude Code measures 3 (its proposal) and 4.
 - Decided by: the student.
 - Affects: `CoreConfig.Width4` and the configurations built on it.
+
+## D-113: per-slot branch history (I-23, `ghPerSlot`) is a candidate for the best configuration
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: RTL / M7
+- Context: with RSD's rule every slot of a fetch group is looked up with the history from before the group. Letting a slot see the branches before it gives +4.6 % CoreMark IPC
+  with gshare at 4 wide, and with TAGE at 4 wide -0.1 % (3 int ALUs) or +1.6 % (4), about the size of the layout noise.
+- Options considered: a candidate (recommended by Claude Code); an experiment only.
+- Decision: a candidate (student: 「同意 反正我們可以列一個表格出來做對照啊」). All measured configurations are listed in one table.
+- Cost named with the proposal: the lookup waits for the number of branches in the earlier slots, so the path in the fetch cycle gets longer; Vivado has to show it (M9).
+- Decided by: the student.
+- Affects: `docs/ooo-configs.md`, `docs/10-ideas.md` I-23.
