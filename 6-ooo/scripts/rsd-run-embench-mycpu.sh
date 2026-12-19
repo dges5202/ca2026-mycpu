@@ -15,7 +15,9 @@ BOARD_RSD="$ROOT/bench/embench-mycpu-rsd"
 LAB_RT="$LAB3/software/runtime"
 TC="$RSD_ROOT/Processor/Src/Verification/TestCode"
 SRC="$RSD_ROOT/Processor/Src"
-OUT_RAW="$ROOT/comparison/raw/rsd-embench-mycpu-src"
+# PAD: bytes of .text put between rsd-crt.o and the bench (moves the code); OUT_RAW: where the logs go
+PAD="${PAD:-0}"
+OUT_RAW="${OUT_RAW:-$ROOT/comparison/raw/rsd-embench-mycpu-src}"
 BIN_TO_HEX="$RSD_ROOT/Processor/Tools/TestDriver/BinaryToHex.py"
 BIN_SIZE=65536
 ROM_PAD=4096
@@ -69,7 +71,12 @@ EOT
     objs+=("$dir/$base.o")
   done
   "$CC" "${CFLAGS[@]}" -x assembler-with-cpp -c "$TC/rsd-crt.s" -o "$dir/rsd-crt.o"
-  "$CC" "${LDFLAGS[@]}" -o "$dir/code.elf" "$dir/rsd-crt.o" "${objs[@]}" -lgcc >"$dir/link.log" 2>&1 \
+  local pad=()
+  if [[ "$PAD" -gt 0 ]]; then
+    printf '\t.text\n\t.skip %d\n' "$PAD" | "$CC" "${CFLAGS[@]}" -x assembler -c - -o "$dir/pad.o"
+    pad=("$dir/pad.o")
+  fi
+  "$CC" "${LDFLAGS[@]}" -o "$dir/code.elf" "$dir/rsd-crt.o" "${pad[@]}" "${objs[@]}" -lgcc >"$dir/link.log" 2>&1 \
     || { echo "LINK_FAIL $b"; tail -n 15 "$dir/link.log"; return 1; }
   "$OBJDUMP" -D "$dir/code.elf" >"$dir/code.dump"
   head -c "$ROM_PAD" /dev/zero >"$dir/dummy_rom.bin"

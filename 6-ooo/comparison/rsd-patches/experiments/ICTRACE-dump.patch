@@ -1,0 +1,42 @@
+diff --git a/Processor/Src/Cache/ICache.sv b/Processor/Src/Cache/ICache.sv
+index d2283f6..caf96e8 100644
+--- a/Processor/Src/Cache/ICache.sv
++++ b/Processor/Src/Cache/ICache.sv
+@@ -372,6 +372,18 @@ module ICache(
+     ICacheIndexPath regMissIndex, nextMissIndex;
+     ICacheTagPath regMissTag, nextMissTag;
+     MemAccessSerial regSerial, nextSerial;
++
++`ifndef RSD_SYNTHESIS
++    // EXPERIMENT (ICTRACE): every miss start (address) and line write
++    always_ff @(posedge port.clk) begin
++        if (!port.rst) begin
++            if (regPhase == ICACHE_PHASE_READ_CACHE && nextPhase == ICACHE_PHASE_MISS_READ_MEM_REQUEST)
++                $display("ICM t=%0t a=%08x", $time, next.icReadAddrIn);
++            if (regPhase == ICACHE_PHASE_MISS_WRITE_CACHE)
++                $display("ICW t=%0t", $time);
++        end
++    end
++`endif
+     
+     always_comb begin
+         for ( int i = 0; i < ICACHE_WAY_NUM; i++ ) begin
+diff --git a/Processor/Src/Pipeline/FetchStage/FetchStage.sv b/Processor/Src/Pipeline/FetchStage/FetchStage.sv
+index 4560e88..a67349d 100644
+--- a/Processor/Src/Pipeline/FetchStage/FetchStage.sv
++++ b/Processor/Src/Pipeline/FetchStage/FetchStage.sv
+@@ -64,6 +64,14 @@ module FetchStage(
+ `endif
+     end
+ 
++`ifndef RSD_SYNTHESIS
++    // EXPERIMENT (ICTRACE): the IF group is cleared while it waits on the I$
++    always_ff @(posedge port.clk) begin
++        if (!port.rst && clear && pipeReg[0].valid && !port.icReadHit[0])
++            $display("ICC t=%0t a=%08x", $time, ToAddrFromPC(pipeReg[0].pc));
++    end
++`endif
++
+     // Whether instruction is invalidated by branch prediction
+     logic isFlushed[FETCH_WIDTH];
+ 

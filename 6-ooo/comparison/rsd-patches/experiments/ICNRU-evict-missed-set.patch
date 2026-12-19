@@ -1,0 +1,34 @@
+diff --git a/Processor/Src/Cache/ICache.sv b/Processor/Src/Cache/ICache.sv
+index d2283f6..ce01b16 100644
+--- a/Processor/Src/Cache/ICache.sv
++++ b/Processor/Src/Cache/ICache.sv
+@@ -311,6 +311,7 @@ module ICache(
+     ICacheWayPath wayToEvict;
+     logic nruStateWE;
+     ICacheIndexPath rstIndex;
++    ICacheIndexPath nruReadIndex; // EXPERIMENT (ICNRU): the missed set while a miss waits
+     ICacheNRUStateArray nruStateArray(
+         .clk( port.clk ),
+         .rst( (port.rst) ? port.rst : regFlush ),
+@@ -319,7 +320,7 @@ module ICache(
+         .writeWay( hitWay ),
+         .writeHit( nruStateWE ),
+         .writeNRUState( updatedNRUState ),
+-        .readIndex( nextReadIndex ),
++        .readIndex( nruReadIndex ),
+         .readNRUState( readNRUState ),
+         .rstIndex( rstIndex )
+     );
+@@ -372,6 +373,12 @@ module ICache(
+     ICacheIndexPath regMissIndex, nextMissIndex;
+     ICacheTagPath regMissTag, nextMissTag;
+     MemAccessSerial regSerial, nextSerial;
++
++    // EXPERIMENT (ICNRU): evict by the NRU state of the missed set, not of the set NextPC reads
++    always_comb begin
++        nruReadIndex = (regPhase inside {ICACHE_PHASE_MISS_READ_MEM_REQUEST, ICACHE_PHASE_MISS_READ_MEM_RECEIVE}) ?
++            regMissIndex : nextReadIndex;
++    end
+     
+     always_comb begin
+         for ( int i = 0; i < ICACHE_WAY_NUM; i++ ) begin

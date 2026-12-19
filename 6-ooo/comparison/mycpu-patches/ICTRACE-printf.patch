@@ -1,0 +1,11 @@
+--- a/src/main/scala/ooo/frontend/ICache.scala
++++ b/src/main/scala/ooo/frontend/ICache.scala
+@@ -85,6 +85,8 @@
+   val ifAddr   = RegNext(req.bits.addr)
+   val newMiss  = phase === Phase.Read && ifMiss && !io.flush.req // a flush request comes first
+   io.missStart := newMiss
++  val dbgCyc = RegInit(0.U(32.W)); dbgCyc := dbgCyc + 1.U
++  when(newMiss)(printf("MICM t=%d a=%x\n", dbgCyc, ifAddr))
+   // RSD's phase in the next cycle, when this request is in Fetch
+   val nextRead = (phase === Phase.Read && !newMiss && !io.flush.req) || phase === Phase.MissWrite ||
+     (phase === Phase.FlushComplete && io.flush.allDone)
