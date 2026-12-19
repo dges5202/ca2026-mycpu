@@ -96,8 +96,9 @@ slre and 123619 for 8602 on sglib-combined. A decode redirect costs about nothin
     | CoreMark | 312789 | 315891 | +1.0 % |
     | Dhrystone (cycles / loop) | 386 | 386 | 0 |
 
-    The results of all four programs are right; co-simulation and the test suite were not run on the patch. Why CoreMark gets
-    slower is not traced (EX mispredicts 6672 to 6871).
+    The patched core matches Spike on every commit: the 49 co-simulation tests (`RiscvTestsCosimSpec`, 49 / 49) and these four
+    programs from their entry to the end of the timed region, 6.35 million commits (`scripts/spike-compare.py`). The other unit tests were
+    not run on the patch. Why CoreMark gets slower is not traced (EX mispredicts 6672 to 6871).
 
 ## Code layout
 

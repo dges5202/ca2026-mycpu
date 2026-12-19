@@ -74,6 +74,11 @@ scripts/pc-stream-compare.py --rsd-root <RSD tree> <MyCPU ELF> <RSD ELF> ...
 
 RSD ELFs: `comparison/raw/rsd-embench-mycpu-src/<bench>/code.elf`, `comparison/raw/rsd-coremark-mycpu-src/coremark-pad0/code.elf`.
 
+## Whole programs against Spike
+
+`scripts/spike-compare.py <ELF> ...` compares every commit (pc, instruction, rd value, store) of a benchmark with Spike, about 1.5 minutes for
+CoreMark, Dhrystone, ud and crc32 together. It needs a `bench-sim` built after 2026-12-19 15:20 (`+full`).
+
 ## Still open
 
 - Kanata output from MyCPU (samples are an M7 item).

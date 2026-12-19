@@ -5,7 +5,8 @@
 //
 // Usage: bench-sim <program.elf> [max cycles, default 80000000] [+verilator+rand+reset+2 +verilator+seed+<n>]
 // +events=<file> writes one line per event: `X pc` mispredict found at execute, `D pc` redirect found at decode, and
-// with +commits=<from>:<to> also `C cycle pc` for every instruction that commits in those cycles.
+// with +commits=<from>:<to> also `C cycle pc` for every instruction that commits in those cycles;
+// +full adds `inst rd rdVal memValid memWrite memAddr memBytes memData` to each (scripts/spike-compare.py).
 // State without a reset value starts at 0; the +verilator options start it at random instead.
 // Exit status: the program's own EXIT code; 124 if it did not exit in time; 2 for a bad ELF.
 #include <cinttypes>
@@ -23,6 +24,19 @@
 #include "verilated.h"
 
 namespace {
+
+// Commit slot i as a line of the events file.
+#define PRINT_COMMIT(i)                                                                                         \
+  if (t.io_commitTrace_##i##_valid) {                                                                           \
+    std::fprintf(events, "C %" PRIu64 " %08x", cycles, t.io_commitTrace_##i##_bits_pc);                         \
+    if (full)                                                                                                   \
+      std::fprintf(events, " %08x %u %08x %u %u %08x %u %08x", t.io_commitTrace_##i##_bits_inst,                \
+                   t.io_commitTrace_##i##_bits_rd, t.io_commitTrace_##i##_bits_rdVal,                           \
+                   t.io_commitTrace_##i##_bits_mem_valid, t.io_commitTrace_##i##_bits_mem_bits_write,           \
+                   t.io_commitTrace_##i##_bits_mem_bits_addr, t.io_commitTrace_##i##_bits_mem_bits_bytes,       \
+                   t.io_commitTrace_##i##_bits_mem_bits_data);                                                  \
+    std::fputc('\n', events);                                                                                   \
+  }
 
 void step(VCoreSystem& t) {
   t.clock = 1;
@@ -73,9 +87,11 @@ int main(int argc, char** argv) {
   }
   uint64_t maxCycles = 80000000, commitFrom = 0, commitTo = 0;
   FILE* events = nullptr;
+  bool full = false;
   for (int i = 2; i < argc; i++)
     if (std::strncmp(argv[i], "+events=", 8) == 0) events = std::fopen(argv[i] + 8, "w");
     else if (std::strncmp(argv[i], "+commits=", 9) == 0) std::sscanf(argv[i] + 9, "%" SCNu64 ":%" SCNu64, &commitFrom, &commitTo);
+    else if (std::strcmp(argv[i], "+full") == 0) full = true;
     else if (argv[i][0] != '+') maxCycles = std::strtoull(argv[i], nullptr, 0);  // +verilator+... is for Verilator
   std::vector<Segment> segs;
   try {
@@ -128,8 +144,8 @@ int main(int argc, char** argv) {
       if (t.io_brMissExec) std::fprintf(events, "X %08x\n", t.io_brMissExecPc);
       if (t.io_brMissDecode) std::fprintf(events, "D %08x\n", t.io_brDecodePc);
       if (cycles >= commitFrom && cycles < commitTo) {
-        if (t.io_commitTrace_0_valid) std::fprintf(events, "C %" PRIu64 " %08x\n", cycles, t.io_commitTrace_0_bits_pc);
-        if (t.io_commitTrace_1_valid) std::fprintf(events, "C %" PRIu64 " %08x\n", cycles, t.io_commitTrace_1_bits_pc);
+        PRINT_COMMIT(0)
+        PRINT_COMMIT(1)
       }
     }
     step(t);
