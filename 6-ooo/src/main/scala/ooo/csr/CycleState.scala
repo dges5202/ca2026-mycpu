@@ -8,7 +8,7 @@ import chisel3._
   * `sim/bench_main.cpp` counts the values, and the script has the same list of fields.
   */
 class CycleState extends Bundle {
-  val renamed  = UInt(2.W) // instructions that leave RN
+  val renamed  = UInt(3.W) // instructions that leave RN
   val headKind = UInt(2.W) // instruction at the ROB head: 0 other, 1 load, 2 divide, 3 multiply
   val headValid = Bool()   // the ROB is not empty
   val headBusy  = Bool()   // its head has not completed

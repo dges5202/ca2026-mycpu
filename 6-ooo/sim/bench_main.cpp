@@ -41,6 +41,17 @@ namespace {
     std::fputc('\n', events);                                                                                   \
   }
 
+// Instructions that commit in this cycle. COMMIT_WIDTH: set by scripts/build-bench-sim.sh, 2 or 4.
+unsigned commits(const VCoreSystem& t) {
+#if COMMIT_WIDTH == 4
+  return t.io_commitTrace_0_valid + t.io_commitTrace_1_valid + t.io_commitTrace_2_valid + t.io_commitTrace_3_valid;
+#elif COMMIT_WIDTH == 2
+  return t.io_commitTrace_0_valid + t.io_commitTrace_1_valid;
+#else
+#error "COMMIT_WIDTH must be 2 or 4"
+#endif
+}
+
 void step(VCoreSystem& t) {
   t.clock = 1;
   t.eval();
@@ -141,8 +152,8 @@ int main(int argc, char** argv) {
   while (exitCode < 0 && cycles < maxCycles && !ctx.gotFinish()) {
     if (t.io_putc_valid) std::putchar(t.io_putc_bits);
     if (t.io_exit_valid) exitCode = t.io_exit_bits;
-    retired += t.io_commitTrace_0_valid + t.io_commitTrace_1_valid;
-    if (statesPath) states[(uint64_t(t.io_commitTrace_0_valid + t.io_commitTrace_1_valid) << 32) | t.io_cycleState]++;
+    retired += commits(t);
+    if (statesPath) states[(uint64_t(commits(t)) << 32) | t.io_cycleState]++;
     brExec += t.io_brMissExec;
     brDecode += t.io_brMissDecode;
     icMiss += t.io_icMiss;
@@ -155,6 +166,10 @@ int main(int argc, char** argv) {
       if (cycles >= commitFrom && cycles < commitTo) {
         PRINT_COMMIT(0)
         PRINT_COMMIT(1)
+#if COMMIT_WIDTH == 4
+        PRINT_COMMIT(2)
+        PRINT_COMMIT(3)
+#endif
       }
     }
     step(t);

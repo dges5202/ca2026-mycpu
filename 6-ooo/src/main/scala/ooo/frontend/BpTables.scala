@@ -53,9 +53,9 @@ class BpTables(implicit c: CoreConfig) extends Module {
     io.target(i)    := Cat(pc(31, c.btbTargetBits + 2), e.target, 0.U(2.W)) // RSD ToRawAddrFromBTB_Addr
   }
 
-  // Training from the int lanes' WB, as RSD `Gshare` / `BTB`: the first result of the cycle writes; the
-  // last lane's, when an earlier lane also wrote, waits in a 32-entry queue, which writes in a cycle with no
-  // direct write. Every branch and jump updates the PHT (its fetch-time counter +-1); only taken ones write
+  // Training from the int lanes' WB, as RSD `Gshare` / `BTB`: the first result of the cycle writes; one
+  // of a later lane, when an earlier lane also wrote, waits in that lane's 32-entry queue (RSD has 2 lanes, so one queue),
+  // which writes in a cycle with no direct write. Every branch and jump updates the PHT (its fetch-time counter +-1); only taken ones write
   // the BTB. Unlike RSD, a push to a full queue is dropped (RSD has no full check).
   val nU = c.intIssueWidth
   def sat(prev: UInt, taken: Bool): UInt =
@@ -69,16 +69,22 @@ class BpTables(implicit c: CoreConfig) extends Module {
     e
   }
   def train[T <: Data](valid: Seq[Bool], data: Seq[T], write: T => Unit): Unit = {
-    val q = Module(new Queue(chiselTypeOf(data.head), 32))
     val direct = valid.reduce(_ || _)
-    q.io.enq.valid := (if (nU > 1) valid.last && valid.init.reduce(_ || _) else false.B)
-    q.io.enq.bits  := data.last
-    q.io.deq.ready := !direct
+    val queues = (1 until nU).map { k =>
+      val q = Module(new Queue(chiselTypeOf(data.head), 32))
+      q.io.enq.valid := valid(k) && valid.take(k).reduce(_ || _)
+      q.io.enq.bits  := data(k)
+      q
+    }
+    var taken: Bool = direct
+    for (q <- queues) {
+      q.io.deq.ready := !taken
+      taken = taken || q.io.deq.valid
+    }
     when(direct) {
       write(PriorityMux(valid, data))
-    }.elsewhen(q.io.deq.valid) {
-      write(q.io.deq.bits)
     }
+    queues.foreach(q => when(q.io.deq.fire)(write(q.io.deq.bits)))
   }
   if (useTage) {
     // `phtPrev` carries the provider's number. Conditional branches only; same one write a cycle as below.

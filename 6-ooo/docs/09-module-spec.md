@@ -201,7 +201,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Cycle / Latency:** **0 cycles** CSR read; **1 cycle** CSR write / counter increment / trap state update.
 
 ### `HpmClassifier` (`src/main/scala/ooo/csr/HpmEvents.scala`)
-- **Not yet the spec's new partition.** `CycleState` (`csr/CycleState.scala`) gives the raw conditions of each cycle to the harness (`+states=`), and `scripts/cycle-partition.py` classifies them.
+- **Not yet the spec's new partition.** `CycleState` (`csr/CycleState.scala`, priority D-111) gives the raw conditions of each cycle to the harness (`+states=`), and `scripts/cycle-partition.py` classifies them.
 - **Role:** Classifies every non-retire cycle into exactly one D12 partition event (1..8) for `mcycle` accounting identity.
 - **Cycle / Latency:** **0 cycles** (combinational).
 

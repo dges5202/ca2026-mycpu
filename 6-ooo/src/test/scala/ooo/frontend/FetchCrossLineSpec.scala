@@ -36,10 +36,11 @@ class FetchCrossLineSpec extends AnyFlatSpec with ChiselSim {
   private def inst(addr: Int): BigInt = (BigInt(addr >> 2) << 7) | 0x13 // an OP-IMM, a different one at each address
   private val image = (0 until bytes by 4).flatMap(a => (0 until 4).map(b => ((inst(a) >> (8 * b)) & 0xff).toInt))
 
-  for ((lines, full) <- Seq(1 -> false, 2 -> true))
-    s"Fetch with $lines line(s) a cycle" should
-      (if (full) "deliver 2 instructions from any start" else "stop at the end of a line, as RSD") in {
-        implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = 0x100, fetchMaxLines = lines)
+  for ((width, lines) <- Seq((2, 1), (2, 2), (4, 2)))
+    s"Fetch, $width wide, with $lines line(s) a cycle" should
+      (if (lines > 1) "fill the group from any start, as far as its lines reach" else "stop at the end of a line, as RSD") in {
+        implicit val c: CoreConfig =
+          CoreConfig.RsdMatched.copy(resetPc = 0x100, fetchMaxLines = lines, fetchWidth = width, renameWidth = width)
         simulate(new FetchCacheHarness(image)) { dut =>
           val r = new scala.util.Random(7)
           dut.io.active.poke(true.B)
@@ -60,29 +61,26 @@ class FetchCrossLineSpec extends AnyFlatSpec with ChiselSim {
               dut.io.deq.ready.poke(ready.B)
               dut.io.predTaken.foreach(_.poke(false.B))
               if (dut.io.deq.valid.peek().litToBoolean) {
-                // predicted jump from slot 0 or 1, often, and always before the end of the region
-                val last  = pc >= base + size - 24
-                val taken = if (last) 1 else r.nextInt(8)
+                // predicted jump from a random slot, often, and always before the end of the region
+                val taken = if (pc >= base + size - 24) 0 else r.nextInt(4 * width)
                 val to    = target()
-                if (taken < 2) { dut.io.predTaken(0).poke((taken == 1).B); dut.io.predTaken(1).poke(true.B) }
+                for (i <- 0 until width) dut.io.predTaken(i).poke((i >= taken).B)
                 dut.io.predTarget.poke(to.U)
-                val two    = dut.io.deq.bits(1).valid.peek().litToBoolean
-                val offset = pc & 4
-                dut.io.deq.bits(0).valid.expect(true.B)
-                for (i <- 0 until (if (two) 2 else 1)) {
+                val got   = (0 until width).count(i => dut.io.deq.bits(i).valid.peek().litToBoolean)
+                val first = 2 - (pc >> 2 & 1) // words up to the end of the first line
+                val most  = Seq(width, first + 2 * (lines - 1), taken + 1).min
+                for (i <- 0 until got) {
+                  dut.io.deq.bits(i).valid.expect(true.B)
                   dut.io.deq.bits(i).bits.pc.expect((pc + 4 * i).U)
                   dut.io.deq.bits(i).bits.inst.expect(inst(pc + 4 * i).U)
                   dut.io.deq.bits(i).bits.fault.expect(false.B)
                 }
-                if (taken == 1) assert(!two, "a slot after a predicted jump")
-                else if (offset == 0) assert(two, "both words of a line")
-                else if (!full) assert(!two, "crossed a line")
-                else if (warm) assert(two, f"one instruction from 0x$pc%x with both lines in the cache")
-                if (two && offset != 0) crossed += 1
+                if (warm) assert(got == most, f"from 0x$pc%x with both lines in the cache")
+                else assert(got == most || got == most.min(first), f"from 0x$pc%x")
+                if (got > first) crossed += 1
                 if (ready) {
                   groups += 1
-                  val n2 = if (two) 2 else 1
-                  pc = if (taken == 1 || (taken == 0 && two)) to else pc + 4 * n2
+                  pc = if (taken < got) to else pc + 4 * got
                 }
               }
               // a redirect now and then, in any cycle, also during a miss
@@ -92,7 +90,7 @@ class FetchCrossLineSpec extends AnyFlatSpec with ChiselSim {
               dut.clock.step()
               dut.io.redirect.valid.poke(false.B)
             }
-            assert((crossed > 0) == full)
+            assert((crossed > 0) == (lines > 1))
           }
           run(1500, 0, 1 << 14, warm = false) // four times the cache: misses and evictions
           dut.io.redirect.valid.poke(true.B); pc = 0x400; dut.io.redirect.target.poke(pc.U); dut.clock.step()

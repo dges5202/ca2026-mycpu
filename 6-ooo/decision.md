@@ -1680,3 +1680,28 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
   CoreMark IPC alone (D-105, the spec's rule); area and timing are measured at M9 and reported as IPC times frequency.
 - Proposed by / decided by: sizes by Claude Code; decided by the student.
 - Affects: `CoreConfig.Window`, `docs/ooo-configs.md`, M9.
+
+## D-111: cycle accounting asks for a full structure before the reason at the head
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: Measurement / M7
+- Context: a cycle without a commit counts in one category only, and the spec wants a stated priority. In its list "reorder buffer full", "issue queue full" and
+  "load or store queue full" come after the reasons at the ROB head; in that order they are almost always 0.
+- Options considered: the list's order; full structures first.
+- Decision: full structures first (student: 「1.可以」 to the recommendation). Order: serialization or trap, front end empty, reorder buffer full, issue queue full,
+  load or store queue full, head waits on a D$ miss, on a device, head executes, other.
+- Proposed by / decided by: proposed by Claude Code; decided by the student.
+- Affects: `scripts/cycle-partition.py` (`--priority window`, the default), `comparison/results/m7-cycle-accounting.md`; later `HpmClassifier`.
+
+## D-112: the M7 width is 4
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: RTL / M7
+- Context: the spec's "width" change widens fetch, rename and commit together, with the issue classes stated.
+- Options considered: 3, recommended by Claude Code because two 8-byte lines always hold 3 instructions from any start, and timing is easier; 4.
+- Decision: 4 (student: 「我是想要試試看4寬」). A fetch that starts in the middle of a line delivers at most 3, as a fetch spans at most 2 lines (D-109).
+- Open: the number of int ALUs was not chosen. Claude Code measures 3 (its proposal) and 4.
+- Decided by: the student.
+- Affects: `CoreConfig.Width4` and the configurations built on it.

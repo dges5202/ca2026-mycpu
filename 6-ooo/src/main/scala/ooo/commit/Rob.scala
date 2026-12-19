@@ -248,14 +248,23 @@ class Rob(implicit c: CoreConfig) extends Module {
     fillCommit(0, headE, headTag)
   }
 
-  if (c.commitWidth >= 2) {
-    val i1 = headIdx + 1.U
-    val w1 = Mux(i1 === 0.U, !headWrap, headWrap)
-    val e1 = entries(i1)
-    val s1 = s0 && !headE.serialize && e1.valid && !e1.busy && !e1.exception && !e1.refetch
-    when(s1) {
-      fillCommit(1, e1, mkTag(w1, i1))
+  // Each further slot follows the one before it; nothing leaves together with a serialized instruction before it.
+  var lastV    = s0
+  var lastE    = headE
+  var lastIdx  = headIdx
+  var lastWrap = headWrap
+  for (i <- 1 until c.commitWidth) {
+    val idx  = lastIdx + 1.U
+    val wrap = Mux(idx === 0.U, !lastWrap, lastWrap)
+    val e    = entries(idx)
+    val v    = lastV && !lastE.serialize && e.valid && !e.busy && !e.exception && !e.refetch
+    when(v) {
+      fillCommit(i, e, mkTag(wrap, idx))
     }
+    lastV    = v
+    lastE    = e
+    lastIdx  = idx
+    lastWrap = wrap
   }
 
   for (i <- 0 until c.commitWidth) {

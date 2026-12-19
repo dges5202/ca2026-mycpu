@@ -153,6 +153,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
   }
 
   it should "issue every class on its own lane in one cycle (D-079 slice 00c)" in {
+    assume(c.intIssueWidth == 2, "entries and lanes below are for 2 int lanes; the random test covers the others")
     simulate(new IssueQueue) { dut =>
       zeroEnq(dut)
       dut.io.enq.foreach { e => e.bits.serialize.poke(false.B); e.bits.isComplex.poke(false.B); e.bits.isDivOp.poke(false.B) }

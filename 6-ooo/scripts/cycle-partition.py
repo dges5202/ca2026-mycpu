@@ -5,13 +5,13 @@
 Table 1: the spec's partition. A cycle without a commit counts in exactly one category: the first, in the priority given,
 whose condition holds. --priority window (structure full first) or head (reason at the ROB head first, the spec's list order).
 Table 2: rename slots (renameWidth per cycle): used, or lost and why. Both are priority-based, not causal.
-Usage: cycle-partition.py [--priority window|head] [--width 2] label=file ...
+Usage: cycle-partition.py [--priority window|head] [--width 2] label[@rename width]=file ...
 """
 import argparse
 import collections
 
 # Fields of ooo.csr.CycleState, top bit first, with their widths.
-FIELDS = [("renamed", 2), ("headKind", 2)] + [(n, 1) for n in (
+FIELDS = [("renamed", 3), ("headKind", 2)] + [(n, 1) for n in (
     "headValid headBusy headMiss headDev serial trap robFull iqFull lqFull sqFull noReg iqReturn walk rnHas refill "
     "icMiss intLeft intIdle loadLeft retireMore").split()]
 
@@ -57,12 +57,12 @@ def first(rules, s):
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--priority", choices=ORDER, default="window")
-ap.add_argument("--width", type=int, default=2)
 ap.add_argument("runs", nargs="+")
 a = ap.parse_args()
 part, slots, anyFull, total = [], [], [], []
-names = [r.split("=", 1)[0] for r in a.runs]
-for run in a.runs:
+names = [r.split("=", 1)[0].split("@")[0] for r in a.runs]
+widths = [int((r.split("=", 1)[0].split("@") + ["2"])[1]) for r in a.runs]
+for run, width in zip(a.runs, widths):
     p, q, f, n = collections.Counter(), collections.Counter(), collections.Counter(), 0
     for line in open(run.split("=", 1)[1]):
         commits, word, cycles = line.split()
@@ -70,31 +70,32 @@ for run in a.runs:
         n += cycles
         p[f"commits {commits}" if commits else first(ORDER[a.priority], s)] += cycles
         q["used"] += s.renamed * cycles
-        lost = (a.width - s.renamed) * cycles
+        lost = (width - s.renamed) * cycles
         q["group not full" if s.renamed else first(SLOTS, s)] += lost
-        f["int ready, not selected: both lanes used"] += cycles * (s.intLeft and not s.intIdle)
+        f["int ready, not selected: all lanes used"] += cycles * (s.intLeft and not s.intIdle)
         f["int ready, not selected: a lane idle"] += cycles * (s.intLeft and s.intIdle)
         f["load ready, not selected"] += cycles * s.loadLeft
-        f["a third instruction could commit"] += cycles * s.retireMore
+        f["all commit slots used, one more could commit"] += cycles * s.retireMore
         f["issue queue full and nothing ready is left over"] += cycles * (s.iqFull and not s.intLeft and not s.loadLeft)
         for k in ("robFull", "iqFull", "lqFull", "sqFull", "noReg"):
             f[k] += cycles * getattr(s, k)
     committing = sum(v for k, v in p.items() if k.startswith("commits"))
     assert n - committing == sum(v for k, v in p.items() if not k.startswith("commits"))
-    assert sum(q.values()) == a.width * n
+    assert sum(q.values()) == width * n
     part.append(p); slots.append(q); anyFull.append(f); total.append(n)
 
 
-def table(title, rows, data, scale):
+def table(title, rows, data, scales):
     print(f"\n| {title} | " + " | ".join(names) + " |\n|---|" + "---:|" * len(names))
     for r in rows:
         if any(d[r] for d in data):
-            print(f"| {r} | " + " | ".join(f"{d[r]} ({100 * d[r] / (t * scale):.1f} %)" for d, t in zip(data, total)) + " |")
+            print(f"| {r} | " + " | ".join(f"{d[r]} ({100 * d[r] / (t * w):.1f} %)" for d, t, w in zip(data, total, scales)) + " |")
 
 
+ones = [1] * len(total)
 print("cycles: " + ", ".join(f"{n} {t}" for n, t in zip(names, total)))
-table(f"Cycles, priority `{a.priority}`", ["commits 2", "commits 1"] + [n for n, _ in ORDER[a.priority]], part, 1)
-table("Rename slots", ["used", "group not full"] + [n for n, _ in SLOTS], slots, a.width)
+table(f"Cycles, priority `{a.priority}`", [f"commits {n}" for n in (4, 3, 2, 1)] + [n for n, _ in ORDER[a.priority]], part, ones)
+table("Rename slots", ["used", "group not full"] + [n for n, _ in SLOTS], slots, widths)
 table("Cycles in which it holds, whatever else does", ["robFull", "iqFull", "lqFull", "sqFull", "noReg",
-      "issue queue full and nothing ready is left over", "int ready, not selected: both lanes used",
-      "int ready, not selected: a lane idle", "load ready, not selected", "a third instruction could commit"], anyFull, 1)
+      "issue queue full and nothing ready is left over", "int ready, not selected: all lanes used",
+      "int ready, not selected: a lane idle", "load ready, not selected", "all commit slots used, one more could commit"], anyFull, ones)

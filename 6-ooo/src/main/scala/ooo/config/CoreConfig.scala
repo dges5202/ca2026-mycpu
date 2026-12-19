@@ -68,6 +68,7 @@ case class CoreConfig(
     name: String = "default"
 ) {
   require(fetchWidth >= 1 && renameWidth >= 1 && commitWidth >= 1)
+  require(renameWidth == fetchWidth, "the stages from fetch to rename hold one group each")
   require(robEntries >= 2 && iqEntries >= 1 && physRegs > archRegs)
   require(predictor == "gshare" || predictor == "tage")
   if (predictor == "tage") {
@@ -131,8 +132,19 @@ object CoreConfig {
   val TageCrossWindow: CoreConfig     = window(TageCrossLine, "TageCrossWindow", 2)
   val TageCrossWindowRet4: CoreConfig = window(TageCrossLine, "TageCrossWindowRet4", 4)
 
+  private def width4(c: CoreConfig, name: String, alus: Int = 3): CoreConfig =
+    c.copy(name = name, fetchWidth = 4, renameWidth = 4, commitWidth = 4, intIssueWidth = alus, fetchMaxLines = 2)
+
+  /** M7: `RsdMatched`, 4 wide from fetch to commit, with 3 int ALUs (D-112). A 4-wide fetch has to cross lines. */
+  val Width4: CoreConfig = width4(RsdMatched, "Width4")
+
+  /** The same on top of TAGE; with 4 int ALUs; with the larger window (all four changes). */
+  val TageWidth4: CoreConfig       = width4(TageCrossLine, "TageWidth4")
+  val TageWidth4Alu4: CoreConfig   = width4(TageCrossLine, "TageWidth4Alu4", 4)
+  val TageWidth4Window: CoreConfig = width4(TageCrossWindowRet4, "TageWidth4Window")
+
   /** Configurations that can be built by name (`scripts/build-bench-sim.sh`). */
-  val named: Map[String, CoreConfig] = 
-    Seq(RsdMatched, Tage, TageTag8, TageNoGate, CrossLine, TageCrossLine, Window, WindowRet4, TageCrossWindow, TageCrossWindowRet4)
-     .map(c => c.name -> c).toMap
+  val named: Map[String, CoreConfig] =
+    Seq(RsdMatched, Tage, TageTag8, TageNoGate, CrossLine, TageCrossLine, Window, WindowRet4, TageCrossWindow, TageCrossWindowRet4,
+      Width4, TageWidth4, TageWidth4Alu4, TageWidth4Window).map(c => c.name -> c).toMap
 }

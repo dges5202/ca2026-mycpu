@@ -7,35 +7,35 @@ Every configuration in the first table has to pass every test of the spec's Veri
 
 ## Parameters
 
-| Parameter | RSD v1.2.0 (FP off) | `RsdMatched` | `Tage` | `CrossLine` | `Window` |
-|---|---|---|---|---|---|
-| Fetch, decode, rename, dispatch width | 2 | 2 | = | = | = |
-| Commit width | 2 | 2 | = | = | = |
-| Lines a fetch may span | 1 | 1 | = | **2** | = |
-| Issue pipes: int / complex / load / store | 2 / 1 / 1 / 1 | 2 / 1 / 1 / 1 | = | = | = |
-| Reorder buffer | 64 | 64 | = | = | **128** |
-| Issue queue | 16 | 16 | = | = | **32** |
-| Flushed IQ entries returned per cycle | 2 | 2 | = | = | 2, or **4** in `WindowRet4` |
-| Load queue / store queue | 16 / 16 | 16 / 16 | = | = | **32 / 32** |
-| Physical registers | 64 | 64 | = | = | **128** |
-| Replay queue | 20 | 20 | = | = | = |
-| Direction predictor | gshare | gshare | **TAGE** | = | = |
-| Its tables | 2048 x 2 bit | 2048 x 2 bit | **512 x 2 + 128 x 12 + 64 x 12 + 64 x 12 bit** | = | = |
-| Its storage | 4096 bit | 4096 bit | 4096 bit | = | = |
-| Global history | 10 | 10 | **44** (tables use 0 / 5 / 15 / 44) | = | = |
-| BTB | 1024, 4-bit tag | 1024, 4-bit tag | = | = | = |
-| Return-address stack | 4 | 4 | = | = | = |
-| Memory dependence table | 1024 | 1024 | = | = | = |
-| I$ and D$ | 4 KiB, 2-way, 8-byte line | the same | = | = | = |
-| D$ MSHRs | 2 | 2 | = | = | = |
-| Multiplier / divider | 3 stages / early termination | the same | = | = | = |
+| Parameter | RSD v1.2.0 (FP off) | `RsdMatched` | `Tage` | `CrossLine` | `Window` | `Width4` |
+|---|---|---|---|---|---|---|
+| Fetch, decode, rename, dispatch width | 2 | 2 | = | = | = | **4** |
+| Commit width | 2 | 2 | = | = | = | **4** |
+| Lines a fetch may span | 1 | 1 | = | **2** | = | **2** |
+| Issue pipes: int / complex / load / store | 2 / 1 / 1 / 1 | 2 / 1 / 1 / 1 | = | = | = | **3** / 1 / 1 / 1 (int 4 in `TageWidth4Alu4`) |
+| Reorder buffer | 64 | 64 | = | = | **128** | = |
+| Issue queue | 16 | 16 | = | = | **32** | = |
+| Flushed IQ entries returned per cycle | 2 | 2 | = | = | 2, or **4** in `WindowRet4` | = |
+| Load queue / store queue | 16 / 16 | 16 / 16 | = | = | **32 / 32** | = |
+| Physical registers | 64 | 64 | = | = | **128** | = |
+| Replay queue | 20 | 20 | = | = | = | = |
+| Direction predictor | gshare | gshare | **TAGE** | = | = | = |
+| Its tables | 2048 x 2 bit | 2048 x 2 bit | **512 x 2 + 128 x 12 + 64 x 12 + 64 x 12 bit** | = | = | = |
+| Its storage | 4096 bit | 4096 bit | 4096 bit | = | = | = |
+| Global history | 10 | 10 | **44** (tables use 0 / 5 / 15 / 44) | = | = | = |
+| BTB | 1024, 4-bit tag | 1024, 4-bit tag | = | = | = | = |
+| Return-address stack | 4 | 4 | = | = | = | = |
+| Memory dependence table | 1024 | 1024 | = | = | = | = |
+| I$ and D$ | 4 KiB, 2-way, 8-byte line | the same | = | = | = | = |
+| D$ MSHRs | 2 | 2 | = | = | = | = |
+| Multiplier / divider | 3 stages / early termination | the same | = | = | = | = |
 
 `=` means as `RsdMatched`. Front-end depth is fixed in the RTL at RSD's stages; it is not a parameter yet, although the spec lists it as one.
 
-Still to come, each `RsdMatched` plus one change, then the combination: width. Its sizes are not decided.
+All four of the spec's changes are measured on CoreMark. Which combination is the best configuration, and which ones are candidates, is not decided.
 
 Also measured on CoreMark, not decided whether they are candidates: `TageTag8` (8-bit tags, 4352 bit, so not the same storage as gshare) and
-`TageCrossLine` (both changes), `TageCrossWindow` and `TageCrossWindowRet4` (all three), `TageNoGate` (`Tage`, and a jump that hits the BTB is always predicted taken).
+`TageCrossLine` (both changes), `TageCrossWindow` and `TageCrossWindowRet4` (all three), `TageWidth4`, `TageWidth4Alu4` and `TageWidth4Window` (with the width), `TageNoGate` (`Tage`, and a jump that hits the BTB is always predicted taken).
 
 ## What does not match RSD, and why
 
@@ -72,6 +72,10 @@ The choice is written here and committed before Dhrystone or Embench run for IPC
 | `CrossLine` | 0.9628 |
 | `Window` | 0.8537 |
 | `WindowRet4` | 0.9597 |
+| `Width4` | 0.9589 |
+| `TageWidth4` | 1.2130 |
+| `TageWidth4Alu4` | 1.2234 |
+| `TageWidth4Window` | 1.2019 |
 
 Dhrystone and `ud` have already been run on every configuration built so far except `TageTag8`, only to compare their commits with Spike. Their cycle counts were not looked at
 and play no part in the choice.

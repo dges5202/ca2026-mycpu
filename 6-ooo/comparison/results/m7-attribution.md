@@ -16,6 +16,10 @@ configuration is committed.
 | `WindowRet4` | `Window`, flushed IQ entries return 4 a cycle | 4096 | 0.9592 | 0.9783 | 0.9416 | **0.9597** | -0.8 % | +3.6 % |
 | `TageCrossWindow` | `TageCrossLine` and `Window` | 4096 | 1.0223 | 1.0347 | 1.0023 | **1.0198** | +5.4 % | +10.0 % |
 | `TageCrossWindowRet4` | `TageCrossLine` and `WindowRet4` | 4096 | 1.1230 | 1.1383 | 1.0748 | **1.1120** | +15.0 % | +20.0 % |
+| `Width4` | 4 wide, 3 int ALUs, fetch across lines (D-112) | 4096 | 0.9582 | 0.9587 | 0.9599 | **0.9589** | -0.9 % | +3.5 % |
+| `TageWidth4` | `Tage` and `Width4` | 4096 | 1.2038 | 1.2145 | 1.2207 | **1.2130** | +25.4 % | +30.9 % |
+| `TageWidth4Alu4` | the same with 4 int ALUs | 4096 | 1.2123 | 1.2276 | 1.2302 | **1.2234** | +26.5 % | +32.0 % |
+| `TageWidth4Window` | `TageWidth4` and `WindowRet4`: all four changes | 4096 | 1.2125 | 1.1991 | 1.1942 | **1.2019** | +24.3 % | +29.7 % |
 | RSD | | 4096 | 0.9217 | 0.9431 | 0.9153 | **0.9267** | | |
 
 ## TAGE
@@ -85,3 +89,23 @@ ROB 128, IQ 32, LQ 32, SQ 32, 128 physical registers (D-110). The replay queue s
 Checks: `IssueQueueSpec`, `LsqSpec`, `RobSpec`, `RecoverySpec`, the rename specs and `ReplayQueueSpec` on `Window` (`SPEC_CONFIG=Window`), `IssueQueueSpec` also on
 `WindowRet4`; CoreMark (pad 644), Dhrystone and ud match Spike on every commit on all four configurations; the 49 co-simulation tests pass on
 `WindowRet4`. `RsdMatched` has the same Verilog as before.
+
+## Width
+
+Fetch, decode, rename and commit 4 wide (D-112), with issue classes int 3 (or 4), complex 1, load 1, store 1. A fetch spans at most 2 lines, so one that starts in the
+middle of a line delivers at most 3; a 4-wide fetch cannot be measured without fetch across lines. The ROB walk undoes 4 renames a cycle, as it follows the
+rename width. All other sizes as `RsdMatched`.
+
+- **Alone it does not help CoreMark: -0.9 %. On top of TAGE it gives +9.3 % against `Tage` and +7.9 % against `TageCrossLine`.**
+- **Interaction:** TAGE alone +14.8 %, width alone -0.9 %; independent effects would give +13.8 %, measured +25.4 %.
+- With gshare the wide core mispredicts 8562 times at execute, `RsdMatched` 6584, and with TAGE 4066, `TageCrossLine` 3961 (means). The same guess as for fetch across
+  lines, not verified: a group's slots share the history from before the group, and more instructions are fetched before a branch trains the table.
+- **A fourth int ALU gives +0.9 %**, all three layouts gain.
+- **The larger window on top: -0.9 %**, although the 16-entry IQ is now full in 27 % of cycles (19 % with 32). With it the core mispredicts 4743 times
+  and has 78 ordering violations over the three runs, not 24. Why the mispredicts rise is not traced.
+- Instructions per fetch cycle: `Width4` 3.09, `TageWidth4` 3.08, `TageWidth4Alu4` 3.08, `TageWidth4Window` 3.11.
+- Found on the way: with 3 or more int lanes the predictor's training queue dropped results of the middle lanes. Now every lane after the first has a queue; with 2 lanes it is as before.
+
+Checks: the unit specs of reorder buffer, front end and IQ at 2 wide; `RobWidthSpec` (software model, 2 and 4 wide) and `FetchCrossLineSpec` (4 wide) are new; IQ, rename, LSQ, core, system
+and interrupt specs on `Width4` (one IQ case is written for 2 int lanes and is skipped there; the random case covers 3); CoreMark (pad 644), Dhrystone and ud match Spike on every commit on all four
+configurations; the 49 co-simulation tests pass on `TageWidth4Alu4`. `RsdMatched` takes the same cycles as before on all three layouts.

@@ -12,9 +12,10 @@ mkdir -p "$OUT"
 rm -rf "$OUT/sv" "$OUT/obj" "$OUT/bench-sim"
 sbt -batch "runMain ooo.soc.EmitCoreSystem $OUT/sv ${CONFIG:-RsdMatched}" > "$OUT/emit.log" 2>&1 || { tail -30 "$OUT/emit.log"; exit 1; }
 export OBJCACHE=
+SLOTS=$(grep -o 'io_commitTrace_[0-9]*_valid' "$OUT/sv/CoreSystem.sv" | sort -u | wc -l)
 verilator --cc --exe --build --assert -j "${JOBS:-6}" -O3 --output-split 20000 --output-split-cfuncs 2000 \
   -Wno-fatal -Wno-lint -Wno-style --top-module CoreSystem --Mdir "$OUT/obj" -o "$OUT/bench-sim" \
-  -CFLAGS "-O2 -std=c++17" -MAKEFLAGS "OPT_FAST=-O2 OPT_SLOW=-O1" \
+  -CFLAGS "-O2 -std=c++17 -DCOMMIT_WIDTH=$SLOTS" -MAKEFLAGS "OPT_FAST=-O2 OPT_SLOW=-O1" \
   "$ROOT/sim/bench_main.cpp" "$OUT"/sv/*.sv > "$OUT/verilate.log" 2>&1 || { tail -30 "$OUT/verilate.log"; exit 1; }
 git -C "$ROOT" describe --always --dirty > "$OUT/version.txt"
 echo "Built $OUT/bench-sim ${CONFIG:-RsdMatched} ($(cat "$OUT/version.txt"))"
