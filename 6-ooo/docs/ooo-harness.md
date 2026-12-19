@@ -74,7 +74,6 @@ scripts/pc-stream-compare.py --rsd-root <RSD tree> <MyCPU ELF> <RSD ELF> ...
 
 RSD ELFs: `comparison/raw/rsd-embench-mycpu-src/<bench>/code.elf`, `comparison/raw/rsd-coremark-mycpu-src/coremark-pad0/code.elf`.
 
-## Still open for M6 exit
+## Still open
 
-- The cause of crc32's gap (MyCPU 5.3 % slower, [`embench-gap.md`](../comparison/results/embench-gap.md)).
 - Kanata output from MyCPU (samples are an M7 item).

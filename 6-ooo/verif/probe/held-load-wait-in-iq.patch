@@ -1,0 +1,50 @@
+diff --git a/src/main/scala/ooo/Core.scala b/src/main/scala/ooo/Core.scala
+index 2d5d0f5..4c2cc46 100644
+--- a/src/main/scala/ooo/Core.scala
++++ b/src/main/scala/ooo/Core.scala
+@@ -500,7 +500,7 @@ class Core(
+   val issLd = iq.io.issue(LD)
+   prf.io.wake(nInt) := wakeAfter(
+     WakeLatency.Mem,
+-    issLd.valid && (issLd.bits.serialize || !issLd.bits.mdpWait),
++    issLd.valid,
+     issLd.bits
+   )
+   val issCx = iq.io.issue(CX)
+diff --git a/src/main/scala/ooo/exec/IssueQueue.scala b/src/main/scala/ooo/exec/IssueQueue.scala
+index 5089d51..9c17ad0 100644
+--- a/src/main/scala/ooo/exec/IssueQueue.scala
++++ b/src/main/scala/ooo/exec/IssueQueue.scala
+@@ -63,13 +63,16 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
+   io.renameHold := retLeft =/= 0.U
+   io.enqReady   := freeCount >= c.renameWidth.U && !io.flushTag.valid && !io.renameHold
+ 
++  // EXPERIMENT (RSD WakeupLogic storeBitVector): a predicted-dependent load waits in the IQ for the stores that were in it at dispatch.
++  val stWait = RegInit(VecInit(Seq.fill(c.iqEntries)(0.U(c.iqEntries.W))))
++
+   // Readiness per entry
+   val readyVec = VecInit((0 until c.iqEntries).map { i =>
+     val e   = entries(i)
+     val r1  = !e.hasRs1 || e.prs1 === 0.U || io.readyMask(e.prs1)
+     val r2  = !e.hasRs2 || e.prs2 === 0.U || io.readyMask(e.prs2)
+     val atHead = !e.serialize || e.robTag === io.robHeadTag
+-    valids(i) && r1 && r2 && atHead && !io.issueBlock
++    valids(i) && r1 && r2 && atHead && !io.issueBlock && stWait(i) === 0.U
+   })
+ 
+   // Select: one picker per class. The classes are disjoint, so the pickers do not interact.
+@@ -153,4 +156,14 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
+       entries(i) := io.enq(enqLane).bits
+     }
+   }
++
++  val stIssued = RegNext(issuedAny, 0.U(c.iqEntries.W))
++  val stIn     = VecInit((0 until c.iqEntries).map(i => valids(i) && entries(i).isStore)).asUInt & ~issuedAny & ~younger
++  for (i <- 0 until c.iqEntries) {
++    stWait(i) := stWait(i) & ~stIssued & ~retNow.reduce(_ | _)
++    for (k <- 0 until c.renameWidth) when(enqSlotMask(k)(i)) {
++      val inGroup = (0 until k).map(j => Mux(io.enq(j).bits.isStore, enqSlotMask(j), 0.U(c.iqEntries.W))).foldLeft(0.U(c.iqEntries.W))(_ | _)
++      stWait(i) := Mux(io.enq(k).bits.isLoad && io.enq(k).bits.mdpWait, stIn | inGroup, 0.U)
++    }
++  }
+ }

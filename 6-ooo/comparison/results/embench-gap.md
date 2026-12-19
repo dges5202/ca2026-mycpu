@@ -81,11 +81,23 @@ slre and 123619 for 8602 on sglib-combined. A decode redirect costs about nothin
   misses, 1.3 cycles per miss, while one miss at a time costs 21 cycles on both (`dcmiss` probe). Which part of RSD's
   MSHR or replay path adds them is not traced.
   (Kernels: `verif/probe/kernels`, built with `EMB=$PWD/verif/probe/kernels` for both build scripts, benches `missind` and `seedmul`.)
-- **crc32: MyCPU is slower, and no event explains it** (0.8 cycles per iteration of 23 instructions). The iterations carry a
-  `lw` / `mul` / `sw` chain through `seed`. Suspected, not confirmed: the load is predicted dependent, and MyCPU then wakes
-  its consumers only when the data returns (`Core.scala`), while RSD releases the load at the store's issue (as in
-  D-101). A kernel with only that chain shows 12.2 cycles per iteration on MyCPU and 12.0 on RSD, so it is at most part
-  of the gap.
+- **crc32: MyCPU wakes the users of a predicted-dependent load later than RSD** (confirmed 2026-12-19). Each iteration
+  carries a `lw` / `mul` / ... / `sw` chain through `seed`, and the chain sets the speed. RSD keeps such a load in the issue queue
+  until the older stores in the queue have issued (`WakeupLogic.sv`, `storeBitVector`) and then wakes its users as for a hit.
+  MyCPU issues the load early, holds it in the LQ, and wakes its users only when the data is back.
+  - Issue times of about 390 iterations from cycle 1000000: store to `mul` of the next iteration is 5 cycles at best and 6.33 on average on RSD, 6 and
+    6.73 on MyCPU. The rest of the chain differs by 0.17. Iteration: 14.98 and 15.55 cycles.
+  - Control: MyCPU with RSD's rule (`verif/probe/held-load-wait-in-iq.patch`, not in the core), one layout each:
+
+    | program | cycles now | with RSD's rule | change |
+    |---|---:|---:|---:|
+    | crc32 | 2693610 | 2524077 | -6.3 % (IPC 1.487 to 1.587; RSD 1.570) |
+    | ud | 819618 | 810777 | -1.1 % |
+    | CoreMark | 312789 | 315891 | +1.0 % |
+    | Dhrystone (cycles / loop) | 386 | 386 | 0 |
+
+    The results of all four programs are right; co-simulation and the test suite were not run on the patch. Why CoreMark gets
+    slower is not traced (EX mispredicts 6672 to 6871).
 
 ## Code layout
 
