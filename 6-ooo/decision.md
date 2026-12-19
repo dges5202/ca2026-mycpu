@@ -1667,3 +1667,16 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Reason: student agreed to Claude Code's recommendation.
 - Proposed by / decided by: proposed by Claude Code; decided by the student.
 - Affects: `Fetch`, `ICache`, `CoreConfig.CrossLine`, `docs/ooo-configs.md`.
+
+## D-110: the M7 window is twice RSD's: ROB 128, IQ 32, LQ 32, SQ 32, 128 physical registers
+
+- Date: 2026-12-19
+- Status: Decided
+- Area: RTL / M7
+- Context: the spec's "window" change scales reorder buffer, issue queue, load and store queues and physical registers together.
+- Options considered: one proposal, all of them doubled.
+- Decision: doubled (student: 「可以」).
+- Risk named by the student: 「這個就真的是VIVADO上面最大的影響要出來了 這個只要加大 時序收斂與面積功耗絕對是最大的問題」. The configuration is still chosen on
+  CoreMark IPC alone (D-105, the spec's rule); area and timing are measured at M9 and reported as IPC times frequency.
+- Proposed by / decided by: sizes by Claude Code; decided by the student.
+- Affects: `CoreConfig.Window`, `docs/ooo-configs.md`, M9.

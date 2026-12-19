@@ -18,7 +18,7 @@ import scala.collection.mutable.ArrayBuffer
   * All tests run on one compiled core (D-095): each run resets it and loads its program.
   */
 class InterruptSpec extends AnyFlatSpec with ChiselSim with SharedSim[Core] {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched
+  implicit val c: CoreConfig = ooo.TestConfig.base
 
   private def m(v: Int, hi: Int, lo: Int): Long = (v.toLong >> lo) & ((1L << (hi - lo + 1)) - 1)
   private def i(imm: Int, rs1: Int, f3: Int, rd: Int, op: Int = 0x13): BigInt =

@@ -24,7 +24,7 @@ class ICacheHarness(image: Seq[Int])(implicit c: CoreConfig) extends Module {
 
 /** RSD's I$ (`ICache.sv`) on RSD's main memory timing: miss cost and NRU replacement. */
 class ICacheSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched
+  implicit val c: CoreConfig = ooo.TestConfig.base
   // each 8-byte line holds its own address in both words
   private val image = (0 until (1 << 14) by 4).flatMap(a => (0 until 4).map(b => ((a & ~7) >> (8 * b)) & 0xff))
   private val way   = c.icacheBytes / c.icacheWays // addresses this far apart share a set

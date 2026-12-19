@@ -35,7 +35,7 @@ class DCacheHarness(image: Seq[Int])(implicit c: CoreConfig) extends Module {
 /** RSD's D$ (`DCache.sv`) on RSD's main memory timing: miss handling, store merge, write-back of dirty
   * victims, tree-LRU, MSHRs. The load port is driven as `Lsq` does: ask, and on a miss wait for the MSHR. */
 class DCacheSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched
+  implicit val c: CoreConfig = ooo.TestConfig.base
   // each byte holds the low byte of its address's word index
   private val image = (0 until (1 << 14)).map(a => (a >> 2) & 0xff)
   private val way   = c.dcacheBytes / c.dcacheWays // addresses this far apart share a set

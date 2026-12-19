@@ -12,6 +12,10 @@ configuration is committed.
 | `TageNoGate` | TAGE, and jumps that hit the BTB are always predicted taken | 4096 | 1.1108 | 1.1235 | 1.1119 | **1.1154** | +15.3 % | +20.4 % |
 | `CrossLine` | fetch may span 2 lines | 4096 | 0.9621 | 0.9673 | 0.9592 | **0.9628** | -0.5 % | +3.9 % |
 | `TageCrossLine` | `Tage` and `CrossLine` | 4096 | 1.1187 | 1.1184 | 1.1348 | **1.1240** | +16.2 % | +21.3 % |
+| `Window` | ROB, IQ, LQ, SQ, registers doubled (D-110) | 4096 | 0.8576 | 0.8516 | 0.8519 | **0.8537** | -11.7 % | -7.9 % |
+| `WindowRet4` | `Window`, flushed IQ entries return 4 a cycle | 4096 | 0.9592 | 0.9783 | 0.9416 | **0.9597** | -0.8 % | +3.6 % |
+| `TageCrossWindow` | `TageCrossLine` and `Window` | 4096 | 1.0223 | 1.0347 | 1.0023 | **1.0198** | +5.4 % | +10.0 % |
+| `TageCrossWindowRet4` | `TageCrossLine` and `WindowRet4` | 4096 | 1.1230 | 1.1383 | 1.0748 | **1.1120** | +15.0 % | +20.0 % |
 | RSD | | 4096 | 0.9217 | 0.9431 | 0.9153 | **0.9267** | | |
 
 ## TAGE
@@ -39,7 +43,7 @@ Layout of D-041 with the rules of D-048. Storage, table by table (valid bits cou
 
 Checks: `TageSpec` compares every prediction with a software model written from the rules (12000 updates, every table and the replacement rule
 used); CoreMark (pad 644), Dhrystone and ud match Spike on every commit on `Tage` and `TageNoGate`; the 49 co-simulation
-tests pass on `Tage` (`COSIM_CONFIG=Tage`). Not run on `Tage`: the other unit tests and ACT4 (M8).
+tests pass on `Tage` (`SPEC_CONFIG=Tage`). Not run on `Tage`: the other unit tests and ACT4 (M8).
 `RsdMatched` is unchanged: same Verilog except for the order of declarations and names, same CoreMark cycles on the three layouts.
 
 ## Fetch across lines
@@ -63,3 +67,22 @@ and the next line is asked for in the next cycle, so a miss costs what it did. T
 Checks: `FetchCrossLineSpec` (random misses, stalls, predicted jumps and redirects against the expected instructions; 2 instructions from any start once the
 lines are cached; with 1 line it stops at the end of a line); CoreMark (pad 644), Dhrystone and ud match Spike on every commit on both
 configurations; the 49 co-simulation tests pass on `CrossLine`. `RsdMatched` has the same Verilog except for names and the new counter outputs.
+
+## Window
+
+ROB 128, IQ 32, LQ 32, SQ 32, 128 physical registers (D-110). The replay queue stays at 20.
+
+- **Doubling the sizes alone makes CoreMark slower: -11.7 %; on top of `TageCrossLine` -9.3 %.**
+- **Cause, confirmed by a control build:** after a flush the IQ returns its entries to the free list 2 a cycle over the whole queue, and rename waits for
+  all of them (RSD's rule, D-088). With 16 entries that is 8 cycles and one more; with 32 it is 16 and one more, after every mispredict. `WindowRet4`
+  returns 4 a cycle, so the wait is as long as in `RsdMatched`: -0.8 % and -1.1 %.
+- **So even then the larger window does not help CoreMark.** Why is not traced. To be checked with the cycle accounting: how often the ROB, the IQ or the LSQ is
+  full at all in `TageCrossLine`; the ROB walk (2 entries a cycle) has more to undo; the position-based select (RSD's) picks less often the oldest of 32
+  entries (I-10, reserved for the student, D-086).
+- With `WindowRet4` the layouts differ by up to 6 %, more than in the other configurations.
+- Cost, not measured yet (M9): wakeup and select over 32 entries, the LQ and SQ address comparisons, and the register file's ports are the likely critical
+  paths. The student named this risk in D-110.
+
+Checks: `IssueQueueSpec`, `LsqSpec`, `RobSpec`, `RecoverySpec`, the rename specs and `ReplayQueueSpec` on `Window` (`SPEC_CONFIG=Window`), `IssueQueueSpec` also on
+`WindowRet4`; CoreMark (pad 644), Dhrystone and ud match Spike on every commit on all four configurations; the 49 co-simulation tests pass on
+`WindowRet4`. `RsdMatched` has the same Verilog as before.

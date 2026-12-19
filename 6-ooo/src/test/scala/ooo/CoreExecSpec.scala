@@ -12,7 +12,7 @@ import scala.collection.mutable.ArrayBuffer
 /** All tests run on one compiled core per data-memory latency (D-095): each resets it and loads its program. */
 class CoreExecSpec extends AnyFlatSpec with ChiselSim with SharedSim[Core] {
   // Core timing without cache misses (idealCaches): these tests count cycles inside the core.
-  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(idealCaches = true)
+  implicit val c: CoreConfig = ooo.TestConfig.base.copy(idealCaches = true)
 
   private def idleCore(dut: Core): Unit = {
     dut.io.hartId.poke(0.U)

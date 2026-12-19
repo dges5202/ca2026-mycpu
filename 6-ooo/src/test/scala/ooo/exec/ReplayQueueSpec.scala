@@ -8,7 +8,7 @@ import ooo.config.CoreConfig
 import org.scalatest.flatspec.AnyFlatSpec
 
 class ReplayQueueSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(replayEntries = 8)
+  implicit val c: CoreConfig = ooo.TestConfig.base.copy(replayEntries = 8)
 
   private def idle(dut: ReplayQueue): Unit = {
     dut.io.flush.valid.poke(false.B)

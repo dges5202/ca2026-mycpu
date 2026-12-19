@@ -13,7 +13,7 @@ import java.nio.{ByteBuffer, ByteOrder}
 /** M6: Embench-IoT integer benches on `CoreSystem` (Lab link.ld ELFs from `scripts/build-embench-mycpu.sh`). */
 class EmbenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem] {
   private val Base = BigInt("80000000", 16)
-  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = Base, gateUncondByPht = !sys.env.contains("BP_NOGATE"))
+  implicit val c: CoreConfig = ooo.TestConfig.base.copy(resetPc = Base, gateUncondByPht = !sys.env.contains("BP_NOGATE"))
 
   protected def sharedModel(variant: Int) = new CoreSystem(c, memImage = Some((Base, 4 << 20)))
 

@@ -11,7 +11,7 @@ import scala.collection.mutable.ArrayBuffer
 
 /** The core with T5's UART, CLINT and SimCtrl behind its device port (D-091). */
 class CoreSystemSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched
+  implicit val c: CoreConfig = ooo.TestConfig.base
   private val nop = BigInt("00000013", 16)
   private val uartDivider = 4
 

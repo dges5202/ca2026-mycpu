@@ -46,7 +46,7 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
 
 class LsqSpec extends AnyFlatSpec with ChiselSim {
   // Two ports of each kind, so that the width parameters are tested too.
-  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(loadIssueWidth = 2, storeIssueWidth = 2)
+  implicit val c: CoreConfig = ooo.TestConfig.base.copy(loadIssueWidth = 2, storeIssueWidth = 2)
 
   private def idle(dut: LsqHarness): Unit = {
     for (i <- 0 until c.renameWidth) {

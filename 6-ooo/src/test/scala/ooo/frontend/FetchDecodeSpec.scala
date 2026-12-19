@@ -9,7 +9,7 @@ import ooo.config.CoreConfig
 import org.scalatest.flatspec.AnyFlatSpec
 
 class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(resetPc = 0x1000)
+  implicit val c: CoreConfig = ooo.TestConfig.base.copy(resetPc = 0x1000)
 
   private val nop  = BigInt("00000013", 16)
   private val addi = BigInt("00100093", 16)

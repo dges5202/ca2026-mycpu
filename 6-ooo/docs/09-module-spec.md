@@ -31,7 +31,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Named configs:**
   - `CoreConfig.RsdMatched`: `resetPc=0x1000`, `fetchWidth=2`, `renameWidth=2`, `commitWidth=2`, `robEntries=64`, `iqEntries=16`, `physRegs=64`, `archRegs=32`, `gshareEntries=2048`, `historyBits=10`, `btbEntries=1024`, `btbTagBits=4`, `btbTargetBits=13`, `rasEntries=4`, `rasRestore=true`, `icacheLineBytes=8` (2 words/line).
   - `CoreConfig.Tage`: `RsdMatched` with `predictor="tage"` (4096 bits, 44-bit history). `TageTag8`, `TageNoGate`: variants measured in M7.
-  - `CoreConfig.named`: the configurations that can be built by name. `directionBits`: storage of the direction predictor. The best M7 combination gets its own name when it is chosen.
+  - `CoreConfig.named`: the configurations that can be built by name. `directionBits`: storage of the direction predictor. Specs run on another configuration with `SPEC_CONFIG=<name>` (`TestConfig`). The best M7 combination gets its own name when it is chosen.
 - **Derived widths:** `robIdxBits`, `robTagBits = robIdxBits + 1` (wrap bit, D-021), `prfIdxBits`, `wordsPerLine`, `lineOffsetBits`.
 
 ### `Bundles` / `MemPort` / `MemMap` / `AgeTag` (`src/main/scala/ooo/common/`)

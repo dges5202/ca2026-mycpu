@@ -7,7 +7,7 @@ import ooo.config.CoreConfig
 import org.scalatest.flatspec.AnyFlatSpec
 
 class RobSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(robEntries = 8)
+  implicit val c: CoreConfig = ooo.TestConfig.base.copy(robEntries = 8)
 
   private def tag(idx: Int, wrap: Boolean = false): BigInt =
     (if (wrap) 1L << log2Ceil(c.robEntries) else 0L) | idx

@@ -17,7 +17,7 @@ import ooo.config.CoreConfig
   *
   * Entries come from a first-in, first-out free list (D-088, RSD `IssueQueue` / `MultiWidthFreeList`), so a
   * freed entry is reused last. An issued entry returns one cycle after its select. The entries of a flush
-  * return two per cycle, in index order, over the whole queue; `renameHold` keeps rename waiting meanwhile.
+  * return `iqReturnWidth` per cycle, in index order, over the whole queue; `renameHold` keeps rename waiting meanwhile.
   */
 class IssueQueue(implicit c: CoreConfig) extends Module {
   require(
@@ -54,7 +54,8 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   val freeCount = RegInit(c.iqEntries.U(log2Ceil(c.iqEntries + 1).W))
 
   // Return of flushed entries: `retCycles` cycles, then one more for RSD's way out of the recovery phase.
-  val retWidth  = 2 // RSD ISSUE_QUEUE_RETURN_INDEX_WIDTH
+  val retWidth  = c.iqReturnWidth // RSD ISSUE_QUEUE_RETURN_INDEX_WIDTH = 2
+  require(c.iqEntries % retWidth == 0)
   val retCycles = c.iqEntries / retWidth
   val retLeft   = RegInit(0.U(log2Ceil(retCycles + 2).W))
   val retMask   = RegInit(0.U(c.iqEntries.W)) // flushed entries that are not back yet

@@ -9,7 +9,7 @@ import ooo.rename.RenameMap
 import org.scalatest.flatspec.AnyFlatSpec
 
 class RecoverySpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched
+  implicit val c: CoreConfig = ooo.TestConfig.base
 
   behavior of "RecoveryManager"
 

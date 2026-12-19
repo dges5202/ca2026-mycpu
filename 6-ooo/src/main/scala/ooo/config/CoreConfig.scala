@@ -18,6 +18,7 @@ case class CoreConfig(
     // Windows
     robEntries: Int = 64,
     iqEntries: Int = 16,
+    iqReturnWidth: Int = 2, // flushed entries that return to the free list per cycle; rename waits for all (RSD, D-088)
     lqEntries: Int = 16,
     sqEntries: Int = 16,
     physRegs: Int = 64,
@@ -117,7 +118,21 @@ object CoreConfig {
   /** Both changes, to see whether their gains add up. */
   val TageCrossLine: CoreConfig = Tage.copy(name = "TageCrossLine", fetchMaxLines = 2)
 
+  private def window(c: CoreConfig, name: String, ret: Int): CoreConfig =
+    c.copy(name = name, robEntries = 128, iqEntries = 32, lqEntries = 32, sqEntries = 32, physRegs = 128, iqReturnWidth = ret)
+
+  /** M7: `RsdMatched` with a window twice as large (D-110). */
+  val Window: CoreConfig = window(RsdMatched, "Window", 2)
+
+  /** `Window`, and the flushed issue-queue entries return in as many cycles as in `RsdMatched` (4 a cycle, not 2). */
+  val WindowRet4: CoreConfig = window(RsdMatched, "WindowRet4", 4)
+
+  /** The same on top of TAGE and fetch across lines. */
+  val TageCrossWindow: CoreConfig     = window(TageCrossLine, "TageCrossWindow", 2)
+  val TageCrossWindowRet4: CoreConfig = window(TageCrossLine, "TageCrossWindowRet4", 4)
+
   /** Configurations that can be built by name (`scripts/build-bench-sim.sh`). */
   val named: Map[String, CoreConfig] = 
-    Seq(RsdMatched, Tage, TageTag8, TageNoGate, CrossLine, TageCrossLine).map(c => c.name -> c).toMap
+    Seq(RsdMatched, Tage, TageTag8, TageNoGate, CrossLine, TageCrossLine, Window, WindowRet4, TageCrossWindow, TageCrossWindowRet4)
+     .map(c => c.name -> c).toMap
 }

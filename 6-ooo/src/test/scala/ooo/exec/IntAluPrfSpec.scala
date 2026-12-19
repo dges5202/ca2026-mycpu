@@ -7,7 +7,7 @@ import ooo.config.CoreConfig
 import org.scalatest.flatspec.AnyFlatSpec
 
 class IntAluPrfSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched
+  implicit val c: CoreConfig = ooo.TestConfig.base
 
   "PhysicalRegFile" should "keep p0 zero, support write bypass, and track ready scoreboard" in {
     simulate(new PhysicalRegFile(readPorts = 2, writePorts = 1)) { dut =>

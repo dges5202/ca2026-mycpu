@@ -9,7 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import scala.util.Random
 
 class MulUnitSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched
+  implicit val c: CoreConfig = ooo.TestConfig.base
   private val M32 = (BigInt(1) << 32) - 1
 
   /** RV32M reference (Unprivileged spec, multiplication). op: 0=MUL 1=MULH 2=MULHSU 3=MULHU. */

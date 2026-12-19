@@ -14,7 +14,7 @@ import scala.util.Random
 /** The tests share one compiled core per data-memory latency (D-095): each `run` resets it and loads its program. */
 class BackendPipeSpec extends AnyFlatSpec with ChiselSim with SharedSim[Core] {
   // Core timing without cache misses (idealCaches): these tests count cycles inside the core.
-  implicit val c: CoreConfig = CoreConfig.RsdMatched.copy(idealCaches = true)
+  implicit val c: CoreConfig = ooo.TestConfig.base.copy(idealCaches = true)
 
   protected def sharedModel(latency: Int) =
     new Core(c, memImage = Some((BigInt(0x1000), 8192)), dmemReadLatency = latency)

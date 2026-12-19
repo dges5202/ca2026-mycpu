@@ -8,7 +8,7 @@ import ooo.config.CoreConfig
 import org.scalatest.flatspec.AnyFlatSpec
 
 class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched
+  implicit val c: CoreConfig = ooo.TestConfig.base
 
   private def zeroEnq(dut: IssueQueue): Unit = {
     for (k <- 0 until c.renameWidth) {
@@ -113,11 +113,11 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       dut.clock.step()
 
       dut.io.flushTag.valid.poke(false.B)
-      // Return of flushed entries: 8 cycles, two entries each, and one more until rename may go on.
+      // Return of flushed entries: 8 cycles of two entries each in RsdMatched, and one more until rename may go on.
       dut.io.count.expect(2.U)
       dut.clock.step()
       dut.io.count.expect(1.U)
-      for (_ <- 1 until 9) { dut.io.renameHold.expect(true.B); dut.clock.step() }
+      for (_ <- 1 until c.iqEntries / c.iqReturnWidth + 1) { dut.io.renameHold.expect(true.B); dut.clock.step() }
       dut.io.renameHold.expect(false.B)
 
       // Wake p32 -> only 0x2000 issues
@@ -202,7 +202,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       for (_ <- 0 until 4000) {
         zeroEnq(dut)
         val old  = slots.flatten.exists(e => age(e._1) > c.robEntries - 8) // keep all tags within one ROB
-        val mask = if (old) (BigInt(1) << c.physRegs) - 1 else (BigInt(64, rnd) & BigInt(64, rnd)) | 1
+        val mask = if (old) (BigInt(1) << c.physRegs) - 1 else (BigInt(c.physRegs, rnd) & BigInt(c.physRegs, rnd)) | 1
         dut.io.readyMask.poke(mask.U)
         val ready = slots.map(_.exists(e => mask.testBit(e._3)))
         def req(cls: Int) = slots.indices.map(i => ready(i) && slots(i).get._2 == cls)
@@ -232,11 +232,11 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
 
         news.foreach(e => slots(free.dequeue()) = Some(e))
         free ++= issued
-        if (retCycle >= 0) for (i <- 2 * retCycle until 2 * retCycle + 2 if flushed.remove(i)) free += i
+        if (retCycle >= 0) for (i <- c.iqReturnWidth * retCycle until c.iqReturnWidth * (retCycle + 1) if flushed.remove(i)) free += i
         issued = want.flatten.filterNot(kill.contains)
         (want.flatten ++ kill).foreach(i => slots(i) = None)
         flushed ++= kill
-        retCycle = if (flush.isDefined) 0 else if (retCycle < 0 || retCycle == c.iqEntries / 2) -1 else retCycle + 1
+        retCycle = if (flush.isDefined) 0 else if (retCycle < 0 || retCycle == c.iqEntries / c.iqReturnWidth) -1 else retCycle + 1
       }
       assert(conflict > 0, "never saw two ready int uops in the same half")
       assert(reflush > 0, "never saw a flush during the return of flushed entries")

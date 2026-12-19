@@ -9,7 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import scala.util.Random
 
 class DividerSpec extends AnyFlatSpec with ChiselSim {
-  implicit val c: CoreConfig = CoreConfig.RsdMatched
+  implicit val c: CoreConfig = ooo.TestConfig.base
   private val TWO32 = BigInt(1) << 32
 
   /** RV32M reference for div/divu/rem/remu (Unprivileged spec). op: 0=DIV 1=DIVU 2=REM 3=REMU. */
