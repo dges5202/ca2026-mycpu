@@ -1754,3 +1754,20 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Area is not an argument against it: the spec disables the performance counters for synthesis.
 - Decided by: the student.
 - Affects: `CoreEvents`, `CsrFile`, `CoreConfig.hpmCounters`; T3's event IDs 1 to 8 no longer apply to this core.
+
+## D-117: schedule to the deadline: BRAM and a first Vivado run first, then more performance work, RTL freeze on 2027-01-05
+
+- Date: 2026-12-21
+- Status: Decided
+- Area: M7 to M10, order of work
+- Context: student: 「其實我們應該還有時間做更多? 因為現在才21號 但是實際要交是下個月19號 其實還有時間」. The spec asks for the caches in BRAM; the I$, D$ and BTB are flip-flops now.
+- Decision: the schedule proposed by Claude Code (student: 「可以」):
+  - 12/21 to 12/27: caches (and the BTB) out of flip-flops, the caches into BRAM, with the same cycles as far as possible; first Vivado run.
+  - 12/28 to 1/4: further performance changes, chosen when the area and timing are known.
+  - 1/5: RTL freeze, only bug fixes after it.
+  - 1/5 to 1/8: every listed configuration through all tests; IPC and Vivado again.
+  - 1/9 to 1/17: report, development log, the student's video. 1/18 is spare.
+- The full verification of the other configurations waits for the freeze, as it would have to be repeated.
+- To be stated in the report if the best configuration changes: the Dhrystone and Embench results of `TageWidth4Alu4Slot` were known by then. The choice is still made on CoreMark alone (D-103), and nothing is tuned for single Embench programs.
+- Decided by: the student.
+- Affects: `PROGRESS.md`, `MILESTONES.md` (M8 is finished after the freeze).
