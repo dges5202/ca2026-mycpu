@@ -3,7 +3,7 @@ package ooo.exec
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{AgeTag, MicroOp}
+import ooo.common.{AgeTag, LutRam, LutRamWrite, MicroOp}
 import ooo.config.CoreConfig
 
 /** Replay queue, after RSD `Scheduler/ReplayQueue.sv` (ADR-0006).
@@ -48,7 +48,9 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
   def inc(a: UInt): UInt    = Mux(a === (n - 1).U, 0.U, a + 1.U)
   def satInc(a: UInt): UInt = Mux(a === maxInterval.U, a, a + 1.U)
 
-  val uops     = Reg(Vec(n, Vec(lanes, new MicroOp)))
+  // Only the head group is read, so the uops are in LUT RAM; every entry is looked at only for these two fields.
+  val tags     = Reg(Vec(n, Vec(lanes, UInt(c.robTagBits.W))))
+  val isDiv    = Reg(Vec(n, Vec(lanes, Bool())))
   val uopV     = RegInit(VecInit(Seq.fill(n)(VecInit(Seq.fill(lanes)(false.B)))))
   val interval = Reg(Vec(n, UInt(ivBits.W)))
   val head     = RegInit(0.U(idxBits.W))
@@ -57,6 +59,15 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
   val sinceIn  = RegInit(maxInterval.U(ivBits.W)) // cycles since the last push
   val sinceOut = RegInit(maxInterval.U(ivBits.W)) // cycles since the last pop
 
+  val doPush = io.push.map(_.valid).reduce(_ || _)
+  val headUops = io.push.map { p =>
+    val w = Wire(Valid(new LutRamWrite(1 << idxBits, p.bits.getWidth)))
+    w.valid     := doPush
+    w.bits.addr := tail
+    w.bits.data := p.bits.asUInt
+    LutRam(1 << idxBits, p.bits.getWidth, Seq(head), w, clock).head.asTypeOf(new MicroOp)
+  }
+
   def waits(u: MicroOp): Bool =
     (u.hasRs1 && u.prs1 =/= 0.U && io.pendingMask(u.prs1)) ||
       (u.hasRs2 && u.prs2 =/= 0.U && io.pendingMask(u.prs2))
@@ -64,23 +75,23 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
   val headLive = uopV(head).asUInt.orR
   def isFenceI(u: MicroOp): Bool = u.isFence && u.inst(12)
   val headWait = (0 until lanes)
-    .map(k => uopV(head)(k) && (waits(uops(head)(k)) || (isFenceI(uops(head)(k)) && io.fenceIWait)))
+    .map(k => uopV(head)(k) && (waits(headUops(k)) || (isFenceI(headUops(k)) && io.fenceIWait)))
     .reduce(_ || _)
   val remove   = count =/= 0.U && (!headLive || (sinceOut >= interval(head) && !headWait))
 
   io.popFire := remove && headLive
   for (k <- 0 until lanes) {
     io.pop(k).valid := io.popFire && uopV(head)(k)
-    io.pop(k).bits  := uops(head)(k)
+    io.pop(k).bits  := headUops(k)
   }
   io.almostFull := count >= (n - inflight).U
   io.hasDiv := (0 until n)
-    .map(i => (0 until lanes).map(k => uopV(i)(k) && uops(i)(k).isDivOp).reduce(_ || _))
+    .map(i => (0 until lanes).map(k => uopV(i)(k) && isDiv(i)(k)).reduce(_ || _))
     .reduce(_ || _)
   io.count := count
 
   for (i <- 0 until n; k <- 0 until lanes) {
-    when(killed(uops(i)(k).robTag)) {
+    when(killed(tags(i)(k))) {
       uopV(i)(k) := false.B
     }
   }
@@ -89,10 +100,10 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
     head := inc(head)
   }
 
-  val doPush = io.push.map(_.valid).reduce(_ || _)
   when(doPush) {
     for (k <- 0 until lanes) {
-      uops(tail)(k) := io.push(k).bits
+      tags(tail)(k)  := io.push(k).bits.robTag
+      isDiv(tail)(k) := io.push(k).bits.isDivOp
       uopV(tail)(k) := io.push(k).valid
     }
     interval(tail) := sinceIn

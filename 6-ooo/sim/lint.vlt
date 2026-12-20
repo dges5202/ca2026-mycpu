@@ -18,3 +18,5 @@ lint_off -rule UNUSEDSIGNAL -file "*/sv/CoreSystem.sv" -match "Signal is not use
 lint_off -rule UNUSEDSIGNAL -file "*/sv/Queue*_BrResult.sv" -match "Signal is not used: 'io_enq_bits_*'*"
 // 5. The clock of the second write port: firtool writes both ports on the first one's, as a Chisel Mem has one clock.
 lint_off -rule UNUSEDSIGNAL -file "*/sv/arr_*.sv" -match "Signal is not used: 'W1_clk'*"
+// 6. With one line per fetch nothing reads the second port of the I$ lines (block RAM with two ports).
+lint_off -rule PINCONNECTEMPTY -file "*/sv/ICache.sv" -match "*'b_rdata'*"

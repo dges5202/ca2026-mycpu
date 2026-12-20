@@ -3,7 +3,7 @@ package ooo.commit
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{AgeTag, CommitRecord, UndoRecord}
+import ooo.common.{AgeTag, CommitRecord, LutRam, LutRamWrite, UndoRecord}
 import ooo.config.CoreConfig
 
 class RobEnq(implicit c: CoreConfig) extends Bundle {
@@ -28,26 +28,28 @@ class RobComplete(implicit c: CoreConfig) extends Bundle {
   val refetch   = Bool()
 }
 
+/** The part of an entry that changes after rename, or that many entries show at once: flip-flops. */
 class RobEntry(implicit c: CoreConfig) extends Bundle {
   val valid     = Bool()
   val busy      = Bool()
-  val pc        = UInt(32.W)
-  val inst      = UInt(32.W)
-  val lrd       = UInt(5.W)
-  val prd       = UInt(c.prfIdxBits.W)
-  val stalePrd  = UInt(c.prfIdxBits.W)
-  val hasRd     = Bool()
-  val serialize = Bool()
   val exception = Bool()
-  val cause     = UInt(5.W)
-  val tval      = UInt(32.W)
   val refetch   = Bool() // device load to fetch again, serialized (D-092)
-  val btbMisp   = Bool()
   val misp      = Bool() // a branch or jump that execute found mispredicted (counted at commit)
   val wrap      = Bool()
 }
 
-/** In-order ROB with wrap-bit age tags (D-021). */
+/** The exception of the oldest instruction that an execution unit found one for. */
+class RobFault(implicit c: CoreConfig) extends Bundle {
+  val tag   = UInt(c.robTagBits.W)
+  val cause = UInt(5.W)
+  val tval  = UInt(32.W)
+}
+
+/** In-order ROB with wrap-bit age tags (D-021).
+  *
+  * What rename writes once ([[RobEnq]]) is in LUT RAM: rename, commit and the undo walk each use consecutive entries, so
+  * with one bank for each of them a bank has one write and two reads in a cycle.
+  */
 class Rob(implicit c: CoreConfig) extends Module {
   require(isPow2(c.robEntries))
   val idxBits = log2Ceil(c.robEntries)
@@ -99,6 +101,23 @@ class Rob(implicit c: CoreConfig) extends Module {
 
   io.count := usedCount
 
+  // ---- What rename wrote, in banks by the low index bits ----
+  private val nBanks   = 1 << log2Ceil(c.renameWidth max c.commitWidth)
+  private val bankBits = log2Ceil(nBanks)
+  private val rowBits  = idxBits - bankBits
+  require(rowBits > 0)
+  private def bankOf(i: UInt): UInt = if (bankBits == 0) 0.U(1.W) else i(bankBits - 1, 0)
+  private def rowOf(i: UInt): UInt  = i(idxBits - 1, bankBits)
+  private val bankWr     = Wire(Vec(nBanks, Valid(new LutRamWrite(1 << rowBits, (new RobEnq).getWidth))))
+  private val walkFrom   = Wire(UInt(idxBits.W)) // the lowest entry that the walk reads
+  private val bankRd     = (0 until nBanks).map { b =>
+    // the entry of bank b among the nBanks entries from `from`
+    def row(from: UInt): UInt = if (bankBits == 0) from else rowOf(from) +% (b.U < bankOf(from)).asUInt
+    LutRam(1 << rowBits, (new RobEnq).getWidth, Seq(row(headIdx), row(walkFrom)), bankWr(b), clock)
+  }
+  private val headBanks = VecInit(bankRd.map(_(0).asTypeOf(new RobEnq)))
+  private val walkBanks = VecInit(bankRd.map(_(1).asTypeOf(new RobEnq)))
+
   val walking  = RegInit(false.B)
   val walkPtr  = RegInit(0.U(c.robTagBits.W)) // tags, not indices: a trap at the head of a full ROB undoes every entry
   val walkStop = RegInit(0.U(c.robTagBits.W))
@@ -124,16 +143,7 @@ class Rob(implicit c: CoreConfig) extends Module {
       e.valid     := true.B
       // Decode-time traps (ecall/ebreak) are already "complete" and wait at head (D-075).
       e.busy      := !io.enq(i).bits.exception
-      e.pc        := io.enq(i).bits.pc
-      e.inst      := io.enq(i).bits.inst
-      e.lrd       := io.enq(i).bits.lrd
-      e.prd       := io.enq(i).bits.prd
-      e.stalePrd  := io.enq(i).bits.stalePrd
-      e.hasRd     := io.enq(i).bits.hasRd
-      e.serialize := io.enq(i).bits.serialize
       e.exception := io.enq(i).bits.exception
-      e.cause     := io.enq(i).bits.cause
-      e.btbMisp   := io.enq(i).bits.btbMisp
       e.wrap      := aWrap
       entries(aIdx) := e
     }
@@ -141,6 +151,12 @@ class Rob(implicit c: CoreConfig) extends Module {
     val nI   = aIdx + 1.U
     aWrap = Mux(step && nI === 0.U, !aWrap, aWrap)
     aIdx  = Mux(step, nI, aIdx)
+  }
+  for (b <- 0 until nBanks) {
+    val sel = VecInit((0 until c.renameWidth).map(i => io.enq(i).valid && io.enqReady && bankOf(allocIdxs(i)) === b.U))
+    bankWr(b).valid     := sel.asUInt.orR
+    bankWr(b).bits.addr := Mux1H(sel, allocIdxs.map(rowOf))
+    bankWr(b).bits.data := Mux1H(sel, io.enq.map(_.bits.asUInt))
   }
   when(io.enqReady && nEnq =/= 0.U) {
     tailIdx  := aIdx
@@ -158,12 +174,27 @@ class Rob(implicit c: CoreConfig) extends Module {
         }
         when(io.complete(p).bits.exception) {
           entries(idx).exception := true.B
-          entries(idx).cause     := io.complete(p).bits.cause
-          entries(idx).tval      := io.complete(p).bits.tval
         }
       }
     }
   }
+
+  // Only the exception that reaches the head is reported, so one register is enough: the oldest one found.
+  val fault  = Reg(new RobFault)
+  val faultV = RegInit(false.B)
+  private def live(tag: UInt): Bool = !(io.flushTag.valid && AgeTag.isOlder(io.flushTag.bits, tag, c.robTagBits)) && !io.trapDrop
+  private val faults = (faultV && live(fault.tag), fault) +: io.complete.map { p =>
+    val f = Wire(new RobFault)
+    f.tag   := p.bits.robTag
+    f.cause := p.bits.cause
+    f.tval  := p.bits.tval
+    (p.valid && p.bits.exception && entries(AgeTag.index(p.bits.robTag, c.robTagBits)).valid && live(p.bits.robTag), f)
+  }
+  private val oldestFault = faults.reduceLeft[(Bool, RobFault)] { case ((av, a), (bv, b)) =>
+    (av || bv, Mux(bv && !(av && AgeTag.isOlder(a.tag, b.tag, c.robTagBits)), b, a))
+  }
+  faultV := oldestFault._1
+  fault  := oldestFault._2
 
   when(io.mispTag.valid)(entries(AgeTag.index(io.mispTag.bits, c.robTagBits)).misp := true.B)
 
@@ -200,12 +231,14 @@ class Rob(implicit c: CoreConfig) extends Module {
       walkPtr  := mkTag(tailWrap, tailIdx)
       walkStop := stop
     }
-  }.elsewhen(walking) {
+  }
+  walkFrom := AgeTag.index(walkPtr, c.robTagBits) - c.renameWidth.U
+  when(!io.flushTag.valid && walking) {
     var cur = walkPtr
     for (k <- 0 until c.renameWidth) {
       val more = cur =/= walkStop
       val prev = cur - 1.U
-      val e    = entries(AgeTag.index(prev, c.robTagBits))
+      val e    = walkBanks(bankOf(AgeTag.index(walkPtr, c.robTagBits) - (k + 1).U))
       io.undoOut(k).valid    := more && e.hasRd
       io.undoOut(k).lrd      := e.lrd
       io.undoOut(k).stalePrd := e.stalePrd
@@ -220,22 +253,24 @@ class Rob(implicit c: CoreConfig) extends Module {
 
   // ---- Commit ----
   val headE     = entries(headIdx)
+  val headP     = headBanks(bankOf(headIdx))
   val headReady = headE.valid && !headE.busy
 
   io.headTag   := headTag
   io.headValid := headE.valid
-  io.headPc    := headE.pc
+  io.headPc    := headP.pc
   io.headBusy  := headE.valid && headE.busy
-  io.headSerialize := headE.serialize
+  io.headSerialize := headP.serialize
 
   // Do not gate on flushTag: Core drives flush from trapValid (would comb-loop).
   io.trapValid := headReady && headE.exception
   io.refetchValid := headReady && headE.refetch && !headE.exception
-  io.trapPc    := headE.pc
-  io.trapInst  := headE.inst
-  io.trapCause := headE.cause
+  io.trapPc    := headP.pc
+  io.trapInst  := headP.inst
+  private val fromExec = faultV && fault.tag === headTag // else decode found it
+  io.trapCause := Mux(fromExec, fault.cause, headP.cause)
   io.trapTag   := headTag
-  io.trapTval  := headE.tval
+  io.trapTval  := Mux(fromExec, fault.tval, 0.U)
 
   val commitV = Wire(Vec(c.commitWidth, Bool()))
   val commitB = Wire(Vec(c.commitWidth, new CommitRecord))
@@ -244,7 +279,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     commitB(i) := 0.U.asTypeOf(new CommitRecord)
   }
 
-  def fillCommit(slot: Int, e: RobEntry, tag: UInt): Unit = {
+  def fillCommit(slot: Int, e: RobEnq, tag: UInt): Unit = {
     commitV(slot)           := true.B
     commitB(slot).valid     := true.B
     commitB(slot).pc        := e.pc
@@ -258,24 +293,25 @@ class Rob(implicit c: CoreConfig) extends Module {
 
   val s0 = headReady && !headE.exception && !headE.refetch && !io.flushTag.valid && !io.trapDrop
   when(s0) {
-    fillCommit(0, headE, headTag)
+    fillCommit(0, headP, headTag)
   }
 
   // Each further slot follows the one before it; nothing leaves together with a serialized instruction before it.
   var lastV    = s0
-  var lastE    = headE
+  var lastP    = headP
   var lastIdx  = headIdx
   var lastWrap = headWrap
   for (i <- 1 until c.commitWidth) {
     val idx  = lastIdx + 1.U
     val wrap = Mux(idx === 0.U, !lastWrap, lastWrap)
     val e    = entries(idx)
-    val v    = lastV && !lastE.serialize && e.valid && !e.busy && !e.exception && !e.refetch
+    val p    = headBanks(bankOf(idx))
+    val v    = lastV && !lastP.serialize && e.valid && !e.busy && !e.exception && !e.refetch
     when(v) {
-      fillCommit(i, e, mkTag(wrap, idx))
+      fillCommit(i, p, mkTag(wrap, idx))
     }
     lastV    = v
-    lastE    = e
+    lastP    = p
     lastIdx  = idx
     lastWrap = wrap
   }
@@ -284,7 +320,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     io.commit(i).valid := commitV(i)
     io.commit(i).bits  := commitB(i)
     io.commitMisp(i)   := commitV(i) && entries(headIdx + i.U).misp
-    io.commitBtbMisp(i) := commitV(i) && entries(headIdx + i.U).btbMisp
+    io.commitBtbMisp(i) := commitV(i) && headBanks(bankOf(headIdx + i.U)).btbMisp
   }
 
   private val afterE = entries(headIdx + c.commitWidth.U)
