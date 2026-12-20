@@ -3,6 +3,7 @@ package ooo.frontend
 
 import chisel3._
 import chisel3.util._
+import ooo.common.{LutRam, LutRamWrite}
 import ooo.config.CoreConfig
 
 /** Shared BTB + gshare (or TAGE, `predictor`) state with `fetchWidth` combinatorial read ports. */
@@ -33,7 +34,6 @@ class BpTables(implicit c: CoreConfig) extends Module {
   })
 
   val gh  = RegInit(0.U(c.historyBits.W))
-  val btb = RegInit(VecInit(Seq.fill(c.btbEntries)(0.U.asTypeOf(new BtbEntry))))
 
   def btbIndex(pc: UInt): UInt = pc(11, 2)
   def btbTag(pc: UInt): UInt   = pc(11 + c.btbTagBits, 12)
@@ -46,10 +46,14 @@ class BpTables(implicit c: CoreConfig) extends Module {
     gh := io.ghSpecNext
   }
 
+  // The tables are LUT RAM: read in the cycle of the lookup, one write a cycle, nothing valid at power-up.
+  val btbWr = Wire(Valid(new LutRamWrite(c.btbEntries, (new BtbEntry).getWidth)))
+  btbWr.valid := false.B
+  btbWr.bits  := DontCare
+  val btb = LutRam(c.btbEntries, (new BtbEntry).getWidth, io.lookupPc.map(btbIndex), btbWr, clock)
   for (i <- 0 until n) {
     val pc  = io.lookupPc(i)
-    val bi  = btbIndex(pc)
-    val e   = btb(bi)
+    val e   = btb(i).asTypeOf(new BtbEntry)
     val hit = e.valid && e.tag === btbTag(pc)
     io.hit(i)       := hit && io.lookupEn(i)
     io.rawHit(i)    := hit
@@ -107,12 +111,16 @@ class BpTables(implicit c: CoreConfig) extends Module {
       (u: BrResult) => { tage.io.upd.valid := true.B; tage.io.upd.bits := u }
     )
   } else {
-    val pht = RegInit(VecInit(Seq.fill(c.phtEntries)(2.U(2.W))))
+    val phtWr = Wire(Valid(new LutRamWrite(c.phtEntries, 2)))
+    phtWr.valid := false.B
+    phtWr.bits  := DontCare
+    val idx = (0 until n).map(i => Gshare.index(io.lookupPc(i), io.slotGh(i), c.historyBits))
+    val trainRead = if (c.phtTrainCurrent) Seq(phtWr.bits.addr) else Nil
+    val pht = LutRam(c.phtEntries, 2, idx ++ trainRead, phtWr, clock, init = 2)
     for (i <- 0 until n) {
-      val idx = Gshare.index(io.lookupPc(i), io.slotGh(i), c.historyBits)
-      io.predTaken(i) := pht(idx)(1)
-      io.phtPrev(i)   := pht(idx)
-      io.phtIdx(i)    := idx
+      io.predTaken(i) := pht(i)(1)
+      io.phtPrev(i)   := pht(i)
+      io.phtIdx(i)    := idx(i)
     }
     val phtW = io.upd.map { u =>
       val w = Wire(new PhtWrite)
@@ -121,7 +129,11 @@ class BpTables(implicit c: CoreConfig) extends Module {
       w.taken.foreach(_ := u.bits.taken)
       w
     }
-    train(io.upd.map(_.valid), phtW, (w: PhtWrite) => pht(w.idx) := w.taken.map(t => sat(pht(w.idx), t)).getOrElse(w.value))
+    train(io.upd.map(_.valid), phtW, (w: PhtWrite) => {
+      phtWr.valid     := true.B
+      phtWr.bits.addr := w.idx
+      phtWr.bits.data := w.taken.map(t => sat(pht(n), t)).getOrElse(w.value)
+    })
   }
   val btbW = io.upd.map { u =>
     val w = Wire(new BtbWrite)
@@ -129,7 +141,11 @@ class BpTables(implicit c: CoreConfig) extends Module {
     w.entry := btbEntry(u.bits)
     w
   }
-  train(io.upd.map(u => u.valid && u.bits.taken), btbW, (w: BtbWrite) => btb(w.idx) := w.entry)
+  train(io.upd.map(u => u.valid && u.bits.taken), btbW, (w: BtbWrite) => {
+    btbWr.valid     := true.B
+    btbWr.bits.addr := w.idx
+    btbWr.bits.data := w.entry.asUInt
+  })
 }
 
 /** A resolved branch or jump from an int lane's WB (RSD `BranchResult`). */

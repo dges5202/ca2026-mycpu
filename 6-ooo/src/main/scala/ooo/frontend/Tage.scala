@@ -3,11 +3,11 @@ package ooo.frontend
 
 import chisel3._
 import chisel3.util._
+import ooo.common.{LutRam, LutRamWrite}
 import ooo.config.CoreConfig
 
 class TageEntry(implicit c: CoreConfig) extends Bundle {
   val valid  = Bool()
-  val useful = Bool()
   val ctr    = UInt(3.W)
   val tag    = UInt(c.tageTagBits.W)
 }
@@ -30,8 +30,8 @@ class Tage(implicit c: CoreConfig) extends Module {
     val upd       = Input(Valid(new BrResult)) // conditional branches only
   })
 
-  val base = RegInit(VecInit(Seq.fill(c.tageBaseEntries)(2.U(2.W))))
-  val tables = c.tageEntries.map(e => RegInit(VecInit(Seq.fill(e)(0.U.asTypeOf(new TageEntry)))))
+  // The tables are LUT RAM; only the useful bits are registers, as all of them are cleared at once.
+  val useful = c.tageEntries.map(e => RegInit(VecInit(Seq.fill(e)(false.B))))
 
   def baseIndex(pc: UInt): UInt = pc(log2Ceil(c.tageBaseEntries) + 1, 2)
   def index(t: Int, pc: UInt, gh: UInt): UInt = {
@@ -43,13 +43,25 @@ class Tage(implicit c: CoreConfig) extends Module {
     pc(lo + c.tageTagBits - 1, lo) ^ Tage.fold(gh, c.tageHist(t), c.tageTagBits)
   }
 
+  // Read port i < n: the lookup of slot i. Port n: the entry that is updated.
+  val u      = io.upd.bits
+  val slotGh = (0 until n).map(i => if (c.ghPerSlot) (io.gh << io.earlier(i))(c.historyBits - 1, 0) else io.gh)
+  val pcs    = io.lookupPc :+ u.pc
+  val ghs    = slotGh :+ u.gh
+  val baseWr = Wire(Valid(new LutRamWrite(c.tageBaseEntries, 2)))
+  val base   = LutRam(c.tageBaseEntries, 2, pcs.map(baseIndex), baseWr, clock, init = 2)
+  val tabWr  = c.tageEntries.map(e => Wire(Valid(new LutRamWrite(e, (new TageEntry).getWidth))))
+  val tables = (0 until nT).map { t =>
+    val addr = pcs.zip(ghs).map { case (p, g) => index(t, p, g) }
+    LutRam(c.tageEntries(t), (new TageEntry).getWidth, addr, tabWr(t), clock).map(_.asTypeOf(new TageEntry))
+  }
+
   for (i <- 0 until n) {
-    var taken: Bool = base(baseIndex(io.lookupPc(i)))(1)
+    var taken: Bool = base(i)(1)
     var prov: UInt  = 0.U(2.W)
-    val gh = if (c.ghPerSlot) (io.gh << io.earlier(i))(c.historyBits - 1, 0) else io.gh
     for (t <- 0 until nT) {
-      val e   = tables(t)(index(t, io.lookupPc(i), gh))
-      val hit = e.valid && e.tag === tag(t, io.lookupPc(i), gh)
+      val e   = tables(t)(i)
+      val hit = e.valid && e.tag === tag(t, io.lookupPc(i), slotGh(i))
       taken = Mux(hit, e.ctr(2), taken)
       prov = Mux(hit, (t + 1).U(2.W), prov)
     }
@@ -60,24 +72,33 @@ class Tage(implicit c: CoreConfig) extends Module {
   // Every 2^18 cycles all useful bits are cleared, so that old entries can be replaced.
   val clr = RegInit(0.U(18.W))
   clr := clr + 1.U
-  when(clr === 0.U) { tables.foreach(_.foreach(_.useful := false.B)) }
+  when(clr === 0.U) { useful.foreach(_.foreach(_ := false.B)) }
 
-  val u    = io.upd.bits
   val prov = u.phtPrev
   def step(x: UInt, up: Bool): UInt =
     Mux(up, Mux(x.andR, x, x + 1.U), Mux(x === 0.U, x, x - 1.U))
+  baseWr.valid     := io.upd.valid && prov === 0.U
+  baseWr.bits.addr := baseIndex(u.pc)
+  baseWr.bits.data := step(base(n), u.taken)
+  // A table is written by its provider's new counter or by an allocation, never both: that goes to a longer history.
+  val newEnt = tables.map(t => WireDefault(t(n)))
+  for (t <- 0 until nT) {
+    tabWr(t).valid     := false.B
+    tabWr(t).bits.addr := index(t, u.pc, u.gh)
+    tabWr(t).bits.data := newEnt(t).asUInt
+  }
   when(io.upd.valid) {
-    val bi = baseIndex(u.pc)
-    when(prov === 0.U) { base(bi) := step(base(bi), u.taken) }
 
     val idx = (0 until nT).map(t => index(t, u.pc, u.gh))
     val tg  = (0 until nT).map(t => tag(t, u.pc, u.gh))
-    val ent = (0 until nT).map(t => tables(t)(idx(t)))
-    var alt: Bool = base(bi)(1) // what the tables with shorter history say
+    val ent = tables.map(_(n))
+    val use = (0 until nT).map(t => useful(t)(idx(t)))
+    var alt: Bool = base(n)(1) // what the tables with shorter history say
     for (t <- 0 until nT) {
       when(prov === (t + 1).U) {
-        tables(t)(idx(t)).ctr := step(ent(t).ctr, u.taken)
-        when(ent(t).ctr(2) =/= alt) { tables(t)(idx(t)).useful := !u.misp }
+        tabWr(t).valid := true.B
+        newEnt(t).ctr  := step(ent(t).ctr, u.taken)
+        when(ent(t).ctr(2) =/= alt) { useful(t)(idx(t)) := !u.misp }
       }
       alt = Mux(ent(t).valid && ent(t).tag === tg(t), ent(t).ctr(2), alt)
     }
@@ -85,17 +106,16 @@ class Tage(implicit c: CoreConfig) extends Module {
     // After a mispredict one entry is allocated: the first free or not useful one with a longer history than the
     // provider's. If there is none, the first of them loses its useful bit.
     val longer = VecInit((0 until nT).map(t => prov < (t + 1).U))
-    val free   = VecInit((0 until nT).map(t => longer(t) && (!ent(t).valid || !ent(t).useful)))
+    val free   = VecInit((0 until nT).map(t => longer(t) && (!ent(t).valid || !use(t))))
     for (t <- 0 until nT) {
       when(u.misp && free(t) && !free.take(t).foldLeft(false.B)(_ || _)) {
-        val e = Wire(new TageEntry)
-        e.valid  := true.B
-        e.useful := false.B
-        e.ctr    := Mux(u.taken, 4.U, 3.U)
-        e.tag    := tg(t)
-        tables(t)(idx(t)) := e
+        tabWr(t).valid    := true.B
+        newEnt(t).valid   := true.B
+        newEnt(t).ctr     := Mux(u.taken, 4.U, 3.U)
+        newEnt(t).tag     := tg(t)
+        useful(t)(idx(t)) := false.B
       }
-      when(u.misp && !free.asUInt.orR && prov === t.U) { tables(t)(idx(t)).useful := false.B }
+      when(u.misp && !free.asUInt.orR && prov === t.U) { useful(t)(idx(t)) := false.B }
     }
   }
 }

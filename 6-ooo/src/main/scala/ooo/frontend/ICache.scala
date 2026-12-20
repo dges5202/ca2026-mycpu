@@ -3,7 +3,7 @@ package ooo.frontend
 
 import chisel3._
 import chisel3.util._
-import ooo.common.LineMemPort
+import ooo.common.{BlockRam, LineMemPort, LutRam, LutRamWrite}
 import ooo.config.CoreConfig
 import ooo.mem.{CacheFlushPort, MemEntryReq, MemEntryResp}
 
@@ -12,7 +12,8 @@ import ooo.mem.{CacheFlushPort, MemEntryReq, MemEntryResp}
   *
   * Timing as RSD. RSD reads the arrays in NextPC and compares the tag in Fetch; here `fetch.req` is looked
   * up when it is made and answered in the same cycle (as [[IdealICache]]), and `Fetch` registers the line:
-  * the same cycles. A request that misses is not taken, so `Fetch` asks again every cycle, which is RSD's
+  * the same cycles. The tags are in LUT RAM, which answers at once; the lines are in block RAM, whose output takes the place
+  * of `Fetch`'s line register. A request that misses is not taken, so `Fetch` asks again every cycle, which is RSD's
   * stall. The state machine runs on RSD's own phases (`phase`); a request may hit only if RSD would be in
   * `READ_CACHE` in the next cycle (the Fetch-stage cycle of the request).
   *
@@ -52,12 +53,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   def setOf(a: UInt): UInt = a(setBits + offBits - 1, offBits)
   def tagOf(a: UInt): UInt = a(31, setBits + offBits)
 
-  class Way extends Bundle {
-    val valid = Bool()
-    val tag   = UInt(tagBits.W)
-    val data  = UInt(64.W)
-  }
-  val arr = Seq.fill(ways)(RegInit(VecInit(Seq.fill(sets)(0.U.asTypeOf(new Way)))))
+  val valid = Seq.fill(ways)(RegInit(VecInit(Seq.fill(sets)(false.B))))
   val nru = RegInit(VecInit(Seq.fill(sets)(0.U(ways.W)))) // RSD NRUAccessStatePath: one bit per way
 
   object Phase extends ChiselEnum {
@@ -77,7 +73,35 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   val req     = io.fetch.req
   val rSet    = setOf(req.bits.addr)
   val rTag    = tagOf(req.bits.addr)
-  val hitVec  = VecInit(arr.map(a => a(rSet).valid && a(rSet).tag === rTag))
+  // Line k of the request, k < `fetchMaxLines`: port k of the block RAMs
+  require(c.fetchMaxLines <= 2)
+  val lineA   = (0 until c.fetchMaxLines).map(k => req.bits.addr + (k * c.icacheLineBytes).U)
+  val fill    = Wire(Vec(ways, Bool())) // `missTag` and the line from memory go into `missSet`
+  val tagW    = Wire(new LutRamWrite(sets, tagBits))
+  tagW.addr := missSet
+  tagW.data := missTag
+  val hits = VecInit((0 until ways).map { w =>
+    val wr = Wire(Valid(new LutRamWrite(sets, tagBits)))
+    wr.valid := fill(w)
+    wr.bits  := tagW
+    val tags = LutRam(sets, tagBits, lineA.map(setOf), wr, clock)
+    VecInit(lineA.zip(tags).map { case (a, t) => valid(w)(setOf(a)) && t === tagOf(a) })
+  })
+  val rams = (0 until ways).map { w =>
+    val m = Module(new BlockRam(sets, 8))
+    m.clock   := clock
+    // No request is taken in the cycle of the fill, so port a is free.
+    m.a.en    := true.B
+    m.a.mask  := Fill(8, fill(w))
+    m.a.addr  := Mux(fill(w), missSet, rSet)
+    m.a.wdata := io.memResp.bits.data
+    m.b.en    := (c.fetchMaxLines > 1).B
+    m.b.mask  := 0.U
+    m.b.addr  := setOf(lineA.last)
+    m.b.wdata := 0.U
+    m
+  }
+  val hitVec  = VecInit(hits.map(_(0)))
   val hitWay  = PriorityEncoder(hitVec)
   val arrHit  = hitVec.asUInt.orR
   val outside = !inRange(req.bits.addr)
@@ -94,7 +118,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
 
   req.ready := outside || (arrHit && nextRead)
   io.fetch.resp.valid      := req.fire
-  io.fetch.resp.bits.data  := Mux1H(hitVec, arr.map(_(rSet).data))
+  io.fetch.resp.bits.data  := Mux1H(RegNext(hitVec), rams.map(_.a.rdata)) // in the next cycle
   io.fetch.resp.bits.fault := outside
 
   // NRU (RSD UpdateNRUState): set the way's bit; when all would be set, keep only it.
@@ -113,14 +137,14 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   val offWord = req.bits.addr(offBits - 1, 2)
   var before: Bool = !outside && arrHit
   for (k <- 1 until c.fetchMaxLines) {
-    val a    = req.bits.addr + (k * c.icacheLineBytes).U
-    val hits = VecInit(arr.map(w => w(setOf(a)).valid && w(setOf(a)).tag === tagOf(a)))
+    val a    = lineA(k)
+    val hitK = VecInit(hits.map(_(k)))
     val need = offWord +& c.fetchWidth.U > (k * c.wordsPerLine).U
-    before = before && need && hits.asUInt.orR && inRange(a)
+    before = before && need && hitK.asUInt.orR && inRange(a)
     io.fetch.more(k - 1)     := before
-    io.fetch.moreData(k - 1) := Mux1H(hits, arr.map(_(setOf(a)).data))
+    io.fetch.moreData(k - 1) := Mux1H(RegNext(hitK), rams.map(_.b.rdata))
     when(req.fire && before) {
-      nru(setOf(a)) := nruUpdate(nru(setOf(a)), PriorityEncoder(hits))
+      nru(setOf(a)) := nruUpdate(nru(setOf(a)), PriorityEncoder(hitK))
     }
   }
 
@@ -131,6 +155,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   io.mem.bits.data  := 0.U
 
   val evictOh = { val s = nru(missSet); ((s | (s + 1.U)) ^ s)(ways - 1, 0) } // RSD DecideWayToEvictByNRUState
+  fill.foreach(_ := false.B)
   switch(phase) {
     is(Phase.Read) {
       when(io.flush.req) {
@@ -156,9 +181,8 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
         phase := Phase.MissWrite
         for (w <- 0 until ways) {
           when(evictOh(w)) {
-            arr(w)(missSet).valid := true.B
-            arr(w)(missSet).tag   := missTag
-            arr(w)(missSet).data  := io.memResp.bits.data
+            fill(w)           := true.B
+            valid(w)(missSet) := true.B
           }
         }
       }
@@ -172,7 +196,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
       phase    := Phase.FlushProcessing
     }
     is(Phase.FlushProcessing) {
-      arr.foreach(_(rstIndex).valid := false.B)
+      valid.foreach(_(rstIndex) := false.B)
       nru(rstIndex) := 0.U
       rstIndex      := rstIndex + 1.U
       when(rstIndex.andR)(phase := Phase.FlushComplete)

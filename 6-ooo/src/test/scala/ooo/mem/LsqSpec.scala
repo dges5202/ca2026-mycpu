@@ -20,6 +20,7 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
     val loadExec    = Input(Vec(c.loadIssueWidth, Valid(new LoadExecReq)))
     val respHold    = Input(Bool())
     val loadResp    = Output(Valid(new LoadResp))
+    val loadData    = Output(UInt(32.W)) // in the cycle after loadResp
     val violation   = Output(Valid(new LsqViolation))
     val commit      = Input(Vec(c.commitWidth, Valid(new ooo.common.CommitRecord)))
     val flushTag    = Input(Valid(UInt(c.robTagBits.W)))
@@ -31,6 +32,7 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
   lsq.io.loadExec    := io.loadExec
   lsq.io.respHold    := io.respHold
   io.loadResp        := lsq.io.loadResp
+  io.loadData        := lsq.io.loadData
   io.violation       := lsq.io.violation
   lsq.io.commit      := io.commit
   lsq.io.flushTag    := io.flushTag
@@ -147,9 +149,9 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       dut.io.loadResp.valid.expect(true.B)
       dut.io.loadResp.bits.robTag.expect(3.U)
       dut.io.loadResp.bits.prd.expect(35.U)
-      dut.io.loadResp.bits.data.expect(0x1122aa44L.U)
       dut.io.violation.valid.expect(false.B)
       dut.clock.step()
+      dut.io.loadData.expect(0x1122aa44L.U)
 
       // Commit 1, 2, then 3; stores drain to DMem
       dut.io.commit(0).valid.poke(true.B)
@@ -172,7 +174,8 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       dut.clock.step()
       idle(dut)
       dut.io.loadResp.valid.expect(true.B)
-      dut.io.loadResp.bits.data.expect(0xffffffaaL.U)
+      dut.clock.step()
+      dut.io.loadData.expect(0xffffffaaL.U)
     }
   }
 
@@ -190,8 +193,8 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       dut.clock.step()
       idle(dut)
       dut.io.loadResp.valid.expect(true.B)
-      dut.io.loadResp.bits.data.expect(0.U)
       dut.clock.step()
+      dut.io.loadData.expect(0.U)
 
       // Store 1 writes 0x1202 (byte): overlaps the word load -> violation on load 2
       execStore(dut, 0, 1, 0x1202, 0x5a, 0)
@@ -296,12 +299,10 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
 
       var seen = false
       for (_ <- 0 until 12) {
-        if (dut.io.loadResp.valid.peek().litToBoolean) {
-          dut.io.loadResp.bits.prd.expect(43.U)
-          dut.io.loadResp.bits.data.expect(0xcafe.U)
-          seen = true
-        }
+        val now = dut.io.loadResp.valid.peek().litToBoolean
+        if (now) dut.io.loadResp.bits.prd.expect(43.U)
         dut.clock.step()
+        if (now) { dut.io.loadData.expect(0xcafe.U); seen = true }
       }
       assert(seen, "re-issued load never responded")
     }

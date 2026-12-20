@@ -65,7 +65,6 @@ class LoadResp(implicit c: CoreConfig) extends Bundle {
   val robTag = UInt(c.robTagBits.W)
   val prd    = UInt(c.prfIdxBits.W)
   val hasRd  = Bool()
-  val data   = UInt(32.W)
 }
 
 /** Oldest load that read memory before an older store to an overlapping address (D-015). */
@@ -128,6 +127,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
       * ends in this cycle is not taken, and its load reads again. */
     val respHold    = Input(Bool())
     val loadResp    = Output(Valid(new LoadResp))
+    val loadData    = Output(UInt(32.W)) // the data of the load that `loadResp` returned in the last cycle
     val violation   = Output(Valid(new LsqViolation))
     val commit      = Input(Vec(c.commitWidth, Valid(new CommitRecord)))
     val commitStore = Output(Vec(c.commitWidth, Valid(new CommitStorePeek)))
@@ -331,7 +331,6 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   val allFwd   = Wire(Bool()) // every byte of the load comes from the SQ (RSD storeLoadForwarded)
   // the read answered in this cycle (latency 0): the D$ hit, or the SQ has every byte (RSD returns those too)
   val rdNow    = if (dcache) io.dcLoad.hit || allFwd else io.dmemRead.respValid
-  val dcWord   = (io.dcLoad.data >> (lq(pickIdx).addr(2, 0) << 3))(31, 0)
 
   io.dev.req.valid      := drainDevV || devLoadV
   io.dev.req.bits.addr  := Mux(drainDevV, headStore.addr, lq(pickIdx).addr)
@@ -347,7 +346,6 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   )
   val respIdx  = activeIdx
   val respLoad = activeLoad
-  val memWord  = Mux(waitValid && waitDev, devData, if (dcache) dcWord else io.dmemRead.data)
 
   when(canStart && !pickDev && !io.dmemRead.respValid && (!dcache).B) {
     waitValid := true.B
@@ -383,10 +381,11 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   }
 
   val fwdBytes = Wire(Vec(4, UInt(8.W)))
+  val fwdHits  = Wire(Vec(4, Bool()))
   val fwdAll   = Wire(Vec(4, Bool()))
   for (b <- 0 until 4) {
     val byteAddr = respLoad.addr + b.U
-    var curByte  = memWord(8 * (b + 1) - 1, 8 * b)
+    var curByte  = 0.U(8.W)
     var fwdHit   = false.B
     for (step <- 0 until c.sqEntries) {
       val si      = (sqHead + step.U)(sqIdxBits - 1, 0)
@@ -406,15 +405,23 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
       fwdHit = fwdHit || hit
     }
     fwdBytes(b) := curByte
+    fwdHits(b)  := fwdHit
     fwdAll(b)   := fwdHit || b.U >= nBytes(respLoad.size)
   }
   allFwd := fwdAll.asUInt.andR
 
-  val rawWord = Cat(fwdBytes(3), fwdBytes(2), fwdBytes(1), fwdBytes(0))
-  val extData = MuxLookup(respLoad.size, rawWord)(
+  // ---- the next cycle (MA): the line comes out of the D$'s block RAM, and the bytes from the SQ are put over it ----
+  val maUnsigned = RegNext(respLoad.unsigned)
+  val maOther    = RegNext(Mux(waitValid && waitDev, devData, io.dmemRead.data))
+  val maFromDc   = RegNext(!(waitValid && waitDev)) && dcache.B
+  val maWord     = Mux(maFromDc, (io.dcLoad.data >> (RegNext(respLoad.addr(2, 0)) << 3))(31, 0), maOther)
+  val maFwdHits  = RegNext(fwdHits)
+  val maFwdBytes = RegNext(fwdBytes)
+  val rawWord    = VecInit((0 until 4).map(b => Mux(maFwdHits(b), maFwdBytes(b), maWord(8 * b + 7, 8 * b)))).asUInt
+  val extData = MuxLookup(RegNext(respLoad.size), rawWord)(
     Seq(
-      0.U -> Mux(respLoad.unsigned, Cat(0.U(24.W), rawWord(7, 0)), Cat(Fill(24, rawWord(7)), rawWord(7, 0))),
-      1.U -> Mux(respLoad.unsigned, Cat(0.U(16.W), rawWord(15, 0)), Cat(Fill(16, rawWord(15)), rawWord(15, 0))),
+      0.U -> Mux(maUnsigned, Cat(0.U(24.W), rawWord(7, 0)), Cat(Fill(24, rawWord(7)), rawWord(7, 0))),
+      1.U -> Mux(maUnsigned, Cat(0.U(16.W), rawWord(15, 0)), Cat(Fill(16, rawWord(15)), rawWord(15, 0))),
       2.U -> rawWord
     )
   )
@@ -428,7 +435,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   io.loadResp.bits.robTag := respLoad.robTag
   io.loadResp.bits.prd    := respLoad.prd
   io.loadResp.bits.hasRd  := respLoad.hasRd
-  io.loadResp.bits.data   := extData
+  io.loadData             := extData
 
   val headOh = VecInit(lq.map(e => e.valid && e.robTag === io.robHeadTag))
   io.headGh  := Mux1H(headOh, lq.map(_.ghSnap))

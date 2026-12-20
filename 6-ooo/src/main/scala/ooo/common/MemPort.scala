@@ -27,12 +27,13 @@ class LineMemReq extends Bundle {
 }
 
 class LineMemResp(lineBytes: Int) extends Bundle {
+  /** In the cycle after `resp.valid` (the output of a block RAM). */
   val data  = UInt((lineBytes * 8).W)
   val fault = Bool()
 }
 
 /** Line fetch port. With `lines` > 1 (`fetchMaxLines`) the lines after the requested one come along when they are at hand:
-  * `more(k)` says that line k + 1 does, with its data in `moreData`. A line that is missing does not delay the ones before it.
+  * `more(k)` says that line k + 1 does, with its data in `moreData` (in the next cycle, as `resp.bits.data`). A line that is missing does not delay the ones before it.
   */
 class LineMemPort(val lineBytes: Int, val lines: Int = 1) extends Bundle {
   val req      = Decoupled(new LineMemReq)

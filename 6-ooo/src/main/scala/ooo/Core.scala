@@ -711,17 +711,19 @@ class Core(
     // A load that faults or is fetched again writes its register too, with any value: the instructions that read it are
     // flushed with it. Without a value they went around in the replay queue, where they could keep an older one from issuing.
     mtR.hasRd  := mtLdU.hasRd && !mtSerBad
-    mtR.data   := mtSerVal
   }
   val maV   = RegNext((ldResp.valid || mtSerV || mtFltV || mtRefV) && !killed(mtR.robTag), false.B)
   val maRef = RegNext(mtRefV)
   val maR   = RegNext(mtR)
+  // A load's data comes in MA (the D$'s lines are in block RAM).
+  val maData = Mux(RegNext(mtSerV || mtFltV || mtRefV), RegNext(mtSerVal), lsq.io.loadData)
   val maBad = RegNext(mtSerV && mtSerBad || mtFltV)
   val maMis = RegNext(mtFltV && mtFltMis)
   val maNoM = RegNext(mtFltV && !mtFltMis)
   val maAdr = RegNext(mtFltAdr)
   val mwV   = RegNext(maV && !killed(maR.robTag), false.B)
   val mwR   = RegNext(maR)
+  val mwData = RegNext(maData)
   val mwBad = RegNext(maBad)
   val mwMis = RegNext(maMis)
   val mwNoM = RegNext(maNoM)
@@ -729,7 +731,7 @@ class Core(
   val mwRef = RegNext(maRef)
   prf.io.write(nInt).en                := mwV && mwR.hasRd
   prf.io.write(nInt).addr              := mwR.prd
-  prf.io.write(nInt).data              := mwR.data
+  prf.io.write(nInt).data              := mwData
   rob.io.complete(nInt).valid          := mwV
   rob.io.complete(nInt).bits.robTag    := mwR.robTag
   rob.io.complete(nInt).bits.exception := mwBad
@@ -855,7 +857,7 @@ class Core(
   val bypass: Seq[(Bool, UInt, UInt)] =
     (0 until nInt).map(p => (exWen(p), exU(p).prd, exData(p))) ++
       (0 until nInt).map(p => (wbV(p) && wbU(p).hasRd, wbU(p).prd, wbData(p))) ++
-      Seq((maV && maR.hasRd, maR.prd, maR.data), (mwV && mwR.hasRd, mwR.prd, mwR.data))
+      Seq((maV && maR.hasRd, maR.prd, maData), (mwV && mwR.hasRd, mwR.prd, mwData))
   def operand(port: PrfReadPort, prs: UInt): (UInt, Bool) = {
     port.addr := prs
     val hit = VecInit(bypass.map { case (v, prd, _) => v && prd === prs && prs =/= 0.U })

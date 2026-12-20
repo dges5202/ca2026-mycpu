@@ -41,8 +41,8 @@ class ICacheSpec extends AnyFlatSpec with ChiselSim {
           assert(n < 100, s"0x$addr%x never taken")
         }
         assert(dut.io.resp.valid.peek().litToBoolean)
-        assert(dut.io.resp.bits.data.peek().litValue == ((BigInt(addr & ~7) << 32) | (addr & ~7)), s"data of 0x$addr%x")
         dut.clock.step()
+        assert(dut.io.resp.bits.data.peek().litValue == ((BigInt(addr & ~7) << 32) | (addr & ~7)), s"data of 0x$addr%x")
         dut.io.req.valid.poke(false.B)
         n
       }

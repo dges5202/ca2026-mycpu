@@ -53,10 +53,13 @@ class Fetch(implicit c: CoreConfig) extends Module {
   val keep    = resp.valid && dropping === 0.U && !(flush && respOld)
 
   val bufValid = RegInit(false.B)
-  val bufData  = Reg(UInt((c.icacheLineBytes * 8).W))
+  // The lines come in the cycle after the answer. They are kept from then on, for as long as the group cannot leave.
+  val bufNew   = RegNext(keep, false.B)
+  def held(line: UInt): UInt = Mux(bufNew, line, RegEnable(line, bufNew))
+  val bufData  = held(resp.bits.data)
   val bufFault = RegInit(false.B)
   val bufMore  = Seq.fill(lines - 1)(RegInit(false.B))
-  val bufMoreD = Seq.fill(lines - 1)(Reg(UInt((c.icacheLineBytes * 8).W)))
+  val bufMoreD = io.imem.moreData.map(held)
   val bufPc    = RegInit(c.resetPc.U(32.W))
   val serFirst = RegInit(false.B) // the next group out starts at a target to serialize (D-092)
 
@@ -64,11 +67,9 @@ class Fetch(implicit c: CoreConfig) extends Module {
 
   when(keep) {
     bufValid := true.B
-    bufData  := resp.bits.data
     bufFault := resp.bits.fault
     for (k <- 0 until lines - 1) {
       bufMore(k)  := io.imem.more(k)
-      bufMoreD(k) := io.imem.moreData(k)
     }
     bufPc    := fetchPc
   }.elsewhen(io.deq.fire || flush) {

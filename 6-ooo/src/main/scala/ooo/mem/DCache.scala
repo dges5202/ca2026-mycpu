@@ -3,11 +3,14 @@ package ooo.mem
 
 import chisel3._
 import chisel3.util._
-import ooo.common.AgeTag
+import ooo.common.{AgeTag, BlockRam, LutRam, LutRamWrite}
 import ooo.config.CoreConfig
 
 /** RSD's D-cache (`DCache.sv`): `dcacheWays` ways of `dcacheBytes / dcacheWays` bytes, one 64-bit memory
   * entry per line, write-back with dirty bits, tree-LRU replacement, `dcacheMshrs` MSHRs.
+  *
+  * The tags are in LUT RAM, which answers at once; the lines are in block RAM, so a load has its line in the cycle
+  * after the lookup (MA).
   *
   * Requests for the arrays come from the load port, the store port and each MSHR, and take the two array
   * ports in that order (RSD `DCacheArrayPortArbiter`, `DCACHE_ARRAY_PORT_NUM` = 2).
@@ -72,8 +75,6 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   // ---- arrays ----
   val valid = Seq.fill(ways)(RegInit(VecInit(Seq.fill(sets)(false.B))))
   val dirty = Seq.fill(ways)(RegInit(VecInit(Seq.fill(sets)(false.B))))
-  val tags  = Seq.fill(ways)(Reg(Vec(sets, UInt(tagBits.W))))
-  val data  = Seq.fill(ways)(Reg(Vec(sets, UInt(64.W))))
   val lru   = RegInit(VecInit(Seq.fill(sets)(0.U(1.W)))) // tree-LRU state: the way used last (RSD TreeLRU_*)
 
   // ---- MSHRs (RSD MissStatusHandlingRegister) ----
@@ -104,6 +105,22 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
     val flushIndex   = UInt(setBits.W)
   }
   val mshr = RegInit(VecInit(Seq.fill(nMshr)(0.U.asTypeOf(new Mshr))))
+  // The set that each MSHR reads the tags of: its own, or the one it flushes
+  val mshrSet = mshr.map(m => Mux(m.phase === Ph.FlushVictimReq, m.flushIndex, setOf(m.addr)))
+  // Both MSHRs can write a line in one cycle (two ports), but the tags have one write port. MSHR 1 then writes its tag one
+  // cycle later: until the MSHR is free nothing hits in its set, and that takes at least that long.
+  require(nMshr == 2)
+  val fill     = Wire(Vec(nMshr, Bool())) // the MSHR writes its line
+  val fillLate = RegNext(fill(0) && fill(1), false.B)
+  val fillId   = !fill(0) || fillLate
+  assert(!(fillLate && fill.asUInt.orR))
+  val tags = Seq.tabulate(ways) { w =>
+    val wr = Wire(Valid(new LutRamWrite(sets, tagBits)))
+    wr.valid     := (fill.asUInt.orR || fillLate) && mshr(fillId).evictWay === w.U
+    wr.bits.addr := setOf(mshr(fillId).addr)
+    wr.bits.data := tagOf(mshr(fillId).addr)
+    LutRam(sets, tagBits, Seq(setOf(io.load.req.bits.addr), setOf(io.store.req.bits.addr)) ++ mshrSet, wr, clock)
+  }
   def hasLine(m: Mshr): Bool =
     m.phase.asUInt >= Ph.MissWriteCacheReq.asUInt && m.phase.asUInt <= Ph.Complete.asUInt
 
@@ -137,17 +154,44 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   val storeGrt = grants(1)
   val mshrGrt  = grants.drop(2)
 
-  /** Lookup of one port: (hit, way, data, mshr conflict, mshr id of the conflict, same line, line there). */
-  def lookup(a: UInt) = {
+  // ---- lines: port a for the load and port b for the store; the MSHRs take a port that is not asked for ----
+  val mshrOnB = Wire(Vec(nMshr, Bool()))
+  mshrOnB(0) := reqs(0)
+  mshrOnB(1) := !reqs(1) && !(mshrGrt(0) && mshrOnB(0))
+  val stWrite = Wire(Vec(ways, Bool())) // the store hits this way
+  val rams = Seq.tabulate(ways) { w =>
+    val m = Module(new BlockRam(sets, 8))
+    m.clock := clock
+    for ((p, onB) <- Seq((m.a, false), (m.b, true))) {
+      val byMshr = VecInit((0 until nMshr).map(i => mshrGrt(i) && mshrOnB(i) === onB.B))
+      val id     = byMshr(1)
+      val own    = if (onB) storeGrt else loadGrt
+      assert(PopCount(byMshr) + own.asUInt <= 1.U, "two accesses on one port of the D$ lines")
+      p.en    := own || byMshr.asUInt.orR
+      p.addr  := Mux(byMshr.asUInt.orR, VecInit(mshrSet)(id), setOf(if (onB) io.store.req.bits.addr else io.load.req.bits.addr))
+      p.wdata := Mux(byMshr.asUInt.orR, mshr(id).line, io.store.req.bits.data)
+      p.mask  := Mux(byMshr.asUInt.orR, Fill(8, fill(id) && mshr(id).evictWay === w.U),
+        if (onB) Mux(stWrite(w), io.store.req.bits.mask, 0.U) else 0.U)
+    }
+    m
+  }
+  /** The line of each way that MSHR `m` read in the last cycle. */
+  def mshrRead(m: Int): Vec[UInt] = {
+    val onB = RegNext(mshrOnB(m))
+    VecInit(rams.map(r => Mux(onB, r.b.rdata, r.a.rdata)))
+  }
+
+  /** Lookup of one port of the tags: (hit, way, mshr conflict, mshr id of the conflict, same line). */
+  def lookup(a: UInt, port: Int) = {
     val s       = setOf(a)
     val t       = tagOf(a)
     val conflV  = VecInit(mshr.map(m => m.valid && setOf(m.addr) === s))
     val conflict = conflV.asUInt.orR
     val conflId = PriorityEncoder(conflV)
     val sameLine = conflict && tagOf(mshr(conflId).addr) === t
-    val hitV    = VecInit((0 until ways).map(w => valid(w)(s) && tags(w)(s) === t))
+    val hitV    = VecInit((0 until ways).map(w => valid(w)(s) && tags(w)(port) === t))
     val hit     = hitV.asUInt.orR && !conflict
-    (hit, OHToUInt(hitV), Mux1H(hitV, data.map(_(s))), conflict, conflId, sameLine)
+    (hit, OHToUInt(hitV), conflict, conflId, sameLine)
   }
 
   val freeV    = VecInit(mshr.map(!_.valid))
@@ -156,13 +200,14 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
 
   // ---- load port ----
   val ld = io.load.req
-  val (ldHit, ldWay, ldData, ldConf, ldConfId, ldSame) = lookup(ld.bits.addr)
+  val (ldHit, ldWay, ldConf, ldConfId, ldSame) = lookup(ld.bits.addr, 0)
   val ldMshrRead = ldSame && hasLine(mshr(ldConfId))
   val ldMiss     = ld.valid && loadGrt && !ldHit && !ldConf
   val ldAllocOk  = ldMiss && freeV.asUInt.orR && !killed(ld.bits.robTag)
   val ldAllocId  = PriorityEncoder(freeV)
   io.load.hit     := ld.valid && loadGrt && (ldHit || ldMshrRead)
-  io.load.data    := Mux(ldMshrRead, mshr(ldConfId).line, ldData)
+  // in the next cycle
+  io.load.data    := Mux(RegNext(ldMshrRead), RegNext(mshr(ldConfId).line), VecInit(rams.map(_.a.rdata))(RegNext(ldWay)))
   io.load.alloc   := ldAllocOk
   io.load.allocId := ldAllocId
   io.load.conflict   := ld.valid && loadGrt && ldConf && !ldMshrRead
@@ -181,7 +226,7 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
 
   // ---- store port ----
   val st = io.store.req
-  val (stHit, stWay, _, stConf0, _, _) = lookup(st.bits.addr)
+  val (stHit, stWay, stConf0, _, _) = lookup(st.bits.addr, 1)
   val stWaitV  = RegInit(false.B) // the store at the port has an MSHR
   val stWaitId = Reg(UInt(idBits.W))
   // RSD: a miss with the same index as a miss of an earlier port in this cycle is busy
@@ -200,15 +245,9 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
     stWaitId := stAllocId
   }
   when(stMshrDone)(stWaitV := false.B)
-  when(stHitDone) {
-    for (w <- 0 until ways) {
-      when(stWay === w.U) {
-        val s   = setOf(st.bits.addr)
-        val old = data(w)(s)
-        data(w)(s)  := VecInit((0 until 8).map(b => Mux(st.bits.mask(b), st.bits.data(8 * b + 7, 8 * b), old(8 * b + 7, 8 * b)))).asUInt
-        dirty(w)(s) := true.B
-      }
-    }
+  for (w <- 0 until ways) {
+    stWrite(w) := stHitDone && stWay === w.U
+    when(stWrite(w))(dirty(w)(setOf(st.bits.addr)) := true.B)
   }
 
   // ---- replacement update (RSD: hit way on a hit, evicted way on a fill; one update per set and cycle) ----
@@ -236,6 +275,8 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
 
   for (m <- 0 until nMshr) {
     val e = mshr(m)
+    val lineIn = mshrRead(m)
+    fill(m)       := false.B
     mshrArrReq(m) := false.B
     memReqV(m)    := false.B
     memW(m)       := false.B
@@ -287,9 +328,10 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
       is(Ph.VictimTag) {
         val s = setOf(e.addr)
         for (w <- 0 until ways) {
-          e.tagOut(w)   := tags(w)(s)
+          e.tagOut(w)   := tags(w)(2 + m)
           e.validOut(w) := valid(w)(s)
         }
+        e.line  := lineIn(~lru(s)) // the way evicted below; nothing hits in the set, so it stays the same
         e.phase := Ph.VictimData
       }
       is(Ph.VictimData) {
@@ -299,7 +341,6 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
         val vD    = Mux(evict === 1.U, dirty(1)(s), dirty(0)(s))
         e.evictWay    := evict
         e.victimAddr  := lineAddr(e.tagOut(evict), s)
-        e.line        := Mux(evict === 1.U, data(1)(s), data(0)(s))
         e.victimDirty := vV && vD
         e.phase       := Mux(vV && vD, Ph.VictimWrite, Ph.MissReq)
       }
@@ -342,11 +383,10 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
           for (w <- 0 until ways) {
             when(e.evictWay === w.U) {
               valid(w)(s) := true.B
-              tags(w)(s)  := tagOf(e.addr)
-              data(w)(s)  := e.line
               dirty(w)(s) := e.byStore
             }
           }
+          fill(m) := true.B
           lru(s)  := e.evictWay
           e.phase := Ph.Complete
         }.elsewhen(e.allocFlushed) {
@@ -368,8 +408,7 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
           for (w <- 0 until ways) {
             when(e.evictWay === w.U) {
               e.validOut(0) := valid(w)(s)
-              e.tagOut(0)   := tags(w)(s)
-              e.line        := data(w)(s)
+              e.tagOut(0)   := tags(w)(2 + m)
               e.victimDirty := dirty(w)(s)
               valid(w)(s)   := false.B
               dirty(w)(s)   := false.B
@@ -380,6 +419,7 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
       }
       is(Ph.FlushVictimTag) {
         e.victimAddr := lineAddr(e.tagOut(0), e.flushIndex)
+        e.line       := lineIn(e.evictWay)
         e.phase      := Mux(e.validOut(0), Ph.FlushVictimData, Ph.FlushCheck)
       }
       is(Ph.FlushVictimData) {
@@ -424,8 +464,8 @@ class DCacheLoadPort(idBits: Int, nMshr: Int)(implicit c: CoreConfig) extends Bu
     val addr   = UInt(32.W)
     val robTag = UInt(c.robTagBits.W)
   }))
-  val hit     = Output(Bool())     // data this cycle (from the array or an MSHR)
-  val data    = Output(UInt(64.W)) // the line
+  val hit     = Output(Bool())     // the array or an MSHR has it
+  val data    = Output(UInt(64.W)) // the line, in the cycle after `hit`
   val alloc   = Output(Bool())     // missed and got MSHR `allocId`: wait for it, then free it
   val allocId = Output(UInt(idBits.W))
   val conflict = Output(Bool())    // an MSHR holds the set: wait for MSHR `conflictId`

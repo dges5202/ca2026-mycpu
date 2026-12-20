@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: MIT
+package ooo.common
+
+import chisel3._
+import chisel3.util._
+
+/** Memories that Vivado maps on the RAMs of the FPGA. They are written in Verilog because the templates matter for that
+  * (and for the contents at power-up), and firtool's own memories follow others. Reset does not clear them.
+  */
+
+/** Distributed (LUT) RAM: `reads` ports that answer in the same cycle, one write port. Every entry starts as `init`. */
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+  require(isPow2(depth) && depth >= 2 && init < (BigInt(1) << width))
+  private val aw = log2Ceil(depth)
+  override def desiredName = s"LutRam_${depth}x${width}_${reads}r_i$init"
+  val clock = IO(Input(Clock()))
+  val raddr = IO(Input(UInt((reads * aw).W)))
+  val rdata = IO(Output(UInt((reads * width).W)))
+  val wen   = IO(Input(Bool()))
+  val waddr = IO(Input(UInt(aw.W)))
+  val wdata = IO(Input(UInt(width.W)))
+  setInline(s"$desiredName.sv", s"""// src/main/scala/ooo/common/Ram.scala
+    |module $desiredName(
+    |  input  clock,
+    |  input  [${reads * aw - 1}:0] raddr,
+    |  output [${reads * width - 1}:0] rdata,
+    |  input  wen,
+    |  input  [${aw - 1}:0] waddr,
+    |  input  [${width - 1}:0] wdata
+    |);
+    |  (* ram_style = "distributed" *) reg [${width - 1}:0] mem [0:${depth - 1}];
+    |  initial for (int i = 0; i < $depth; i++) mem[i] = $width'd$init;
+    |  for (genvar r = 0; r < $reads; r++) begin : g_read
+    |    assign rdata[r * $width +: $width] = mem[raddr[r * $aw +: $aw]];
+    |  end
+    |  always @(posedge clock) if (wen) mem[waddr] <= wdata;
+    |endmodule
+    |""".stripMargin)
+}
+
+object LutRam {
+  /** The data read at each address; `write` is the write port. */
+  def apply(depth: Int, width: Int, raddr: Seq[UInt], write: Valid[LutRamWrite], clock: Clock, init: BigInt = 0): Seq[UInt] = {
+    val m = Module(new LutRam(depth, width, raddr.size, init))
+    m.clock := clock
+    m.raddr := VecInit(raddr.map(a => a.pad(log2Ceil(depth))(log2Ceil(depth) - 1, 0))).asUInt
+    m.wen   := write.valid
+    m.waddr := write.bits.addr
+    m.wdata := write.bits.data
+    raddr.indices.map(r => m.rdata(width * (r + 1) - 1, width * r))
+  }
+}
+
+class LutRamWrite(depth: Int, width: Int) extends Bundle {
+  val addr = UInt(log2Ceil(depth).W)
+  val data = UInt(width.W)
+}
+
+/** One port of [[BlockRam]]: with `en`, writes the bytes in `mask` and reads the old data, which is there in the next cycle. */
+class BlockRamPort(depth: Int, bytes: Int) extends Bundle {
+  val en    = Input(Bool())
+  val mask  = Input(UInt(bytes.W))
+  val addr  = Input(UInt(log2Ceil(depth).W))
+  val wdata = Input(UInt((8 * bytes).W))
+  val rdata = Output(UInt((8 * bytes).W))
+}
+
+/** Block RAM with two ports and byte writes, read-first. Two writes of one byte in the same cycle are not allowed. */
+class BlockRam(depth: Int, bytes: Int) extends ExtModule {
+  require(isPow2(depth) && depth >= 2)
+  private val (aw, w) = (log2Ceil(depth), 8 * bytes)
+  override def desiredName = s"BlockRam_${depth}x$w"
+  val clock = IO(Input(Clock()))
+  val a     = IO(new BlockRamPort(depth, bytes))
+  val b     = IO(new BlockRamPort(depth, bytes))
+  private def ports(p: String) =
+    s"""  input  ${p}_en,
+       |  input  [${bytes - 1}:0] ${p}_mask,
+       |  input  [${aw - 1}:0] ${p}_addr,
+       |  input  [${w - 1}:0] ${p}_wdata,
+       |  output reg [${w - 1}:0] ${p}_rdata""".stripMargin
+  private def always(p: String) =
+    s"""  always @(posedge clock) if (${p}_en) begin
+       |    ${p}_rdata <= mem[${p}_addr];
+       |    for (int i = 0; i < $bytes; i++) if (${p}_mask[i]) mem[${p}_addr][8 * i +: 8] <= ${p}_wdata[8 * i +: 8];
+       |  end""".stripMargin
+  setInline(s"$desiredName.sv",
+    s"""// src/main/scala/ooo/common/Ram.scala
+       |module $desiredName(
+       |  input  clock,
+       |${ports("a")},
+       |${ports("b")}
+       |);
+       |  (* ram_style = "block" *) reg [${w - 1}:0] mem [0:${depth - 1}];
+       |${always("a")}
+       |${always("b")}
+       |endmodule
+       |""".stripMargin)
+}

@@ -59,11 +59,12 @@ class DCacheSpec extends AnyFlatSpec with ChiselSim {
           dut.io.load.req.valid.poke((!waiting).B)
           dut.io.load.req.bits.addr.poke(a.U)
           dut.io.load.req.bits.robTag.poke(0.U)
-          if (!waiting && dut.io.load.hit.peek().litToBoolean) {
-            res = Some((line() >> (8 * (a & 7))) & 0xffffffffL)
+          val hit = !waiting && dut.io.load.hit.peek().litToBoolean
+          if (hit) {
             if (own >= 0) { dut.io.load.release.valid.poke(true.B); dut.io.load.release.bits.poke(own.U) }
           } else if (!waiting && dut.io.load.alloc.peek().litToBoolean) own = dut.io.load.allocId.peek().litValue.toInt
           dut.clock.step(); n += 1
+          if (hit) res = Some((line() >> (8 * (a & 7))) & 0xffffffffL) // in the cycle after the hit
           dut.io.load.req.valid.poke(false.B); dut.io.load.release.valid.poke(false.B)
           assert(n < 200, f"load 0x$a%x never got data")
         }
@@ -148,6 +149,7 @@ class DCacheSpec extends AnyFlatSpec with ChiselSim {
       dut.io.load.req.valid.poke(true.B)
       dut.io.load.req.bits.addr.poke(0x204.U)
       assert(dut.io.load.hit.peek().litToBoolean, "a load of the same line takes it from the MSHR")
+      dut.clock.step()
       assert(((dut.io.load.data.peek().litValue >> 32) & 0xffffffffL) == word(0x204))
     }
   }

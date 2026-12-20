@@ -7,7 +7,7 @@ import ooo.common.LineMemPort
 import ooo.config.CoreConfig
 import ooo.mem.MemInit
 
-/** Combinational I$ model: returns one line (latency 0). Word ROM addressed from `base`.
+/** I$ model that always hits: answers in the cycle of the request, with the line in the next one, as [[ICache]]. Word ROM addressed from `base`.
   *
   * With `loadWords` > 0 (D-095), a memory of that many words instead, empty after reset, that `init` fills
   * (two words a write); a fetch past the last word written faults, as past the end of the ROM.
@@ -45,11 +45,11 @@ class IdealICache(words: Seq[BigInt], base: BigInt = 0x1000, loadWords: Int = 0)
 
   io.req.ready       := true.B
   io.resp.valid      := io.req.fire
-  io.resp.bits.data  := lineBits
+  io.resp.bits.data  := RegNext(lineBits)
   io.resp.bits.fault := io.req.fire && !inRange
   for (k <- 0 until c.fetchMaxLines - 1) {
     val first = baseWord + ((k + 1) * wpl).U
     io.more(k)     := inRange && (first + (wpl - 1).U) < len
-    io.moreData(k) := VecInit((0 until wpl).map(i => rom((first + i.U)(idxBits - 1, 0)))).asUInt
+    io.moreData(k) := RegNext(VecInit((0 until wpl).map(i => rom((first + i.U)(idxBits - 1, 0)))).asUInt)
   }
 }
