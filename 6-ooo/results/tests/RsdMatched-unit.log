@@ -1,0 +1,249 @@
+# RsdMatched, unit: sbt -batch testOnly * -ooo.RiscvTestsCosimSpec -ooo.BenchRunSpec -ooo.EmbenchRunSpec -ooo.LatencyProbeSpec
+[info] waiting for lock on /home/dges5202/.sbt/boot/sbt.boot.lock to be available...
+[info] welcome to sbt 1.13.1 (Eclipse Adoptium Java 17.0.21.1)
+[info] loading settings for project wb-build from plugins.sbt...
+[info] loading project definition from /home/dges5202/t1-tidy/m7/wB/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to ca2026-ooo-mycpu (in build file:/home/dges5202/t1-tidy/m7/wB/)
+[info] MulUnitSpec:
+[info] MulUnit
+[info] - should match the RV32M reference for all four ops, pipelined 1/cycle, latency 3
+[info] - should kill in-flight ops younger than flushTag and keep older ones
+[info] BackendPipeSpec:
+[info] Back end
+[info] - should run a chain of dependent ALU ops at 1 per cycle (D-019)
+[info] - should issue dependent multiplies 5 cycles apart (no bypass from complex, D-020)
+[info] - should read the right operand at every producer-consumer distance
+[info] - should issue on all five lanes in one cycle when independent ops of every class are ready
+[info] - should lose 3 cycles per jal, which decode corrects (the predictor is untrained)
+[info] - should take the penalty of the stage table for a mispredicted branch
+[info]   + branch to target, commit to commit: 16 cycles 
+[info] - should learn a loop branch: BTB and PHT are trained from WB, as RSD
+[info]   + 40 iterations: 113 cycles 
+[info] - should match the reference on random programs, with flushes in every stage and load-miss replays
+[info]   + seed 1 latency 0: 1297 cycles, 0 replays, 1 violations 
+[info]   + seed 2 latency 0: 1123 cycles, 0 replays, 2 violations 
+[info]   + seed 3 latency 1: 1726 cycles, 34 replays, 3 violations 
+[info]   + seed 4 latency 2: 1566 cycles, 57 replays, 0 violations 
+[info]   + seed 5 latency 3: 1778 cycles, 84 replays, 0 violations 
+[info]   + seed 6 latency 7: 1758 cycles, 144 replays, 0 violations 
+[info] CounterSpec:
+[info] The counters
+[info] - should give a partition that adds up to the cycles without a commit
+[info]   + mcycle 7078, minstret 3411; commit_cycle 2245, commit_below_width 1079, serial_trap 1647, front_empty 189, rob_full 0, iq_full 332, lsq_full 0, head_dcache_miss 692, head_device 0, head_executing 1935, other 38, replay_load_miss 100, replay_load_late 0, replay_chain 289, replay_fencei 1, misp_cond 58, misp_btb 56, misp_ras 54, icache_miss 43, dcache_miss 102, mshrs_busy 0, order_violation 2, load_forwarded 201 
+[info] - should see every kind of event that this program has
+[info] A front end with 3 more stages
+[info] - should commit the same instructions with the same results, in more cycles
+[info]   + mcycle 7157, minstret 3411; commit_cycle 2265, commit_below_width 1119, serial_trap 1656, front_empty 168, rob_full 0, iq_full 328, lsq_full 0, head_dcache_miss 866, head_device 0, head_executing 1852, other 22, replay_load_miss 99, replay_load_late 1, replay_chain 291, replay_fencei 1, misp_cond 63, misp_btb 62, misp_ras 54, icache_miss 44, dcache_miss 102, mshrs_busy 0, order_violation 2, load_forwarded 200 
+[info]   + 79 cycles more, 58 mispredicted branches 
+[info] RobWidthSpec:
+[info] Rob, 2 wide
+[info] - should commit and undo as a software queue
+[info] Rob, 4 wide
+[info] - should commit and undo as a software queue
+[info] RenameSpec:
+[info] RenameMap
+[info] - should bypass RAW within a rename group
+[info] RenameStage
+[info] - should allocate distinct phys regs and chain RAW
+[info] RecoverySpec:
+[info] RecoveryManager
+[info] - should report penalty and drain undo records
+[info] - should undo RenameMap via walk records
+[info] CommitFreeSpec:
+[info] RenameStage commit frees
+[info] - should return stale phys regs on commit and allow re-alloc
+[info] BpSpec:
+[info] Gshare indexing
+[info] - should XOR GH into high 10 bits of PC[12:2]
+[info] - should reset counters to weak taken and update ±1
+[info] BTB
+[info] - should hit after taken update and reconstruct target
+[info] BranchPredictor dual-slot
+[info] - should look up two PCs with shared GH
+[info] RAS
+[info] - should push/pop and restore a full snapshot
+[info] BTB target bits
+[info] - should keep target bits [14:2] and take only the bits above from the PC, as RSD (item 0c)
+[info] ReplayQueueSpec:
+[info] ReplayQueue
+[info] - should hold the head for a pending load and then replay groups in order with their spacing
+[info] - should drop flushed uops in place and remove an empty group without issuing
+[info] - should raise almostFull while the groups in flight still fit
+[info] InterruptSpec:
+[info] An interrupt
+[info] - should return to the instruction after both slots of a dual commit
+[info]   + 8 interrupts, taken at most 1 cycles after they arrive 
+[info] - should return to the target of a taken branch
+[info]   + 40 interrupts, taken at most 15 cycles after they arrive 
+[info] - should return to the target of jal and jalr
+[info]   + 40 interrupts, taken at most 13 cycles after they arrive 
+[info] - should return to the target of an mret
+[info]   + 60 interrupts, taken at most 102 cycles after they arrive 
+[info] - should be taken in a bounded time in a loop that keeps the ROB busy
+[info]   + 30 interrupts, taken at most 170 cycles after they arrive 
+[info] - should be taken between two instructions that retire together without it
+[info]   + 40 interrupts, taken at most 16 cycles after they arrive 
+[info]   + 19 of them between the two slots 
+[info] - should be precise at any cycle of a mixed program
+[info]   + 150 interrupts, taken at most 129 cycles after they arrive 
+[info]   + distinct boundaries: 8 
+[info] mtval
+[info] - should be the pc, the instruction word or 0, by the cause (T3-02)
+[info] An illegal instruction
+[info] - should trap with mtval = the word and not retire; every legal form retires (T3-02)
+[info] A misaligned load, store or jump
+[info] - should trap with mtval = the address or target, and change nothing (T3-02)
+[info] A CSR write to minstret
+[info] - should replace the count of the instruction that writes it (T3-04)
+[info] A CSR op, fence, mret or wfi
+[info] - should execute with no younger instruction executed past it (spec, D-090)
+[info]   + 0x108c to 0x1090: 8 cycles 
+[info]   + 0x1098 to 0x109c: 8 cycles 
+[info]   + 0x10a4 to 0x10a8: 8 cycles 
+[info]   + 0x10c0 to 0x10c4: 17 cycles 
+[info] RobSpec:
+[info] AgeTag ordering
+[info] - should order tags across wrap
+[info] Rob
+[info] - should keep the undo walk pointer when a second flush arrives mid-walk
+[info] - should allocate, complete, and dual-commit in order
+[info] - should commit only older slot when younger has exception
+[info] - should drop trapping head without commit and expose headTag
+[info] - should undo a trapping head after everything younger, also in a full ROB
+[info] - should serialize: only one commit from head
+[info] ElaborateSpec:
+[info] M1/M2 Core skeleton
+[info] - should elaborate RsdMatched
+[info] - should elaborate the Tage config
+[info] - should derive RsdMatched tag widths
+[info] - should keep Lab T5 MemMap bases (D-076)
+[info] DividerSpec:
+[info] Divider (RSD QuickDivider)
+[info] - should match the RV32M reference for div/divu/rem/remu with the expected latency
+[info] - should abandon the request in progress on a flush that kills it, and accept the next one
+[info] - should keep an older request on a flush that only kills younger ones
+[info] IterDivider (T2)
+[info] - should match the RV32M reference for div/divu/rem/remu with the expected latency
+[info] - should abandon the request in progress on a flush that kills it, and accept the next one
+[info] - should keep an older request on a flush that only kills younger ones
+[info] IntAluPrfSpec:
+[info] PhysicalRegFile
+[info] - should keep p0 zero, support write bypass, and track ready scoreboard
+[info] IntAlu
+[info] - should compute RV32I ALU, LUI, AUIPC, BEQ, and JALR accurately
+[info] DCacheSpec:
+[info] DCache
+[info] - should fill on a load miss, merge a store miss, write back a dirty victim and evict the LRU way
+[info]   + load miss: data 16 cycles after the first ask 
+[info]   + load miss with a dirty victim: 21 cycles 
+[info]   + flush of 512 lines, one dirty: 1545 cycles 
+[info] - should not hit a set while an MSHR holds it, and give the line to a second load from the MSHR
+[info] IssueQueueSpec:
+[info] IssueQueue
+[info] - should issue ready younger op out of order and wake older op later
+[info] - should squash younger entries on flushTag while preserving older entries
+[info] - should issue every class on its own lane in one cycle (D-079 slice 00c)
+[info] - should select and allocate as RSD on random contents and flushes (D-023, D-088)
+[info] CsrFileSpec:
+[info] CsrFile (adapted)
+[info] - should count mcycle and multi-retire minstret; skip on trap
+[info] - should read misa via CSRRW
+[info] - should add any event to any of the 29 counters, by more than one per cycle (D-116)
+[info] - should count an instruction that writes mcountinhibit by the old value, though it retires later
+[info] - should have no programmable counter with programmable = 0 (synthesis)
+[info] FetchCrossLineSpec:
+[info] Fetch, 2 wide, with 1 line(s) a cycle
+[info] - should stop at the end of a line, as RSD
+[info] Fetch, 2 wide, with 2 line(s) a cycle
+[info] - should fill the group from any start, as far as its lines reach
+[info] Fetch, 4 wide, with 2 line(s) a cycle
+[info] - should fill the group from any start, as far as its lines reach
+[info] ElfRunSpec:
+[info] Lab MyCPU's jit program
+[info] - should run code it writes after fence.i, print and exit 42
+[info]   + jit: exit 42, 796 instructions in 3867 cycles (IPC=0.206) 
+[info]   + console: jit: generated code returned 42 
+[info] ACT4's Zifencei test
+[info] - should pass on the core (exit 0, RVCP-SUMMARY: TEST PASSED)
+[info]   + Zifencei-fence.i-00: exit 0, 914 instructions in 12373 cycles (IPC=0.074) 
+[info]   + console: RVCP-SUMMARY: TEST PASSED - Test File "Zifencei-fence.i-00.S" 
+[info] ICacheSpec:
+[info] ICache
+[info] - should take a line in 10 cycles on a miss and at once on a hit, and evict the not recently used way
+[info] DecodeRedirectSpec:
+[info] DecodeRedirect
+[info] - should redirect jal when fetch target mismatches
+[info] - should redirect return to RAS peek
+[info] - should not redirect from slots behind an unpredicted jalr
+[info] - should redirect a predicted-taken branch whose BTB target is wrong, to its target (RSD, item 0c)
+[info] RetireCountersSpec:
+[info] RetireCounters
+[info] - should count mcycle and minstret; skip minstret on trap
+[info] SlotHistorySpec:
+[info] Width4Slot
+[info] - should look each slot up with the right history
+[info] TageWidth4Slot
+[info] - should look each slot up with the right history
+[info] Width4
+[info] - should look each slot up with the right history
+[info] LsqSpec:
+[info] Lsq
+[info] - should forward byte-wise with partial overlap (sw then sb then lw) and hold a predicted load behind unknown stores
+[info] - should let an unpredicted load pass an unknown store and report the ordering violation
+[info] - should not report a violation for a non-overlapping store
+[info] - should cancel a staged store with a flush (no completion, address unknown after re-dispatch)
+[info] - should drop the response of an in-flight read whose load was flushed
+[info] - should leave a committed store alone when a younger instruction gets the same tag
+[info] IdealDMemSpec:
+[info] IdealDMem
+[info] - should return combinational reads when readLatencyCycles=0
+[info] - should delay reads by N cycles when readLatencyCycles=N
+[info] TageSpec:
+[info] Tage
+[info] - should keep to the storage of gshare
+[info] - should predict and learn as the software model (Tage)
+[info]   + providers 5347 4662 1359 632, wrong 1138, no free entry 47 
+[info] - should predict and learn as the software model (TageTag8)
+[info]   + providers 5422 4637 1226 715, wrong 1121, no free entry 35 
+[info] CoreExecSpec:
+[info] Core
+[info] - should execute RV32I ALU instructions with RAW dependencies and emit exact commitTrace
+[info] - should execute a BNE countdown loop with branch mispredict recovery
+[info] - should recover nested mispredicts with ROB-walk undo (M2 e2e)
+[info] - should handle wrong-path call/return under nested mispredict (M2 e2e)
+[info] - should restore RAS on EX mispredict after a wrong-path call (D-073)
+[info] - should read misa via CSRRS at ROB head (D-075)
+[info] - should take ecall to mtvec and not commit the ecall (D-075)
+[info] - should emit store mem fields on commitTrace (M3 co-sim record)
+[info] - should return from mret to mepc (D-075)
+[info] - should replay dependents on load miss (D-064) and still commit correct values
+[info] - should not spuriously replay when dmemReadLatency=0
+[info] - should issue dependent loads at the hit latency via speculative wakeup (D-078)
+[info] - should recover an ordering violation from the load and learn it in the predictor (D-015)
+[info] - should access devices only on the right path, once each, in program order (spec Devices)
+[info] CoreSystemSpec:
+[info] CoreSystem
+[info] - should send a UART byte, print through SimCtrl, read mtime twice and exit
+[info] - should take the CLINT timer interrupt
+[info] FetchDecodeSpec:
+[info] Decode
+[info] - should flag call and return heuristics
+[info] - should classify ecall/mret/csr and set exception cause (D-075)
+[info] Fetch + IdealICache width-2
+[info] - should pack two words from one line and redirect
+[info] Frontend dual-slot RAS (D-073)
+[info] - should push RAS for a call in slot 1 so a later return redirects correctly
+[info] Frontend stages (ADR-0008)
+[info] - should follow the same path under random stalls, with corrections waiting in rename
+[info] - should lose 3 cycles on a decode correction, as RSD's stages do
+[info] - should put the target of a redirect into rename 4 cycles later, whatever it was doing
+[info] - should shift the global history once per branch while the front end stalls
+[info] - should give a call the RAS snapshot that holds its own return address (item 0c)
+[info] Run completed in 1 hour, 8 minutes, 48 seconds.
+[info] Total number of tests run: 121
+[info] Suites: completed 29, aborted 0
+[info] Tests: succeeded 121, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 4130 s (01:08:50.0), completed Dec 20, 2026, 8:04:23 PM
+# exit 0
