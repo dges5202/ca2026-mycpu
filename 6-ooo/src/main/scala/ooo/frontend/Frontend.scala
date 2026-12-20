@@ -59,6 +59,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val rnFence    = Output(Bool())
     /** The group in RN needs more physical registers than are free. */
     val rnNoReg    = Output(Bool())
+    /** The predictor's tables are set after reset. */
+    val bpReady    = Output(Bool())
   })
 
   val fetch    = Module(new Fetch)
@@ -99,7 +101,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
   io.decodeInfoKind := rnInfoKind
 
   fetch.io.imem      <> io.imem
-  fetch.io.active    := io.active
+  io.bpReady         := bp.io.ready
+  fetch.io.active    := io.active && bp.io.ready // fetch waits until the predictor's tables are set after reset
   fetch.io.redirect  := fetchRedir
   fetch.io.serialNext := clear && io.serialNext
   fetch.io.deq.ready := !stall

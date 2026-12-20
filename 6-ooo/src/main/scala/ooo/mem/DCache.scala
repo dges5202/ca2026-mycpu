@@ -269,6 +269,13 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   // (the load's write is the later one, so it counts if both are to one set)
   writeBit(lru, stHitDone, stSetOh, stWay(0))
   writeBit(lru, io.load.hit && ldHit, UIntToOH(setOf(ld.bits.addr), sets), ldWay(0))
+  // The fill writes the dirty bit and the replacement state along with its tag, MSHR 1 one cycle late if both fill
+  // (nothing hits in its set until it is free). An invalid line's dirty bit is never used, so a flush leaves it.
+  val fillSetOh = UIntToOH(setOf(mshr(fillId).addr), sets)
+  val fillW     = fill.asUInt.orR || fillLate
+  for (w <- 0 until ways)
+    writeBit(dirty(w), fillW && mshr(fillId).evictWay === w.U, fillSetOh, mshr(fillId).byStore)
+  writeBit(lru, fillW, fillSetOh, mshr(fillId).evictWay(0))
 
   // ---- memory requests: the first MSHR that asks (RSD DCacheMemoryReqPortArbiter) ----
   val memReqV = Wire(Vec(nMshr, Bool()))
@@ -393,11 +400,7 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
       is(Ph.MissWriteCacheReq) {
         mshrArrReq(m) := true.B
         when(mshrGrt(m)) {
-          for (w <- 0 until ways) {
-            writeBit(dirty(w), e.evictWay === w.U, mshrSetOh(m), e.byStore)
-          }
           fill(m) := true.B
-          writeBit(lru, true.B, mshrSetOh(m), e.evictWay(0))
           e.phase := Ph.Complete
         }.elsewhen(e.allocFlushed) {
           e.phase := Ph.Complete
@@ -421,7 +424,6 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
               e.tagOut(0)   := tagAt(w, 2 + m)
               e.victimDirty := dirty(w)(s)
             }
-            writeBit(dirty(w), e.evictWay === w.U, mshrSetOh(m), false.B)
           }
           flushInv := true.B
           e.phase := Ph.FlushVictimTag

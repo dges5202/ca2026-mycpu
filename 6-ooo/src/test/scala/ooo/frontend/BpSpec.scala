@@ -98,6 +98,7 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
       dut.io.rasPush.valid.poke(false.B)
       dut.io.rasPush.bits.poke(0.U)
       dut.io.rasPop.poke(false.B)
+      while (!dut.io.ready.peek().litToBoolean) dut.clock.step() // the tables are set one entry a cycle after reset
       for (u <- dut.io.upd) {
         u.valid.poke(false.B)
         u.bits.pc.poke(0.U)
@@ -197,6 +198,7 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
       dut.io.rasPush.valid.poke(false.B)
       dut.io.rasPush.bits.poke(0.U)
       dut.io.rasPop.poke(false.B)
+      while (!dut.io.ready.peek().litToBoolean) dut.clock.step() // the tables are set one entry a cycle after reset
       for (u <- dut.io.upd) {
         u.valid.poke(false.B)
         u.bits.poke(0.U.asTypeOf(new BrResult))

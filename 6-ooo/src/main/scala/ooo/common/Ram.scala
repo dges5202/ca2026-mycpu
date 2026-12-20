@@ -60,6 +60,30 @@ object LutRam {
   * which copy was written last for each address (live value table, as RSD's `DistributedMultiPortRAM`). Of two writes
   * to one address in a cycle the later port counts.
   */
+/** After a reset, one entry of each table a cycle is set to its first value, `depth` cycles in all (RSD does it while
+  * reset is held). `busy` until then, with the entry `idx`.
+  */
+object ResetSweep {
+  def apply(depth: Int): (Bool, UInt) = {
+    val busy = RegInit(true.B)
+    val idx  = RegInit(0.U(log2Ceil(depth).W))
+    when(busy) {
+      idx := idx + 1.U
+      when(idx === (depth - 1).U)(busy := false.B)
+    }
+    (busy, idx)
+  }
+  /** `w`, or while `busy` the write of `init` to entry `idx` (cut to the table's depth). */
+  def write(w: Valid[LutRamWrite], busy: Bool, idx: UInt, init: BigInt = 0): Valid[LutRamWrite] = {
+    val o  = Wire(chiselTypeOf(w))
+    val aw = w.bits.addr.getWidth
+    o.valid     := busy || w.valid
+    o.bits.addr := Mux(busy, idx.pad(aw)(aw - 1, 0), w.bits.addr)
+    o.bits.data := Mux(busy, init.U, w.bits.data)
+    o
+  }
+}
+
 object MultiWriteRam {
   def apply(depth: Int, width: Int, raddr: Seq[UInt], writes: Seq[Valid[LutRamWrite]], clock: Clock): Seq[UInt] = {
     val copies = writes.map(w => LutRam(depth, width, raddr, w, clock))

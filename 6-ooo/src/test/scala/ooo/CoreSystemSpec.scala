@@ -36,6 +36,7 @@ class CoreSystemSpec extends AnyFlatSpec with ChiselSim {
       dut.io.active.poke(true.B)
       dut.io.rxd.poke(true.B)
       dut.io.memInit.valid.poke(false.B)
+      while (!dut.io.ready.peek().litToBoolean) dut.clock.step() // the core sets its tables after reset
       val putc  = ArrayBuffer.empty[Int]
       val txd   = ArrayBuffer.empty[Boolean]
       val loads = ArrayBuffer.empty[(Long, Long)]
@@ -91,8 +92,9 @@ class CoreSystemSpec extends AnyFlatSpec with ChiselSim {
       dut.io.rxd.poke(true.B)
       dut.io.memInit.valid.poke(false.B)
       var exit = -1
-      var cyc  = 0
-      while (exit < 0 && cyc < 1000) {
+      var cyc  = 0 // from reset: mtime counts from there
+      while (!dut.io.ready.peek().litToBoolean) { dut.clock.step(); cyc += 1 } // the core sets its tables after reset
+      while (exit < 0 && cyc < 1000 + 4096) {
         if (dut.io.exit.valid.peek().litToBoolean) exit = dut.io.exit.bits.peek().litValue.toInt
         dut.clock.step()
         cyc += 1

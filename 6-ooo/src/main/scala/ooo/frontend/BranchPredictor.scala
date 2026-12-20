@@ -31,11 +31,13 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
     val rasPush    = Input(Valid(UInt(32.W)))
     val rasPop     = Input(Bool())
     val upd        = Input(Vec(c.intIssueWidth, Valid(new BrResult)))
+    val ready      = Output(Bool()) // the tables are set after reset
   })
 
   val tables = Module(new BpTables)
   val ras    = Module(new Ras)
 
+  io.ready := tables.io.ready
   tables.io.lookupPc := io.lookupPc
   tables.io.lookupEn := io.lookupEn
 

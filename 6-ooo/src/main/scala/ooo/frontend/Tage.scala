@@ -3,7 +3,7 @@ package ooo.frontend
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{LutRam, LutRamWrite}
+import ooo.common.{LutRam, LutRamWrite, ResetSweep}
 import ooo.config.CoreConfig
 
 class TageEntry(implicit c: CoreConfig) extends Bundle {
@@ -28,7 +28,10 @@ class Tage(implicit c: CoreConfig) extends Module {
     val predTaken = Output(Vec(n, Bool()))
     val provider  = Output(Vec(n, UInt(2.W)))
     val upd       = Input(Valid(new BrResult)) // conditional branches only
+    val ready     = Output(Bool())             // the tables are set after reset
   })
+  private val (swp, swpIdx) = ResetSweep((c.tageBaseEntries +: c.tageEntries).max)
+  io.ready := !swp
 
   // The tables are LUT RAM; only the useful bits are registers, as all of them are cleared at once.
   val useful = c.tageEntries.map(e => RegInit(VecInit(Seq.fill(e)(false.B))))
@@ -49,11 +52,12 @@ class Tage(implicit c: CoreConfig) extends Module {
   val pcs    = io.lookupPc :+ u.pc
   val ghs    = slotGh :+ u.gh
   val baseWr = Wire(Valid(new LutRamWrite(c.tageBaseEntries, 2)))
-  val base   = LutRam(c.tageBaseEntries, 2, pcs.map(baseIndex), baseWr, clock, init = 2)
+  val base   = LutRam(c.tageBaseEntries, 2, pcs.map(baseIndex), ResetSweep.write(baseWr, swp, swpIdx, 2), clock, init = 2)
   val tabWr  = c.tageEntries.map(e => Wire(Valid(new LutRamWrite(e, (new TageEntry).getWidth))))
   val tables = (0 until nT).map { t =>
     val addr = pcs.zip(ghs).map { case (p, g) => index(t, p, g) }
-    LutRam(c.tageEntries(t), (new TageEntry).getWidth, addr, tabWr(t), clock).map(_.asTypeOf(new TageEntry))
+    LutRam(c.tageEntries(t), (new TageEntry).getWidth, addr, ResetSweep.write(tabWr(t), swp, swpIdx), clock)
+      .map(_.asTypeOf(new TageEntry))
   }
 
   for (i <- 0 until n) {

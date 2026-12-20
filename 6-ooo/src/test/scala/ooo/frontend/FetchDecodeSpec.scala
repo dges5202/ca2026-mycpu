@@ -133,6 +133,7 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
         val redirect       = Input(new Redirect)
         val decodeRedirect = Output(new Redirect)
         val out            = Output(Vec(c.renameWidth, new MicroOp))
+        val ready          = Output(Bool())
       })
       val mem = Module(new IdealICache(words, 0x1000))
       mem.init.valid := false.B
@@ -160,11 +161,13 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
       fe.io.rasRestore.bits  := 0.U.asTypeOf(new RasSnapshot)
       io.decodeRedirect := fe.io.decodeRedirect
       io.out            := fe.io.out
+      io.ready          := fe.io.bpReady
     }) { dut =>
       dut.io.active.poke(true.B)
       dut.io.stall.poke(false.B)
       dut.io.redirect.valid.poke(false.B)
       dut.io.redirect.target.poke(0.U)
+      while (!dut.io.ready.peek().litToBoolean) dut.clock.step()
 
       var sawRetRedirect = false
       for (_ <- 0 until 40 if !sawRetRedirect) {
@@ -187,6 +190,7 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
       val train    = Input(Bool()) // BTB and PHT: conditional branch at 0x1000, taken to 0x1000
       val out      = Output(Vec(c.renameWidth, new MicroOp))
       val outRas   = Output(Vec(c.renameWidth, new RasSnapshot))
+      val ready    = Output(Bool())
     })
     val mem = Module(new IdealICache(words, 0x1000))
     mem.init.valid := false.B
@@ -194,6 +198,7 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
     val fe  = Module(new Frontend)
     fe.io.imem <> mem.io
     io.outRas      := fe.io.outRas
+    io.ready       := fe.io.bpReady
     fe.io.active   := !io.train
     fe.io.stall    := io.stall
     fe.io.redirect := io.redirect
@@ -246,6 +251,7 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
     dut.io.redirect.valid.poke(false.B)
     dut.io.redirect.target.poke(0.U)
     dut.io.train.poke(false.B)
+    while (!dut.io.ready.peek().litToBoolean) dut.clock.step() // the predictor sets its tables after reset
   }
 
   // A loop through jal, a call and two returns.

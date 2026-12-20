@@ -3,7 +3,7 @@ package ooo.frontend
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{LutRam, LutRamWrite}
+import ooo.common.{LutRam, LutRamWrite, ResetSweep}
 import ooo.config.CoreConfig
 
 /** Shared BTB + gshare (or TAGE, `predictor`) state with `fetchWidth` combinatorial read ports. */
@@ -31,6 +31,7 @@ class BpTables(implicit c: CoreConfig) extends Module {
     val ghSpecNext  = Input(UInt(c.historyBits.W))
     val ghRestore   = Input(Valid(UInt(c.historyBits.W)))
     val upd       = Input(Vec(c.intIssueWidth, Valid(new BrResult)))
+    val ready     = Output(Bool()) // the tables are set after reset
   })
 
   val gh  = RegInit(0.U(c.historyBits.W))
@@ -46,11 +47,12 @@ class BpTables(implicit c: CoreConfig) extends Module {
     gh := io.ghSpecNext
   }
 
-  // The tables are LUT RAM: read in the cycle of the lookup, one write a cycle, nothing valid at power-up.
+  // The tables are LUT RAM: read in the cycle of the lookup, one write a cycle, set one entry a cycle after reset.
+  private val (swp, swpIdx) = ResetSweep(if (useTage) c.btbEntries else c.btbEntries max c.phtEntries)
   val btbWr = Wire(Valid(new LutRamWrite(c.btbEntries, (new BtbEntry).getWidth)))
   btbWr.valid := false.B
   btbWr.bits  := DontCare
-  val btb = LutRam(c.btbEntries, (new BtbEntry).getWidth, io.lookupPc.map(btbIndex), btbWr, clock)
+  val btb = LutRam(c.btbEntries, (new BtbEntry).getWidth, io.lookupPc.map(btbIndex), ResetSweep.write(btbWr, swp, swpIdx), clock)
   for (i <- 0 until n) {
     val pc  = io.lookupPc(i)
     val e   = btb(i).asTypeOf(new BtbEntry)
@@ -103,6 +105,7 @@ class BpTables(implicit c: CoreConfig) extends Module {
     io.predTaken     := tage.io.predTaken
     io.phtPrev       := tage.io.provider
     io.phtIdx.foreach(_ := 0.U)
+    io.ready := !swp && tage.io.ready
     tage.io.upd.valid := false.B
     tage.io.upd.bits  := io.upd(0).bits
     train(
@@ -116,7 +119,8 @@ class BpTables(implicit c: CoreConfig) extends Module {
     phtWr.bits  := DontCare
     val idx = (0 until n).map(i => Gshare.index(io.lookupPc(i), io.slotGh(i), c.historyBits))
     val trainRead = if (c.phtTrainCurrent) Seq(phtWr.bits.addr) else Nil
-    val pht = LutRam(c.phtEntries, 2, idx ++ trainRead, phtWr, clock, init = 2)
+    val pht = LutRam(c.phtEntries, 2, idx ++ trainRead, ResetSweep.write(phtWr, swp, swpIdx, 2), clock, init = 2)
+    io.ready := !swp
     for (i <- 0 until n) {
       io.predTaken(i) := pht(i)(1)
       io.phtPrev(i)   := pht(i)

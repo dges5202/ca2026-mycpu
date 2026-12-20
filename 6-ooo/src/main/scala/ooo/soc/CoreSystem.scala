@@ -29,6 +29,8 @@ class CoreSystem(
   implicit val c: CoreConfig = conf
   val io = IO(new Bundle {
     val active      = Input(Bool())
+    /** The core has set its tables after reset ([[Core]] `ready`). */
+    val ready       = Output(Bool())
     val commitTrace = Output(Vec(c.commitWidth, Valid(new CommitTrace)))
     val trapTrace   = Output(Valid(new TrapTrace))
     /** Test visibility (M6): mispredict found at execute / redirect found at decode in this cycle. */
@@ -66,6 +68,7 @@ class CoreSystem(
 
   core.io.hartId                          := 0.U
   core.io.active                          := io.active
+  io.ready                                := core.io.ready
   core.io.redirect.valid                  := false.B
   core.io.redirect.target                 := 0.U
   core.io.stall                           := false.B

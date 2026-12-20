@@ -4,7 +4,7 @@ package ooo
 import chisel3._
 import chisel3.util._
 import ooo.commit.{RecoveryManager, Rob, RobComplete}
-import ooo.common.{AgeTag, LutRam, LutRamWrite, MicroOp, RasSnapshot, Redirect, UndoRecord}
+import ooo.common.{AgeTag, LutRam, LutRamWrite, MicroOp, ResetSweep, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.csr.{CsrFile, CsrOp, CoreEvents, CyclePartition, CycleState, Trap}
 import ooo.exec.{DivUnit, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
@@ -65,6 +65,8 @@ class Core(
   val io = IO(new Bundle {
     val hartId         = Input(UInt(32.W))
     val active         = Input(Bool())
+    /** The predictor tables are set after reset (one entry a cycle, as RSD while reset is held); fetch waits for it. */
+    val ready          = Output(Bool())
     /** Writes one 64-bit entry of main memory, while the core is not active (with `memImage`, D-094). */
     val memInit        = Flipped(Valid(new MemInit))
     val redirect       = Input(new Redirect)
@@ -365,12 +367,16 @@ class Core(
   // set on a violation, cleared only by reset. A predicted load waits for all older store addresses.
   val mdpIdxBits = log2Ceil(c.mdpEntries)
   def mdpIdx(pc: UInt): UInt = pc(mdpIdxBits + 1, 2)
-  // In LUT RAM: all clear at power-up; unlike RSD a later reset does not clear it (as the branch predictor's tables).
+  // In LUT RAM, cleared one entry a cycle after reset (as the branch predictor's tables, which take as long or longer:
+  // fetch waits for those).
+  require(c.mdpEntries <= c.btbEntries)
+  private val (mdpSwp, mdpSwpIdx) = ResetSweep(c.mdpEntries)
   private val mdpWr = Wire(Valid(new LutRamWrite(c.mdpEntries, 1)))
   mdpWr.valid     := violReg
   mdpWr.bits.addr := mdpIdx(violInfo.pc)
   mdpWr.bits.data := 1.U
-  private val mdpRd = LutRam(c.mdpEntries, 1, frontend.io.out.map(u => mdpIdx(u.pc)), mdpWr, clock)
+  io.ready := frontend.io.bpReady && !mdpSwp
+  private val mdpRd = LutRam(c.mdpEntries, 1, frontend.io.out.map(u => mdpIdx(u.pc)), ResetSweep.write(mdpWr, mdpSwp, mdpSwpIdx), clock)
   val violCount = RegInit(0.U(32.W))
   when(violValid) {
     violCount := violCount + 1.U

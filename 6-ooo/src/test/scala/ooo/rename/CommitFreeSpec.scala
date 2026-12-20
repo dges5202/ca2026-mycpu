@@ -25,6 +25,8 @@ class CommitFreeSpec extends AnyFlatSpec with ChiselSim {
         dut.io.commit(i).valid.poke(false.B)
         dut.io.commit(i).bits.poke(0.U.asTypeOf(new CommitRecord))
       }
+      // the free list is filled one row a cycle after reset
+      dut.reset.poke(true.B); dut.clock.step(); dut.reset.poke(false.B); dut.clock.step(64)
 
       // Allocate writing x1 repeatedly until freelist would stall (4 free regs)
       val allocated = scala.collection.mutable.ArrayBuffer.empty[BigInt]

@@ -64,6 +64,8 @@ class RenameSpec extends AnyFlatSpec with ChiselSim {
       for (i <- 0 until c.renameWidth) {
         dut.io.in(i).poke(0.U.asTypeOf(new MicroOp))
       }
+      // the free list is filled one row a cycle after reset
+      dut.reset.poke(true.B); dut.clock.step(); dut.reset.poke(false.B); dut.clock.step(64)
       // addi x1, x0, 1 ; add x2, x1, x0  (second consumes first's dest)
       dut.io.in(0).valid.poke(true.B)
       dut.io.in(0).hasRd.poke(true.B)

@@ -260,9 +260,7 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim with SharedSim[Core] {
     val seen = check(dut, note, body :+ jal(0, -4 * body.size), 0 until 40, n = 3000) // the loop jal is predicted once trained
     val n    = seen.count(_._2.slot == 1)
     note += s"$n of them between the two slots"
-    // Was n > 3. Since the predictor tables are LUT RAM (M9), a reset no longer clears them, so every run after the first
-    // starts with the loop predicted and the cases repeat: 3 of 40 (also with 80 arrival times).
-    assert(n >= 3)
+    assert(n > 3)
   }
 
   it should "be precise at any cycle of a mixed program" in report("t7")

@@ -66,7 +66,7 @@ object SharedSim {
   /** Resets `dut` (a `Core` built with `memImage`) and writes `words` (32-bit, from `base`) into its
     * instruction memory, then `data` (bytes from `dataBase`) into its data memory (with one main memory,
     * both into it, the data after), 8 bytes a cycle with the core not active; the rest is 0 after the
-    * reset. Leaves the core active, in the cycle after the last write.
+    * reset. Then waits until the core has set its tables after the reset. Leaves the core active.
     */
   def loadCore(dut: Core, base: BigInt, words: Seq[BigInt], dataBase: BigInt = 0, data: Seq[Int] = Seq.empty): Unit = {
     dut.io.active.poke(false.B)
@@ -92,6 +92,7 @@ object SharedSim {
       if (v != 0) write(dataBase + 8 * e, v, toData = true)
     }
     dut.io.memInit.valid.poke(false.B)
+    while (!dut.io.ready.peek().litToBoolean) dut.clock.step()
     dut.io.active.poke(true.B)
   }
 }

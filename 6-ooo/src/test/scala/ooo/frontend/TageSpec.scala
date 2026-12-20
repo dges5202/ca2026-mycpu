@@ -75,6 +75,7 @@ class TageSpec extends AnyFlatSpec with ChiselSim {
         var wrong = 0
         var freeFails = 0
         dut.reset.poke(true.B); dut.io.upd.valid.poke(false.B); dut.clock.step(); dut.reset.poke(false.B)
+        while (!dut.io.ready.peek().litToBoolean) dut.clock.step() // the tables are set one entry a cycle
         for (n <- 0 until 12000) {
           val k = if (r.nextInt(if (n < 8000) 400 else 20) == 0) r.nextInt(pcs.size) else n % pcs.size
           val look = Seq(pcs(k), pcs(r.nextInt(pcs.size)))
