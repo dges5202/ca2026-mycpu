@@ -212,6 +212,7 @@ class RiscvTestsCosimSpec extends AnyFlatSpec with ChiselSim {
         dut.io.memInit.bits.data.poke((BigInt(0x00000013) << 32 | jal0(off)).U)
         dut.clock.step()
         dut.io.memInit.valid.poke(false.B)
+        while (!dut.io.ready.peek().litToBoolean) dut.clock.step() // the core sets its tables after reset
         dut.io.active.poke(true.B)
 
         val maxCycles = t.golden.size * 12 + 400 + 4000 // + 4000: a fence.i flushes the caches first
