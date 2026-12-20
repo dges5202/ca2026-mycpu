@@ -1742,3 +1742,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - To be stated in the report: the window was left out after its CoreMark result was seen. No Dhrystone or Embench IPC had been looked at for any M7 configuration.
 - Decided by: the student.
 - Affects: `docs/ooo-configs.md`. The window stays in the ablation results.
+
+## D-116: `mhpmevent` gets 5 bits, and `mhpmcounter3` to `mhpmcounter31` are all implemented
+
+- Date: 2026-12-20
+- Status: Decided
+- Area: RTL / M7, counters
+- Context: the new partition and the event counters of the spec are 23 events. T3's field has 4 bits and 8 counters. The spec asks for one of two ways, and to state which.
+- Options considered: A, widen the field and implement more counters, so that one run counts everything (recommended by Claude Code); B, keep 4 bits and 8 counters and collect over several runs.
+- Decision: A (student: 「A」).
+- Area is not an argument against it: the spec disables the performance counters for synthesis.
+- Decided by: the student.
+- Affects: `CoreEvents`, `CsrFile`, `CoreConfig.hpmCounters`; T3's event IDs 1 to 8 no longer apply to this core.

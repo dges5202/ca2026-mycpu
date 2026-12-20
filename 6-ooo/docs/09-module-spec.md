@@ -196,14 +196,18 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 ## 7. CSR & HPM (`ooo.csr`)
 
 ### `CsrFile` (`src/main/scala/ooo/csr/CsrFile.scala`)
-- **Role:** Adapted from Lab 3 `CsrFile` (Zicsr, `mstatus`/`mepc`/`mcause`/`mtvec`/`misa`, `mcycle`, `minstret` with `retireCount` for `commitWidth > 1`, `mhpmcounter3..10` / `mhpmevent3..10`). Trap cycles do not increment `minstret`; after a CSR write to `minstret[h]` the next retiring instruction (the writer) is not counted (RSD `minstretWritePending`).
-- **I/O:** `csr.cmd`, `mret`, `trap(exception/interrupt/cause/epc/tval)`, `retired`, `retireCount(3)`, `events(8)`, `msip/mtip/meip`, `time` → `mcycle_value`, `minstret_value`, `trap.handler_pc`, `irq.valid`.
+- **Role:** Adapted from Lab 3 `CsrFile` (Zicsr, `mstatus`/`mepc`/`mcause`/`mtvec`/`misa`, `mcycle`, `minstret` with `retireCount` for `commitWidth > 1`, `mhpmcounter3..31` / `mhpmevent3..31` with 5-bit event IDs, D-116; `CoreConfig.hpmCounters = 0` removes them for synthesis). Trap cycles do not increment `minstret`; after a CSR write to `minstret[h]` the next retiring instruction (the writer) is not counted (RSD `minstretWritePending`).
+- **I/O:** `csr.cmd`, `mret`, `trap(exception/interrupt/cause/epc/tval)`, `retired`, `retireCount(3)`, `events` (`CoreEvents`, 0 to 7 each per cycle), `msip/mtip/meip`, `time` → `mcycle_value`, `minstret_value`, `trap.handler_pc`, `irq.valid`.
 - **Cycle / Latency:** **0 cycles** CSR read; **1 cycle** CSR write / counter increment / trap state update.
 
-### `HpmClassifier` (`src/main/scala/ooo/csr/HpmEvents.scala`)
-- **Not yet the spec's new partition.** `CycleState` (`csr/CycleState.scala`, priority D-111) gives the raw conditions of each cycle to the harness (`+states=`), and `scripts/cycle-partition.py` classifies them.
-- **Role:** Classifies every non-retire cycle into exactly one D12 partition event (1..8) for `mcycle` accounting identity.
+### `CoreEvents`, `CyclePartition` (`src/main/scala/ooo/csr/CoreEvents.scala`)
+- **Role:** the list of events by ID, and the partition: every cycle without a commit is in exactly one of 9 events, by the priority of D-111. Definitions: [`m7-counters.md`](../comparison/results/m7-counters.md).
+- The signals are made at the end of `Core`; replay causes come from three masks over the physical registers that remember why a register last had no data.
+- `CycleState` (`csr/CycleState.scala`) gives the raw conditions to the harness too (`+states=`), for the finer table of `scripts/cycle-partition.py`.
 - **Cycle / Latency:** **0 cycles** (combinational).
+
+### Pipeline log (`CoreConfig.pipeLog`)
+- Off by default, and then no hardware. `PIPE_LOG=1 scripts/build-bench-sim.sh <dir>` prints what every stage holds to stderr; `scripts/kanata.py` turns it into a Kanata 0004 trace for Konata.
 
 ---
 

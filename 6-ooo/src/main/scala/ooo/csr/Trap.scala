@@ -41,10 +41,13 @@ object Trap {
   }
 }
 
+/** The programmable counters (D-116): `mhpmcounter3` to `mhpmcounter31`, with the events of [[CoreEvents]]. */
 object Counters {
-  val firstHpm     = 3
-  val programmable = 8
-  def isHpm(n: Int): Boolean = n >= firstHpm && n < firstHpm + programmable
-  val eventBits    = 4
-  val inhibitMask: Long = 0x7fdL
+  val firstHpm        = 3
+  val maxProgrammable = 29
+  val eventBits       = 5
+  require(CoreEvents.count <= (1 << eventBits))
+
+  /** The bits of `mcountinhibit` that exist with `n` programmable counters: CY, IR and theirs (bit 1 is hardwired 0). */
+  def inhibitMask(n: Int): Long = 5L | (((1L << n) - 1) << firstHpm)
 }

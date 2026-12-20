@@ -27,7 +27,7 @@ class CsrFileSpec extends AnyFlatSpec with ChiselSim {
     dut.io.time.poke(0.U)
     dut.io.retired.poke(false.B)
     dut.io.retireCount.poke(0.U)
-    for (i <- 0 until HpmEvents.count) dut.io.events(i).poke(false.B)
+    dut.io.events.foreach(_.poke(0.U))
   }
 
   it should "count mcycle and multi-retire minstret; skip on trap" in {
@@ -65,6 +65,60 @@ class CsrFileSpec extends AnyFlatSpec with ChiselSim {
       assert((misa & (1L << 8)) != 0) // I
       assert((misa & (1L << 12)) != 0) // M
       dut.io.csr.illegal.expect(false.B)
+    }
+  }
+
+  it should "add any event to any of the 29 counters, by more than one per cycle (D-116)" in {
+    simulate(new CsrFile(0x1000)) { dut =>
+      idle(dut)
+      val rnd = new scala.util.Random(3)
+      def csrrw(addr: Int, v: BigInt): BigInt = {
+        dut.io.csr.cmd.valid.poke(true.B)
+        dut.io.csr.cmd.bits.op.poke(CsrOp.Rw)
+        dut.io.csr.cmd.bits.addr.poke(addr.U)
+        dut.io.csr.cmd.bits.rs1.poke(1.U)
+        dut.io.csr.cmd.bits.rs1_data.poke(v.U)
+        dut.io.csr.illegal.expect(false.B)
+        val old = dut.io.csr.rdata.peek().litValue
+        dut.clock.step()
+        dut.io.csr.cmd.valid.poke(false.B)
+        old
+      }
+      val all = (BigInt(1) << 32) - 1
+      csrrw(Csr.Mcountinhibit, all)
+      assert(csrrw(Csr.Mcountinhibit, all) == all - 2, "every counter can stop")
+      val event = Seq.tabulate(29)(i => if (i < 8) 24 + i else rnd.nextInt(CoreEvents.count)) // 24 to 31: no such event
+      for (i <- 0 until 29) csrrw(Csr.mhpmevent(3 + i), event(i) + 32) // bits above the field are ignored
+      val sum = Array.fill(32)(0)
+      csrrw(Csr.Mcountinhibit, 0)
+      for (_ <- 0 until 300) {
+        for (e <- 0 until CoreEvents.count) {
+          val n = rnd.nextInt(8)
+          dut.io.events(e).poke(n.U)
+          if (e > 0) sum(e) += n // event 0 is none
+        }
+        dut.clock.step()
+      }
+      dut.io.events.foreach(_.poke(0.U))
+      for (i <- 0 until 29) {
+        assert(csrrw(Csr.mhpmcounter(3 + i), 0) == sum(event(i)), s"mhpmcounter${3 + i}, event ${event(i)}")
+        assert(csrrw(Csr.mhpmevent(3 + i), 0) == event(i))
+      }
+    }
+  }
+
+  it should "have no programmable counter with programmable = 0 (synthesis)" in {
+    simulate(new CsrFile(0x1000, programmable = 0)) { dut =>
+      idle(dut)
+      dut.io.events.foreach(_.poke(1.U))
+      dut.io.csr.cmd.valid.poke(true.B)
+      dut.io.csr.cmd.bits.rs1_data.poke(1.U)
+      for (a <- Seq(Csr.mhpmevent(3), Csr.mhpmcounter(3), Csr.mhpmcounter(31))) {
+        dut.io.csr.cmd.bits.addr.poke(a.U)
+        dut.clock.step(2)
+        dut.io.csr.rdata.expect(0.U)
+        dut.io.csr.illegal.expect(false.B)
+      }
     }
   }
 }

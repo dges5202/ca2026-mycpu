@@ -9,8 +9,11 @@
 // +full adds `inst rd rdVal memValid memWrite memAddr memBytes memData` to each (scripts/spike-compare.py).
 // +states=<file> writes how many cycles had each `CycleState` with each number of commits: `commits state cycles`
 // (scripts/cycle-partition.py).
+// `events:` counts ooo.csr.CoreEvents over the whole run, `region:` between the first two SimCtrl MARK writes (the timed
+// region of every benchmark).
 // State without a reset value starts at 0; the +verilator options start it at random instead.
-// Exit status: the program's own EXIT code; 124 if it did not exit in time; 2 for a bad ELF.
+// Exit status: the program's own EXIT code; 124 if it did not exit in time; 2 for a bad ELF; 3 if the
+// partition events do not add up to the cycles without a commit.
 #include <cinttypes>
 #include <cstdint>
 #include <cstdio>
@@ -40,6 +43,30 @@ namespace {
                    t.io_commitTrace_##i##_bits_mem_bits_data);                                                  \
     std::fputc('\n', events);                                                                                   \
   }
+
+// `ooo.csr.CoreEvents.names`, in the same order.
+const char* const kEvents[] = {"none", "commit_cycle", "commit_below_width", "serial_trap",
+                               "front_empty", "rob_full", "iq_full", "lsq_full",
+                               "head_dcache_miss", "head_device", "head_executing", "other",
+                               "replay_load_miss", "replay_load_late", "replay_chain", "replay_fencei",
+                               "misp_cond", "misp_btb", "misp_ras", "icache_miss",
+                               "dcache_miss", "mshrs_busy", "order_violation", "load_forwarded"};
+constexpr int kNumEvents = sizeof kEvents / sizeof *kEvents, kSerialTrap = 3, kOther = 11;  // the partition is 3 to 11
+static_assert(sizeof(VCoreSystem::io_events) * 2 == kNumEvents, "the list of events is not that of CoreEvents");
+
+// Prints the counts and whether the partition adds up to the cycles without a commit.
+bool report(const char* what, const uint64_t* ev, uint64_t cycles) {
+  std::printf("%s: cycles %" PRIu64, what, cycles);
+  uint64_t partition = 0;
+  for (int e = 1; e < kNumEvents; e++) {
+    std::printf(" %s %" PRIu64, kEvents[e], ev[e]);
+    if (e >= kSerialTrap && e <= kOther) partition += ev[e];
+  }
+  const bool exact = cycles - ev[1] == partition;
+  std::printf("\npartition of %s: cycles - commit_cycle %" PRIu64 ", sum %" PRIu64 ": %s\n", what, cycles - ev[1], partition,
+              exact ? "equal" : "NOT EQUAL");
+  return exact;
+}
 
 // Instructions that commit in this cycle. COMMIT_WIDTH: set by scripts/build-bench-sim.sh, 2 or 4.
 unsigned commits(const VCoreSystem& t) {
@@ -149,11 +176,19 @@ int main(int argc, char** argv) {
   int exitCode = -1;
   uint64_t cycles = 0, retired = 0, brExec = 0, brCommit = 0, brDecode = 0, icMiss = 0, dcMiss = 0, fetchGroups = 0, fetched = 0;
   std::unordered_map<uint64_t, uint64_t> states;  // commits << 32 | CycleState -> cycles
+  uint64_t ev[kNumEvents] = {}, region[kNumEvents] = {}, regionCycles = 0;
+  int marks = 0;
   while (exitCode < 0 && cycles < maxCycles && !ctx.gotFinish()) {
     if (t.io_putc_valid) std::putchar(t.io_putc_bits);
     if (t.io_exit_valid) exitCode = t.io_exit_bits;
     retired += commits(t);
     if (statesPath) states[(uint64_t(commits(t)) << 32) | t.io_cycleState]++;
+    for (int w = 0; w < kNumEvents / 8; w++)
+      for (uint32_t v = t.io_events[w], e = w * 8; v; v >>= 4, e++) ev[e] += v & 15;
+    if (t.io_mark && ++marks <= 2) {  // counts from the cycle after the first mark to that of the second
+      for (int e = 0; e < kNumEvents; e++) region[e] = ev[e] - region[e];
+      regionCycles = cycles - regionCycles;
+    }
     brExec += t.io_brMissExec;
     brCommit += __builtin_popcount(t.io_commitMisp);
     brDecode += t.io_brMissDecode;
@@ -180,6 +215,8 @@ int main(int argc, char** argv) {
               " ic_miss %" PRIu64 " dc_load_miss %" PRIu64 " violations %u"
               " fetch_groups %" PRIu64 " fetched %" PRIu64 " br_miss_commit %" PRIu64 "\n",
               exitCode, cycles, retired, brExec, brDecode, icMiss, dcMiss, t.io_violationCount, fetchGroups, fetched, brCommit);
+  bool exact = report("events", ev, cycles);
+  if (marks >= 2) exact &= report("region", region, regionCycles);
   if (events) std::fclose(events);
   if (statesPath) {
     FILE* f = std::fopen(statesPath, "w");
@@ -188,5 +225,5 @@ int main(int argc, char** argv) {
     if (f) std::fclose(f);
   }
   t.final();
-  return exitCode < 0 ? 124 : exitCode;
+  return exitCode < 0 ? 124 : exact ? exitCode : 3;
 }

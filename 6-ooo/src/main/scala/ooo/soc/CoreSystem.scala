@@ -6,7 +6,7 @@ import chisel3.util._
 import ooo.{CommitTrace, Core}
 import ooo.common.{RasSnapshot, UndoRecord}
 import ooo.config.CoreConfig
-import ooo.csr.CycleState
+import ooo.csr.{CoreEvents, CycleState}
 import ooo.dev.{Clint, SimCtrl, Uart}
 
 /** The core with T5's devices behind its device port (D-091): CLINT, UART and SimCtrl on a [[DevBus]].
@@ -39,6 +39,8 @@ class CoreSystem(
     val fetched      = Output(UInt(log2Ceil(conf.fetchWidth + 1).W))
     val dcMiss       = Output(Bool())
     val brMissExecPc = Output(UInt(32.W))
+    /** `CoreEvents`, 4 bits each, event 0 in the lowest. */
+    val events       = Output(UInt((4 * CoreEvents.count).W))
     val commitMisp   = Output(UInt(c.commitWidth.W))
     val cycleState   = Output(UInt((new CycleState).getWidth.W))
     val violationCount = Output(UInt(32.W))
@@ -93,6 +95,7 @@ class CoreSystem(
   io.fetched      := core.io.fetched
   io.dcMiss       := core.io.dcMiss
   io.brMissExecPc := core.io.brMissExecPc
+  io.events       := VecInit(core.io.events.map(_.pad(4))).asUInt
   io.commitMisp   := core.io.commitMisp.asUInt
   io.cycleState   := core.io.cycleState.asUInt
   io.violationCount := core.io.violationCount

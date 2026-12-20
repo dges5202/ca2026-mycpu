@@ -16,6 +16,7 @@ class RobEnq(implicit c: CoreConfig) extends Bundle {
   val serialize = Bool()
   val exception = Bool()
   val cause     = UInt(5.W)
+  val btbMisp   = Bool() // decode corrected its prediction
 }
 
 class RobComplete(implicit c: CoreConfig) extends Bundle {
@@ -41,6 +42,7 @@ class RobEntry(implicit c: CoreConfig) extends Bundle {
   val cause     = UInt(5.W)
   val tval      = UInt(32.W)
   val refetch   = Bool() // device load to fetch again, serialized (D-092)
+  val btbMisp   = Bool()
   val misp      = Bool() // a branch or jump that execute found mispredicted (counted at commit)
   val wrap      = Bool()
 }
@@ -60,6 +62,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     val flushTag  = Input(Valid(UInt(c.robTagBits.W))) // squash strictly younger
     val mispTag   = Input(Valid(UInt(c.robTagBits.W))) // the mispredicted branch being recovered
     val commitMisp = Output(Vec(c.commitWidth, Bool())) // test visibility: this slot commits one
+    val commitBtbMisp = Output(Vec(c.commitWidth, Bool())) // this slot commits one that decode corrected
     val commit    = Output(Vec(c.commitWidth, Valid(new CommitRecord)))
     val headTag   = Output(UInt(c.robTagBits.W))
     val headValid = Output(Bool())
@@ -130,6 +133,7 @@ class Rob(implicit c: CoreConfig) extends Module {
       e.serialize := io.enq(i).bits.serialize
       e.exception := io.enq(i).bits.exception
       e.cause     := io.enq(i).bits.cause
+      e.btbMisp   := io.enq(i).bits.btbMisp
       e.wrap      := aWrap
       entries(aIdx) := e
     }
@@ -276,6 +280,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     io.commit(i).valid := commitV(i)
     io.commit(i).bits  := commitB(i)
     io.commitMisp(i)   := commitV(i) && entries(headIdx + i.U).misp
+    io.commitBtbMisp(i) := commitV(i) && entries(headIdx + i.U).btbMisp
   }
 
   private val afterE = entries(headIdx + c.commitWidth.U)

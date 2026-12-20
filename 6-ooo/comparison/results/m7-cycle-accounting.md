@@ -4,7 +4,7 @@ Date: 2026-12-19. Sum of the three layouts (pads 0, 644, 1280), whole runs, not 
 Tool: `bench-sim <elf> +states=<file>`, then `scripts/cycle-partition.py`. The core gives raw conditions (`CycleState`); the script applies the priority.
 
 **A priority-based partition, not a causal breakdown.** Every cycle without a commit is in exactly one category, and the sum equals the cycles minus the cycles
-with a commit (the script asserts it). Still open: the counters behind `mhpmevent`, and RSD's side.
+with a commit (the script asserts it). The counters behind `mhpmevent` and RSD's side: [`m7-counters.md`](m7-counters.md).
 
 ## Findings
 

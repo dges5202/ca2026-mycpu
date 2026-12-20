@@ -147,6 +147,11 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     val headMiss    = Output(Bool())
     val headDev     = Output(Bool())
     val lqFull      = Output(Bool())
+    /** A load got all its bytes from the SQ. */
+    val forwarded   = Output(Bool())
+    /** The load with tag `askTag` has no data yet because of a D$ miss (its own, or it waits for an MSHR). */
+    val askTag      = Input(UInt(c.robTagBits.W))
+    val askMissed   = Output(Bool())
     val sqFull      = Output(Bool())
   })
 
@@ -430,6 +435,8 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   io.headRas := Mux1H(headOh, lq.map(_.rasSnap))
   private def headLoad(p: LqEntry => Bool): Bool =
     VecInit(lq.zip(headOh).map { case (e, h) => h && e.addrValid && !e.done && p(e) }).asUInt.orR
+  io.forwarded := respFire && allFwd
+  io.askMissed := VecInit(lq.map(e => e.valid && e.robTag === io.askTag && (e.own || e.wConf || e.wFull))).asUInt.orR
   io.headMiss := headLoad(e => !DevPort.isDevice(e.addr) && (e.own || e.wConf || e.wFull))
   io.headDev  := headLoad(e => DevPort.isDevice(e.addr))
   io.lqFull   := lqCount > (c.lqEntries - c.renameWidth).U

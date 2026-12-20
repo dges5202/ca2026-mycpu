@@ -260,7 +260,9 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim with SharedSim[Core] {
       i(4, 1, 0, 9)
     )
     val res = run(prog, rndMem)
-    assert(res.issued.contains(0x1f), s"lane masks seen: ${res.issued.toSeq.sorted.map(_.toBinaryString)}")
+    // the complex, load and store lanes and 2 int lanes (there may be more)
+    def every(mask: Int): Boolean = (mask >> c.intIssueWidth) == 7 && Integer.bitCount(mask & ((1 << c.intIssueWidth) - 1)) >= 2
+    assert(res.issued.exists(every(_)), s"lane masks seen: ${res.issued.toSeq.sorted.map(_.toBinaryString)}")
   }
 
   it should "lose 3 cycles per jal, which decode corrects (the predictor is untrained)" in report("t5")

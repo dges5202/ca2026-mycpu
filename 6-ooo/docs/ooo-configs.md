@@ -30,7 +30,7 @@ Every configuration in the first table has to pass every test of the spec's Veri
 | D$ MSHRs | 2 | 2 | = | = | = | = |
 | Multiplier / divider | 3 stages / early termination | the same | = | = | = | = |
 
-`=` means as `RsdMatched`. Front-end depth is fixed in the RTL at RSD's stages; it is not a parameter yet, although the spec lists it as one.
+`=` means as `RsdMatched`. Front-end depth is `frontEndStages`, 5 in every configuration (NP, IF, PD, ID, RN, as RSD); each one more is an empty stage between IF and PD.
 
 All measured configurations are in one table under [Choice of the best configuration](#choice-of-the-best-configuration).
 
@@ -50,7 +50,7 @@ Full comparison, row by row: [`02-rsd-matched-params.md`](02-rsd-matched-params.
 
 - **Replay:** only instructions that read invalid data are issued again. Their own result is invalid too, so dependents of dependents are covered.
   The spec describes RSD as squashing everything issued after the load; RSD v1.2.0's source replays only uops with an invalid operand
-  ([D-087](../decision.md)), and this core follows the source. Replays are counted in total, **not yet by cause**.
+  ([D-087](../decision.md)), and this core follows the source. Replays are counted by cause ([`m7-counters.md`](../comparison/results/m7-counters.md)).
 - **Fetch:** a fetch may span 1 line in `RsdMatched` and 2 in `CrossLine` and all 4-wide configurations; 1.77, 1.86 and 3.1 instructions per fetch cycle on CoreMark.
 - **Recovery:** reorder-buffer walk, as many instructions per cycle as the rename width (2 or 4), no checkpoints ([D-008](../decision.md)). Global history and return-address stack come back from
   the snapshot that the branch carries.

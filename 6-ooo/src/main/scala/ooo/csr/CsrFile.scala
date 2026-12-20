@@ -111,7 +111,7 @@ class InterruptRequest extends Bundle {
   * ([[InterruptRequest]]); `msip`, `mtip` and `meip` are the interrupt lines (levels, from the
   * CLINT, and from SimCtrl and the UART); `time` is the CLINT's `mtime`; `retired` is high in a
   * cycle in which an instruction retires; `events` is the event vector of the cycle
-  * ([[HpmEvents]], [[HpmClassifier]]); `mip` is the value of the `mip` CSR in this cycle, the one
+  * ([[CoreEvents]], [[CyclePartition]]); `mip` is the value of the `mip` CSR in this cycle, the one
   * the interrupt decision uses and a `csrr mip` reads (for the retire record).
   *
   * '''Contract with the core.''' Each of the following is presented for exactly one cycle, the one
@@ -140,19 +140,19 @@ class InterruptRequest extends Bundle {
   *   - `mcause`: the Interrupt bit and a 5-bit code. It is WARL: a CSR write of a value outside
   *     the set that Sail stores for such a hart (`mycpu.common.Trap.legalCause`; more causes than
   *     this hart raises) leaves it as it was;
-  *   - `mcountinhibit`: bit 0 stops `mcycle`, bit 2 `minstret`, bits 3 to 10 `mhpmcounter3..10`;
-  *     the others read 0 ([[CsrFile.inhibitMask]]);
+  *   - `mcountinhibit`: bit 0 stops `mcycle`, bit 2 `minstret`, bits 3 to 31 `mhpmcounter3..31`
+  *     ([[Counters.inhibitMask]]);
   *   - `mcycle[h]`, `minstret[h]` and the programmable counters of `Counters`
-  *     (`mhpmcounter3..10[h]`): 64-bit counters, each half writable;
-  *     `mhpmevent3..10`: 4 bits, an event ID (0 and the IDs 9 to 15, which no event has, select
-  *     no event); `mhpmcounter11..31[h]` and `mhpmevent11..31`: 0, writes ignored;
+  *     (`mhpmcounter3..31[h]`): 64-bit counters, each half writable;
+  *     `mhpmevent3..31`: 5 bits, an event ID of [[CoreEvents]] (0 and the IDs that no event has
+  *     select no event) (D-116; T3 has 8 counters and 4 bits);
   *   - `cycle[h]`, `time[h]`, `instret[h]`, `hpmcounter3..31[h]`: the read-only user shadows of
   *     the counters, and `time` from the CLINT.
   * Every writable CSR resets to 0, except `mtvec`.
   *
   * '''Counters''' (T3-04). `mcycle` counts every clock cycle and `minstret` every cycle in which
-  * an instruction retires. `mhpmcounter<n>` counts the cycles in which the event of
-  * `mhpmevent<n>` is high in `events`. A counter whose `mcountinhibit` bit is set stands still;
+  * an instruction retires. `mhpmcounter<n>` adds what the event of `mhpmevent<n>` has in
+  * `events` in each cycle. A counter whose `mcountinhibit` bit is set stands still;
   * the bit that decides is the one before the cycle, so the instruction that writes
   * `mcountinhibit` is still counted, or not, by the old value. A CSR write to either half of a
   * counter replaces the increment of that cycle: the instruction after a write of `v` reads `v`,
@@ -160,8 +160,11 @@ class InterruptRequest extends Bundle {
   *
   * @param mtvecReset
   *   the reset value of `mtvec` (T3-02: the RAM base, direct mode)
+  * @param programmable
+  *   how many `mhpmcounter` exist, from 3 on; the others read 0 (0 for synthesis)
   */
-class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
+class CsrFile(mtvecReset: Long = 0x80000000L, programmable: Int = Counters.maxProgrammable) extends Module {
+  require(programmable >= 0 && programmable <= Counters.maxProgrammable)
   require(mtvecReset >= 0 && mtvecReset < (1L << 32) && (mtvecReset & 2) == 0, "mtvec resets to mode 0 or 1")
   import CsrFile._
 
@@ -177,7 +180,7 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
     val retired = Input(Bool()) // any retire (HPM / identity); minstret uses retireCount
     /** How many instructions retire this cycle (OoO commit width). 0 when none / trap. */
     val retireCount = Input(UInt(3.W))
-    val events  = Input(HpmEvents.vector)
+    val events  = Input(CoreEvents.vector)
     val mip     = Output(UInt(32.W))
     val mcycle_value   = Output(UInt(64.W))
     val minstret_value = Output(UInt(64.W))
@@ -197,10 +200,10 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
   val mcountinhibit    = RegInit(0.U(32.W))
   val mcycle           = RegInit(0.U(64.W))
   val minstret         = RegInit(0.U(64.W))
-  // the programmable counters and their events (`Counters`: mhpmcounter3..10, mhpmevent3..10)
+  // the programmable counters and their events (mhpmcounter3.., mhpmevent3..)
   // are elements 0 to programmable - 1
-  val hpm_counters = RegInit(VecInit(Seq.fill(programmable)(0.U(64.W))))
-  val hpm_events   = RegInit(VecInit(Seq.fill(programmable)(0.U(Counters.eventBits.W))))
+  val hpm_counters = Seq.fill(programmable)(RegInit(0.U(64.W)))
+  val hpm_events   = Seq.fill(programmable)(RegInit(0.U(Counters.eventBits.W)))
 
   io.mcycle_value   := mcycle
   io.minstret_value := minstret
@@ -225,7 +228,7 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
     case 0                      => Some(mcycle)
     case 1                      => Some(io.time)
     case 2                      => Some(minstret)
-    case n if Counters.isHpm(n) => Some(hpm_counters(n - firstHpm))
+    case n if n >= firstHpm && n < firstHpm + programmable => Some(hpm_counters(n - firstHpm))
     case _                      => None
   }
 
@@ -323,13 +326,13 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
     mcause_code      := wdata(4, 0)
   }
   when(writes_to(Address.Mtval))(mtval                 := wdata)
-  when(writes_to(Address.Mcountinhibit))(mcountinhibit := wdata & inhibitMask.U(32.W))
+  when(writes_to(Address.Mcountinhibit))(mcountinhibit := wdata & Counters.inhibitMask(programmable).U(32.W))
   for (i <- 0 until programmable)
     when(writes_to(Address.mhpmevent(firstHpm + i)))(hpm_events(i) := wdata(Counters.eventBits - 1, 0))
 
   // ---- counters (T3-04)
-  // the pulse of each event ID that `mhpmevent` can hold; ID 0 and the IDs that no event has never pulse
-  val event_pulses = VecInit((false.B +: io.events).padTo(1 << Counters.eventBits, false.B))
+  // what each event ID that `mhpmevent` can hold adds in this cycle; ID 0 and the IDs that no event has add nothing
+  val event_counts = VecInit((0.U(3.W) +: io.events.tail).padTo(1 << Counters.eventBits, 0.U(3.W)))
   // Retires this cycle: a trap wins over `retired` / `retireCount`
   val instruction_retired = io.retired && !trap_taken
   // An OoO core writes a CSR before the instruction retires (RSD `CSR_Unit` `minstretWritePending`):
@@ -346,17 +349,17 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
 
   // Counting / inhibit / CSR write of counters (T3-04); minstret adds `minstretDelta` for OoO width.
   for ((reg, addr, n) <- counters) {
-    val count =
-      if (n == 0) true.B
-      else if (n == 2) minstretDelta =/= 0.U
-      else event_pulses(hpm_events(n - firstHpm))
+    val add =
+      if (n == 0) 1.U(3.W)
+      else if (n == 2) minstretDelta
+      else event_counts(hpm_events(n - firstHpm))
 
     when(writes_to(addr)) {
       reg := Cat(reg(63, 32), wdata(31, 0))
     }.elsewhen(writes_to(addr + 0x80)) {
       reg := Cat(wdata(31, 0), reg(31, 0))
-    }.elsewhen(!mcountinhibit(n) && count) {
-      reg := reg + Mux(n.U === 2.U, minstretDelta, 1.U)
+    }.elsewhen(!mcountinhibit(n)) {
+      reg := reg + add
     }
   }
   when(writes_to(Address.Minstret) || writes_to(Address.Minstret + 0x80)) {
@@ -448,12 +451,7 @@ object CsrFile {
   /** The bits of `mie` and `mip` that exist. */
   val interruptMask: Long = Trap.pendingMask
 
-  /** The programmable counters: `mhpmcounter3` to `mhpmcounter10`. */
-  val firstHpm: Int     = Counters.firstHpm
-  val programmable: Int = Counters.programmable
-
-  /** The bits of `mcountinhibit` that exist: CY, IR and HPM3 to HPM10 (bit 1 is hardwired 0). */
-  val inhibitMask: Long = Counters.inhibitMask
+  val firstHpm: Int = Counters.firstHpm
 
   /** `misa`: MXL = 1 (32 bits), I and M. */
   val misa: Long = (1L << 30) | (1L << 8) | (1L << 12)

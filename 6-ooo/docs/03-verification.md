@@ -36,9 +36,9 @@ Ordered commit records vs golden model, up to commit width per cycle:
 ## Performance / analysis (not “pass/fail” but required artifacts)
 
 - [ ] Kanata logs → Konata for MyCPU and RSD  
-- [ ] Partition events: non-commit cycle ↔ exactly one event; identity holds  
-- [ ] Extra event counters (or multi-pass if `mhpmevent` narrow)  
-- [ ] RSD counters mapped; mark unavailable fields  
+- [x] Partition events: non-commit cycle ↔ exactly one event; identity holds (`CounterSpec`, and the harness on every run)  
+- [x] Extra event counters (`mhpmevent` widened to 5 bits, 29 counters, D-116)  
+- [x] RSD counters mapped; unavailable ones n/a: [`m7-counters.md`](../comparison/results/m7-counters.md)  
 
 ## Regression command (fill when scripts exist)
 

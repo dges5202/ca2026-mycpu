@@ -6,7 +6,7 @@ import chisel3.util._
 import ooo.commit.{RecoveryManager, Rob, RobComplete}
 import ooo.common.{AgeTag, MicroOp, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
-import ooo.csr.{CsrFile, CsrOp, CycleState, CycleStatus, HpmClassifier, Trap}
+import ooo.csr.{CsrFile, CsrOp, CoreEvents, CyclePartition, CycleState, Trap}
 import ooo.exec.{DivUnit, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
 import ooo.frontend.{Frontend, ICache, IdealICache}
 import ooo.mem.{CacheFlushManager, DCache, DevPort, IdealDMem, LoadResp, Lsq, LsqViolation, MainMemory, MemInit}
@@ -112,6 +112,8 @@ class Core(
     val dcMiss              = Output(Bool())
     /** For the cycle accounting: what holds in this cycle. */
     val cycleState          = Output(new CycleState)
+    /** The events of this cycle, for the counters. */
+    val events              = Output(CoreEvents.vector)
     /** Test visibility: this slot commits a branch or jump that execute had to correct. `brMissExec` counts the wrong path too. */
     val commitMisp          = Output(Vec(c.commitWidth, Bool()))
     /** Test visibility: the branch of `brMissExec`. */
@@ -125,8 +127,7 @@ class Core(
   val frontend = Module(new Frontend)
   val recovery = Module(new RecoveryManager)
   val rob      = Module(new Rob)
-  val csr      = Module(new CsrFile(conf.resetPc.toLong))
-  val hpm      = Module(new HpmClassifier)
+  val csr      = Module(new CsrFile(conf.resetPc.toLong, conf.hpmCounters))
   val prf      = Module(new PhysicalRegFile(
     readPorts = 2 * nLanes + c.commitWidth, // 2 per lane, as RSD REG_READ_NUM; the rest for commitTrace
     writePorts = nInt + 3,                  // int lanes, load, mul, div
@@ -138,6 +139,8 @@ class Core(
   val alus     = Seq.fill(nInt)(Module(new IntAlu))
   io.fetched := frontend.io.fetched
   private val icBusy = Wire(Bool())
+  private val stMissStart = WireDefault(false.B)
+  private val mshrsBusy   = WireDefault(false.B)
   /** Main memory with RSD's timing behind RSD's I$ and D$ (M5); otherwise the ideal ones (unit tests). */
   private val realMem = (imemWords.isDefined || memImage.isDefined) && !c.idealCaches
   val lsq      = Module(new Lsq(dcache = realMem))
@@ -200,7 +203,9 @@ class Core(
       dcache.io.memWriteDone := memory.io.writeDone
       dcache.io.flushTag     := lsq.io.flushTag
       dcache.io.load  <> lsq.io.dcLoad
-      io.dcMiss := dcache.io.missStart
+      io.dcMiss   := dcache.io.missStart
+      stMissStart := dcache.io.storeMissStart
+      mshrsBusy   := dcache.io.mshrsBusy
       dcache.io.store <> lsq.io.dcStore
       flushMgr.io.ic <> icache.io.flush
       flushMgr.io.dc <> dcache.io.flush
@@ -253,6 +258,7 @@ class Core(
   val exA  = Reg(Vec(nLanes, UInt(32.W)))
   val exB  = Reg(Vec(nLanes, UInt(32.W)))
   val exOk = Reg(Vec(nLanes, Bool())) // both operands hold real data; otherwise the uop is replayed
+  val exOk1, exOk2 = Reg(Vec(nLanes, Bool())) // each operand, for the replay causes
 
   val flushValid  = Wire(Bool())
   val flushTag    = Wire(UInt(c.robTagBits.W))
@@ -386,6 +392,7 @@ class Core(
     rob.io.enq(i).bits.serialize := u.serialize
     rob.io.enq(i).bits.exception := u.exception
     rob.io.enq(i).bits.cause     := u.cause
+    rob.io.enq(i).bits.btbMisp   := u.btbMisp
 
     val iqOp = Wire(new MicroOp)
     iqOp := u
@@ -638,9 +645,12 @@ class Core(
   // ==== Record for replay: same cycle for every lane, so groups stay in issue order ====
   val recV = RegInit(VecInit(Seq.fill(nLanes)(false.B))) // uops with an invalid operand, after EX
   val recU = Reg(Vec(nLanes, new MicroOp))
+  val recBad1, recBad2 = Reg(Vec(nLanes, Bool())) // which operand was invalid
   for (p <- 0 until nLanes) {
     recV(p) := exV(p) && (!exOk(p) || (if (p == LD) fiHold else false.B)) && !killed(exU(p).robTag)
     recU(p) := exU(p)
+    recBad1(p) := exU(p).hasRs1 && !exOk1(p)
+    recBad2(p) := exU(p).hasRs2 && !exOk2(p)
     replayQ.io.push(p).valid := recV(p) && !killed(recU(p).robTag)
     replayQ.io.push(p).bits  := recU(p)
   }
@@ -751,6 +761,33 @@ class Core(
   replayCount            := replayCount + PopCount(replayQ.io.push.map(_.valid))
   io.replayCountLoadMiss := replayCount
 
+  // ---- Replays by cause: for each physical register, why it had no data the last time ----
+  val whyChain = RegInit(0.U(c.physRegs.W)) // its producer is replayed, or gives no result because it faults
+  val whyMiss  = RegInit(0.U(c.physRegs.W)) // its load missed the D$
+  val whyLate  = RegInit(0.U(c.physRegs.W)) // its load got no data in MT, without a miss
+  // A load in MT without data is looked up in the LQ in the next cycle, when the result of its D$ access is there. Its first
+  // dependent is recorded for replay two cycles after that.
+  val noData = RegNext(pendSet =/= 0.U, false.B)
+  val noPrd  = RegNext(mtLdU.prd)
+  lsq.io.askTag := RegNext(mtLdU.robTag)
+  val setMiss  = prdBit(noData && lsq.io.askMissed, noPrd)
+  val setLate  = prdBit(noData && !lsq.io.askMissed, noPrd)
+  val setChain = (0 until nLanes).map(p => prdBit(recV(p) && recU(p).hasRd, recU(p).prd)).reduce(_ | _) |
+    (0 until nInt).map(p => prdBit(wbV(p) && wbU(p).hasRd && wbFault(p), wbU(p).prd)).reduce(_ | _) |
+    prdBit(mtFltV && mtLdU.hasRd, mtLdU.prd)
+  val whyClr   = prf.io.allocClear.map(a => prdBit(a.valid, a.bits)).reduce(_ | _)
+  whyMiss  := (whyMiss & ~(whyClr | setLate | setChain)) | setMiss
+  whyLate  := (whyLate & ~(whyClr | setMiss | setChain)) | setLate
+  whyChain := (whyChain & ~(whyClr | setMiss | setLate)) | setChain
+  val replayWhy = (0 until nLanes).map { p =>
+    def has(why: UInt): Bool = (recBad1(p) && why(recU(p).prs1)) || (recBad2(p) && why(recU(p).prs2))
+    val v       = replayQ.io.push(p).valid
+    val operand = recBad1(p) || recBad2(p)
+    val (miss, late) = (has(whyMiss), has(whyLate))
+    assert(!(v && operand && !miss && !late && !has(whyChain)), "a replay without a cause")
+    Seq(v && miss, v && !miss && late, v && operand && !miss && !late, v && !operand)
+  }
+
   // ==== Complex pipe: mul EX1..EX3 then WB; the divider writes back when done (D-019) ====
   val pipeFlush = Wire(Valid(UInt(c.robTagBits.W)))
   pipeFlush.valid := flushValid
@@ -817,6 +854,8 @@ class Core(
     exU(p)  := u
     exA(p)  := a
     exB(p)  := b
+    exOk1(p) := aOk
+    exOk2(p) := bOk
     exOk(p) := (!u.hasRs1 || aOk) && (!u.hasRs2 || bOk)
   }
 
@@ -866,12 +905,7 @@ class Core(
   csr.io.trap.epc       := trapEpc
   csr.io.trap.tval      := trapTval
 
-  val st = Wire(new CycleStatus)
-  st := 0.U.asTypeOf(new CycleStatus)
-  st.retired    := nRetire =/= 0.U && !takeTrap
-  st.trap_taken := takeTrap
-  hpm.io.status := st
-  csr.io.events := hpm.io.events
+  csr.io.events := io.events
 
   // ---- cycle accounting: raw conditions, no priority ----
   val cs     = io.cycleState
@@ -901,6 +935,58 @@ class Core(
   cs.intIdle   := !(0 until nInt).map(p => iq.io.issue(p).valid).reduce(_ && _)
   cs.loadLeft  := iq.io.loadLeft
   cs.retireMore := rob.io.retireMore
+
+  // ---- events ----
+  val ev = io.events
+  ev.foreach(_ := 0.U)
+  def event(name: String, n: UInt): Unit = ev(CoreEvents.id(name)) := n
+  val part = Module(new CyclePartition)
+  part.io.state     := cs
+  part.io.committed := nRetire =/= 0.U
+  CoreEvents.partition.zip(part.io.events).foreach { case (name, e) => event(name, e) }
+  event("commit_cycle", nRetire =/= 0.U)
+  event("commit_below_width", nRetire =/= 0.U && nRetire < c.commitWidth.U)
+  Seq("replay_load_miss", "replay_load_late", "replay_chain", "replay_fencei").zipWithIndex.foreach { case (name, k) =>
+    event(name, PopCount(replayWhy.map(_(k))))
+  }
+  val cmInst   = rob.io.commit.map(_.bits.inst)
+  val cmCond   = cmInst.map(_(6, 0) === "h63".U)
+  def link(r: UInt): Bool = r === 1.U || r === 5.U
+  val cmReturn = cmInst.map(i => i(6, 0) === "h67".U && link(i(19, 15)) && i(11, 7) === 0.U)
+  val execMisp = rob.io.commitMisp
+  event("misp_cond", PopCount(execMisp.zip(cmCond).map { case (m, b) => m && b }))
+  event("misp_ras", PopCount(execMisp.zip(cmReturn).map { case (m, r) => m && r }))
+  event("misp_btb", PopCount((0 until c.commitWidth).map { i =>
+    rob.io.commitBtbMisp(i) || (execMisp(i) && !cmCond(i) && !cmReturn(i))
+  }))
+  event("icache_miss", io.icMiss)
+  event("dcache_miss", io.dcMiss +& stMissStart)
+  event("mshrs_busy", mshrsBusy)
+  event("order_violation", violValid)
+  event("load_forwarded", lsq.io.forwarded)
+
+  if (c.pipeLog) {
+    val cycle = RegInit(0.U(32.W))
+    cycle := cycle + 1.U
+    def log(stage: String, v: Bool, tag: UInt): Unit = when(v) { printf(cf"PL $cycle%d ${stage}%s $tag%d\n") }
+    for (i <- 0 until c.renameWidth) {
+      when(rob.io.enq(i).valid) { printf(cf"PL $cycle%d EN $i%d ${rob.io.enqTags(i)}%d\n") }
+      log("Ds", dsV(i), dsU(i).robTag)
+    }
+    for (p <- 0 until nLanes) {
+      log("Is", isV(p), isU(p).robTag)
+      log("Rr", rrV(p), rrU(p).robTag)
+      log("X", exV(p), exU(p).robTag)
+      log("Rp", recV(p), recU(p).robTag)
+    }
+    log("Mt", mtLdV || mtSerV || mtFltV || mtRefV, mtLdU.robTag)
+    log("Mt", stDone.valid || mtSF, Mux(mtSF, mtSFT, stDone.bits))
+    log("Ma", maV, maR.robTag)
+    log("Ma", maSV, maST)
+    rob.io.complete.foreach(w => log("Wb", w.valid, w.bits.robTag))
+    rob.io.commit.foreach(w => log("Cm", w.valid, w.bits.robTag))
+    when(flushValid) { printf(cf"PL $cycle%d FL $flushTag%d ${rob.io.trapDrop}%d\n") }
+  }
 
   io.recoveryBusy := recovery.io.busy
   io.lastPenalty  := recovery.io.lastPenalty

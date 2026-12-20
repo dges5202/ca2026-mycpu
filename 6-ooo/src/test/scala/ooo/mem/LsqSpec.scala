@@ -42,6 +42,7 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
   lsq.io.dev.resp.valid := false.B
   lsq.io.dev.resp.bits  := 0.U
   lsq.io.robHeadTag     := 0.U
+  lsq.io.askTag         := 0.U // for the counters only
 }
 
 class LsqSpec extends AnyFlatSpec with ChiselSim {

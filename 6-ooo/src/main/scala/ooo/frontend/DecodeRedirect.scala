@@ -77,6 +77,7 @@ class DecodeRedirect(implicit c: CoreConfig) extends Module {
     when(any && i.U === first) {
       io.out(i).predTaken  := true.B
       io.out(i).predTarget := tgt(i)
+      io.out(i).btbMisp    := true.B
     }
   }
 }

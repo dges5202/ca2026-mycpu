@@ -46,7 +46,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val ghRestore  = Input(Valid(UInt(c.historyBits.W)))
     val ghRestoreShift = Input(Bool()) // `ghRestore` is an EX mispredict (RSD `Gshare` timing, D-098)
     val rasRestore = Input(Valid(new RasSnapshot))
-    /** IF, PD, ID, RN hold an instruction (bit 0 = IF). */
+    /** IF, PD (with the extra stages before it), ID, RN hold an instruction (bit 0 = IF). */
     val occupied   = Output(UInt(4.W))
     /** With no instruction in IF to RN and none in the ROB: the pc of the next instruction to execute. */
     val nextPc     = Output(UInt(32.W))
@@ -68,6 +68,9 @@ class Frontend(implicit c: CoreConfig) extends Module {
   // Stage registers. The valid bit of ID and RN slots is `MicroOp.valid`.
   val pdV     = RegInit(VecInit(Seq.fill(c.fetchWidth)(false.B)))
   val pdI     = Reg(Vec(c.fetchWidth, new PredictedInst))
+  // the empty stages of `frontEndStages`, between IF and PD
+  val extraV  = Seq.fill(c.frontEndStages - 5)(RegInit(VecInit(Seq.fill(c.fetchWidth)(false.B))))
+  val extraI  = Seq.fill(c.frontEndStages - 5)(Reg(Vec(c.fetchWidth, new PredictedInst)))
   val idU     = RegInit(VecInit(Seq.fill(c.renameWidth)(0.U.asTypeOf(new MicroOp))))
   val rnU     = RegInit(VecInit(Seq.fill(c.renameWidth)(0.U.asTypeOf(new MicroOp))))
   val rnRedir = RegInit(0.U.asTypeOf(new Redirect)) // correction found in ID by the group now in RN
@@ -81,7 +84,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
   val stall    = rnAny && (!rename.io.ready || io.stall)
   val decFire  = rnRedir.valid && !stall // waits with its group, as RSD: an RN stall wins over the flush
   val clearUp  = clear || decFire        // empties IF, PD and ID
-  io.occupied := Cat(rnAny, idU.map(_.valid).reduce(_ || _), pdV.asUInt.orR, fetch.io.deq.valid)
+  io.occupied := Cat(rnAny, idU.map(_.valid).reduce(_ || _), (pdV +: extraV).map(_.asUInt.orR).reduce(_ || _), fetch.io.deq.valid)
 
   val fetchRedir = Wire(new Redirect)
   fetchRedir.valid  := clearUp
@@ -117,15 +120,21 @@ class Frontend(implicit c: CoreConfig) extends Module {
   bp.io.rasRestore := io.rasRestore
   bp.io.upd        := io.bpUpd
 
+  val ifV = Wire(Vec(c.fetchWidth, Bool()))
+  val ifI = Wire(Vec(c.fetchWidth, new PredictedInst))
+  for (i <- 0 until c.fetchWidth) {
+    ifV(i)            := fetch.io.deq.valid && fetch.io.deq.bits(i).valid
+    ifI(i).inst       := fetch.io.deq.bits(i).bits
+    ifI(i).predTaken  := bp.io.predTaken(i)
+    ifI(i).predTarget := bp.io.predTarget(i)
+    ifI(i).predValid  := bp.io.predValid(i)
+    ifI(i).ghSnap     := bp.io.ghSnap(i)
+    ifI(i).phtPrev    := bp.io.phtPrev(i)
+  }
   when(!stall) {
-    for (i <- 0 until c.fetchWidth) {
-      pdV(i)            := fetch.io.deq.valid && fetch.io.deq.bits(i).valid
-      pdI(i).inst       := fetch.io.deq.bits(i).bits
-      pdI(i).predTaken  := bp.io.predTaken(i)
-      pdI(i).predTarget := bp.io.predTarget(i)
-      pdI(i).predValid  := bp.io.predValid(i)
-      pdI(i).ghSnap     := bp.io.ghSnap(i)
-      pdI(i).phtPrev    := bp.io.phtPrev(i)
+    for (((v, u), (prevV, prevI)) <- (extraV :+ pdV).zip(extraI :+ pdI).zip((ifV +: extraV).zip(ifI +: extraI))) {
+      v := prevV
+      u := prevI
     }
   }
 
@@ -198,8 +207,17 @@ class Frontend(implicit c: CoreConfig) extends Module {
   rename.io.commit := io.commit
   io.out           := rename.io.out
 
+  if (c.pipeLog) {
+    val cycle = RegInit(0.U(32.W))
+    cycle := cycle + 1.U
+    for (i <- 0 until c.fetchWidth) {
+      when(ifV(i)) { printf(cf"PL $cycle%d IF $i%d ${ifI(i).inst.pc}%x ${ifI(i).inst.inst}%x\n") }
+    }
+    printf(cf"PL $cycle%d FE $stall%d $clearUp%d ${VecInit(rnU.map(_.valid)).asUInt}%d ${c.frontEndStages}%d\n")
+  }
+
   when(clearUp) {
-    pdV.foreach(_ := false.B)
+    (pdV +: extraV).foreach(_.foreach(_ := false.B))
     idU.foreach(_.valid := false.B)
     rnU.foreach(_.valid := false.B)
     rnRedir.valid := false.B

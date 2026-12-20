@@ -25,6 +25,9 @@ case class CoreConfig(
     archRegs: Int = 32,
     replayEntries: Int = 20,
     // Front end
+    // Stages from next-PC to rename: NP, IF, PD, ID, RN as RSD (ADR-0008). Each one more is an empty stage between IF and
+    // PD, and adds one cycle to every refill of the front end.
+    frontEndStages: Int = 5,
     fetchMaxLines: Int = 1, // I$ lines one fetch may span; 1 = never crosses a line (RSD)
     // Branch prediction (RSD-matched defaults; improvements are other named configs)
     predictor: String = "gshare", // "gshare" | "tage"
@@ -71,11 +74,16 @@ case class CoreConfig(
     // Mul / div
     mulStages: Int = 3,
     divEarlyOut: Boolean = true, // early-termination divider (D-059, D-083); false: T2's (D-081)
+    // Counters
+    hpmCounters: Int = 29, // mhpmcounter3 and on (D-116); 0 for synthesis, as the spec asks
+    // Print what every stage holds in every cycle, for scripts/kanata.py (simulation only)
+    pipeLog: Boolean = false,
     // Naming
     name: String = "default"
 ) {
   require(fetchWidth >= 1 && renameWidth >= 1 && commitWidth >= 1)
   require(renameWidth == fetchWidth, "the stages from fetch to rename hold one group each")
+  require(frontEndStages >= 5, "NP, IF, PD, ID and RN each need a stage")
   require(robEntries >= 2 && iqEntries >= 1 && physRegs > archRegs)
   require(predictor == "gshare" || predictor == "tage")
   if (predictor == "tage") {

@@ -59,6 +59,8 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
     val memWriteDone = Flipped(Valid(UInt(serialBits.W)))
     /** A load missed and got an MSHR (for the event counters). */
     val missStart = Output(Bool())
+    val storeMissStart = Output(Bool())
+    val mshrsBusy = Output(Bool())
     val flush     = new CacheFlushPort
   })
 
@@ -188,6 +190,8 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   val stMiss   = st.valid && !stWaitV && storeGrt && !stHit && !stConf
   val stAllocOk = stMiss && stFree.asUInt.orR
   val stAllocId = PriorityEncoder(stFree)
+  io.storeMissStart := stAllocOk
+  io.mshrsBusy      := !freeV.asUInt.orR
   val stHitDone = st.valid && !stWaitV && storeGrt && stHit
   val stMshrDone = st.valid && stWaitV && mshr(stWaitId).phase === Ph.Complete
   io.store.done := stHitDone || stMshrDone

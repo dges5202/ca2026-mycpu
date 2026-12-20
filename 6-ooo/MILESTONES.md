@@ -146,12 +146,12 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 
 **Exit criteria**
 
-- [ ] Each experiment = `RsdMatched` + one named change, then the combination and the interaction
-- [ ] Sweeps: TAGE @ same storage; fetch across lines; width; window; combination
-- [ ] Per-workload IPC + geo-mean per suite
+- [x] Each experiment = `RsdMatched` + one named change, then the combination and the interaction
+- [x] Sweeps: TAGE @ same storage; fetch across lines; width; window; combination
+- [x] Per-workload IPC + geo-mean per suite ([`m7-best.md`](comparison/results/m7-best.md))
 - [ ] Explanations for RSD-matched wins/losses
-- [ ] Partition accounting identity holds; event counters reported
-- [ ] Kanata samples for key workloads
+- [x] Partition accounting identity holds; event counters reported ([`m7-counters.md`](comparison/results/m7-counters.md))
+- [ ] Kanata samples for key workloads (MyCPU done; RSD on the same CoreMark, and opening both in Konata, open)
 
 ---
 
