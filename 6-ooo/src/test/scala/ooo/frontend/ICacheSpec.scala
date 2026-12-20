@@ -20,6 +20,8 @@ class ICacheHarness(image: Seq[Int])(implicit c: CoreConfig) extends Module {
   icache.io.flush.allDone := false.B
   memory.io.init.valid    := false.B
   memory.io.init.bits     := 0.U.asTypeOf(memory.io.init.bits)
+  val ready = IO(Output(Bool())) // the sets have been made invalid after reset
+  ready := icache.io.flush.reqAck
 }
 
 /** RSD's I$ (`ICache.sv`) on RSD's main memory timing: miss cost and NRU replacement. */
@@ -31,6 +33,9 @@ class ICacheSpec extends AnyFlatSpec with ChiselSim {
 
   "ICache" should "take a line in 10 cycles on a miss and at once on a hit, and evict the not recently used way" in {
     simulate(new ICacheHarness(image)) { dut =>
+      // after reset the cache makes one set a cycle invalid before it takes a request
+      dut.reset.poke(true.B); dut.clock.step(); dut.reset.poke(false.B)
+      while (!dut.ready.peek().litToBoolean) dut.clock.step()
       /** Ask for `addr` every cycle until it is taken; the number of cycles it waited. */
       def fetch(addr: Int): Int = {
         dut.io.req.valid.poke(true.B)

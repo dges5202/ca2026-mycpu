@@ -73,7 +73,6 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   def killed(tag: UInt): Bool = io.flushTag.valid && AgeTag.isOlder(io.flushTag.bits, tag, c.robTagBits)
 
   // ---- arrays ----
-  val valid = Seq.fill(ways)(RegInit(VecInit(Seq.fill(sets)(false.B))))
   val dirty = Seq.fill(ways)(RegInit(VecInit(Seq.fill(sets)(false.B))))
   // Each writer decodes its set once for all of these bits.
   def writeBit(bits: Vec[Bool], en: Bool, setOh: UInt, value: Bool): Unit =
@@ -118,13 +117,24 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   val fillId   = !fill(0) || fillLate
   assert(!(fillLate && fill.asUInt.orR))
   val mshrSetOh = mshrSet.map(s => UIntToOH(s, sets))
-  val tags = Seq.tabulate(ways) { w =>
-    val wr = Wire(Valid(new LutRamWrite(sets, tagBits)))
-    wr.valid     := (fill.asUInt.orR || fillLate) && mshr(fillId).evictWay === w.U
-    wr.bits.addr := setOf(mshr(fillId).addr)
-    wr.bits.data := tagOf(mshr(fillId).addr)
-    LutRam(sets, tagBits, Seq(setOf(io.load.req.bits.addr), setOf(io.store.req.bits.addr)) ++ mshrSet, wr, clock)
+  // After a reset, one set a cycle is made invalid before the first access (RSD does it while reset is held).
+  val rstV   = RegInit(true.B)
+  val rstIdx = RegInit(0.U(setBits.W))
+  when(rstV) {
+    rstIdx := rstIdx + 1.U
+    when(rstIdx.andR)(rstV := false.B)
   }
+  val flushInv = WireDefault(false.B) // MSHR 0 makes way `evictWay` of set `flushIndex` invalid (never with a fill)
+  // The valid bit is the top bit of the tag memory (as RSD's tag array).
+  val tags = Seq.tabulate(ways) { w =>
+    val wr = Wire(Valid(new LutRamWrite(sets, tagBits + 1)))
+    wr.valid     := rstV || flushInv && mshr(0).evictWay === w.U || (fill.asUInt.orR || fillLate) && mshr(fillId).evictWay === w.U
+    wr.bits.addr := Mux(rstV, rstIdx, Mux(flushInv, mshr(0).flushIndex, setOf(mshr(fillId).addr)))
+    wr.bits.data := Mux(rstV || flushInv, 0.U, Cat(1.U(1.W), tagOf(mshr(fillId).addr)))
+    LutRam(sets, tagBits + 1, Seq(setOf(io.load.req.bits.addr), setOf(io.store.req.bits.addr)) ++ mshrSet, wr, clock)
+  }
+  def tagAt(w: Int, port: Int): UInt = tags(w)(port)(tagBits - 1, 0)
+  def validAt(w: Int, port: Int): Bool = tags(w)(port)(tagBits)
   def hasLine(m: Mshr): Bool =
     m.phase.asUInt >= Ph.MissWriteCacheReq.asUInt && m.phase.asUInt <= Ph.Complete.asUInt
 
@@ -135,7 +145,7 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   val fPhase        = RegInit(Fp.Normal)
   val flushing      = fPhase === Fp.Processing // RSD dcFlushing
   val mshrFlushDone = WireDefault(false.B)
-  io.flush.reqAck   := fPhase === Fp.Normal && mshr.map(_.phase === Ph.Invalid).reduce(_ && _)
+  io.flush.reqAck   := fPhase === Fp.Normal && mshr.map(_.phase === Ph.Invalid).reduce(_ && _) && !rstV
   io.flush.complete := fPhase === Fp.Complete
   switch(fPhase) {
     is(Fp.Normal)(when(io.flush.req && io.flush.reqAck)(fPhase := Fp.Processing))
@@ -147,7 +157,7 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
 
   // ---- array ports: load, store, then MSHRs ----
   val mshrArrReq = Wire(Vec(nMshr, Bool()))
-  val reqs       = Seq(io.load.req.valid && !flushing, io.store.req.valid && !flushing) ++ mshrArrReq
+  val reqs       = Seq(io.load.req.valid && !flushing && !rstV, io.store.req.valid && !flushing && !rstV) ++ mshrArrReq
   val grants     = Wire(Vec(reqs.length, Bool()))
   var used       = 0.U(2.W)
   for ((r, i) <- reqs.zipWithIndex) {
@@ -193,7 +203,7 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
     val conflict = conflV.asUInt.orR
     val conflId = PriorityEncoder(conflV)
     val sameLine = conflict && tagOf(mshr(conflId).addr) === t
-    val hitV    = VecInit((0 until ways).map(w => valid(w)(s) && tags(w)(port) === t))
+    val hitV    = VecInit((0 until ways).map(w => validAt(w, port) && tagAt(w, port) === t))
     val hit     = hitV.asUInt.orR && !conflict
     (hit, OHToUInt(hitV), conflict, conflId, sameLine)
   }
@@ -332,8 +342,8 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
       is(Ph.VictimTag) {
         val s = setOf(e.addr)
         for (w <- 0 until ways) {
-          e.tagOut(w)   := tags(w)(2 + m)
-          e.validOut(w) := valid(w)(s)
+          e.tagOut(w)   := tagAt(w, 2 + m)
+          e.validOut(w) := validAt(w, 2 + m)
         }
         e.line  := lineIn(!lru(s)) // the way evicted below; nothing hits in the set, so it stays the same
         e.phase := Ph.VictimData
@@ -384,7 +394,6 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
         mshrArrReq(m) := true.B
         when(mshrGrt(m)) {
           for (w <- 0 until ways) {
-            writeBit(valid(w), e.evictWay === w.U, mshrSetOh(m), true.B)
             writeBit(dirty(w), e.evictWay === w.U, mshrSetOh(m), e.byStore)
           }
           fill(m) := true.B
@@ -408,13 +417,13 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
           val s = e.flushIndex
           for (w <- 0 until ways) {
             when(e.evictWay === w.U) {
-              e.validOut(0) := valid(w)(s)
-              e.tagOut(0)   := tags(w)(2 + m)
+              e.validOut(0) := validAt(w, 2 + m)
+              e.tagOut(0)   := tagAt(w, 2 + m)
               e.victimDirty := dirty(w)(s)
             }
-            writeBit(valid(w), e.evictWay === w.U, mshrSetOh(m), false.B)
             writeBit(dirty(w), e.evictWay === w.U, mshrSetOh(m), false.B)
           }
+          flushInv := true.B
           e.phase := Ph.FlushVictimTag
         }
       }

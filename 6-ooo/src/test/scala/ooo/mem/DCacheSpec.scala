@@ -43,6 +43,9 @@ class DCacheSpec extends AnyFlatSpec with ChiselSim {
 
   "DCache" should "fill on a load miss, merge a store miss, write back a dirty victim and evict the LRU way" in {
     simulate(new DCacheHarness(image)) { dut =>
+      // after reset the cache makes one set a cycle invalid before it takes a request
+      dut.reset.poke(true.B); dut.clock.step(); dut.reset.poke(false.B)
+      while (!dut.io.flush.reqAck.peek().litToBoolean) dut.clock.step()
       dut.io.load.req.valid.poke(false.B)
       dut.io.load.release.valid.poke(false.B)
       dut.io.store.req.valid.poke(false.B)
@@ -125,6 +128,9 @@ class DCacheSpec extends AnyFlatSpec with ChiselSim {
 
   it should "not hit a set while an MSHR holds it, and give the line to a second load from the MSHR" in {
     simulate(new DCacheHarness(image)) { dut =>
+      // after reset the cache makes one set a cycle invalid before it takes a request
+      dut.reset.poke(true.B); dut.clock.step(); dut.reset.poke(false.B)
+      while (!dut.io.flush.reqAck.peek().litToBoolean) dut.clock.step()
       dut.io.load.release.valid.poke(false.B)
       dut.io.store.req.valid.poke(false.B)
       dut.io.load.req.valid.poke(true.B)

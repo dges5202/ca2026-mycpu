@@ -53,19 +53,20 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   def setOf(a: UInt): UInt = a(setBits + offBits - 1, offBits)
   def tagOf(a: UInt): UInt = a(31, setBits + offBits)
 
-  val valid = Seq.fill(ways)(RegInit(VecInit(Seq.fill(sets)(false.B))))
   val nru = RegInit(VecInit(Seq.fill(sets)(0.U(ways.W)))) // RSD NRUAccessStatePath: one bit per way
 
   object Phase extends ChiselEnum {
-    val Read, MissReq, MissRecv, MissWrite, FlushPrepare, FlushProcessing, FlushComplete = Value
+    val Reset, Read, MissReq, MissRecv, MissWrite, FlushPrepare, FlushProcessing, FlushComplete = Value
   }
-  val phase    = RegInit(Phase.Read)
+  // After a reset, one set a cycle is made invalid before the first fetch (RSD does it while reset is held).
+  val phase    = RegInit(Phase.Reset)
   val missSet  = Reg(UInt(setBits.W))
   val missTag  = Reg(UInt(tagBits.W))
   val missReqV = RegInit(false.B) // RSD regMissValid
   val serial   = Reg(UInt(serialBits.W))
-  val flushAck = RegInit(true.B) // RSD regFlushReqAck
-  val rstIndex = Reg(UInt(setBits.W))
+  val flushAck = RegInit(false.B) // RSD regFlushReqAck
+  val rstIndex = RegInit(0.U(setBits.W))
+  val sweep    = phase.isOneOf(Phase.Reset, Phase.FlushProcessing) // makes set `rstIndex` invalid
   io.flush.reqAck   := flushAck
   io.flush.complete := phase === Phase.FlushComplete
 
@@ -77,15 +78,16 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   require(c.fetchMaxLines <= 2)
   val lineA   = (0 until c.fetchMaxLines).map(k => req.bits.addr + (k * c.icacheLineBytes).U)
   val fill    = Wire(Vec(ways, Bool())) // `missTag` and the line from memory go into `missSet`
-  val tagW    = Wire(new LutRamWrite(sets, tagBits))
-  tagW.addr := missSet
-  tagW.data := missTag
+  // The valid bit is the top bit of the tag memory (as RSD's tag array).
+  val tagW    = Wire(new LutRamWrite(sets, tagBits + 1))
+  tagW.addr := Mux(sweep, rstIndex, missSet)
+  tagW.data := Mux(sweep, 0.U, Cat(1.U(1.W), missTag))
   val hits = VecInit((0 until ways).map { w =>
-    val wr = Wire(Valid(new LutRamWrite(sets, tagBits)))
-    wr.valid := fill(w)
+    val wr = Wire(Valid(new LutRamWrite(sets, tagBits + 1)))
+    wr.valid := fill(w) || sweep
     wr.bits  := tagW
-    val tags = LutRam(sets, tagBits, lineA.map(setOf), wr, clock)
-    VecInit(lineA.zip(tags).map { case (a, t) => valid(w)(setOf(a)) && t === tagOf(a) })
+    val tags = LutRam(sets, tagBits + 1, lineA.map(setOf), wr, clock)
+    VecInit(lineA.zip(tags).map { case (a, t) => t === Cat(1.U(1.W), tagOf(a)) })
   })
   val rams = (0 until ways).map { w =>
     val m = Module(new BlockRam(sets, 8))
@@ -107,7 +109,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   val outside = !inRange(req.bits.addr)
 
   // RSD's Fetch stage in this cycle: the request of the last cycle, if it was not taken.
-  val ifMiss   = RegNext(req.valid && !req.ready && !outside, false.B)
+  val ifMiss   = RegNext(req.valid && !req.ready && !outside && phase =/= Phase.Reset, false.B)
   val ifAddr   = RegNext(req.bits.addr)
   val newMiss  = phase === Phase.Read && ifMiss && !io.flush.req // a flush request comes first
   io.missStart := newMiss
@@ -181,8 +183,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
         phase := Phase.MissWrite
         for (w <- 0 until ways) {
           when(evictOh(w)) {
-            fill(w)           := true.B
-            valid(w)(missSet) := true.B
+            fill(w) := true.B
           }
         }
       }
@@ -195,8 +196,14 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
       rstIndex := 0.U
       phase    := Phase.FlushProcessing
     }
+    is(Phase.Reset) {
+      rstIndex := rstIndex + 1.U
+      when(rstIndex.andR) {
+        flushAck := true.B
+        phase    := Phase.Read
+      }
+    }
     is(Phase.FlushProcessing) {
-      valid.foreach(_(rstIndex) := false.B)
       nru(rstIndex) := 0.U
       rstIndex      := rstIndex + 1.U
       when(rstIndex.andR)(phase := Phase.FlushComplete)
