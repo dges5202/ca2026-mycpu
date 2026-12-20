@@ -31,3 +31,14 @@ lazy val root = (project in file("."))
     Test / fork                          := true,
     Test / envVars += "OBJCACHE" -> ""
   )
+
+// Lab 3's golden model, for scripts/golden-cosim.sh: compiled against the classes of Lab 3 ($LAB3), which is not changed.
+lazy val golden = (project in file("tools/golden"))
+  .settings(chiselSettings)
+  .settings(
+    Compile / unmanagedJars ++= {
+      val lab3 = file(sys.env.getOrElse("LAB3", "../ca2026-mycpu"))
+      Seq("bootcamp", "common", "1-single-cycle", "2-rv32im", "3-csr-trap")
+        .map(d => Attributed.blank((lab3 / d / "target" / "scala-2.13" / "classes").getAbsoluteFile))
+    }
+  )

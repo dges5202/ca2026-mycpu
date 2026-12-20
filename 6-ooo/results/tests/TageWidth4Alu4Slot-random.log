@@ -1,0 +1,26 @@
+# TageWidth4Alu4Slot, random: random
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot/random/random1.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot/random/random2.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot/random/random3.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot/random/random4.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot/random/random5.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot/random/random6.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot/random/random7.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot/random/random8.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot/random/random9.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot/random/random10.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot/random/random11.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot/random/random12.elf has a LOAD segment with RWX permissions
+PASS random1: 39740 records, 2137 of them traps, 0 differences
+PASS random10: 35941 records, 1496 of them traps, 0 differences
+PASS random11: 37109 records, 1721 of them traps, 0 differences
+PASS random12: 37881 records, 1882 of them traps, 0 differences
+PASS random2: 38146 records, 1750 of them traps, 0 differences
+PASS random3: 39518 records, 1890 of them traps, 0 differences
+PASS random4: 36589 records, 1720 of them traps, 0 differences
+PASS random5: 38275 records, 1882 of them traps, 0 differences
+PASS random6: 35723 records, 1760 of them traps, 0 differences
+PASS random7: 37087 records, 1759 of them traps, 0 differences
+PASS random8: 35356 records, 1636 of them traps, 0 differences
+PASS random9: 36943 records, 1823 of them traps, 0 differences
+# exit 0

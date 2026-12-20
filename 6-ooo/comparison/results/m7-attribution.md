@@ -6,7 +6,7 @@ configuration is committed.
 
 | configuration | change | direction tables (bits) | pad 0 | pad 644 | pad 1280 | mean IPC | vs `RsdMatched` | vs RSD |
 |---|---|---|---|---|---|---|---|---|
-| `RsdMatched` | none | 4096 | 0.9588 | 0.9784 | 0.9646 | **0.9673** | +0.0 % | +4.4 % |
+| `RsdMatched` | none | 4096 | 0.9588 | 0.9784 | 0.9651 | **0.9674** | +0.0 % | +4.4 % |
 | `Tage` | TAGE in place of gshare | 4096 | 1.1035 | 1.1120 | 1.1150 | **1.1102** | +14.8 % | +19.8 % |
 | `TageTag8` | TAGE, 8-bit tags | 4352 | 1.1105 | 1.1108 | 1.1231 | **1.1148** | +15.3 % | +20.3 % |
 | `TageNoGate` | TAGE, and jumps that hit the BTB are always predicted taken | 4096 | 1.1108 | 1.1235 | 1.1119 | **1.1154** | +15.3 % | +20.4 % |

@@ -1,0 +1,26 @@
+# RsdMatched, random: random
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/RsdMatched/random/random1.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/RsdMatched/random/random2.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/RsdMatched/random/random3.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/RsdMatched/random/random4.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/RsdMatched/random/random5.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/RsdMatched/random/random6.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/RsdMatched/random/random7.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/RsdMatched/random/random8.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/RsdMatched/random/random9.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/RsdMatched/random/random10.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/RsdMatched/random/random11.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/t1-tidy/m7/k/RsdMatched/random/random12.elf has a LOAD segment with RWX permissions
+PASS random1: 39950 records, 2151 of them traps, 0 differences
+PASS random10: 36181 records, 1512 of them traps, 0 differences
+PASS random11: 37454 records, 1744 of them traps, 0 differences
+PASS random12: 38383 records, 1915 of them traps, 0 differences
+PASS random2: 38581 records, 1779 of them traps, 0 differences
+PASS random3: 39743 records, 1905 of them traps, 0 differences
+PASS random4: 37249 records, 1764 of them traps, 0 differences
+PASS random5: 38875 records, 1922 of them traps, 0 differences
+PASS random6: 36308 records, 1799 of them traps, 0 differences
+PASS random7: 37342 records, 1776 of them traps, 0 differences
+PASS random8: 36016 records, 1680 of them traps, 0 differences
+PASS random9: 37298 records, 1849 of them traps, 0 differences
+# exit 0

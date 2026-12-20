@@ -39,15 +39,15 @@ the `ipc.csv` rows. The tables further down use the earlier Lab layout.
 | nettle-sha256 | 10567469 | 10603140 | +0.34 % |
 | nsichneu | 15027261 | 15043762 | +0.11 % |
 | qrduino | 4461656 | 4776686 | +7.06 % |
-| sglib-combined | 4611036 | 5023998 | +8.96 % |
+| sglib-combined | 4634185 | 5023998 | +8.41 % |
 | slre | 2116634 | 2614737 | +23.53 % |
 | statemate | 1059374 | 1108985 | +4.68 % |
 | ud | 819618 | 916930 | +11.87 % |
-| geo-mean (13) | | | +4.78 % |
+| geo-mean (13) | | | +4.74 % |
 
 - 7 of 13 are within 5 %. Outside: crc32 (slower), nettle-aes, qrduino, sglib-combined, slre, ud.
 - nsichneu is level (+0.1 %; 1353288 I$ misses, the I$ trace of RSD has 1355009), as expected for a pure layout gap.
-- slre is the largest gap. Without slre the geo-mean is +3.4 %; without slre and ud it is +2.6 %.
+- slre is the largest gap. Without slre the geo-mean is +3.3 %; without slre and ud it is +2.6 %.
 - slre against RSD with the RAS restored (BPW-7, 2272418 cycles) is still +7.4 %. The +5.4 % further down used
   `bench/coremark-mycpu/link-rsdlayout.ld`, which places the runtime differently. The rest is not traced (open).
 

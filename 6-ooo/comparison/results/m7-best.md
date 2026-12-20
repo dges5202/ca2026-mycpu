@@ -17,12 +17,12 @@
 | nsichneu | 0.1487 | 0.1488 | 0.1473 | -1.0 % |
 | picojpeg | - | 1.1826 | 1.3338 | |
 | qrduino | 0.5869 | 0.6284 | 0.8328 | +41.9 % |
-| sglib-combined | 0.4569 | 0.4978 | 0.7161 | +56.7 % |
+| sglib-combined | 0.4569 | 0.4954 | 0.7132 | +56.1 % |
 | slre | 0.9288 | 1.1474 | 1.5795 | +70.0 % |
 | statemate | 1.4664 | 1.5351 | 1.8306 | +24.8 % |
 | ud | 1.0011 | 1.1199 | 1.1167 | +11.5 % |
 | wikisort | - | 0.5179 | 0.5440 | |
-| **Embench geo-mean (13)** | 0.8003 | 0.8386 | **0.9873** | **+23.4 %** |
+| **Embench geo-mean (13)** | 0.8003 | 0.8383 | **0.9870** | **+23.3 %** |
 
 - Faster than RSD on CoreMark, Dhrystone and the Embench geo-mean. Slower on two single Embench programs: crc32 and nsichneu. `RsdMatched` is already behind RSD on crc32 and level on nsichneu.
 - picojpeg and wikisort have no RSD side (ROM overflow, D-099) and are not in the mean.

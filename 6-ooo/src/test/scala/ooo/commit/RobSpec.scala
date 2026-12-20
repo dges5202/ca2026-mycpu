@@ -212,6 +212,44 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
+  it should "undo a trapping head after everything younger, also in a full ROB" in {
+    simulate(new Rob) { dut =>
+      dut.io.flushTag.valid.poke(false.B)
+      dut.io.flushTag.bits.poke(0.U)
+      idleTrap(dut)
+      clearComplete(dut)
+      for (n <- Seq(c.renameWidth, c.robEntries)) { // the head can be the youngest but for its group, or the ROB full
+        val ht = dut.io.headTag.peek().litValue
+        for (g <- 0 until n / c.renameWidth) {
+          clearEnq(dut)
+          for (i <- 0 until c.renameWidth) {
+            val k = g * c.renameWidth + i
+            pokeEnq(dut, i, 0x4000 + 4 * k, exc = k == 0, hasRd = true)
+            dut.io.enq(i).bits.prd.poke((k % c.physRegs).U)
+          }
+          dut.io.enqReady.expect(true.B)
+          dut.clock.step(1)
+        }
+        clearEnq(dut)
+        dut.io.trapValid.expect(true.B)
+        dut.io.flushTag.valid.poke(true.B)
+        dut.io.flushTag.bits.poke(ht.U)
+        dut.io.trapDrop.poke(true.B)
+        dut.clock.step(1)
+        dut.io.flushTag.valid.poke(false.B)
+        dut.io.trapDrop.poke(false.B)
+        val undone = scala.collection.mutable.ArrayBuffer[BigInt]()
+        while (dut.io.walkBusy.peek().litToBoolean) {
+          for (u <- dut.io.undoOut if u.valid.peek().litToBoolean) undone += u.prd.peek().litValue
+          dut.clock.step(1)
+        }
+        assert(undone.toSeq == (n - 1 to 0 by -1).map(k => BigInt(k % c.physRegs)))
+        dut.io.headValid.expect(false.B)
+        dut.io.count.expect(0.U)
+      }
+    }
+  }
+
   it should "serialize: only one commit from head" in {
     simulate(new Rob) { dut =>
       dut.io.flushTag.valid.poke(false.B)

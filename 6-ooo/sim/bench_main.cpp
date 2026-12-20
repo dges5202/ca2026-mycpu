@@ -206,6 +206,9 @@ int main(int argc, char** argv) {
         PRINT_COMMIT(2)
         PRINT_COMMIT(3)
 #endif
+        if (full && t.io_trapTrace_valid)
+          std::fprintf(events, "T %" PRIu64 " %08x %08x %08x %08x %08x\n", cycles, t.io_trapTrace_bits_pc, t.io_trapTrace_bits_inst,
+                       t.io_trapTrace_bits_nextPc, t.io_trapTrace_bits_cause, t.io_trapTrace_bits_tval);
       }
     }
     step(t);

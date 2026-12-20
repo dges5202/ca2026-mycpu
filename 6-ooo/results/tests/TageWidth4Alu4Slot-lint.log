@@ -1,0 +1,6 @@
+# TageWidth4Alu4Slot, lint: scripts/lint.sh /home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot
+- V e r i l a t i o n   R e p o r t: Verilator 5.054 2026-11-01 rev conda-forge build 
+- Verilator: Built from 184.028 MB sources in 43 modules, into 31.139 MB in 18 C++ files needing 0.000 MB
+- Verilator: Walltime 389.009 s (elab=2.253, cvt=385.251, bld=0.000); cpu 364.022 s on 1 threads; allocated 395.961 MB
+/home/dges5202/t1-tidy/m7/k/TageWidth4Alu4Slot: clean
+# exit 0

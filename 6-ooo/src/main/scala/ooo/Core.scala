@@ -571,7 +571,7 @@ class Core(
     upd.bits.phtPrev := wbU(p).phtPrev
     upd.bits.misp    := wbMisp(p)
 
-    prf.io.write(p).en   := wbV(p) && wbU(p).hasRd && !wbFault(p)
+    prf.io.write(p).en   := wbV(p) && wbU(p).hasRd // a misaligned jump writes its link too: see `mtR.hasRd`
     prf.io.write(p).addr := wbU(p).prd
     prf.io.write(p).data := wbData(p)
 
@@ -589,8 +589,16 @@ class Core(
   val ldU    = exU(LD)
   val ldGo   = exV(LD) && exOk(LD)
   val ldAddr = exA(LD) + Cat(Fill(20, ldU.inst(31)), ldU.inst(31, 20))
-  val ldMis  = ldGo && ldU.isLoad && misaligned(ldAddr, ldU.inst(13, 12)) // goes on as a fault, without the LSQ
-  lsq.io.loadExec(0).valid         := ldGo && ldU.isLoad && !ldMis
+  /** Nothing is at `addr`: an access fault (T3-02), which a misaligned access outranks. With a test's own image
+    * instead of `memImage`, data is anywhere. */
+  def noMemory(addr: UInt): Bool = memImage match {
+    case Some((base, bytes)) => !(addr >= base.U && addr < (base + bytes).U || DevPort.isDevice(addr))
+    case None                => false.B
+  }
+  def accessFault(addr: UInt, size: UInt): Bool = misaligned(addr, size) || noMemory(addr)
+
+  val ldFlt  = ldGo && ldU.isLoad && accessFault(ldAddr, ldU.inst(13, 12)) // goes on as a fault, without the LSQ
+  lsq.io.loadExec(0).valid         := ldGo && ldU.isLoad && !ldFlt
   lsq.io.loadExec(0).bits.robTag   := ldU.robTag
   lsq.io.loadExec(0).bits.prd      := ldU.prd
   lsq.io.loadExec(0).bits.hasRd    := ldU.hasRd
@@ -604,7 +612,7 @@ class Core(
   lsq.io.loadExec(0).bits.serial   := ldU.devSerial
   // RSD `MemoryTagAccessStage`: a device load that was not renamed serialized does not access the device;
   // it completes marked for refetch, and is fetched again from the ROB head (D-092).
-  val ldDevRef = ldGo && ldU.isLoad && !ldMis && DevPort.isDevice(ldAddr) && !ldU.devSerial
+  val ldDevRef = ldGo && ldU.isLoad && !ldFlt && DevPort.isDevice(ldAddr) && !ldU.devSerial
 
   // Serialize ops were selected at the ROB head, so nothing older can flush or poison them.
   val ser   = exV(LD) && ldU.serialize
@@ -635,8 +643,8 @@ class Core(
   // ==== EX, store lane: address and data ====
   val stU = exU(ST)
   val stAddr = exA(ST) + Cat(Fill(20, stU.inst(31)), stU.inst(31, 25), stU.inst(11, 7))
-  val stMis  = exV(ST) && exOk(ST) && misaligned(stAddr, stU.inst(13, 12)) // not written to the SQ
-  lsq.io.storeExec(0).valid       := exV(ST) && exOk(ST) && !stMis
+  val stFlt  = exV(ST) && exOk(ST) && accessFault(stAddr, stU.inst(13, 12)) // not written to the SQ
+  lsq.io.storeExec(0).valid       := exV(ST) && exOk(ST) && !stFlt
   lsq.io.storeExec(0).bits.robTag := stU.robTag
   lsq.io.storeExec(0).bits.addr   := stAddr
   lsq.io.storeExec(0).bits.data   := exB(ST)
@@ -676,7 +684,7 @@ class Core(
   // ==== Load lane after EX: MT (LSQ read), MA, WB ====
   // A serialize op takes the same stages, so the LSQ returns no load in the cycle it is in MT. Younger
   // loads may be running then: only the serialize op itself waits for the ROB head.
-  val mtLdV    = RegNext(ldGo && ldU.isLoad && !ldMis && !killed(ldU.robTag), false.B) // to detect a miss
+  val mtLdV    = RegNext(ldGo && ldU.isLoad && !ldFlt && !ldDevRef && !killed(ldU.robTag), false.B) // to detect a miss
   val mtLdU    = RegNext(ldU)
   val mtSerV   = RegNext(ser && !fiHold, false.B)
   // fence.i to fetch again from pc + 4 (above): MT, MA, WB, then the cycle after
@@ -689,8 +697,9 @@ class Core(
   fiInfo := wbFiU
   val mtSerBad = RegNext(doCsr && csr.io.csr.illegal)
   val mtSerVal = RegNext(csr.io.csr.rdata)
-  val mtFltV   = RegNext(ldMis && !killed(ldU.robTag), false.B) // misaligned load: takes the slot like a CSR op
+  val mtFltV   = RegNext(ldFlt && !killed(ldU.robTag), false.B) // faulting load: takes the slot like a CSR op
   val mtFltAdr = RegNext(ldAddr)
+  val mtFltMis = RegNext(misaligned(ldAddr, ldU.inst(13, 12)))
   val mtRefV   = RegNext(ldDevRef && !killed(ldU.robTag), false.B) // takes the slot like a CSR op, no data
   lsq.io.respHold := mtSerV || mtFltV || mtRefV
 
@@ -699,19 +708,23 @@ class Core(
   when(mtSerV || mtFltV || mtRefV) {
     mtR.robTag := mtLdU.robTag
     mtR.prd    := mtLdU.prd
-    mtR.hasRd  := mtLdU.hasRd && !mtSerBad && !mtFltV && !mtRefV
+    // A load that faults or is fetched again writes its register too, with any value: the instructions that read it are
+    // flushed with it. Without a value they went around in the replay queue, where they could keep an older one from issuing.
+    mtR.hasRd  := mtLdU.hasRd && !mtSerBad
     mtR.data   := mtSerVal
   }
   val maV   = RegNext((ldResp.valid || mtSerV || mtFltV || mtRefV) && !killed(mtR.robTag), false.B)
   val maRef = RegNext(mtRefV)
   val maR   = RegNext(mtR)
   val maBad = RegNext(mtSerV && mtSerBad || mtFltV)
-  val maMis = RegNext(mtFltV)
+  val maMis = RegNext(mtFltV && mtFltMis)
+  val maNoM = RegNext(mtFltV && !mtFltMis)
   val maAdr = RegNext(mtFltAdr)
   val mwV   = RegNext(maV && !killed(maR.robTag), false.B)
   val mwR   = RegNext(maR)
   val mwBad = RegNext(maBad)
   val mwMis = RegNext(maMis)
+  val mwNoM = RegNext(maNoM)
   val mwAdr = RegNext(maAdr)
   val mwRef = RegNext(maRef)
   prf.io.write(nInt).en                := mwV && mwR.hasRd
@@ -720,29 +733,33 @@ class Core(
   rob.io.complete(nInt).valid          := mwV
   rob.io.complete(nInt).bits.robTag    := mwR.robTag
   rob.io.complete(nInt).bits.exception := mwBad
-  rob.io.complete(nInt).bits.cause     := Mux(mwMis, Trap.LoadMisaligned.U(5.W), Trap.Illegal.U(5.W))
+  rob.io.complete(nInt).bits.cause     := 
+    Mux(mwMis, Trap.LoadMisaligned.U(5.W), Mux(mwNoM, Trap.LoadAccessFault.U(5.W), Trap.Illegal.U(5.W)))
   rob.io.complete(nInt).bits.tval      := mwAdr
   rob.io.complete(nInt).bits.refetch   := mwRef
 
   // ==== Store lane after EX: MT (SQ write, order check), MA, WB ====
-  // A misaligned store skips the SQ and joins in MT; one store leaves EX per cycle, so never with stDone.
+  // A faulting store skips the SQ and joins in MT; one store leaves EX per cycle, so never with stDone.
   val stDone = lsq.io.storeDone(0) // already gated by this cycle's flush
-  val mtSFV  = RegNext(stMis && !killed(stU.robTag), false.B)
+  val mtSFV  = RegNext(stFlt && !killed(stU.robTag), false.B)
   val mtSFT  = RegNext(stU.robTag)
   val mtSFA  = RegNext(stAddr)
+  val mtSFM  = RegNext(misaligned(stAddr, stU.inst(13, 12)))
   val mtSF   = mtSFV && !killed(mtSFT)
   val maSV   = RegNext(stDone.valid || mtSF, false.B)
   val maST   = RegNext(Mux(mtSF, mtSFT, stDone.bits))
   val maSBad = RegNext(mtSF)
   val maSA   = RegNext(mtSFA)
+  val maSM   = RegNext(mtSFM)
   val wbSV   = RegNext(maSV && !killed(maST), false.B)
   val wbST   = RegNext(maST)
   val wbSBad = RegNext(maSBad)
   val wbSA   = RegNext(maSA)
+  val wbSM   = RegNext(maSM)
   rob.io.complete(nInt + 3).valid          := wbSV
   rob.io.complete(nInt + 3).bits.robTag    := wbST
   rob.io.complete(nInt + 3).bits.exception := wbSBad
-  rob.io.complete(nInt + 3).bits.cause     := Trap.StoreMisaligned.U
+  rob.io.complete(nInt + 3).bits.cause     := Mux(wbSM, Trap.StoreMisaligned.U, Trap.StoreAccess.U)
   rob.io.complete(nInt + 3).bits.tval      := wbSA
 
   // A load in MT without data this cycle missed. It stays in the LQ and completes on its own; its
@@ -762,7 +779,7 @@ class Core(
   io.replayCountLoadMiss := replayCount
 
   // ---- Replays by cause: for each physical register, why it had no data the last time ----
-  val whyChain = RegInit(0.U(c.physRegs.W)) // its producer is replayed, or gives no result because it faults
+  val whyChain = RegInit(0.U(c.physRegs.W)) // its producer is replayed
   val whyMiss  = RegInit(0.U(c.physRegs.W)) // its load missed the D$
   val whyLate  = RegInit(0.U(c.physRegs.W)) // its load got no data in MT, without a miss
   // A load in MT without data is looked up in the LQ in the next cycle, when the result of its D$ access is there. Its first
@@ -772,9 +789,7 @@ class Core(
   lsq.io.askTag := RegNext(mtLdU.robTag)
   val setMiss  = prdBit(noData && lsq.io.askMissed, noPrd)
   val setLate  = prdBit(noData && !lsq.io.askMissed, noPrd)
-  val setChain = (0 until nLanes).map(p => prdBit(recV(p) && recU(p).hasRd, recU(p).prd)).reduce(_ | _) |
-    (0 until nInt).map(p => prdBit(wbV(p) && wbU(p).hasRd && wbFault(p), wbU(p).prd)).reduce(_ | _) |
-    prdBit(mtFltV && mtLdU.hasRd, mtLdU.prd)
+  val setChain = (0 until nLanes).map(p => prdBit(recV(p) && recU(p).hasRd, recU(p).prd)).reduce(_ | _)
   val whyClr   = prf.io.allocClear.map(a => prdBit(a.valid, a.bits)).reduce(_ | _)
   whyMiss  := (whyMiss & ~(whyClr | setLate | setChain)) | setMiss
   whyLate  := (whyLate & ~(whyClr | setMiss | setChain)) | setLate
@@ -894,6 +909,8 @@ class Core(
         Trap.Illegal.U         -> rob.io.trapInst,
         Trap.InstMisaligned.U  -> rob.io.trapTval,
         Trap.LoadMisaligned.U  -> rob.io.trapTval,
+        Trap.LoadAccessFault.U -> rob.io.trapTval,
+        Trap.StoreAccess.U     -> rob.io.trapTval,
         Trap.StoreMisaligned.U -> rob.io.trapTval
       )
     )

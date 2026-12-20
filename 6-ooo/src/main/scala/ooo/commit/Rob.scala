@@ -100,8 +100,8 @@ class Rob(implicit c: CoreConfig) extends Module {
   io.count := usedCount
 
   val walking  = RegInit(false.B)
-  val walkPtr  = RegInit(0.U(idxBits.W))
-  val walkStop = RegInit(0.U(idxBits.W))
+  val walkPtr  = RegInit(0.U(c.robTagBits.W)) // tags, not indices: a trap at the head of a full ROB undoes every entry
+  val walkStop = RegInit(0.U(c.robTagBits.W))
 
   val nEnq = PopCount(VecInit(io.enq.map(_.valid)).asUInt)
   // Ready ignores this-cycle nEnq (avoids FE stall ↔ enq.valid combinational loop).
@@ -167,6 +167,8 @@ class Rob(implicit c: CoreConfig) extends Module {
 
   when(io.mispTag.valid)(entries(AgeTag.index(io.mispTag.bits, c.robTagBits)).misp := true.B)
 
+  val headTag = mkTag(headWrap, headIdx)
+
   // ---- Flush strictly younger than flushTag; retarget tail to flush+1 & start ROB-walk undo ----
   for (k <- 0 until c.renameWidth) {
     io.undoOut(k) := 0.U.asTypeOf(new UndoRecord)
@@ -188,19 +190,22 @@ class Rob(implicit c: CoreConfig) extends Module {
     // A second flush while an earlier ROB-walk is still undoing (two mispredicts in consecutive
     // cycles) must keep that walk's pointer: entries between walkPtr and the old tail are not yet
     // undone. Restarting from tailIdx skipped them (rename map and free list corrupted).
+    // The walk of a trap ends with the trapping head (`trapDrop`): undone before the younger entries, it left the rename
+    // map at a freed register when one of them had the same destination.
+    val stop = Mux(io.trapDrop, headTag, mkTag(nTailWrap, nTail))
     when(walking) {
-      walkStop := nTail
-    }.elsewhen(tailIdx =/= nTail || tailWrap =/= nTailWrap) {
+      walkStop := stop
+    }.elsewhen(mkTag(tailWrap, tailIdx) =/= stop) {
       walking  := true.B
-      walkPtr  := tailIdx
-      walkStop := nTail
+      walkPtr  := mkTag(tailWrap, tailIdx)
+      walkStop := stop
     }
   }.elsewhen(walking) {
     var cur = walkPtr
     for (k <- 0 until c.renameWidth) {
       val more = cur =/= walkStop
       val prev = cur - 1.U
-      val e    = entries(prev)
+      val e    = entries(AgeTag.index(prev, c.robTagBits))
       io.undoOut(k).valid    := more && e.hasRd
       io.undoOut(k).lrd      := e.lrd
       io.undoOut(k).stalePrd := e.stalePrd
@@ -215,7 +220,6 @@ class Rob(implicit c: CoreConfig) extends Module {
 
   // ---- Commit ----
   val headE     = entries(headIdx)
-  val headTag   = mkTag(headWrap, headIdx)
   val headReady = headE.valid && !headE.busy
 
   io.headTag   := headTag
@@ -297,14 +301,10 @@ class Rob(implicit c: CoreConfig) extends Module {
     headWrap := Mux(nh < headIdx, !headWrap, headWrap)
   }
 
-  // Drop trapping head without retiring it; undo its rename if it allocated a dest.
-  // undoOut(0) may also be driven by an in-progress walk; trapDrop is only asserted when
-  // the core starts a trap flush (same cycle as flushTag), before a walk is busy.
+  // Drop the trapping head without retiring it. It comes with the flush of everything younger, whose walk undoes its
+  // rename last.
+  assert(!io.trapDrop || (io.flushTag.valid && io.flushTag.bits === headTag), "a trap that does not flush from the head")
   when(io.trapDrop && headE.valid) {
-    io.undoOut(0).valid    := headE.hasRd
-    io.undoOut(0).lrd      := headE.lrd
-    io.undoOut(0).stalePrd := headE.stalePrd
-    io.undoOut(0).prd      := headE.prd
     entries(headIdx).valid := false.B
     val nh = headIdx + 1.U
     headIdx  := nh

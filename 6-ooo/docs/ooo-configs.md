@@ -73,7 +73,7 @@ All configurations measured so far (mean of the three layouts; the single values
 | Configuration | Predictor | Lines per fetch | Width | Int ALUs | Window | Per-slot history | CoreMark IPC | vs `RsdMatched` | vs RSD | 3 programs = Spike | 49 tests = Spike |
 |---|---|---|---|---|---|---|---:|---:|---:|---|---|
 | RSD v1.2.0 | gshare | 1 | 2 | 2 | - | - | 0.9267 | -4.2 % | | | |
-| `RsdMatched` | gshare | 1 | 2 | 2 | - | - | 0.9673 | +0.0 % | +4.4 % | yes | yes |
+| `RsdMatched` | gshare | 1 | 2 | 2 | - | - | 0.9674 | +0.0 % | +4.4 % | yes | yes |
 | `Tage` | TAGE | 1 | 2 | 2 | - | - | 1.1102 | +14.8 % | +19.8 % | yes | yes |
 | `CrossLine` | gshare | 2 | 2 | 2 | - | - | 0.9628 | -0.5 % | +3.9 % | yes | yes |
 | `Window` | gshare | 1 | 2 | 2 | x2 | - | 0.8537 | -11.7 % | -7.9 % | yes | - |

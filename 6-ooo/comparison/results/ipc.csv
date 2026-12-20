@@ -18,12 +18,12 @@ embench-nettle-sha256,RsdMatched,4014768,10567469,0.3799,4014760,10603140,0.3786
 embench-nsichneu,RsdMatched,2236765,15027261,0.1488,2236757,15043762,0.1487,+0.11,
 embench-picojpeg,RsdMatched,3577317,3024998,1.1826,,,,,no RSD side (ROM overflow, D-099)
 embench-qrduino,RsdMatched,2803487,4461656,0.6284,2803479,4776686,0.5869,+7.06,
-embench-sglib-combined,RsdMatched,2295597,4611036,0.4978,2295589,5023998,0.4569,+8.96,
+embench-sglib-combined,RsdMatched,2295597,4634185,0.4954,2295589,5023998,0.4569,+8.41,
 embench-slre,RsdMatched,2428628,2116634,1.1474,2428620,2614737,0.9288,+23.53,
 embench-statemate,RsdMatched,1626258,1059374,1.5351,1626250,1108985,1.4664,+4.68,
 embench-ud,RsdMatched,917902,819618,1.1199,917894,916930,1.0011,+11.87,intended difference (D-101)
 embench-wikisort,RsdMatched,1050350,2028155,0.5179,,,,,no RSD side (ROM overflow, D-099)
-embench-geo,RsdMatched,,,,,,,+4.78,geo-mean of IPC ratios over 13 benches with an RSD side (D-099: picojpeg and wikisort are exceptions)
+embench-geo,RsdMatched,,,0.8383,,,0.8003,+4.74,geo-mean of IPC ratios over 13 benches with an RSD side (D-099: picojpeg and wikisort are exceptions)
 dhrystone,TageWidth4Alu4Slot,1088023,502495,2.1652,1088019,798806,1.3621,+58.97,
 coremark,TageWidth4Alu4Slot,299894,245063,1.2237,299886,325379,0.9217,+32.78,pad0
 embench-aha-mont64,TageWidth4Alu4Slot,4530846,2967401,1.5269,4530838,3748395,1.2087,+26.32,
@@ -36,9 +36,9 @@ embench-nettle-sha256,TageWidth4Alu4Slot,4014768,10086506,0.3980,4014760,1060314
 embench-nsichneu,TageWidth4Alu4Slot,2236765,15188478,0.1473,2236757,15043762,0.1487,-0.95,
 embench-picojpeg,TageWidth4Alu4Slot,3577317,2681990,1.3338,,,,,no RSD side (D-099)
 embench-qrduino,TageWidth4Alu4Slot,2803487,3366274,0.8328,2803479,4776686,0.5869,+41.90,
-embench-sglib-combined,TageWidth4Alu4Slot,2295597,3205874,0.7161,2295589,5023998,0.4569,+56.71,
+embench-sglib-combined,TageWidth4Alu4Slot,2295597,3218689,0.7132,2295589,5023998,0.4569,+56.09,
 embench-slre,TageWidth4Alu4Slot,2428628,1537638,1.5795,2428620,2614737,0.9288,+70.05,
 embench-statemate,TageWidth4Alu4Slot,1626258,888373,1.8306,1626250,1108985,1.4664,+24.83,
 embench-ud,TageWidth4Alu4Slot,917902,822010,1.1167,917894,916930,1.0011,+11.55,
 embench-wikisort,TageWidth4Alu4Slot,1050350,1930633,0.5440,,,,,no RSD side (D-099)
-embench-geo,TageWidth4Alu4Slot,,,0.9873,,,0.8003,+23.36,geo-mean over 13 benches with an RSD side
+embench-geo,TageWidth4Alu4Slot,,,0.9870,,,0.8003,+23.32,geo-mean over 13 benches with an RSD side

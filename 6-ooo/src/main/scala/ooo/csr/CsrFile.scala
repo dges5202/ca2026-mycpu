@@ -342,6 +342,17 @@ class CsrFile(mtvecReset: Long = 0x80000000L, programmable: Int = Counters.maxPr
   val retiring = Mux(trap_taken, 0.U, Mux(io.retireCount =/= 0.U, io.retireCount, instruction_retired.asUInt))
   val minstretDelta = retiring - (minstret_write_pending && retiring =/= 0.U).asUInt
 
+  // Likewise an instruction that writes `mcountinhibit` is itself counted, or not, by the old value.
+  val inhibit_write_pending = RegInit(false.B)
+  val old_instret_inhibit   = RegInit(false.B)
+  when(writes_to(Address.Mcountinhibit) && retiring === 0.U) {
+    inhibit_write_pending := true.B
+    old_instret_inhibit   := mcountinhibit(2)
+  }.elsewhen(retiring =/= 0.U) {
+    inhibit_write_pending := false.B
+  }
+  val instret_inhibit = Mux(inhibit_write_pending, old_instret_inhibit, mcountinhibit(2))
+
   // the counters that count, as (register, address of the low half, number); the number of a
   // counter is also its bit in mcountinhibit
   val counters: Seq[(UInt, Int, Int)] = Seq((mcycle, Address.Mcycle, 0), (minstret, Address.Minstret, 2)) ++
@@ -358,7 +369,7 @@ class CsrFile(mtvecReset: Long = 0x80000000L, programmable: Int = Counters.maxPr
       reg := Cat(reg(63, 32), wdata(31, 0))
     }.elsewhen(writes_to(addr + 0x80)) {
       reg := Cat(wdata(31, 0), reg(31, 0))
-    }.elsewhen(!mcountinhibit(n)) {
+    }.elsewhen(!(if (n == 2) instret_inhibit else mcountinhibit(n))) {
       reg := reg + add
     }
   }

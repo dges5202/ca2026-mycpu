@@ -107,6 +107,33 @@ class CsrFileSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
+  it should "count an instruction that writes mcountinhibit by the old value, though it retires later" in {
+    simulate(new CsrFile(0x1000)) { dut =>
+      idle(dut)
+      def writeInhibit(v: Int): Unit = { // in EX; the writer retires 3 cycles later, and then 2 others
+        dut.io.csr.cmd.valid.poke(true.B)
+        dut.io.csr.cmd.bits.op.poke(CsrOp.Rw)
+        dut.io.csr.cmd.bits.addr.poke(Csr.Mcountinhibit.U)
+        dut.io.csr.cmd.bits.rs1.poke(1.U)
+        dut.io.csr.cmd.bits.rs1_data.poke(v.U)
+        dut.clock.step()
+        dut.io.csr.cmd.valid.poke(false.B)
+        dut.clock.step(2)
+        for (n <- Seq(1, 2)) {
+          dut.io.retired.poke(true.B)
+          dut.io.retireCount.poke(n.U)
+          dut.clock.step()
+        }
+        dut.io.retired.poke(false.B)
+        dut.io.retireCount.poke(0.U)
+      }
+      writeInhibit(4) // counted, the 2 after it are not
+      dut.io.minstret_value.expect(1.U)
+      writeInhibit(0) // not counted, the 2 after it are
+      dut.io.minstret_value.expect(3.U)
+    }
+  }
+
   it should "have no programmable counter with programmable = 0 (synthesis)" in {
     simulate(new CsrFile(0x1000, programmable = 0)) { dut =>
       idle(dut)
