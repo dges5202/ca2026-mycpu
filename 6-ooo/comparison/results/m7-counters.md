@@ -86,6 +86,7 @@ RSD also counts 7291 mispredictions found at execute and 18023 redirects at deco
 
 `scripts/bench-run.sh <bench-sim> <ipc.csv> <events.csv>` runs all programs and writes the events of each timed region; it fails if any partition is not exact. This is the project's
 version of Lab 3's `bench-run.sh` and of its BEN-04 check.
+Result for `TageWidth4Alu4Slot`, all 19 programs: [`m7-events-best.csv`](m7-events-best.csv).
 
 ## Checks
 

@@ -35,7 +35,7 @@ vivado*.pb
 # Huge comparison artifacts (keep summaries)
 comparison/raw/
 comparison/kanata/*.kanata
-!comparison/kanata/mycpu-*-coremark.kanata
+!comparison/kanata/*-coremark.kanata
 !comparison/kanata/.gitkeep
 
 # Third-party clones (use submodule or local clone)

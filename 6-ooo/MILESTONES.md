@@ -151,7 +151,7 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 - [x] Per-workload IPC + geo-mean per suite ([`m7-best.md`](comparison/results/m7-best.md))
 - [ ] Explanations for RSD-matched wins/losses
 - [x] Partition accounting identity holds; event counters reported ([`m7-counters.md`](comparison/results/m7-counters.md))
-- [ ] Kanata samples for key workloads (MyCPU done; RSD on the same CoreMark, and opening both in Konata, open)
+- [ ] Kanata samples for key workloads (`comparison/kanata/`: CoreMark on RSD, `RsdMatched` and the chosen configuration; not opened in Konata yet)
 
 ---
 

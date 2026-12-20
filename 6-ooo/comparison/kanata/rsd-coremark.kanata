@@ -1,0 +1,9484 @@
+Kanata	0004
+C=	52414
+I	0	0	0
+L	0	1	(g:265880,c0)\n
+S	0	0	Np
+C	1
+S	0	1	stl
+E	0	0	Np
+S	0	0	F
+L	0	1	i-cache-miss\n
+L	0	2	i-cache-miss\n
+C	17
+I	1	1	0
+L	1	1	(g:265884,c0)\n
+S	1	0	Np
+I	2	2	0
+L	2	1	(g:265888,c0)\n
+S	2	0	Np
+E	0	1	stl
+E	0	0	F
+S	0	0	F
+C	1
+S	1	1	stl
+E	1	0	Np
+S	1	0	F
+L	1	1	i-cache-miss\n
+L	1	2	i-cache-miss\n
+S	2	1	stl
+E	2	0	Np
+S	2	0	F
+E	0	0	F
+S	0	0	Pd
+L	0	1	optype:0b0 ALU-code:0b0\n
+L	0	2	optype:0b0 ALU-code:0b0\n
+C	1
+E	0	0	Pd
+S	0	0	Dc
+L	0	0	0000241c: addi sp, sp, 0xffffffd0
+C	1
+E	0	0	Dc
+S	0	0	Rn
+C	1
+E	0	0	Rn
+S	0	0	Ds
+L	0	1	map: r2(p59),  = r2(p58), \nprev: r2(p58), \nAL alloc: 35 \nIQ alloc: 0 
+L	0	2	map: r2(p59),  = r2(p58), \nprev: r2(p58), \nAL alloc: 35 \nIQ alloc: 0 
+C	1
+E	0	0	Ds
+S	0	0	Sc
+C	1
+E	0	0	Sc
+S	0	0	Is
+C	1
+E	0	0	Is
+S	0	0	Rr
+C	1
+E	0	0	Rr
+S	0	0	X
+L	0	1	\nd:0x8001f6e0 = fu(a:0x8001f710, b:0xffffffd0), alu:0b0000, op:0b000
+L	0	2	\nd:0x8001f6e0 = fu(a:0x8001f710, b:0xffffffd0), alu:0b0000, op:0b000
+C	1
+E	0	0	X
+S	0	0	Rw
+C	1
+E	0	0	Rw
+S	0	0	Cm
+L	0	1	\nrelease: 
+L	0	2	\nrelease: 
+C	1
+E	0	0	Cm
+R	0	46179	0
+I	3	3	0
+L	3	1	(g:265892,c0)\n
+S	3	0	Np
+I	4	4	0
+L	4	1	(g:265896,c0)\n
+S	4	0	Np
+E	1	1	stl
+E	1	0	F
+S	1	0	F
+E	2	1	stl
+E	2	0	F
+S	2	0	F
+C	1
+S	3	1	stl
+E	3	0	Np
+S	3	0	F
+L	3	1	i-cache-miss\n
+L	3	2	i-cache-miss\n
+S	4	1	stl
+E	4	0	Np
+S	4	0	F
+E	1	0	F
+S	1	0	Pd
+L	1	1	optype:0b1 ALU-code:0b1111\n
+L	1	2	optype:0b1 ALU-code:0b1111\n
+E	2	0	F
+S	2	0	Pd
+L	2	1	optype:0b10 ALU-code:0b0\n
+L	2	2	optype:0b10 ALU-code:0b0\n
+C	1
+E	1	0	Pd
+S	1	0	Dc
+E	2	0	Pd
+S	2	0	Dc
+L	1	0	00002420: sw ra, 0x2c(sp)
+L	2	0	00002424: beq a0, zero, 0x4a8
+C	1
+E	1	0	Dc
+S	1	0	Rn
+E	2	0	Dc
+S	2	0	Rn
+C	1
+E	1	0	Rn
+S	1	0	Ds
+L	1	1	map:  = r2(p59), r1(p40), \nprev: \nAL alloc: 36 \nIQ alloc: 3 
+L	1	2	map:  = r2(p59), r1(p40), \nprev: \nAL alloc: 36 \nIQ alloc: 3 
+E	2	0	Rn
+S	2	0	Ds
+L	2	1	map:  = r10(p14), r0(p32), \nprev: \nAL alloc: 37 \nIQ alloc: 15 
+L	2	2	map:  = r10(p14), r0(p32), \nprev: \nAL alloc: 37 \nIQ alloc: 15 
+C	1
+E	1	0	Ds
+S	1	0	Sc
+E	2	0	Ds
+S	2	0	Sc
+C	1
+E	2	0	Sc
+S	2	0	Is
+E	1	0	Sc
+S	1	0	Is
+C	1
+E	2	0	Is
+S	2	0	Rr
+E	1	0	Is
+S	1	0	Rr
+C	1
+E	2	0	Rr
+S	2	0	X
+L	2	1	\nd:0x2428 = fu(a:0x9, b:0x0), alu:0b0000, op:0b010
+L	2	2	\nd:0x2428 = fu(a:0x9, b:0x0), alu:0b0000, op:0b010
+E	1	0	Rr
+S	1	0	X
+L	1	1	\nd:0x8001f70c = fu(a:0x8001f6e0, b:0x2934)\nop:0b001, size:0b10, signed:0b1
+L	1	2	\nd:0x8001f70c = fu(a:0x8001f6e0, b:0x2934)\nop:0b001, size:0b10, signed:0b1
+C	1
+E	1	0	X
+S	1	0	Mt
+L	1	1	\nstore(#0x2934, [#0x2f70c])\n
+L	1	2	\nstore(#0x2934, [#0x2f70c])\n
+E	2	0	X
+S	2	0	Rw
+C	1
+E	1	0	Mt
+S	1	0	Ma
+C	1
+I	5	5	0
+L	5	1	(g:265900,c0)\n
+S	5	0	Np
+I	6	6	0
+L	6	1	(g:265904,c0)\n
+S	6	0	Np
+E	3	1	stl
+E	3	0	F
+S	3	0	F
+E	4	1	stl
+E	4	0	F
+S	4	0	F
+E	1	0	Ma
+S	1	0	Rw
+C	1
+S	5	1	stl
+E	5	0	Np
+S	5	0	F
+L	5	1	i-cache-miss\n
+L	5	2	i-cache-miss\n
+S	6	1	stl
+E	6	0	Np
+S	6	0	F
+E	3	0	F
+S	3	0	Pd
+L	3	1	optype:0b1 ALU-code:0b1111\n
+L	3	2	optype:0b1 ALU-code:0b1111\n
+E	4	0	F
+S	4	0	Pd
+L	4	1	optype:0b1 ALU-code:0b111\n
+L	4	2	optype:0b1 ALU-code:0b111\n
+E	1	0	Rw
+S	1	0	Cm
+L	1	1	\nrelease: 
+L	1	2	\nrelease: 
+E	2	0	Rw
+S	2	0	Cm
+L	2	1	\nrelease: 
+L	2	2	\nrelease: 
+C	1
+E	1	0	Cm
+R	1	46180	0
+E	2	0	Cm
+R	2	46181	0
+E	3	0	Pd
+S	3	0	Dc
+E	4	0	Pd
+S	4	0	Dc
+L	3	0	00002428: sw s1, 0x24(sp)
+L	4	0	0000242c: slli s1, a0, 0x1
+C	1
+E	3	0	Dc
+S	3	0	Rn
+E	4	0	Dc
+S	4	0	Rn
+C	1
+E	3	0	Rn
+S	3	0	Ds
+L	3	1	map:  = r2(p59), r9(p21), \nprev: \nAL alloc: 38 \nIQ alloc: 8 
+L	3	2	map:  = r2(p59), r9(p21), \nprev: \nAL alloc: 38 \nIQ alloc: 8 
+E	4	0	Rn
+S	4	0	Ds
+L	4	1	map: r9(p1),  = r10(p14), \nprev: r9(p21), \nAL alloc: 39 \nIQ alloc: 6 
+L	4	2	map: r9(p1),  = r10(p14), \nprev: r9(p21), \nAL alloc: 39 \nIQ alloc: 6 
+C	1
+E	4	0	Ds
+S	4	0	Sc
+E	3	0	Ds
+S	3	0	Sc
+C	1
+E	4	0	Sc
+S	4	0	Is
+E	3	0	Sc
+S	3	0	Is
+C	1
+E	4	0	Is
+S	4	0	Rr
+E	3	0	Is
+S	3	0	Rr
+C	1
+E	4	0	Rr
+S	4	0	X
+L	4	1	\nd:0x12 = fu(a:0x9, b:0x1), alu:0b0111, op:0b001
+L	4	2	\nd:0x12 = fu(a:0x9, b:0x1), alu:0b0111, op:0b001
+E	3	0	Rr
+S	3	0	X
+L	3	1	\nd:0x8001f704 = fu(a:0x8001f6e0, b:0x909)\nop:0b001, size:0b10, signed:0b1
+L	3	2	\nd:0x8001f704 = fu(a:0x8001f6e0, b:0x909)\nop:0b001, size:0b10, signed:0b1
+C	1
+E	3	0	X
+S	3	0	Mt
+L	3	1	\nstore(#0x909, [#0x2f704])\n
+L	3	2	\nstore(#0x909, [#0x2f704])\n
+E	4	0	X
+S	4	0	Rw
+C	1
+E	3	0	Mt
+S	3	0	Ma
+C	1
+I	7	7	0
+L	7	1	(g:265908,c0)\n
+S	7	0	Np
+I	8	8	0
+L	8	1	(g:265912,c0)\n
+S	8	0	Np
+E	5	1	stl
+E	5	0	F
+S	5	0	F
+E	6	1	stl
+E	6	0	F
+S	6	0	F
+E	3	0	Ma
+S	3	0	Rw
+C	1
+S	7	1	stl
+E	7	0	Np
+S	7	0	F
+L	7	1	i-cache-miss\n
+L	7	2	i-cache-miss\n
+S	8	1	stl
+E	8	0	Np
+S	8	0	F
+E	5	0	F
+S	5	0	Pd
+L	5	1	optype:0b1 ALU-code:0b1111\n
+L	5	2	optype:0b1 ALU-code:0b1111\n
+E	6	0	F
+S	6	0	Pd
+L	6	1	optype:0b1 ALU-code:0b1111\n
+L	6	2	optype:0b1 ALU-code:0b1111\n
+E	3	0	Rw
+S	3	0	Cm
+L	3	1	\nrelease: 
+L	3	2	\nrelease: 
+E	4	0	Rw
+S	4	0	Cm
+L	4	1	\nrelease: 
+L	4	2	\nrelease: 
+C	1
+E	3	0	Cm
+R	3	46182	0
+E	4	0	Cm
+R	4	46183	0
+E	5	0	Pd
+S	5	0	Dc
+E	6	0	Pd
+S	6	0	Dc
+L	5	0	00002430: sw s3, 0x1c(sp)
+L	6	0	00002434: sw s4, 0x18(sp)
+C	1
+E	5	0	Dc
+S	5	0	Rn
+E	6	0	Dc
+S	6	0	Rn
+C	1
+E	5	0	Rn
+S	5	0	Ds
+L	5	1	map:  = r2(p59), r19(p26), \nprev: \nAL alloc: 40 \nIQ alloc: 9 
+L	5	2	map:  = r2(p59), r19(p26), \nprev: \nAL alloc: 40 \nIQ alloc: 9 
+E	6	0	Rn
+S	6	0	Ds
+L	6	1	map:  = r2(p59), r20(p29), \nprev: \nAL alloc: 41 \nIQ alloc: 1 
+L	6	2	map:  = r2(p59), r20(p29), \nprev: \nAL alloc: 41 \nIQ alloc: 1 
+C	1
+E	6	0	Ds
+S	6	0	Sc
+E	5	0	Ds
+S	5	0	Sc
+C	1
+E	6	0	Sc
+S	6	0	Is
+C	1
+E	5	0	Sc
+S	5	0	Is
+E	6	0	Is
+S	6	0	Rr
+C	1
+E	5	0	Is
+S	5	0	Rr
+E	6	0	Rr
+S	6	0	X
+L	6	1	\nd:0x8001f6f8 = fu(a:0x8001f6e0, b:0x9)\nop:0b001, size:0b10, signed:0b1
+L	6	2	\nd:0x8001f6f8 = fu(a:0x8001f6e0, b:0x9)\nop:0b001, size:0b10, signed:0b1
+C	1
+E	5	0	Rr
+S	5	0	X
+L	5	1	\nd:0x8001f6fc = fu(a:0x8001f6e0, b:0x8001f934)\nop:0b001, size:0b10, signed:0b1
+L	5	2	\nd:0x8001f6fc = fu(a:0x8001f6e0, b:0x8001f934)\nop:0b001, size:0b10, signed:0b1
+E	6	0	X
+S	6	0	Mt
+L	6	1	\nstore(#0x9, [#0x2f6f8])\n
+L	6	2	\nstore(#0x9, [#0x2f6f8])\n
+C	1
+E	5	0	X
+S	5	0	Mt
+L	5	1	\nstore(#0x8001f934, [#0x2f6fc])\n
+L	5	2	\nstore(#0x8001f934, [#0x2f6fc])\n
+E	6	0	Mt
+S	6	0	Ma
+C	1
+E	5	0	Mt
+S	5	0	Ma
+E	6	0	Ma
+S	6	0	Rw
+C	1
+E	5	0	Ma
+S	5	0	Rw
+C	1
+I	9	9	0
+L	9	1	(g:265916,c0)\n
+S	9	0	Np
+I	10	10	0
+L	10	1	(g:265920,c0)\n
+S	10	0	Np
+E	7	1	stl
+E	7	0	F
+S	7	0	F
+E	8	1	stl
+E	8	0	F
+S	8	0	F
+E	5	0	Rw
+S	5	0	Cm
+L	5	1	\nrelease: 
+L	5	2	\nrelease: 
+E	6	0	Rw
+S	6	0	Cm
+L	6	1	\nrelease: 
+L	6	2	\nrelease: 
+C	1
+E	5	0	Cm
+R	5	46184	0
+E	6	0	Cm
+R	6	46185	0
+S	9	1	stl
+E	9	0	Np
+S	9	0	F
+L	9	1	i-cache-miss\n
+L	9	2	i-cache-miss\n
+S	10	1	stl
+E	10	0	Np
+S	10	0	F
+E	7	0	F
+S	7	0	Pd
+L	7	1	optype:0b1 ALU-code:0b1111\n
+L	7	2	optype:0b1 ALU-code:0b1111\n
+E	8	0	F
+S	8	0	Pd
+L	8	1	optype:0b0 ALU-code:0b1\n
+L	8	2	optype:0b0 ALU-code:0b1\n
+C	1
+E	7	0	Pd
+S	7	0	Dc
+E	8	0	Pd
+S	8	0	Dc
+L	7	0	00002438: sw s7, 0xc(sp)
+L	8	0	0000243c: sub s4, zero, a0
+C	1
+E	7	0	Dc
+S	7	0	Rn
+E	8	0	Dc
+S	8	0	Rn
+C	1
+E	7	0	Rn
+S	7	0	Ds
+L	7	1	map:  = r2(p59), r23(p4), \nprev: \nAL alloc: 42 \nIQ alloc: 10 
+L	7	2	map:  = r2(p59), r23(p4), \nprev: \nAL alloc: 42 \nIQ alloc: 10 
+E	8	0	Rn
+S	8	0	Ds
+L	8	1	map: r20(p61),  = r0(p32), r10(p14), \nprev: r20(p29), \nAL alloc: 43 \nIQ alloc: 2 
+L	8	2	map: r20(p61),  = r0(p32), r10(p14), \nprev: r20(p29), \nAL alloc: 43 \nIQ alloc: 2 
+C	1
+E	8	0	Ds
+S	8	0	Sc
+E	7	0	Ds
+S	7	0	Sc
+C	1
+E	8	0	Sc
+S	8	0	Is
+E	7	0	Sc
+S	7	0	Is
+C	1
+E	8	0	Is
+S	8	0	Rr
+E	7	0	Is
+S	7	0	Rr
+C	1
+E	8	0	Rr
+S	8	0	X
+L	8	1	\nd:0xfffffff7 = fu(a:0x0, b:0x9), alu:0b0001, op:0b000
+L	8	2	\nd:0xfffffff7 = fu(a:0x0, b:0x9), alu:0b0001, op:0b000
+E	7	0	Rr
+S	7	0	X
+L	7	1	\nd:0x8001f6ec = fu(a:0x8001f6e0, b:0x67)\nop:0b001, size:0b10, signed:0b1
+L	7	2	\nd:0x8001f6ec = fu(a:0x8001f6e0, b:0x67)\nop:0b001, size:0b10, signed:0b1
+C	1
+E	7	0	X
+S	7	0	Mt
+L	7	1	\nstore(#0x67, [#0x2f6ec])\n
+L	7	2	\nstore(#0x67, [#0x2f6ec])\n
+E	8	0	X
+S	8	0	Rw
+C	1
+E	7	0	Mt
+S	7	0	Ma
+C	1
+I	11	11	0
+L	11	1	(g:265924,c0)\n
+S	11	0	Np
+I	12	12	0
+L	12	1	(g:265928,c0)\n
+S	12	0	Np
+E	9	1	stl
+E	9	0	F
+S	9	0	F
+E	10	1	stl
+E	10	0	F
+S	10	0	F
+E	7	0	Ma
+S	7	0	Rw
+C	1
+S	11	1	stl
+E	11	0	Np
+S	11	0	F
+L	11	1	i-cache-miss\n
+L	11	2	i-cache-miss\n
+S	12	1	stl
+E	12	0	Np
+S	12	0	F
+E	9	0	F
+S	9	0	Pd
+L	9	1	optype:0b0 ALU-code:0b0\n
+L	9	2	optype:0b0 ALU-code:0b0\n
+E	10	0	F
+S	10	0	Pd
+L	10	1	optype:0b1 ALU-code:0b111\n
+L	10	2	optype:0b1 ALU-code:0b111\n
+E	7	0	Rw
+S	7	0	Cm
+L	7	1	\nrelease: 
+L	7	2	\nrelease: 
+E	8	0	Rw
+S	8	0	Cm
+L	8	1	\nrelease: 
+L	8	2	\nrelease: 
+C	1
+E	7	0	Cm
+R	7	46186	0
+E	8	0	Cm
+R	8	46187	0
+E	9	0	Pd
+S	9	0	Dc
+E	10	0	Pd
+S	10	0	Dc
+L	9	0	00002440: addi s7, a2, 0x0
+L	10	0	00002444: slli s3, a4, 0x10
+C	1
+E	9	0	Dc
+S	9	0	Rn
+E	10	0	Dc
+S	10	0	Rn
+C	1
+E	9	0	Rn
+S	9	0	Ds
+L	9	1	map: r23(p12),  = r12(p37), \nprev: r23(p4), \nAL alloc: 44 \nIQ alloc: 5 
+L	9	2	map: r23(p12),  = r12(p37), \nprev: r23(p4), \nAL alloc: 44 \nIQ alloc: 5 
+E	10	0	Rn
+S	10	0	Ds
+L	10	1	map: r19(p11),  = r14(p38), \nprev: r19(p26), \nAL alloc: 45 \nIQ alloc: 11 
+L	10	2	map: r19(p11),  = r14(p38), \nprev: r19(p26), \nAL alloc: 45 \nIQ alloc: 11 
+C	1
+E	9	0	Ds
+S	9	0	Sc
+E	10	0	Ds
+S	10	0	Sc
+C	1
+E	9	0	Sc
+S	9	0	Is
+C	1
+E	10	0	Sc
+S	10	0	Is
+E	9	0	Is
+S	9	0	Rr
+C	1
+E	10	0	Is
+S	10	0	Rr
+E	9	0	Rr
+S	9	0	X
+L	9	1	\nd:0x8001fa8c = fu(a:0x8001fa8c, b:0x0), alu:0b0000, op:0b000
+L	9	2	\nd:0x8001fa8c = fu(a:0x8001fa8c, b:0x0), alu:0b0000, op:0b000
+C	1
+E	10	0	Rr
+S	10	0	X
+L	10	1	\nd:0x110000 = fu(a:0x11, b:0x10), alu:0b0111, op:0b001
+L	10	2	\nd:0x110000 = fu(a:0x11, b:0x10), alu:0b0111, op:0b001
+E	9	0	X
+S	9	0	Rw
+C	1
+E	10	0	X
+S	10	0	Rw
+E	9	0	Rw
+S	9	0	Cm
+L	9	1	\nrelease: 
+L	9	2	\nrelease: 
+C	1
+E	9	0	Cm
+R	9	46188	0
+I	13	13	0
+L	13	1	(g:265932,c0)\n
+S	13	0	Np
+I	14	14	0
+L	14	1	(g:265936,c0)\n
+S	14	0	Np
+E	11	1	stl
+E	11	0	F
+S	11	0	F
+E	12	1	stl
+E	12	0	F
+S	12	0	F
+E	10	0	Rw
+S	10	0	Cm
+L	10	1	\nrelease: p4, 
+L	10	2	\nrelease: p4, 
+C	1
+E	10	0	Cm
+R	10	46189	0
+S	13	1	stl
+E	13	0	Np
+S	13	0	F
+L	13	1	i-cache-miss\n
+L	13	2	i-cache-miss\n
+S	14	1	stl
+E	14	0	Np
+S	14	0	F
+E	11	0	F
+S	11	0	Pd
+L	11	1	optype:0b0 ALU-code:0b0\n
+L	11	2	optype:0b0 ALU-code:0b0\n
+E	12	0	F
+S	12	0	Pd
+L	12	1	optype:0b1 ALU-code:0b1111\n
+L	12	2	optype:0b1 ALU-code:0b1111\n
+C	1
+E	11	0	Pd
+S	11	0	Dc
+E	12	0	Pd
+S	12	0	Dc
+L	11	0	00002448: add a2, a2, s1
+L	12	0	0000244c: sw s2, 0x20(sp)
+C	1
+E	11	0	Dc
+S	11	0	Rn
+E	12	0	Dc
+S	12	0	Rn
+C	1
+E	11	0	Rn
+S	11	0	Ds
+L	11	1	map: r12(p10),  = r12(p37), r9(p1), \nprev: r12(p37), \nAL alloc: 46 \nIQ alloc: 4 
+L	11	2	map: r12(p10),  = r12(p37), r9(p1), \nprev: r12(p37), \nAL alloc: 46 \nIQ alloc: 4 
+E	12	0	Rn
+S	12	0	Ds
+L	12	1	map:  = r2(p59), r18(p41), \nprev: \nAL alloc: 47 \nIQ alloc: 12 
+L	12	2	map:  = r2(p59), r18(p41), \nprev: \nAL alloc: 47 \nIQ alloc: 12 
+C	1
+E	11	0	Ds
+S	11	0	Sc
+E	12	0	Ds
+S	12	0	Sc
+C	1
+E	11	0	Sc
+S	11	0	Is
+E	12	0	Sc
+S	12	0	Is
+C	1
+E	11	0	Is
+S	11	0	Rr
+E	12	0	Is
+S	12	0	Rr
+C	1
+E	11	0	Rr
+S	11	0	X
+L	11	1	\nd:0x8001fa9e = fu(a:0x8001fa8c, b:0x12), alu:0b0000, op:0b000
+L	11	2	\nd:0x8001fa9e = fu(a:0x8001fa8c, b:0x12), alu:0b0000, op:0b000
+E	12	0	Rr
+S	12	0	X
+L	12	1	\nd:0x8001f700 = fu(a:0x8001f6e0, b:0x8001f914)\nop:0b001, size:0b10, signed:0b1
+L	12	2	\nd:0x8001f700 = fu(a:0x8001f6e0, b:0x8001f914)\nop:0b001, size:0b10, signed:0b1
+C	1
+E	12	0	X
+S	12	0	Mt
+L	12	1	\nstore(#0x8001f914, [#0x2f700])\n
+L	12	2	\nstore(#0x8001f914, [#0x2f700])\n
+E	11	0	X
+S	11	0	Rw
+C	1
+E	12	0	Mt
+S	12	0	Ma
+E	11	0	Rw
+S	11	0	Cm
+L	11	1	\nrelease: 
+L	11	2	\nrelease: 
+C	1
+E	11	0	Cm
+R	11	46190	0
+I	15	15	0
+L	15	1	(g:265940,c0)\n
+S	15	0	Np
+I	16	16	0
+L	16	1	(g:265944,c0)\n
+S	16	0	Np
+E	13	1	stl
+E	13	0	F
+S	13	0	F
+E	14	1	stl
+E	14	0	F
+S	14	0	F
+E	12	0	Ma
+S	12	0	Rw
+C	1
+S	15	1	stl
+E	15	0	Np
+S	15	0	F
+L	15	1	i-cache-miss\n
+L	15	2	i-cache-miss\n
+S	16	1	stl
+E	16	0	Np
+S	16	0	F
+E	13	0	F
+S	13	0	Pd
+L	13	1	optype:0b1 ALU-code:0b1111\n
+L	13	2	optype:0b1 ALU-code:0b1111\n
+E	14	0	F
+S	14	0	Pd
+L	14	1	optype:0b1 ALU-code:0b1111\n
+L	14	2	optype:0b1 ALU-code:0b1111\n
+E	12	0	Rw
+S	12	0	Cm
+L	12	1	\nrelease: 
+L	12	2	\nrelease: 
+C	1
+E	12	0	Cm
+R	12	46191	0
+E	13	0	Pd
+S	13	0	Dc
+E	14	0	Pd
+S	14	0	Dc
+L	13	0	00002450: sw s5, 0x14(sp)
+L	14	0	00002454: sw s6, 0x10(sp)
+C	1
+E	13	0	Dc
+S	13	0	Rn
+E	14	0	Dc
+S	14	0	Rn
+C	1
+E	13	0	Rn
+S	13	0	Ds
+L	13	1	map:  = r2(p59), r21(p16), \nprev: \nAL alloc: 48 \nIQ alloc: 7 
+L	13	2	map:  = r2(p59), r21(p16), \nprev: \nAL alloc: 48 \nIQ alloc: 7 
+E	14	0	Rn
+S	14	0	Ds
+L	14	1	map:  = r2(p59), r22(p18), \nprev: \nAL alloc: 49 \nIQ alloc: 14 
+L	14	2	map:  = r2(p59), r22(p18), \nprev: \nAL alloc: 49 \nIQ alloc: 14 
+C	1
+E	13	0	Ds
+S	13	0	Sc
+E	14	0	Ds
+S	14	0	Sc
+C	1
+E	13	0	Sc
+S	13	0	Is
+C	1
+E	14	0	Sc
+S	14	0	Is
+E	13	0	Is
+S	13	0	Rr
+C	1
+E	14	0	Is
+S	14	0	Rr
+E	13	0	Rr
+S	13	0	X
+L	13	1	\nd:0x8001f6f4 = fu(a:0x8001f6e0, b:0x8001f8b8)\nop:0b001, size:0b10, signed:0b1
+L	13	2	\nd:0x8001f6f4 = fu(a:0x8001f6e0, b:0x8001f8b8)\nop:0b001, size:0b10, signed:0b1
+C	1
+E	14	0	Rr
+S	14	0	X
+L	14	1	\nd:0x8001f6f0 = fu(a:0x8001f6e0, b:0x8001f7ac)\nop:0b001, size:0b10, signed:0b1
+L	14	2	\nd:0x8001f6f0 = fu(a:0x8001f6e0, b:0x8001f7ac)\nop:0b001, size:0b10, signed:0b1
+E	13	0	X
+S	13	0	Mt
+L	13	1	\nstore(#0x8001f8b8, [#0x2f6f4])\n
+L	13	2	\nstore(#0x8001f8b8, [#0x2f6f4])\n
+C	1
+E	14	0	X
+S	14	0	Mt
+L	14	1	\nstore(#0x8001f7ac, [#0x2f6f0])\n
+L	14	2	\nstore(#0x8001f7ac, [#0x2f6f0])\n
+E	13	0	Mt
+S	13	0	Ma
+C	1
+I	17	17	0
+L	17	1	(g:265948,c0)\n
+S	17	0	Np
+I	18	18	0
+L	18	1	(g:265952,c0)\n
+S	18	0	Np
+E	15	1	stl
+E	15	0	F
+S	15	0	F
+E	16	1	stl
+E	16	0	F
+S	16	0	F
+E	14	0	Mt
+S	14	0	Ma
+E	13	0	Ma
+S	13	0	Rw
+C	1
+S	17	1	stl
+E	17	0	Np
+S	17	0	F
+L	17	1	i-cache-miss\n
+L	17	2	i-cache-miss\n
+S	18	1	stl
+E	18	0	Np
+S	18	0	F
+E	15	0	F
+S	15	0	Pd
+L	15	1	optype:0b1 ALU-code:0b1111\n
+L	15	2	optype:0b1 ALU-code:0b1111\n
+E	16	0	F
+S	16	0	Pd
+L	16	1	optype:0b0 ALU-code:0b0\n
+L	16	2	optype:0b0 ALU-code:0b0\n
+E	14	0	Ma
+S	14	0	Rw
+E	13	0	Rw
+S	13	0	Cm
+L	13	1	\nrelease: 
+L	13	2	\nrelease: 
+C	1
+E	13	0	Cm
+R	13	46192	0
+E	15	0	Pd
+S	15	0	Dc
+E	16	0	Pd
+S	16	0	Dc
+L	15	0	00002458: sw s0/fp, 0x28(sp)
+L	16	0	0000245c: addi s6, a3, 0x0
+E	14	0	Rw
+S	14	0	Cm
+L	14	1	\nrelease: 
+L	14	2	\nrelease: 
+C	1
+E	14	0	Cm
+R	14	46193	0
+E	15	0	Dc
+S	15	0	Rn
+E	16	0	Dc
+S	16	0	Rn
+C	1
+E	15	0	Rn
+S	15	0	Ds
+L	15	1	map:  = r2(p59), r8(p7), \nprev: \nAL alloc: 50 \nIQ alloc: 13 
+L	15	2	map:  = r2(p59), r8(p7), \nprev: \nAL alloc: 50 \nIQ alloc: 13 
+E	16	0	Rn
+S	16	0	Ds
+L	16	1	map: r22(p54),  = r13(p5), \nprev: r22(p18), \nAL alloc: 51 \nIQ alloc: 0 
+L	16	2	map: r22(p54),  = r13(p5), \nprev: r22(p18), \nAL alloc: 51 \nIQ alloc: 0 
+C	1
+E	16	0	Ds
+S	16	0	Sc
+E	15	0	Ds
+S	15	0	Sc
+C	1
+E	16	0	Sc
+S	16	0	Is
+E	15	0	Sc
+S	15	0	Is
+C	1
+E	16	0	Is
+S	16	0	Rr
+E	15	0	Is
+S	15	0	Rr
+C	1
+E	16	0	Rr
+S	16	0	X
+L	16	1	\nd:0x8001fb2e = fu(a:0x8001fb2e, b:0x0), alu:0b0000, op:0b000
+L	16	2	\nd:0x8001fb2e = fu(a:0x8001fb2e, b:0x0), alu:0b0000, op:0b000
+E	15	0	Rr
+S	15	0	X
+L	15	1	\nd:0x8001f708 = fu(a:0x8001f6e0, b:0x713a)\nop:0b001, size:0b10, signed:0b1
+L	15	2	\nd:0x8001f708 = fu(a:0x8001f6e0, b:0x713a)\nop:0b001, size:0b10, signed:0b1
+C	1
+E	15	0	X
+S	15	0	Mt
+L	15	1	\nstore(#0x713a, [#0x2f708])\n
+L	15	2	\nstore(#0x713a, [#0x2f708])\n
+E	16	0	X
+S	16	0	Rw
+C	1
+E	15	0	Mt
+S	15	0	Ma
+C	1
+I	19	19	0
+L	19	1	(g:265956,c0)\n
+S	19	0	Np
+I	20	20	0
+L	20	1	(g:265960,c0)\n
+S	20	0	Np
+E	17	1	stl
+E	17	0	F
+S	17	0	F
+E	18	1	stl
+E	18	0	F
+S	18	0	F
+E	15	0	Ma
+S	15	0	Rw
+C	1
+S	19	1	stl
+E	19	0	Np
+S	19	0	F
+L	19	1	i-cache-miss\n
+L	19	2	i-cache-miss\n
+S	20	1	stl
+E	20	0	Np
+S	20	0	F
+E	17	0	F
+S	17	0	Pd
+L	17	1	optype:0b1 ALU-code:0b1111\n
+L	17	2	optype:0b1 ALU-code:0b1111\n
+E	18	0	F
+S	18	0	Pd
+L	18	1	optype:0b0 ALU-code:0b0\n
+L	18	2	optype:0b0 ALU-code:0b0\n
+E	15	0	Rw
+S	15	0	Cm
+L	15	1	\nrelease: 
+L	15	2	\nrelease: 
+E	16	0	Rw
+S	16	0	Cm
+L	16	1	\nrelease: 
+L	16	2	\nrelease: 
+C	1
+E	15	0	Cm
+R	15	46194	0
+E	16	0	Cm
+R	16	46195	0
+E	17	0	Pd
+S	17	0	Dc
+E	18	0	Pd
+S	18	0	Dc
+L	17	0	00002460: sw s8, 0x8(sp)
+L	18	0	00002464: addi a7, a0, 0x0
+C	1
+E	17	0	Dc
+S	17	0	Rn
+E	18	0	Dc
+S	18	0	Rn
+C	1
+E	17	0	Rn
+S	17	0	Ds
+L	17	1	map:  = r2(p59), r24(p19), \nprev: \nAL alloc: 52 \nIQ alloc: 15 
+L	17	2	map:  = r2(p59), r24(p19), \nprev: \nAL alloc: 52 \nIQ alloc: 15 
+E	18	0	Rn
+S	18	0	Ds
+L	18	1	map: r17(p9),  = r10(p14), \nprev: r17(p23), \nAL alloc: 53 \nIQ alloc: 3 
+L	18	2	map: r17(p9),  = r10(p14), \nprev: r17(p23), \nAL alloc: 53 \nIQ alloc: 3 
+C	1
+E	18	0	Ds
+S	18	0	Sc
+E	17	0	Ds
+S	17	0	Sc
+C	1
+E	18	0	Sc
+S	18	0	Is
+E	17	0	Sc
+S	17	0	Is
+C	1
+E	18	0	Is
+S	18	0	Rr
+E	17	0	Is
+S	17	0	Rr
+C	1
+E	18	0	Rr
+S	18	0	X
+L	18	1	\nd:0x9 = fu(a:0x9, b:0x0), alu:0b0000, op:0b000
+L	18	2	\nd:0x9 = fu(a:0x9, b:0x0), alu:0b0000, op:0b000
+E	17	0	Rr
+S	17	0	X
+L	17	1	\nd:0x8001f6e8 = fu(a:0x8001f6e0, b:0x7)\nop:0b001, size:0b10, signed:0b1
+L	17	2	\nd:0x8001f6e8 = fu(a:0x8001f6e0, b:0x7)\nop:0b001, size:0b10, signed:0b1
+C	1
+E	17	0	X
+S	17	0	Mt
+L	17	1	\nstore(#0x7, [#0x2f6e8])\n
+L	17	2	\nstore(#0x7, [#0x2f6e8])\n
+E	18	0	X
+S	18	0	Rw
+C	1
+E	17	0	Mt
+S	17	0	Ma
+C	1
+I	21	21	0
+L	21	1	(g:265964,c0)\n
+S	21	0	Np
+I	22	22	0
+L	22	1	(g:265968,c0)\n
+S	22	0	Np
+E	19	1	stl
+E	19	0	F
+S	19	0	F
+E	20	1	stl
+E	20	0	F
+S	20	0	F
+E	17	0	Ma
+S	17	0	Rw
+C	1
+S	21	1	stl
+E	21	0	Np
+S	21	0	F
+L	21	1	i-cache-miss\n
+L	21	2	i-cache-miss\n
+S	22	1	stl
+E	22	0	Np
+S	22	0	F
+E	19	0	F
+S	19	0	Pd
+L	19	1	optype:0b0 ALU-code:0b0\n
+L	19	2	optype:0b0 ALU-code:0b0\n
+E	20	0	F
+S	20	0	Pd
+L	20	1	optype:0b0 ALU-code:0b0\n
+L	20	2	optype:0b0 ALU-code:0b0\n
+E	17	0	Rw
+S	17	0	Cm
+L	17	1	\nrelease: 
+L	17	2	\nrelease: 
+E	18	0	Rw
+S	18	0	Cm
+L	18	1	\nrelease: 
+L	18	2	\nrelease: 
+C	1
+E	17	0	Cm
+R	17	46196	0
+E	18	0	Cm
+R	18	46197	0
+E	19	0	Pd
+S	19	0	Dc
+E	20	0	Pd
+S	20	0	Dc
+L	19	0	00002468: addi s5, a1, 0x0
+L	20	0	0000246c: addi s2, a4, 0x0
+C	1
+E	19	0	Dc
+S	19	0	Rn
+E	20	0	Dc
+S	20	0	Rn
+C	1
+E	19	0	Rn
+S	19	0	Ds
+L	19	1	map: r21(p57),  = r11(p49), \nprev: r21(p16), \nAL alloc: 54 \nIQ alloc: 6 
+L	19	2	map: r21(p57),  = r11(p49), \nprev: r21(p16), \nAL alloc: 54 \nIQ alloc: 6 
+E	20	0	Rn
+S	20	0	Ds
+L	20	1	map: r18(p34),  = r14(p38), \nprev: r18(p41), \nAL alloc: 55 \nIQ alloc: 8 
+L	20	2	map: r18(p34),  = r14(p38), \nprev: r18(p41), \nAL alloc: 55 \nIQ alloc: 8 
+C	1
+E	19	0	Ds
+S	19	0	Sc
+E	20	0	Ds
+S	20	0	Sc
+C	1
+E	19	0	Sc
+S	19	0	Is
+C	1
+E	20	0	Sc
+S	20	0	Is
+E	19	0	Is
+S	19	0	Rr
+C	1
+E	20	0	Is
+S	20	0	Rr
+E	19	0	Rr
+S	19	0	X
+L	19	1	\nd:0x8001fbd0 = fu(a:0x8001fbd0, b:0x0), alu:0b0000, op:0b000
+L	19	2	\nd:0x8001fbd0 = fu(a:0x8001fbd0, b:0x0), alu:0b0000, op:0b000
+C	1
+E	20	0	Rr
+S	20	0	X
+L	20	1	\nd:0x11 = fu(a:0x11, b:0x0), alu:0b0000, op:0b000
+L	20	2	\nd:0x11 = fu(a:0x11, b:0x0), alu:0b0000, op:0b000
+E	19	0	X
+S	19	0	Rw
+C	1
+E	20	0	X
+S	20	0	Rw
+E	19	0	Rw
+S	19	0	Cm
+L	19	1	\nrelease: 
+L	19	2	\nrelease: 
+C	1
+E	19	0	Cm
+R	19	46198	0
+I	23	23	0
+L	23	1	(g:265972,c0)\n
+S	23	0	Np
+I	24	24	0
+L	24	1	(g:265976,c0)\n
+S	24	0	Np
+E	21	1	stl
+E	21	0	F
+S	21	0	F
+E	22	1	stl
+E	22	0	F
+S	22	0	F
+E	20	0	Rw
+S	20	0	Cm
+L	20	1	\nrelease: p16, 
+L	20	2	\nrelease: p16, 
+C	1
+E	20	0	Cm
+R	20	46199	0
+S	23	1	stl
+E	23	0	Np
+S	23	0	F
+L	23	1	i-cache-miss\n
+L	23	2	i-cache-miss\n
+S	24	1	stl
+E	24	0	Np
+S	24	0	F
+E	21	0	F
+S	21	0	Pd
+L	21	1	optype:0b1 ALU-code:0b111\n
+L	21	2	optype:0b1 ALU-code:0b111\n
+E	22	0	F
+S	22	0	Pd
+L	22	1	optype:0b0 ALU-code:0b0\n
+L	22	2	optype:0b0 ALU-code:0b0\n
+C	1
+E	21	0	Pd
+S	21	0	Dc
+E	22	0	Pd
+S	22	0	Dc
+L	21	0	00002470: srli s3, s3, 0x10
+L	22	0	00002474: addi a3, a2, 0x0
+C	1
+E	21	0	Dc
+S	21	0	Rn
+E	22	0	Dc
+S	22	0	Rn
+C	1
+E	21	0	Rn
+S	21	0	Ds
+L	21	1	map: r19(p52),  = r19(p11), \nprev: r19(p11), \nAL alloc: 56 \nIQ alloc: 1 
+L	21	2	map: r19(p52),  = r19(p11), \nprev: r19(p11), \nAL alloc: 56 \nIQ alloc: 1 
+E	22	0	Rn
+S	22	0	Ds
+L	22	1	map: r13(p35),  = r12(p10), \nprev: r13(p5), \nAL alloc: 57 \nIQ alloc: 9 
+L	22	2	map: r13(p35),  = r12(p10), \nprev: r13(p5), \nAL alloc: 57 \nIQ alloc: 9 
+C	1
+E	21	0	Ds
+S	21	0	Sc
+E	22	0	Ds
+S	22	0	Sc
+C	1
+E	21	0	Sc
+S	21	0	Is
+C	1
+E	22	0	Sc
+S	22	0	Is
+E	21	0	Is
+S	21	0	Rr
+C	1
+E	22	0	Is
+S	22	0	Rr
+E	21	0	Rr
+S	21	0	X
+L	21	1	\nd:0x11 = fu(a:0x110000, b:0x10), alu:0b0111, op:0b001
+L	21	2	\nd:0x11 = fu(a:0x110000, b:0x10), alu:0b0111, op:0b001
+C	1
+E	22	0	Rr
+S	22	0	X
+L	22	1	\nd:0x8001fa9e = fu(a:0x8001fa9e, b:0x0), alu:0b0000, op:0b000
+L	22	2	\nd:0x8001fa9e = fu(a:0x8001fa9e, b:0x0), alu:0b0000, op:0b000
+E	21	0	X
+S	21	0	Rw
+C	1
+E	22	0	X
+S	22	0	Rw
+E	21	0	Rw
+S	21	0	Cm
+L	21	1	\nrelease: 
+L	21	2	\nrelease: 
+C	1
+E	21	0	Cm
+R	21	46200	0
+I	25	25	0
+L	25	1	(g:265980,c0)\n
+S	25	0	Np
+I	26	26	0
+L	26	1	(g:265984,c0)\n
+S	26	0	Np
+E	23	1	stl
+E	23	0	F
+S	23	0	F
+E	24	1	stl
+E	24	0	F
+S	24	0	F
+E	22	0	Rw
+S	22	0	Cm
+L	22	1	\nrelease: p11, 
+L	22	2	\nrelease: p11, 
+C	1
+E	22	0	Cm
+R	22	46201	0
+S	25	1	stl
+E	25	0	Np
+S	25	0	F
+L	25	1	i-cache-miss\n
+L	25	2	i-cache-miss\n
+S	26	1	stl
+E	26	0	Np
+S	26	0	F
+E	23	0	F
+S	23	0	Pd
+L	23	1	optype:0b0 ALU-code:0b0\n
+L	23	2	optype:0b0 ALU-code:0b0\n
+E	24	0	F
+S	24	0	Pd
+L	24	1	optype:0b1 ALU-code:0b111\n
+L	24	2	optype:0b1 ALU-code:0b111\n
+C	1
+E	23	0	Pd
+S	23	0	Dc
+E	24	0	Pd
+S	24	0	Dc
+L	23	0	00002478: addi a6, zero, 0x0
+L	24	0	0000247c: slli s4, s4, 0x2
+C	1
+E	23	0	Dc
+S	23	0	Rn
+E	24	0	Dc
+S	24	0	Rn
+C	1
+E	23	0	Rn
+S	23	0	Ds
+L	23	1	map: r16(p43),  = r0(p32), \nprev: r16(p20), \nAL alloc: 58 \nIQ alloc: 2 
+L	23	2	map: r16(p43),  = r0(p32), \nprev: r16(p20), \nAL alloc: 58 \nIQ alloc: 2 
+E	24	0	Rn
+S	24	0	Ds
+L	24	1	map: r20(p44),  = r20(p61), \nprev: r20(p61), \nAL alloc: 59 \nIQ alloc: 10 
+L	24	2	map: r20(p44),  = r20(p61), \nprev: r20(p61), \nAL alloc: 59 \nIQ alloc: 10 
+C	1
+E	23	0	Ds
+S	23	0	Sc
+E	24	0	Ds
+S	24	0	Sc
+C	1
+E	23	0	Sc
+S	23	0	Is
+C	1
+E	24	0	Sc
+S	24	0	Is
+E	23	0	Is
+S	23	0	Rr
+C	1
+E	24	0	Is
+S	24	0	Rr
+E	23	0	Rr
+S	23	0	X
+L	23	1	\nd:0x0 = fu(a:0x0, b:0x0), alu:0b0000, op:0b000
+L	23	2	\nd:0x0 = fu(a:0x0, b:0x0), alu:0b0000, op:0b000
+C	1
+E	24	0	Rr
+S	24	0	X
+L	24	1	\nd:0xffffffdc = fu(a:0xfffffff7, b:0x2), alu:0b0111, op:0b001
+L	24	2	\nd:0xffffffdc = fu(a:0xfffffff7, b:0x2), alu:0b0111, op:0b001
+E	23	0	X
+S	23	0	Rw
+C	1
+E	24	0	X
+S	24	0	Rw
+E	23	0	Rw
+S	23	0	Cm
+L	23	1	\nrelease: 
+L	23	2	\nrelease: 
+C	1
+E	23	0	Cm
+R	23	46202	0
+I	27	27	0
+L	27	1	(g:265988,c0)\n
+S	27	0	Np
+I	28	28	0
+L	28	1	(g:265992,c0)\n
+S	28	0	Np
+E	25	1	stl
+E	25	0	F
+S	25	0	F
+E	26	1	stl
+E	26	0	F
+S	26	0	F
+E	24	0	Rw
+S	24	0	Cm
+L	24	1	\nrelease: p20, 
+L	24	2	\nrelease: p20, 
+C	1
+E	24	0	Cm
+R	24	46203	0
+S	27	1	stl
+E	27	0	Np
+S	27	0	F
+L	27	1	i-cache-miss\n
+L	27	2	i-cache-miss\n
+S	28	1	stl
+E	28	0	Np
+S	28	0	F
+E	25	0	F
+S	25	0	Pd
+L	25	1	optype:0b0 ALU-code:0b1\n
+L	25	2	optype:0b0 ALU-code:0b1\n
+E	26	0	F
+S	26	0	Pd
+L	26	1	optype:0b0 ALU-code:0b0\n
+L	26	2	optype:0b0 ALU-code:0b0\n
+C	1
+E	25	0	Pd
+S	25	0	Dc
+E	26	0	Pd
+S	26	0	Dc
+L	25	0	00002480: sub a1, a3, s1
+L	26	0	00002484: addi a5, a1, 0x0
+C	1
+E	25	0	Dc
+S	25	0	Rn
+E	26	0	Dc
+S	26	0	Rn
+C	1
+E	25	0	Rn
+S	25	0	Ds
+L	25	1	map: r11(p22),  = r13(p35), r9(p1), \nprev: r11(p49), \nAL alloc: 60 \nIQ alloc: 5 
+L	25	2	map: r11(p22),  = r13(p35), r9(p1), \nprev: r11(p49), \nAL alloc: 60 \nIQ alloc: 5 
+E	26	0	Rn
+S	26	0	Ds
+L	26	1	map: r15(p55),  = r11(p22), \nprev: r15(p63), \nAL alloc: 61 \nIQ alloc: 11 
+L	26	2	map: r15(p55),  = r11(p22), \nprev: r15(p63), \nAL alloc: 61 \nIQ alloc: 11 
+C	1
+E	25	0	Ds
+S	25	0	Sc
+E	26	0	Ds
+S	26	0	Sc
+C	1
+E	25	0	Sc
+S	25	0	Is
+C	1
+E	26	0	Sc
+S	26	0	Is
+E	25	0	Is
+S	25	0	Rr
+C	1
+E	26	0	Is
+S	26	0	Rr
+E	25	0	Rr
+S	25	0	X
+L	25	1	\nd:0x8001fa8c = fu(a:0x8001fa9e, b:0x12), alu:0b0001, op:0b000
+L	25	2	\nd:0x8001fa8c = fu(a:0x8001fa9e, b:0x12), alu:0b0001, op:0b000
+C	1
+E	26	0	Rr
+S	26	0	X
+L	26	1	\nd:0x8001fa8c = fu(a:0x8001fa8c, b:0x0), alu:0b0000, op:0b000
+L	26	2	\nd:0x8001fa8c = fu(a:0x8001fa8c, b:0x0), alu:0b0000, op:0b000
+E	25	0	X
+S	25	0	Rw
+C	1
+E	26	0	X
+S	26	0	Rw
+E	25	0	Rw
+S	25	0	Cm
+L	25	1	\nrelease: 
+L	25	2	\nrelease: 
+C	1
+E	25	0	Cm
+R	25	46204	0
+I	29	29	0
+L	29	1	(g:265996,c0)\n
+S	29	0	Np
+I	30	30	0
+L	30	1	(g:266000,c0)\n
+S	30	0	Np
+E	27	1	stl
+E	27	0	F
+S	27	0	F
+E	28	1	stl
+E	28	0	F
+S	28	0	F
+E	26	0	Rw
+S	26	0	Cm
+L	26	1	\nrelease: p49, 
+L	26	2	\nrelease: p49, 
+C	1
+E	26	0	Cm
+R	26	46205	0
+S	29	1	stl
+E	29	0	Np
+S	29	0	F
+L	29	1	i-cache-miss\n
+L	29	2	i-cache-miss\n
+S	30	1	stl
+E	30	0	Np
+S	30	0	F
+E	27	0	F
+S	27	0	Pd
+L	27	1	optype:0b0 ALU-code:0b1100\n
+L	27	2	optype:0b0 ALU-code:0b1100\n
+E	28	0	F
+S	28	0	Pd
+L	28	1	optype:0b0 ALU-code:0b0\n
+L	28	2	optype:0b0 ALU-code:0b0\n
+C	1
+E	27	0	Pd
+S	27	0	Dc
+E	28	0	Pd
+S	28	0	Dc
+L	27	0	00002488: lhu a4, 0x0(a5)
+L	28	0	0000248c: addi a5, a5, 0x2
+C	1
+E	27	0	Dc
+S	27	0	Rn
+E	28	0	Dc
+S	28	0	Rn
+C	1
+E	27	0	Rn
+S	27	0	Ds
+L	27	1	map: r14(p17),  = r15(p55), \nprev: r14(p38), \nAL alloc: 62 \nIQ alloc: 4 
+L	27	2	map: r14(p17),  = r15(p55), \nprev: r14(p38), \nAL alloc: 62 \nIQ alloc: 4 
+E	28	0	Rn
+S	28	0	Ds
+L	28	1	map: r15(p46),  = r15(p55), \nprev: r15(p55), \nAL alloc: 63 \nIQ alloc: 12 
+L	28	2	map: r15(p46),  = r15(p55), \nprev: r15(p55), \nAL alloc: 63 \nIQ alloc: 12 
+C	1
+E	27	0	Ds
+S	27	0	Sc
+E	28	0	Ds
+S	28	0	Sc
+C	1
+E	28	0	Sc
+S	28	0	Is
+E	27	0	Sc
+S	27	0	Is
+C	1
+E	28	0	Is
+S	28	0	Rr
+E	27	0	Is
+S	27	0	Rr
+C	1
+E	28	0	Rr
+S	28	0	X
+L	28	1	\nd:0x8001fa8e = fu(a:0x8001fa8c, b:0x2), alu:0b0000, op:0b000
+L	28	2	\nd:0x8001fa8e = fu(a:0x8001fa8c, b:0x2), alu:0b0000, op:0b000
+E	27	0	Rr
+S	27	0	X
+L	27	1	\nd:0x8001fa8c = fu(a:0x8001fa8c, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	27	2	\nd:0x8001fa8c = fu(a:0x8001fa8c, b:0x0)\nop:0b000, size:0b01, signed:0b0
+C	1
+E	27	0	X
+S	27	0	Mt
+L	27	1	\n = load([#0x2fa8c])
+L	27	2	\n = load([#0x2fa8c])
+E	28	0	X
+S	28	0	Rw
+C	1
+E	27	0	Mt
+S	27	0	Ma
+L	27	1	\n#0x3 = load()
+L	27	2	\n#0x3 = load()
+C	1
+I	31	31	0
+L	31	1	(g:266004,c0)\n
+S	31	0	Np
+I	32	32	0
+L	32	1	(g:266008,c0)\n
+S	32	0	Np
+E	29	1	stl
+E	29	0	F
+S	29	0	F
+E	30	1	stl
+E	30	0	F
+S	30	0	F
+E	27	0	Ma
+S	27	0	Rw
+C	1
+S	31	1	stl
+E	31	0	Np
+S	31	0	F
+L	31	1	i-cache-miss\n
+L	31	2	i-cache-miss\n
+S	32	1	stl
+E	32	0	Np
+S	32	0	F
+E	29	0	F
+S	29	0	Pd
+L	29	1	optype:0b0 ALU-code:0b0\n
+L	29	2	optype:0b0 ALU-code:0b0\n
+E	30	0	F
+S	30	0	Pd
+L	30	1	optype:0b1 ALU-code:0b1110\n
+L	30	2	optype:0b1 ALU-code:0b1110\n
+E	27	0	Rw
+S	27	0	Cm
+L	27	1	\nrelease: 
+L	27	2	\nrelease: 
+E	28	0	Rw
+S	28	0	Cm
+L	28	1	\nrelease: 
+L	28	2	\nrelease: 
+C	1
+E	27	0	Cm
+R	27	46206	0
+E	28	0	Cm
+R	28	46207	0
+E	29	0	Pd
+S	29	0	Dc
+E	30	0	Pd
+S	30	0	Dc
+L	29	0	00002490: add a4, s3, a4
+L	30	0	00002494: sh a4, 0xfffffffe(a5)
+C	1
+E	29	0	Dc
+S	29	0	Rn
+E	30	0	Dc
+S	30	0	Rn
+C	1
+E	29	0	Rn
+S	29	0	Ds
+L	29	1	map: r14(p36),  = r19(p52), r14(p17), \nprev: r14(p17), \nAL alloc: 0 \nIQ alloc: 7 
+L	29	2	map: r14(p36),  = r19(p52), r14(p17), \nprev: r14(p17), \nAL alloc: 0 \nIQ alloc: 7 
+E	30	0	Rn
+S	30	0	Ds
+L	30	1	map:  = r15(p46), r14(p36), \nprev: \nAL alloc: 1 \nIQ alloc: 14 
+L	30	2	map:  = r15(p46), r14(p36), \nprev: \nAL alloc: 1 \nIQ alloc: 14 
+C	1
+E	29	0	Ds
+S	29	0	Sc
+E	30	0	Ds
+S	30	0	Sc
+C	1
+E	29	0	Sc
+S	29	0	Is
+C	1
+E	30	0	Sc
+S	30	0	Is
+E	29	0	Is
+S	29	0	Rr
+C	1
+E	30	0	Is
+S	30	0	Rr
+E	29	0	Rr
+S	29	0	X
+L	29	1	\nd:0x14 = fu(a:0x11, b:0x3), alu:0b0000, op:0b000
+L	29	2	\nd:0x14 = fu(a:0x11, b:0x3), alu:0b0000, op:0b000
+C	1
+E	30	0	Rr
+S	30	0	X
+L	30	1	\nd:0x8001fa8c = fu(a:0x8001fa8e, b:0x14)\nop:0b001, size:0b01, signed:0b1
+L	30	2	\nd:0x8001fa8c = fu(a:0x8001fa8e, b:0x14)\nop:0b001, size:0b01, signed:0b1
+E	29	0	X
+S	29	0	Rw
+C	1
+E	30	0	X
+S	30	0	Mt
+L	30	1	\nstore(#0x14, [#0x2fa8c])\n
+L	30	2	\nstore(#0x14, [#0x2fa8c])\n
+E	29	0	Rw
+S	29	0	Cm
+L	29	1	\nrelease: 
+L	29	2	\nrelease: 
+C	1
+E	29	0	Cm
+R	29	46208	0
+I	33	33	0
+L	33	1	(g:266012,c0)\n
+S	33	0	Np
+I	34	34	0
+L	34	1	(g:266016,c0)\n
+S	34	0	Np
+E	31	1	stl
+E	31	0	F
+S	31	0	F
+E	32	1	stl
+E	32	0	F
+S	32	0	F
+E	30	0	Mt
+S	30	0	Ma
+C	1
+S	33	1	stl
+E	33	0	Np
+S	33	0	F
+L	33	1	i-cache-miss\n
+L	33	2	i-cache-miss\n
+S	34	1	stl
+E	34	0	Np
+S	34	0	F
+E	31	0	F
+S	31	0	Pd
+L	31	1	optype:0b10 ALU-code:0b0\n
+L	31	2	optype:0b10 ALU-code:0b0\n
+E	32	0	F
+S	32	0	Pd
+L	32	1	optype:0b0 ALU-code:0b0\n
+L	32	2	optype:0b0 ALU-code:0b0\n
+E	30	0	Ma
+S	30	0	Rw
+C	1
+E	31	0	Pd
+S	31	0	Dc
+E	32	0	Pd
+S	32	0	Dc
+L	31	0	00002498: bne a5, a3, 0xfffffff0
+L	32	0	0000249c: addi s0/fp, a6, 0x1
+E	30	0	Rw
+S	30	0	Cm
+L	30	1	\nrelease: 
+L	30	2	\nrelease: 
+C	1
+E	30	0	Cm
+R	30	46209	0
+E	31	0	Dc
+S	31	0	Rn
+E	32	0	Dc
+S	32	0	Rn
+C	1
+E	31	0	Rn
+S	31	0	Ds
+L	31	1	map:  = r15(p46), r13(p35), \nprev: \nAL alloc: 2 \nIQ alloc: 0 
+L	31	2	map:  = r15(p46), r13(p35), \nprev: \nAL alloc: 2 \nIQ alloc: 0 
+E	32	0	Rn
+S	32	0	Ds
+L	32	1	map: r8(p51),  = r16(p43), \nprev: r8(p7), \nAL alloc: 3 \nIQ alloc: 13 
+L	32	2	map: r8(p51),  = r16(p43), \nprev: r8(p7), \nAL alloc: 3 \nIQ alloc: 13 
+C	1
+E	31	0	Ds
+S	31	0	Sc
+E	32	0	Ds
+S	32	0	Sc
+C	1
+E	31	0	Sc
+S	31	0	Is
+E	32	0	Sc
+S	32	0	Is
+C	1
+E	31	0	Is
+S	31	0	Rr
+E	32	0	Is
+S	32	0	Rr
+C	1
+E	31	0	Rr
+S	31	0	X
+L	31	1	\nd:0x249c = fu(a:0x8001fa8e, b:0x8001fa9e), alu:0b0000, op:0b010\nBr-pred-miss-ex
+L	31	2	\nd:0x249c = fu(a:0x8001fa8e, b:0x8001fa9e), alu:0b0000, op:0b010\nBr-pred-miss-ex
+E	32	0	Rr
+S	32	0	X
+L	32	1	\nd:0x1 = fu(a:0x0, b:0x1), alu:0b0000, op:0b000
+L	32	2	\nd:0x1 = fu(a:0x0, b:0x1), alu:0b0000, op:0b000
+C	1
+E	31	0	X
+S	31	0	Rw
+E	32	0	X
+S	32	0	Rw
+C	1
+I	35	35	0
+L	35	1	(g:266020,c0)\n
+S	35	0	Np
+I	36	36	0
+L	36	1	(g:266024,c0)\n
+S	36	0	Np
+E	33	1	stl
+E	33	0	F
+S	33	0	F
+E	33	0	F
+R	33	0	1
+E	34	1	stl
+E	34	0	F
+S	34	0	F
+E	34	0	F
+R	34	0	1
+C	1
+I	37	37	0
+L	37	1	(g:266028,c0)\n
+S	37	0	Np
+I	38	38	0
+L	38	1	(g:266032,c0)\n
+S	38	0	Np
+E	35	0	Np
+S	35	0	F
+E	36	0	Np
+S	36	0	F
+C	1
+I	39	39	0
+L	39	1	(g:266036,c0)\n
+S	39	0	Np
+E	37	0	Np
+S	37	0	F
+E	38	0	Np
+S	38	0	F
+E	35	0	F
+S	35	0	Pd
+L	35	1	optype:0b0 ALU-code:0b1100\n
+L	35	2	optype:0b0 ALU-code:0b1100\n
+E	36	0	F
+S	36	0	Pd
+L	36	1	optype:0b0 ALU-code:0b0\n
+L	36	2	optype:0b0 ALU-code:0b0\n
+E	32	0	Rw
+S	32	0	Wc
+L	32	1	\nrelease: 
+L	32	2	\nrelease: 
+E	32	0	Wc
+R	32	0	1
+C	1
+I	40	40	0
+L	40	1	(g:266044,c0)\n
+S	40	0	Np
+I	41	41	0
+L	41	1	(g:266048,c0)\n
+S	41	0	Np
+E	39	0	Np
+S	39	0	F
+E	37	0	F
+S	37	0	Pd
+L	37	1	optype:0b0 ALU-code:0b0\n
+L	37	2	optype:0b0 ALU-code:0b0\n
+E	38	0	F
+S	38	0	Pd
+L	38	1	optype:0b1 ALU-code:0b1110\n
+L	38	2	optype:0b1 ALU-code:0b1110\n
+E	35	0	Pd
+S	35	0	Dc
+E	36	0	Pd
+S	36	0	Dc
+L	35	0	00002488: lhu a4, 0x0(a5)
+L	36	0	0000248c: addi a5, a5, 0x2
+C	1
+I	42	42	0
+L	42	1	(g:266052,c0)\n
+S	42	0	Np
+I	43	43	0
+L	43	1	(g:266056,c0)\n
+S	43	0	Np
+E	40	0	Np
+S	40	0	F
+E	41	0	Np
+S	41	0	F
+E	39	0	F
+S	39	0	Pd
+L	39	1	optype:0b10 ALU-code:0b0\n
+L	39	2	optype:0b10 ALU-code:0b0\n
+E	37	0	Pd
+S	37	0	Dc
+E	38	0	Pd
+S	38	0	Dc
+L	37	0	00002490: add a4, s3, a4
+L	38	0	00002494: sh a4, 0xfffffffe(a5)
+E	35	0	Dc
+S	35	0	Rn
+E	36	0	Dc
+S	36	0	Rn
+C	1
+I	44	44	0
+L	44	1	(g:266060,c0)\n
+S	44	0	Np
+E	42	0	Np
+S	42	0	F
+E	43	0	Np
+S	43	0	F
+E	40	0	F
+S	40	0	Pd
+L	40	1	optype:0b0 ALU-code:0b1100\n
+L	40	2	optype:0b0 ALU-code:0b1100\n
+E	41	0	F
+S	41	0	Pd
+L	41	1	optype:0b0 ALU-code:0b0\n
+L	41	2	optype:0b0 ALU-code:0b0\n
+E	39	0	Pd
+S	39	0	Dc
+L	39	0	00002498: bne a5, a3, 0xfffffff0
+E	37	0	Dc
+S	37	0	Rn
+E	38	0	Dc
+S	38	0	Rn
+E	35	0	Rn
+S	35	0	Ds
+L	35	1	map: r14(p42),  = r15(p46), \nprev: r14(p36), \nAL alloc: 3 \nIQ alloc: 3 
+L	35	2	map: r14(p42),  = r15(p46), \nprev: r14(p36), \nAL alloc: 3 \nIQ alloc: 3 
+E	36	0	Rn
+S	36	0	Ds
+L	36	1	map: r15(p31),  = r15(p46), \nprev: r15(p46), \nAL alloc: 4 \nIQ alloc: 15 
+L	36	2	map: r15(p31),  = r15(p46), \nprev: r15(p46), \nAL alloc: 4 \nIQ alloc: 15 
+C	1
+I	45	45	0
+L	45	1	(g:266068,c0)\n
+S	45	0	Np
+I	46	46	0
+L	46	1	(g:266072,c0)\n
+S	46	0	Np
+E	44	0	Np
+S	44	0	F
+E	42	0	F
+S	42	0	Pd
+L	42	1	optype:0b0 ALU-code:0b0\n
+L	42	2	optype:0b0 ALU-code:0b0\n
+E	43	0	F
+S	43	0	Pd
+L	43	1	optype:0b1 ALU-code:0b1110\n
+L	43	2	optype:0b1 ALU-code:0b1110\n
+E	40	0	Pd
+S	40	0	Dc
+E	41	0	Pd
+S	41	0	Dc
+L	40	0	00002488: lhu a4, 0x0(a5)
+L	41	0	0000248c: addi a5, a5, 0x2
+E	39	0	Dc
+S	39	0	Rn
+E	37	0	Rn
+S	37	0	Ds
+L	37	1	map: r14(p33),  = r19(p52), r14(p42), \nprev: r14(p42), \nAL alloc: 5 \nIQ alloc: 6 
+L	37	2	map: r14(p33),  = r19(p52), r14(p42), \nprev: r14(p42), \nAL alloc: 5 \nIQ alloc: 6 
+E	38	0	Rn
+S	38	0	Ds
+L	38	1	map:  = r15(p31), r14(p33), \nprev: \nAL alloc: 6 \nIQ alloc: 8 
+L	38	2	map:  = r15(p31), r14(p33), \nprev: \nAL alloc: 6 \nIQ alloc: 8 
+E	35	0	Ds
+S	35	0	Sc
+E	36	0	Ds
+S	36	0	Sc
+C	1
+I	47	47	0
+L	47	1	(g:266076,c0)\n
+S	47	0	Np
+I	48	48	0
+L	48	1	(g:266080,c0)\n
+S	48	0	Np
+E	45	0	Np
+S	45	0	F
+E	46	0	Np
+S	46	0	F
+E	44	0	F
+S	44	0	Pd
+L	44	1	optype:0b10 ALU-code:0b0\n
+L	44	2	optype:0b10 ALU-code:0b0\n
+E	42	0	Pd
+S	42	0	Dc
+E	43	0	Pd
+S	43	0	Dc
+L	42	0	00002490: add a4, s3, a4
+L	43	0	00002494: sh a4, 0xfffffffe(a5)
+E	40	0	Dc
+S	40	0	Rn
+E	41	0	Dc
+S	41	0	Rn
+E	39	0	Rn
+S	39	0	Ds
+L	39	1	map:  = r15(p31), r13(p35), \nprev: \nAL alloc: 7 \nIQ alloc: 1 
+L	39	2	map:  = r15(p31), r13(p35), \nprev: \nAL alloc: 7 \nIQ alloc: 1 
+E	37	0	Ds
+S	37	0	Sc
+E	38	0	Ds
+S	38	0	Sc
+E	36	0	Sc
+S	36	0	Is
+E	35	0	Sc
+S	35	0	Is
+C	1
+I	49	49	0
+L	49	1	(g:266084,c0)\n
+S	49	0	Np
+E	47	0	Np
+S	47	0	F
+E	48	0	Np
+S	48	0	F
+E	45	0	F
+S	45	0	Pd
+L	45	1	optype:0b0 ALU-code:0b1100\n
+L	45	2	optype:0b0 ALU-code:0b1100\n
+E	46	0	F
+S	46	0	Pd
+L	46	1	optype:0b0 ALU-code:0b0\n
+L	46	2	optype:0b0 ALU-code:0b0\n
+E	44	0	Pd
+S	44	0	Dc
+L	44	0	00002498: bne a5, a3, 0xfffffff0
+E	42	0	Dc
+S	42	0	Rn
+E	43	0	Dc
+S	43	0	Rn
+E	40	0	Rn
+S	40	0	Ds
+L	40	1	map: r14(p3),  = r15(p31), \nprev: r14(p33), \nAL alloc: 8 \nIQ alloc: 9 
+L	40	2	map: r14(p3),  = r15(p31), \nprev: r14(p33), \nAL alloc: 8 \nIQ alloc: 9 
+E	41	0	Rn
+S	41	0	Ds
+L	41	1	map: r15(p53),  = r15(p31), \nprev: r15(p31), \nAL alloc: 9 \nIQ alloc: 2 
+L	41	2	map: r15(p53),  = r15(p31), \nprev: r15(p31), \nAL alloc: 9 \nIQ alloc: 2 
+E	39	0	Ds
+S	39	0	Sc
+E	36	0	Is
+S	36	0	Rr
+E	35	0	Is
+S	35	0	Rr
+C	1
+I	50	50	0
+L	50	1	(g:266092,c0)\n
+S	50	0	Np
+I	51	51	0
+L	51	1	(g:266096,c0)\n
+S	51	0	Np
+E	49	0	Np
+S	49	0	F
+E	47	0	F
+S	47	0	Pd
+L	47	1	optype:0b0 ALU-code:0b0\n
+L	47	2	optype:0b0 ALU-code:0b0\n
+E	48	0	F
+S	48	0	Pd
+L	48	1	optype:0b1 ALU-code:0b1110\n
+L	48	2	optype:0b1 ALU-code:0b1110\n
+E	45	0	Pd
+S	45	0	Dc
+E	46	0	Pd
+S	46	0	Dc
+L	45	0	00002488: lhu a4, 0x0(a5)
+L	46	0	0000248c: addi a5, a5, 0x2
+E	44	0	Dc
+S	44	0	Rn
+E	42	0	Rn
+S	42	0	Ds
+L	42	1	map: r14(p48),  = r19(p52), r14(p3), \nprev: r14(p3), \nAL alloc: 10 \nIQ alloc: 10 
+L	42	2	map: r14(p48),  = r19(p52), r14(p3), \nprev: r14(p3), \nAL alloc: 10 \nIQ alloc: 10 
+E	43	0	Rn
+S	43	0	Ds
+L	43	1	map:  = r15(p53), r14(p48), \nprev: \nAL alloc: 11 \nIQ alloc: 5 
+L	43	2	map:  = r15(p53), r14(p48), \nprev: \nAL alloc: 11 \nIQ alloc: 5 
+E	41	0	Ds
+S	41	0	Sc
+E	40	0	Ds
+S	40	0	Sc
+E	39	0	Sc
+S	39	0	Is
+E	36	0	Rr
+S	36	0	X
+L	36	1	\nd:0x8001fa90 = fu(a:0x8001fa8e, b:0x2), alu:0b0000, op:0b000
+L	36	2	\nd:0x8001fa90 = fu(a:0x8001fa8e, b:0x2), alu:0b0000, op:0b000
+E	35	0	Rr
+S	35	0	X
+L	35	1	\nd:0x8001fa8e = fu(a:0x8001fa8e, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	35	2	\nd:0x8001fa8e = fu(a:0x8001fa8e, b:0x0)\nop:0b000, size:0b01, signed:0b0
+C	1
+I	52	52	0
+L	52	1	(g:266100,c0)\n
+S	52	0	Np
+I	53	53	0
+L	53	1	(g:266104,c0)\n
+S	53	0	Np
+E	50	0	Np
+S	50	0	F
+E	51	0	Np
+S	51	0	F
+E	49	0	F
+S	49	0	Pd
+L	49	1	optype:0b10 ALU-code:0b0\n
+L	49	2	optype:0b10 ALU-code:0b0\n
+E	47	0	Pd
+S	47	0	Dc
+E	48	0	Pd
+S	48	0	Dc
+L	47	0	00002490: add a4, s3, a4
+L	48	0	00002494: sh a4, 0xfffffffe(a5)
+E	45	0	Dc
+S	45	0	Rn
+E	46	0	Dc
+S	46	0	Rn
+E	44	0	Rn
+S	44	0	Ds
+L	44	1	map:  = r15(p53), r13(p35), \nprev: \nAL alloc: 12 \nIQ alloc: 11 
+L	44	2	map:  = r15(p53), r13(p35), \nprev: \nAL alloc: 12 \nIQ alloc: 11 
+E	43	0	Ds
+S	43	0	Sc
+E	42	0	Ds
+S	42	0	Sc
+E	41	0	Sc
+S	41	0	Is
+E	40	0	Sc
+S	40	0	Is
+E	39	0	Is
+S	39	0	Rr
+E	35	0	X
+S	35	0	Mt
+L	35	1	\n = load([#0x2fa8e])
+L	35	2	\n = load([#0x2fa8e])
+E	36	0	X
+S	36	0	Rw
+E	31	0	Rw
+S	31	0	Cm
+L	31	1	\nrelease: 
+L	31	2	\nrelease: 
+C	1
+E	31	0	Cm
+R	31	46210	0
+I	54	54	0
+L	54	1	(g:266108,c0)\n
+S	54	0	Np
+E	52	0	Np
+S	52	0	F
+E	53	0	Np
+S	53	0	F
+E	50	0	F
+S	50	0	Pd
+L	50	1	optype:0b0 ALU-code:0b1100\n
+L	50	2	optype:0b0 ALU-code:0b1100\n
+E	51	0	F
+S	51	0	Pd
+L	51	1	optype:0b0 ALU-code:0b0\n
+L	51	2	optype:0b0 ALU-code:0b0\n
+E	49	0	Pd
+S	49	0	Dc
+L	49	0	00002498: bne a5, a3, 0xfffffff0
+E	47	0	Dc
+S	47	0	Rn
+E	48	0	Dc
+S	48	0	Rn
+E	45	0	Rn
+S	45	0	Ds
+L	45	1	map: r14(p47),  = r15(p53), \nprev: r14(p48), \nAL alloc: 13 \nIQ alloc: 12 
+L	45	2	map: r14(p47),  = r15(p53), \nprev: r14(p48), \nAL alloc: 13 \nIQ alloc: 12 
+E	46	0	Rn
+S	46	0	Ds
+L	46	1	map: r15(p27),  = r15(p53), \nprev: r15(p53), \nAL alloc: 14 \nIQ alloc: 4 
+L	46	2	map: r15(p27),  = r15(p53), \nprev: r15(p53), \nAL alloc: 14 \nIQ alloc: 4 
+E	44	0	Ds
+S	44	0	Sc
+E	37	0	Sc
+S	37	0	Is
+E	41	0	Is
+S	41	0	Rr
+E	40	0	Is
+S	40	0	Rr
+E	39	0	Rr
+S	39	0	X
+L	39	1	\nd:0x249c = fu(a:0x8001fa90, b:0x8001fa9e), alu:0b0000, op:0b010
+L	39	2	\nd:0x249c = fu(a:0x8001fa90, b:0x8001fa9e), alu:0b0000, op:0b010
+E	35	0	Mt
+S	35	0	Ma
+L	35	1	\n#0x6 = load()
+L	35	2	\n#0x6 = load()
+C	1
+I	55	55	0
+L	55	1	(g:266116,c0)\n
+S	55	0	Np
+I	56	56	0
+L	56	1	(g:266120,c0)\n
+S	56	0	Np
+E	54	0	Np
+S	54	0	F
+E	52	0	F
+S	52	0	Pd
+L	52	1	optype:0b0 ALU-code:0b0\n
+L	52	2	optype:0b0 ALU-code:0b0\n
+E	53	0	F
+S	53	0	Pd
+L	53	1	optype:0b1 ALU-code:0b1110\n
+L	53	2	optype:0b1 ALU-code:0b1110\n
+E	50	0	Pd
+S	50	0	Dc
+E	51	0	Pd
+S	51	0	Dc
+L	50	0	00002488: lhu a4, 0x0(a5)
+L	51	0	0000248c: addi a5, a5, 0x2
+E	49	0	Dc
+S	49	0	Rn
+E	47	0	Rn
+S	47	0	Ds
+L	47	1	map: r14(p50),  = r19(p52), r14(p47), \nprev: r14(p47), \nAL alloc: 15 \nIQ alloc: 7 
+L	47	2	map: r14(p50),  = r19(p52), r14(p47), \nprev: r14(p47), \nAL alloc: 15 \nIQ alloc: 7 
+E	48	0	Rn
+S	48	0	Ds
+L	48	1	map:  = r15(p27), r14(p50), \nprev: \nAL alloc: 16 \nIQ alloc: 14 
+L	48	2	map:  = r15(p27), r14(p50), \nprev: \nAL alloc: 16 \nIQ alloc: 14 
+E	46	0	Ds
+S	46	0	Sc
+E	45	0	Ds
+S	45	0	Sc
+E	44	0	Sc
+S	44	0	Is
+E	38	0	Sc
+S	38	0	Is
+E	37	0	Is
+S	37	0	Rr
+E	41	0	Rr
+S	41	0	X
+L	41	1	\nd:0x8001fa92 = fu(a:0x8001fa90, b:0x2), alu:0b0000, op:0b000
+L	41	2	\nd:0x8001fa92 = fu(a:0x8001fa90, b:0x2), alu:0b0000, op:0b000
+E	40	0	Rr
+S	40	0	X
+L	40	1	\nd:0x8001fa90 = fu(a:0x8001fa90, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	40	2	\nd:0x8001fa90 = fu(a:0x8001fa90, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	39	0	X
+S	39	0	Rw
+E	35	0	Ma
+S	35	0	Rw
+C	1
+I	57	57	0
+L	57	1	(g:266124,c0)\n
+S	57	0	Np
+I	58	58	0
+L	58	1	(g:266128,c0)\n
+S	58	0	Np
+E	55	0	Np
+S	55	0	F
+E	56	0	Np
+S	56	0	F
+E	54	0	F
+S	54	0	Pd
+L	54	1	optype:0b10 ALU-code:0b0\n
+L	54	2	optype:0b10 ALU-code:0b0\n
+E	52	0	Pd
+S	52	0	Dc
+E	53	0	Pd
+S	53	0	Dc
+L	52	0	00002490: add a4, s3, a4
+L	53	0	00002494: sh a4, 0xfffffffe(a5)
+E	50	0	Dc
+S	50	0	Rn
+E	51	0	Dc
+S	51	0	Rn
+E	49	0	Rn
+S	49	0	Ds
+L	49	1	map:  = r15(p27), r13(p35), \nprev: \nAL alloc: 17 \nIQ alloc: 0 
+L	49	2	map:  = r15(p27), r13(p35), \nprev: \nAL alloc: 17 \nIQ alloc: 0 
+E	47	0	Ds
+S	47	0	Sc
+E	48	0	Ds
+S	48	0	Sc
+E	46	0	Sc
+S	46	0	Is
+E	45	0	Sc
+S	45	0	Is
+E	44	0	Is
+S	44	0	Rr
+E	38	0	Is
+S	38	0	Rr
+E	37	0	Rr
+S	37	0	X
+L	37	1	\nd:0x17 = fu(a:0x11, b:0x6), alu:0b0000, op:0b000
+L	37	2	\nd:0x17 = fu(a:0x11, b:0x6), alu:0b0000, op:0b000
+E	40	0	X
+S	40	0	Mt
+L	40	1	\n = load([#0x2fa90])
+L	40	2	\n = load([#0x2fa90])
+E	41	0	X
+S	41	0	Rw
+E	35	0	Rw
+S	35	0	Cm
+L	35	1	\nrelease: 
+L	35	2	\nrelease: 
+E	36	0	Rw
+S	36	0	Cm
+L	36	1	\nrelease: 
+L	36	2	\nrelease: 
+C	1
+E	35	0	Cm
+R	35	46211	0
+E	36	0	Cm
+R	36	46212	0
+I	59	59	0
+L	59	1	(g:266132,c0)\n
+S	59	0	Np
+E	57	0	Np
+S	57	0	F
+E	58	0	Np
+S	58	0	F
+E	55	0	F
+S	55	0	Pd
+L	55	1	optype:0b0 ALU-code:0b1100\n
+L	55	2	optype:0b0 ALU-code:0b1100\n
+E	56	0	F
+S	56	0	Pd
+L	56	1	optype:0b0 ALU-code:0b0\n
+L	56	2	optype:0b0 ALU-code:0b0\n
+E	54	0	Pd
+S	54	0	Dc
+L	54	0	00002498: bne a5, a3, 0xfffffff0
+E	52	0	Dc
+S	52	0	Rn
+E	53	0	Dc
+S	53	0	Rn
+E	50	0	Rn
+S	50	0	Ds
+L	50	1	map: r14(p56),  = r15(p27), \nprev: r14(p50), \nAL alloc: 18 \nIQ alloc: 13 
+L	50	2	map: r14(p56),  = r15(p27), \nprev: r14(p50), \nAL alloc: 18 \nIQ alloc: 13 
+E	51	0	Rn
+S	51	0	Ds
+L	51	1	map: r15(p15),  = r15(p27), \nprev: r15(p27), \nAL alloc: 19 \nIQ alloc: 15 
+L	51	2	map: r15(p15),  = r15(p27), \nprev: r15(p27), \nAL alloc: 19 \nIQ alloc: 15 
+E	49	0	Ds
+S	49	0	Sc
+E	42	0	Sc
+S	42	0	Is
+E	46	0	Is
+S	46	0	Rr
+E	45	0	Is
+S	45	0	Rr
+E	44	0	Rr
+S	44	0	X
+L	44	1	\nd:0x249c = fu(a:0x8001fa92, b:0x8001fa9e), alu:0b0000, op:0b010
+L	44	2	\nd:0x249c = fu(a:0x8001fa92, b:0x8001fa9e), alu:0b0000, op:0b010
+E	38	0	Rr
+S	38	0	X
+L	38	1	\nd:0x8001fa8e = fu(a:0x8001fa90, b:0x17)\nop:0b001, size:0b01, signed:0b1
+L	38	2	\nd:0x8001fa8e = fu(a:0x8001fa90, b:0x17)\nop:0b001, size:0b01, signed:0b1
+E	40	0	Mt
+S	40	0	Ma
+L	40	1	\n#0xc = load()
+L	40	2	\n#0xc = load()
+E	37	0	X
+S	37	0	Rw
+C	1
+I	60	60	0
+L	60	1	(g:266140,c0)\n
+S	60	0	Np
+I	61	61	0
+L	61	1	(g:266144,c0)\n
+S	61	0	Np
+E	59	0	Np
+S	59	0	F
+E	57	0	F
+S	57	0	Pd
+L	57	1	optype:0b0 ALU-code:0b0\n
+L	57	2	optype:0b0 ALU-code:0b0\n
+E	58	0	F
+S	58	0	Pd
+L	58	1	optype:0b1 ALU-code:0b1110\n
+L	58	2	optype:0b1 ALU-code:0b1110\n
+E	55	0	Pd
+S	55	0	Dc
+E	56	0	Pd
+S	56	0	Dc
+L	55	0	00002488: lhu a4, 0x0(a5)
+L	56	0	0000248c: addi a5, a5, 0x2
+E	54	0	Dc
+S	54	0	Rn
+E	52	0	Rn
+S	52	0	Ds
+L	52	1	map: r14(p28),  = r19(p52), r14(p56), \nprev: r14(p56), \nAL alloc: 20 \nIQ alloc: 1 
+L	52	2	map: r14(p28),  = r19(p52), r14(p56), \nprev: r14(p56), \nAL alloc: 20 \nIQ alloc: 1 
+E	53	0	Rn
+S	53	0	Ds
+L	53	1	map:  = r15(p15), r14(p28), \nprev: \nAL alloc: 21 \nIQ alloc: 3 
+L	53	2	map:  = r15(p15), r14(p28), \nprev: \nAL alloc: 21 \nIQ alloc: 3 
+E	50	0	Ds
+S	50	0	Sc
+E	51	0	Ds
+S	51	0	Sc
+E	49	0	Sc
+S	49	0	Is
+E	43	0	Sc
+S	43	0	Is
+E	42	0	Is
+S	42	0	Rr
+E	46	0	Rr
+S	46	0	X
+L	46	1	\nd:0x8001fa94 = fu(a:0x8001fa92, b:0x2), alu:0b0000, op:0b000
+L	46	2	\nd:0x8001fa94 = fu(a:0x8001fa92, b:0x2), alu:0b0000, op:0b000
+E	45	0	Rr
+S	45	0	X
+L	45	1	\nd:0x8001fa92 = fu(a:0x8001fa92, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	45	2	\nd:0x8001fa92 = fu(a:0x8001fa92, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	38	0	X
+S	38	0	Mt
+L	38	1	\nstore(#0x17, [#0x2fa8e])\n
+L	38	2	\nstore(#0x17, [#0x2fa8e])\n
+E	44	0	X
+S	44	0	Rw
+E	40	0	Ma
+S	40	0	Rw
+E	37	0	Rw
+S	37	0	Cm
+L	37	1	\nrelease: 
+L	37	2	\nrelease: 
+C	1
+E	37	0	Cm
+R	37	46213	0
+I	62	62	0
+L	62	1	(g:266148,c0)\n
+S	62	0	Np
+I	63	63	0
+L	63	1	(g:266152,c0)\n
+S	63	0	Np
+E	60	0	Np
+S	60	0	F
+E	61	0	Np
+S	61	0	F
+E	59	0	F
+S	59	0	Pd
+L	59	1	optype:0b10 ALU-code:0b0\n
+L	59	2	optype:0b10 ALU-code:0b0\n
+E	57	0	Pd
+S	57	0	Dc
+E	58	0	Pd
+S	58	0	Dc
+L	57	0	00002490: add a4, s3, a4
+L	58	0	00002494: sh a4, 0xfffffffe(a5)
+E	55	0	Dc
+S	55	0	Rn
+E	56	0	Dc
+S	56	0	Rn
+E	54	0	Rn
+S	54	0	Ds
+L	54	1	map:  = r15(p15), r13(p35), \nprev: \nAL alloc: 22 \nIQ alloc: 2 
+L	54	2	map:  = r15(p15), r13(p35), \nprev: \nAL alloc: 22 \nIQ alloc: 2 
+E	52	0	Ds
+S	52	0	Sc
+E	53	0	Ds
+S	53	0	Sc
+E	47	0	Sc
+S	47	0	Is
+E	50	0	Sc
+S	50	0	Is
+E	49	0	Is
+S	49	0	Rr
+E	43	0	Is
+S	43	0	Rr
+E	42	0	Rr
+S	42	0	X
+L	42	1	\nd:0x1d = fu(a:0x11, b:0xc), alu:0b0000, op:0b000
+L	42	2	\nd:0x1d = fu(a:0x11, b:0xc), alu:0b0000, op:0b000
+E	45	0	X
+S	45	0	Mt
+L	45	1	\n = load([#0x2fa92])
+L	45	2	\n = load([#0x2fa92])
+E	38	0	Mt
+S	38	0	Ma
+E	46	0	X
+S	46	0	Rw
+C	1
+I	64	64	0
+L	64	1	(g:266156,c0)\n
+S	64	0	Np
+E	62	0	Np
+S	62	0	F
+E	63	0	Np
+S	63	0	F
+E	60	0	F
+S	60	0	Pd
+L	60	1	optype:0b0 ALU-code:0b1100\n
+L	60	2	optype:0b0 ALU-code:0b1100\n
+E	61	0	F
+S	61	0	Pd
+L	61	1	optype:0b0 ALU-code:0b0\n
+L	61	2	optype:0b0 ALU-code:0b0\n
+E	59	0	Pd
+S	59	0	Dc
+L	59	0	00002498: bne a5, a3, 0xfffffff0
+E	57	0	Dc
+S	57	0	Rn
+E	58	0	Dc
+S	58	0	Rn
+E	55	0	Rn
+S	55	0	Ds
+L	55	1	map: r14(p58),  = r15(p15), \nprev: r14(p28), \nAL alloc: 23 \nIQ alloc: 6 
+L	55	2	map: r14(p58),  = r15(p15), \nprev: r14(p28), \nAL alloc: 23 \nIQ alloc: 6 
+E	56	0	Rn
+S	56	0	Ds
+L	56	1	map: r15(p21),  = r15(p15), \nprev: r15(p15), \nAL alloc: 24 \nIQ alloc: 11 
+L	56	2	map: r15(p21),  = r15(p15), \nprev: r15(p15), \nAL alloc: 24 \nIQ alloc: 11 
+E	54	0	Ds
+S	54	0	Sc
+E	51	0	Sc
+S	51	0	Is
+E	48	0	Sc
+S	48	0	Is
+E	47	0	Is
+S	47	0	Rr
+E	50	0	Is
+S	50	0	Rr
+E	49	0	Rr
+S	49	0	X
+L	49	1	\nd:0x249c = fu(a:0x8001fa94, b:0x8001fa9e), alu:0b0000, op:0b010
+L	49	2	\nd:0x249c = fu(a:0x8001fa94, b:0x8001fa9e), alu:0b0000, op:0b010
+E	43	0	Rr
+S	43	0	X
+L	43	1	\nd:0x8001fa90 = fu(a:0x8001fa92, b:0x1d)\nop:0b001, size:0b01, signed:0b1
+L	43	2	\nd:0x8001fa90 = fu(a:0x8001fa92, b:0x1d)\nop:0b001, size:0b01, signed:0b1
+E	45	0	Mt
+S	45	0	Ma
+L	45	1	\n#0x20 = load()
+L	45	2	\n#0x20 = load()
+E	42	0	X
+S	42	0	Rw
+E	38	0	Ma
+S	38	0	Rw
+C	1
+I	65	65	0
+L	65	1	(g:266164,c0)\n
+S	65	0	Np
+I	66	66	0
+L	66	1	(g:266168,c0)\n
+S	66	0	Np
+E	64	0	Np
+S	64	0	F
+E	62	0	F
+S	62	0	Pd
+L	62	1	optype:0b0 ALU-code:0b0\n
+L	62	2	optype:0b0 ALU-code:0b0\n
+E	63	0	F
+S	63	0	Pd
+L	63	1	optype:0b1 ALU-code:0b1110\n
+L	63	2	optype:0b1 ALU-code:0b1110\n
+E	60	0	Pd
+S	60	0	Dc
+E	61	0	Pd
+S	61	0	Dc
+L	60	0	00002488: lhu a4, 0x0(a5)
+L	61	0	0000248c: addi a5, a5, 0x2
+E	59	0	Dc
+S	59	0	Rn
+E	57	0	Rn
+S	57	0	Ds
+L	57	1	map: r14(p29),  = r19(p52), r14(p58), \nprev: r14(p58), \nAL alloc: 25 \nIQ alloc: 9 
+L	57	2	map: r14(p29),  = r19(p52), r14(p58), \nprev: r14(p58), \nAL alloc: 25 \nIQ alloc: 9 
+E	58	0	Rn
+S	58	0	Ds
+L	58	1	map:  = r15(p21), r14(p29), \nprev: \nAL alloc: 26 \nIQ alloc: 4 
+L	58	2	map:  = r15(p21), r14(p29), \nprev: \nAL alloc: 26 \nIQ alloc: 4 
+E	55	0	Ds
+S	55	0	Sc
+E	56	0	Ds
+S	56	0	Sc
+E	54	0	Sc
+S	54	0	Is
+E	51	0	Is
+S	51	0	Rr
+E	48	0	Is
+S	48	0	Rr
+E	47	0	Rr
+S	47	0	X
+L	47	1	\nd:0x31 = fu(a:0x11, b:0x20), alu:0b0000, op:0b000
+L	47	2	\nd:0x31 = fu(a:0x11, b:0x20), alu:0b0000, op:0b000
+E	50	0	Rr
+S	50	0	X
+L	50	1	\nd:0x8001fa94 = fu(a:0x8001fa94, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	50	2	\nd:0x8001fa94 = fu(a:0x8001fa94, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	43	0	X
+S	43	0	Mt
+L	43	1	\nstore(#0x1d, [#0x2fa90])\n
+L	43	2	\nstore(#0x1d, [#0x2fa90])\n
+E	49	0	X
+S	49	0	Rw
+E	45	0	Ma
+S	45	0	Rw
+E	38	0	Rw
+S	38	0	Cm
+L	38	1	\nrelease: 
+L	38	2	\nrelease: 
+E	39	0	Rw
+S	39	0	Cm
+L	39	1	\nrelease: 
+L	39	2	\nrelease: 
+C	1
+E	38	0	Cm
+R	38	46214	0
+E	39	0	Cm
+R	39	46215	0
+I	67	67	0
+L	67	1	(g:266172,c0)\n
+S	67	0	Np
+I	68	68	0
+L	68	1	(g:266176,c0)\n
+S	68	0	Np
+E	65	0	Np
+S	65	0	F
+E	66	0	Np
+S	66	0	F
+E	64	0	F
+S	64	0	Pd
+L	64	1	optype:0b10 ALU-code:0b0\n
+L	64	2	optype:0b10 ALU-code:0b0\n
+E	62	0	Pd
+S	62	0	Dc
+E	63	0	Pd
+S	63	0	Dc
+L	62	0	00002490: add a4, s3, a4
+L	63	0	00002494: sh a4, 0xfffffffe(a5)
+E	60	0	Dc
+S	60	0	Rn
+E	61	0	Dc
+S	61	0	Rn
+E	59	0	Rn
+S	59	0	Ds
+L	59	1	map:  = r15(p21), r13(p35), \nprev: \nAL alloc: 27 \nIQ alloc: 10 
+L	59	2	map:  = r15(p21), r13(p35), \nprev: \nAL alloc: 27 \nIQ alloc: 10 
+E	58	0	Ds
+S	58	0	Sc
+E	57	0	Ds
+S	57	0	Sc
+E	52	0	Sc
+S	52	0	Is
+E	55	0	Sc
+S	55	0	Is
+E	54	0	Is
+S	54	0	Rr
+E	51	0	Rr
+S	51	0	X
+L	51	1	\nd:0x8001fa96 = fu(a:0x8001fa94, b:0x2), alu:0b0000, op:0b000
+L	51	2	\nd:0x8001fa96 = fu(a:0x8001fa94, b:0x2), alu:0b0000, op:0b000
+E	48	0	Rr
+S	48	0	X
+L	48	1	\nd:0x8001fa92 = fu(a:0x8001fa94, b:0x31)\nop:0b001, size:0b01, signed:0b1
+L	48	2	\nd:0x8001fa92 = fu(a:0x8001fa94, b:0x31)\nop:0b001, size:0b01, signed:0b1
+E	50	0	X
+S	50	0	Mt
+L	50	1	\n = load([#0x2fa94])
+L	50	2	\n = load([#0x2fa94])
+E	43	0	Mt
+S	43	0	Ma
+E	47	0	X
+S	47	0	Rw
+E	40	0	Rw
+S	40	0	Cm
+L	40	1	\nrelease: 
+L	40	2	\nrelease: 
+E	41	0	Rw
+S	41	0	Cm
+L	41	1	\nrelease: 
+L	41	2	\nrelease: 
+C	1
+E	40	0	Cm
+R	40	46216	0
+E	41	0	Cm
+R	41	46217	0
+E	67	0	Np
+S	67	0	F
+E	68	0	Np
+S	68	0	F
+E	65	0	F
+S	65	0	Pd
+L	65	1	optype:0b0 ALU-code:0b1100\n
+L	65	2	optype:0b0 ALU-code:0b1100\n
+E	66	0	F
+S	66	0	Pd
+L	66	1	optype:0b0 ALU-code:0b0\n
+L	66	2	optype:0b0 ALU-code:0b0\n
+E	64	0	Pd
+S	64	0	Dc
+L	64	0	00002498: bne a5, a3, 0xfffffff0
+E	62	0	Dc
+S	62	0	Rn
+E	63	0	Dc
+S	63	0	Rn
+E	60	0	Rn
+S	60	0	Ds
+L	60	1	map: r14(p4),  = r15(p21), \nprev: r14(p29), \nAL alloc: 28 \nIQ alloc: 8 
+L	60	2	map: r14(p4),  = r15(p21), \nprev: r14(p29), \nAL alloc: 28 \nIQ alloc: 8 
+E	61	0	Rn
+S	61	0	Ds
+L	61	1	map: r15(p26),  = r15(p21), \nprev: r15(p21), \nAL alloc: 29 \nIQ alloc: 0 
+L	61	2	map: r15(p26),  = r15(p21), \nprev: r15(p21), \nAL alloc: 29 \nIQ alloc: 0 
+E	59	0	Ds
+S	59	0	Sc
+E	56	0	Sc
+S	56	0	Is
+E	53	0	Sc
+S	53	0	Is
+E	52	0	Is
+S	52	0	Rr
+E	55	0	Is
+S	55	0	Rr
+E	54	0	Rr
+S	54	0	X
+L	54	1	\nd:0x249c = fu(a:0x8001fa96, b:0x8001fa9e), alu:0b0000, op:0b010
+L	54	2	\nd:0x249c = fu(a:0x8001fa96, b:0x8001fa9e), alu:0b0000, op:0b010
+E	48	0	X
+S	48	0	Mt
+L	48	1	\nstore(#0x31, [#0x2fa92])\n
+L	48	2	\nstore(#0x31, [#0x2fa92])\n
+E	50	0	Mt
+S	50	0	Ma
+L	50	1	\n#0x82 = load()
+L	50	2	\n#0x82 = load()
+E	51	0	X
+S	51	0	Rw
+E	43	0	Ma
+S	43	0	Rw
+E	42	0	Rw
+S	42	0	Cm
+L	42	1	\nrelease: p33, 
+L	42	2	\nrelease: p33, 
+C	1
+E	42	0	Cm
+R	42	46218	0
+I	69	69	0
+L	69	1	(g:266188,c0)\n
+S	69	0	Np
+E	67	0	F
+S	67	0	Pd
+L	67	1	optype:0b0 ALU-code:0b0\n
+L	67	2	optype:0b0 ALU-code:0b0\n
+E	67	0	Pd
+R	67	0	1
+E	68	0	F
+S	68	0	Pd
+L	68	1	optype:0b1 ALU-code:0b1110\n
+L	68	2	optype:0b1 ALU-code:0b1110\n
+E	68	0	Pd
+R	68	0	1
+E	65	0	Pd
+S	65	0	Dc
+E	65	0	Dc
+R	65	0	1
+E	66	0	Pd
+S	66	0	Dc
+E	66	0	Dc
+R	66	0	1
+L	65	0	00002488: lhu a4, 0x0(a5)
+L	66	0	0000248c: addi a5, a5, 0x2
+E	64	0	Dc
+S	64	0	Rn
+E	64	0	Rn
+R	64	0	1
+E	62	0	Rn
+S	62	0	Ds
+L	62	1	map: r14(p37),  = r19(p52), r14(p4), \nprev: r14(p4), \nAL alloc: 30 \nIQ alloc: 12 
+L	62	2	map: r14(p37),  = r19(p52), r14(p4), \nprev: r14(p4), \nAL alloc: 30 \nIQ alloc: 12 
+E	62	0	Ds
+R	62	0	1
+E	63	0	Rn
+S	63	0	Ds
+L	63	1	map:  = r15(p26), r14(p37), \nprev: \nAL alloc: 31 \nIQ alloc: 7 
+L	63	2	map:  = r15(p26), r14(p37), \nprev: \nAL alloc: 31 \nIQ alloc: 7 
+E	63	0	Ds
+R	63	0	1
+E	61	0	Ds
+S	61	0	Sc
+E	61	0	Sc
+R	61	0	1
+E	58	0	Sc
+R	58	0	1
+E	60	0	Ds
+S	60	0	Sc
+E	60	0	Sc
+R	60	0	1
+E	57	0	Sc
+R	57	0	1
+E	59	0	Sc
+S	59	0	Is
+E	59	0	Is
+R	59	0	1
+E	56	0	Is
+S	56	0	Rr
+E	56	0	Rr
+R	56	0	1
+E	53	0	Is
+S	53	0	Rr
+E	53	0	Rr
+R	53	0	1
+E	52	0	Rr
+S	52	0	X
+L	52	1	\nd:0x93 = fu(a:0x11, b:0x82), alu:0b0000, op:0b000
+L	52	2	\nd:0x93 = fu(a:0x11, b:0x82), alu:0b0000, op:0b000
+E	52	0	X
+R	52	0	1
+E	55	0	Rr
+S	55	0	X
+L	55	1	\nd:0x8001fa96 = fu(a:0x8001fa96, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	55	2	\nd:0x8001fa96 = fu(a:0x8001fa96, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	55	0	X
+R	55	0	1
+E	48	0	Mt
+S	48	0	Ma
+E	48	0	Ma
+R	48	0	1
+E	54	0	X
+S	54	0	Rw
+E	54	0	Rw
+R	54	0	1
+E	50	0	Ma
+S	50	0	Rw
+E	50	0	Rw
+R	50	0	1
+C	1
+I	70	70	0
+L	70	1	(g:266196,c0)\n
+S	70	0	Np
+I	71	71	0
+L	71	1	(g:266200,c0)\n
+S	71	0	Np
+E	69	0	Np
+S	69	0	F
+C	1
+I	72	72	0
+L	72	1	(g:266204,c0)\n
+S	72	0	Np
+I	73	73	0
+L	73	1	(g:266208,c0)\n
+S	73	0	Np
+E	70	0	Np
+S	70	0	F
+E	71	0	Np
+S	71	0	F
+E	69	0	F
+S	69	0	Pd
+L	69	1	optype:0b10 ALU-code:0b0\n
+L	69	2	optype:0b10 ALU-code:0b0\n
+C	1
+I	74	74	0
+L	74	1	(g:266212,c0)\n
+S	74	0	Np
+E	72	0	Np
+S	72	0	F
+E	73	0	Np
+S	73	0	F
+E	70	0	F
+S	70	0	Pd
+L	70	1	optype:0b0 ALU-code:0b1100\n
+L	70	2	optype:0b0 ALU-code:0b1100\n
+E	71	0	F
+S	71	0	Pd
+L	71	1	optype:0b0 ALU-code:0b0\n
+L	71	2	optype:0b0 ALU-code:0b0\n
+E	69	0	Pd
+S	69	0	Dc
+L	69	0	00002498: bne a5, a3, 0xfffffff0
+C	1
+S	74	1	stl
+E	74	0	Np
+S	74	0	F
+S	72	1	stl
+E	72	0	F
+S	72	0	Pd
+L	72	1	optype:0b0 ALU-code:0b0\n
+L	72	2	optype:0b0 ALU-code:0b0\n
+S	73	1	stl
+E	73	0	F
+S	73	0	Pd
+L	73	1	optype:0b1 ALU-code:0b1110\n
+L	73	2	optype:0b1 ALU-code:0b1110\n
+S	70	1	stl
+E	70	0	Pd
+S	70	0	Dc
+S	71	1	stl
+E	71	0	Pd
+S	71	0	Dc
+L	70	0	00002488: lhu a4, 0x0(a5)
+L	71	0	0000248c: addi a5, a5, 0x2
+S	69	1	stl
+E	69	0	Dc
+S	69	0	Rn
+C	4
+E	51	0	Rw
+S	51	0	Wc
+L	51	1	\nrelease: 
+L	51	2	\nrelease: 
+E	51	0	Wc
+R	51	0	1
+C	1
+E	49	0	Rw
+S	49	0	Wc
+L	49	1	\nrelease: p15, 
+L	49	2	\nrelease: p15, 
+E	49	0	Wc
+R	49	0	1
+C	1
+E	47	0	Rw
+S	47	0	Wc
+L	47	1	\nrelease: 
+L	47	2	\nrelease: 
+E	47	0	Wc
+R	47	0	1
+E	46	0	Rw
+S	46	0	Wc
+L	46	1	\nrelease: 
+L	46	2	\nrelease: 
+E	46	0	Wc
+R	46	0	1
+C	1
+E	45	0	Rw
+S	45	0	Wc
+L	45	1	\nrelease: p50, 
+L	45	2	\nrelease: p50, 
+E	45	0	Wc
+R	45	0	1
+E	44	0	Rw
+S	44	0	Wc
+L	44	1	\nrelease: p27, 
+L	44	2	\nrelease: p27, 
+E	44	0	Wc
+R	44	0	1
+C	2
+I	75	75	0
+L	75	1	(g:266220,c0)\n
+S	75	0	Np
+I	76	76	0
+L	76	1	(g:266224,c0)\n
+S	76	0	Np
+E	74	1	stl
+E	74	0	F
+S	74	0	F
+E	72	1	stl
+E	72	0	Pd
+S	72	0	Pd
+L	72	1	optype:0b0 ALU-code:0b0\n
+L	72	2	optype:0b0 ALU-code:0b0\n
+E	73	1	stl
+E	73	0	Pd
+S	73	0	Pd
+L	73	1	optype:0b1 ALU-code:0b1110\n
+L	73	2	optype:0b1 ALU-code:0b1110\n
+E	70	1	stl
+E	70	0	Dc
+S	70	0	Dc
+E	71	1	stl
+E	71	0	Dc
+S	71	0	Dc
+E	69	1	stl
+E	69	0	Rn
+S	69	0	Rn
+C	1
+I	77	77	0
+L	77	1	(g:266228,c0)\n
+S	77	0	Np
+I	78	78	0
+L	78	1	(g:266232,c0)\n
+S	78	0	Np
+E	75	0	Np
+S	75	0	F
+E	76	0	Np
+S	76	0	F
+E	74	0	F
+S	74	0	Pd
+L	74	1	optype:0b10 ALU-code:0b0\n
+L	74	2	optype:0b10 ALU-code:0b0\n
+E	72	0	Pd
+S	72	0	Dc
+E	73	0	Pd
+S	73	0	Dc
+L	72	0	00002490: add a4, s3, a4
+L	73	0	00002494: sh a4, 0xfffffffe(a5)
+E	70	0	Dc
+S	70	0	Rn
+E	71	0	Dc
+S	71	0	Rn
+E	69	0	Rn
+S	69	0	Ds
+L	69	1	map:  = r15(p53), r13(p35), \nprev: \nAL alloc: 12 \nIQ alloc: 15 
+L	69	2	map:  = r15(p53), r13(p35), \nprev: \nAL alloc: 12 \nIQ alloc: 15 
+E	43	0	Rw
+S	43	0	Cm
+L	43	1	\nrelease: 
+L	43	2	\nrelease: 
+C	1
+E	43	0	Cm
+R	43	46219	0
+I	79	79	0
+L	79	1	(g:266236,c0)\n
+S	79	0	Np
+E	77	0	Np
+S	77	0	F
+E	78	0	Np
+S	78	0	F
+E	75	0	F
+S	75	0	Pd
+L	75	1	optype:0b0 ALU-code:0b1100\n
+L	75	2	optype:0b0 ALU-code:0b1100\n
+E	76	0	F
+S	76	0	Pd
+L	76	1	optype:0b0 ALU-code:0b0\n
+L	76	2	optype:0b0 ALU-code:0b0\n
+E	74	0	Pd
+S	74	0	Dc
+L	74	0	00002498: bne a5, a3, 0xfffffff0
+E	72	0	Dc
+S	72	0	Rn
+E	73	0	Dc
+S	73	0	Rn
+E	70	0	Rn
+S	70	0	Ds
+L	70	1	map: r14(p18),  = r15(p53), \nprev: r14(p48), \nAL alloc: 13 \nIQ alloc: 5 
+L	70	2	map: r14(p18),  = r15(p53), \nprev: r14(p48), \nAL alloc: 13 \nIQ alloc: 5 
+E	71	0	Rn
+S	71	0	Ds
+L	71	1	map: r15(p23),  = r15(p53), \nprev: r15(p53), \nAL alloc: 14 \nIQ alloc: 2 
+L	71	2	map: r15(p23),  = r15(p53), \nprev: r15(p53), \nAL alloc: 14 \nIQ alloc: 2 
+E	69	0	Ds
+S	69	0	Sc
+C	1
+I	80	80	0
+L	80	1	(g:266244,c0)\n
+S	80	0	Np
+I	81	81	0
+L	81	1	(g:266248,c0)\n
+S	81	0	Np
+E	79	0	Np
+S	79	0	F
+E	77	0	F
+S	77	0	Pd
+L	77	1	optype:0b0 ALU-code:0b0\n
+L	77	2	optype:0b0 ALU-code:0b0\n
+E	78	0	F
+S	78	0	Pd
+L	78	1	optype:0b1 ALU-code:0b1110\n
+L	78	2	optype:0b1 ALU-code:0b1110\n
+E	75	0	Pd
+S	75	0	Dc
+E	76	0	Pd
+S	76	0	Dc
+L	75	0	00002488: lhu a4, 0x0(a5)
+L	76	0	0000248c: addi a5, a5, 0x2
+E	74	0	Dc
+S	74	0	Rn
+E	72	0	Rn
+S	72	0	Ds
+L	72	1	map: r14(p16),  = r19(p52), r14(p18), \nprev: r14(p18), \nAL alloc: 15 \nIQ alloc: 13 
+L	72	2	map: r14(p16),  = r19(p52), r14(p18), \nprev: r14(p18), \nAL alloc: 15 \nIQ alloc: 13 
+E	73	0	Rn
+S	73	0	Ds
+L	73	1	map:  = r15(p23), r14(p16), \nprev: \nAL alloc: 16 \nIQ alloc: 1 
+L	73	2	map:  = r15(p23), r14(p16), \nprev: \nAL alloc: 16 \nIQ alloc: 1 
+E	71	0	Ds
+S	71	0	Sc
+E	70	0	Ds
+S	70	0	Sc
+E	69	0	Sc
+S	69	0	Is
+C	1
+I	82	82	0
+L	82	1	(g:266252,c0)\n
+S	82	0	Np
+I	83	83	0
+L	83	1	(g:266256,c0)\n
+S	83	0	Np
+E	80	0	Np
+S	80	0	F
+E	81	0	Np
+S	81	0	F
+E	79	0	F
+S	79	0	Pd
+L	79	1	optype:0b10 ALU-code:0b0\n
+L	79	2	optype:0b10 ALU-code:0b0\n
+E	77	0	Pd
+S	77	0	Dc
+E	78	0	Pd
+S	78	0	Dc
+L	77	0	00002490: add a4, s3, a4
+L	78	0	00002494: sh a4, 0xfffffffe(a5)
+E	75	0	Dc
+S	75	0	Rn
+E	76	0	Dc
+S	76	0	Rn
+E	74	0	Rn
+S	74	0	Ds
+L	74	1	map:  = r15(p23), r13(p35), \nprev: \nAL alloc: 17 \nIQ alloc: 14 
+L	74	2	map:  = r15(p23), r13(p35), \nprev: \nAL alloc: 17 \nIQ alloc: 14 
+E	73	0	Ds
+S	73	0	Sc
+E	72	0	Ds
+S	72	0	Sc
+E	71	0	Sc
+S	71	0	Is
+E	70	0	Sc
+S	70	0	Is
+E	69	0	Is
+S	69	0	Rr
+C	1
+I	84	84	0
+L	84	1	(g:266260,c0)\n
+S	84	0	Np
+E	82	0	Np
+S	82	0	F
+E	83	0	Np
+S	83	0	F
+E	80	0	F
+S	80	0	Pd
+L	80	1	optype:0b0 ALU-code:0b1100\n
+L	80	2	optype:0b0 ALU-code:0b1100\n
+E	81	0	F
+S	81	0	Pd
+L	81	1	optype:0b0 ALU-code:0b0\n
+L	81	2	optype:0b0 ALU-code:0b0\n
+E	79	0	Pd
+S	79	0	Dc
+L	79	0	00002498: bne a5, a3, 0xfffffff0
+E	77	0	Dc
+S	77	0	Rn
+E	78	0	Dc
+S	78	0	Rn
+E	75	0	Rn
+S	75	0	Ds
+L	75	1	map: r14(p41),  = r15(p23), \nprev: r14(p16), \nAL alloc: 18 \nIQ alloc: 11 
+L	75	2	map: r14(p41),  = r15(p23), \nprev: r14(p16), \nAL alloc: 18 \nIQ alloc: 11 
+E	76	0	Rn
+S	76	0	Ds
+L	76	1	map: r15(p11),  = r15(p23), \nprev: r15(p23), \nAL alloc: 19 \nIQ alloc: 10 
+L	76	2	map: r15(p11),  = r15(p23), \nprev: r15(p23), \nAL alloc: 19 \nIQ alloc: 10 
+E	74	0	Ds
+S	74	0	Sc
+E	71	0	Is
+S	71	0	Rr
+E	70	0	Is
+S	70	0	Rr
+E	69	0	Rr
+S	69	0	X
+L	69	1	\nd:0x249c = fu(a:0x8001fa92, b:0x8001fa9e), alu:0b0000, op:0b010
+L	69	2	\nd:0x249c = fu(a:0x8001fa92, b:0x8001fa9e), alu:0b0000, op:0b010
+C	1
+I	85	85	0
+L	85	1	(g:266268,c0)\n
+S	85	0	Np
+I	86	86	0
+L	86	1	(g:266272,c0)\n
+S	86	0	Np
+E	84	0	Np
+S	84	0	F
+E	82	0	F
+S	82	0	Pd
+L	82	1	optype:0b0 ALU-code:0b0\n
+L	82	2	optype:0b0 ALU-code:0b0\n
+E	83	0	F
+S	83	0	Pd
+L	83	1	optype:0b1 ALU-code:0b1110\n
+L	83	2	optype:0b1 ALU-code:0b1110\n
+E	80	0	Pd
+S	80	0	Dc
+E	81	0	Pd
+S	81	0	Dc
+L	80	0	00002488: lhu a4, 0x0(a5)
+L	81	0	0000248c: addi a5, a5, 0x2
+E	79	0	Dc
+S	79	0	Rn
+E	77	0	Rn
+S	77	0	Ds
+L	77	1	map: r14(p5),  = r19(p52), r14(p41), \nprev: r14(p41), \nAL alloc: 20 \nIQ alloc: 6 
+L	77	2	map: r14(p5),  = r19(p52), r14(p41), \nprev: r14(p41), \nAL alloc: 20 \nIQ alloc: 6 
+E	78	0	Rn
+S	78	0	Ds
+L	78	1	map:  = r15(p11), r14(p5), \nprev: \nAL alloc: 21 \nIQ alloc: 3 
+L	78	2	map:  = r15(p11), r14(p5), \nprev: \nAL alloc: 21 \nIQ alloc: 3 
+E	76	0	Ds
+S	76	0	Sc
+E	75	0	Ds
+S	75	0	Sc
+E	74	0	Sc
+S	74	0	Is
+E	71	0	Rr
+S	71	0	X
+L	71	1	\nd:0x8001fa94 = fu(a:0x8001fa92, b:0x2), alu:0b0000, op:0b000
+L	71	2	\nd:0x8001fa94 = fu(a:0x8001fa92, b:0x2), alu:0b0000, op:0b000
+E	70	0	Rr
+S	70	0	X
+L	70	1	\nd:0x8001fa92 = fu(a:0x8001fa92, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	70	2	\nd:0x8001fa92 = fu(a:0x8001fa92, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	69	0	X
+S	69	0	Rw
+C	1
+I	87	87	0
+L	87	1	(g:266276,c0)\n
+S	87	0	Np
+I	88	88	0
+L	88	1	(g:266280,c0)\n
+S	88	0	Np
+E	85	0	Np
+S	85	0	F
+E	86	0	Np
+S	86	0	F
+E	84	0	F
+S	84	0	Pd
+L	84	1	optype:0b10 ALU-code:0b0\n
+L	84	2	optype:0b10 ALU-code:0b0\n
+E	82	0	Pd
+S	82	0	Dc
+E	83	0	Pd
+S	83	0	Dc
+L	82	0	00002490: add a4, s3, a4
+L	83	0	00002494: sh a4, 0xfffffffe(a5)
+E	80	0	Dc
+S	80	0	Rn
+E	81	0	Dc
+S	81	0	Rn
+E	79	0	Rn
+S	79	0	Ds
+L	79	1	map:  = r15(p11), r13(p35), \nprev: \nAL alloc: 22 \nIQ alloc: 0 
+L	79	2	map:  = r15(p11), r13(p35), \nprev: \nAL alloc: 22 \nIQ alloc: 0 
+E	78	0	Ds
+S	78	0	Sc
+E	77	0	Ds
+S	77	0	Sc
+E	76	0	Sc
+S	76	0	Is
+E	72	0	Sc
+S	72	0	Is
+E	74	0	Is
+S	74	0	Rr
+E	70	0	X
+S	70	0	Mt
+L	70	1	\n = load([#0x2fa92])
+L	70	2	\n = load([#0x2fa92])
+E	71	0	X
+S	71	0	Rw
+E	69	0	Rw
+S	69	0	Cm
+L	69	1	\nrelease: 
+L	69	2	\nrelease: 
+C	1
+E	69	0	Cm
+R	69	46220	0
+I	89	89	0
+L	89	1	(g:266284,c0)\n
+S	89	0	Np
+E	87	0	Np
+S	87	0	F
+E	88	0	Np
+S	88	0	F
+E	85	0	F
+S	85	0	Pd
+L	85	1	optype:0b0 ALU-code:0b1100\n
+L	85	2	optype:0b0 ALU-code:0b1100\n
+E	86	0	F
+S	86	0	Pd
+L	86	1	optype:0b0 ALU-code:0b0\n
+L	86	2	optype:0b0 ALU-code:0b0\n
+E	84	0	Pd
+S	84	0	Dc
+L	84	0	00002498: bne a5, a3, 0xfffffff0
+E	82	0	Dc
+S	82	0	Rn
+E	83	0	Dc
+S	83	0	Rn
+E	80	0	Rn
+S	80	0	Ds
+L	80	1	map: r14(p20),  = r15(p11), \nprev: r14(p5), \nAL alloc: 23 \nIQ alloc: 4 
+L	80	2	map: r14(p20),  = r15(p11), \nprev: r14(p5), \nAL alloc: 23 \nIQ alloc: 4 
+E	81	0	Rn
+S	81	0	Ds
+L	81	1	map: r15(p61),  = r15(p11), \nprev: r15(p11), \nAL alloc: 24 \nIQ alloc: 7 
+L	81	2	map: r15(p61),  = r15(p11), \nprev: r15(p11), \nAL alloc: 24 \nIQ alloc: 7 
+E	79	0	Ds
+S	79	0	Sc
+E	73	0	Sc
+S	73	0	Is
+E	76	0	Is
+S	76	0	Rr
+E	72	0	Is
+S	72	0	Rr
+E	74	0	Rr
+S	74	0	X
+L	74	1	\nd:0x249c = fu(a:0x8001fa94, b:0x8001fa9e), alu:0b0000, op:0b010
+L	74	2	\nd:0x249c = fu(a:0x8001fa94, b:0x8001fa9e), alu:0b0000, op:0b010
+E	70	0	Mt
+S	70	0	Ma
+L	70	1	\n#0x20 = load()
+L	70	2	\n#0x20 = load()
+C	1
+I	90	90	0
+L	90	1	(g:266292,c0)\n
+S	90	0	Np
+I	91	91	0
+L	91	1	(g:266296,c0)\n
+S	91	0	Np
+E	89	0	Np
+S	89	0	F
+E	87	0	F
+S	87	0	Pd
+L	87	1	optype:0b0 ALU-code:0b0\n
+L	87	2	optype:0b0 ALU-code:0b0\n
+E	88	0	F
+S	88	0	Pd
+L	88	1	optype:0b1 ALU-code:0b1110\n
+L	88	2	optype:0b1 ALU-code:0b1110\n
+E	85	0	Pd
+S	85	0	Dc
+E	86	0	Pd
+S	86	0	Dc
+L	85	0	00002488: lhu a4, 0x0(a5)
+L	86	0	0000248c: addi a5, a5, 0x2
+E	84	0	Dc
+S	84	0	Rn
+E	82	0	Rn
+S	82	0	Ds
+L	82	1	map: r14(p49),  = r19(p52), r14(p20), \nprev: r14(p20), \nAL alloc: 25 \nIQ alloc: 8 
+L	82	2	map: r14(p49),  = r19(p52), r14(p20), \nprev: r14(p20), \nAL alloc: 25 \nIQ alloc: 8 
+E	83	0	Rn
+S	83	0	Ds
+L	83	1	map:  = r15(p61), r14(p49), \nprev: \nAL alloc: 26 \nIQ alloc: 9 
+L	83	2	map:  = r15(p61), r14(p49), \nprev: \nAL alloc: 26 \nIQ alloc: 9 
+E	80	0	Ds
+S	80	0	Sc
+E	81	0	Ds
+S	81	0	Sc
+E	79	0	Sc
+S	79	0	Is
+E	73	0	Is
+S	73	0	Rr
+E	76	0	Rr
+S	76	0	X
+L	76	1	\nd:0x8001fa96 = fu(a:0x8001fa94, b:0x2), alu:0b0000, op:0b000
+L	76	2	\nd:0x8001fa96 = fu(a:0x8001fa94, b:0x2), alu:0b0000, op:0b000
+E	72	0	Rr
+S	72	0	X
+L	72	1	\nd:0x31 = fu(a:0x11, b:0x20), alu:0b0000, op:0b000
+L	72	2	\nd:0x31 = fu(a:0x11, b:0x20), alu:0b0000, op:0b000
+E	74	0	X
+S	74	0	Rw
+E	70	0	Ma
+S	70	0	Rw
+C	1
+I	92	92	0
+L	92	1	(g:266300,c0)\n
+S	92	0	Np
+I	93	93	0
+L	93	1	(g:266304,c0)\n
+S	93	0	Np
+E	90	0	Np
+S	90	0	F
+E	91	0	Np
+S	91	0	F
+E	89	0	F
+S	89	0	Pd
+L	89	1	optype:0b10 ALU-code:0b0\n
+L	89	2	optype:0b10 ALU-code:0b0\n
+E	87	0	Pd
+S	87	0	Dc
+E	88	0	Pd
+S	88	0	Dc
+L	87	0	00002490: add a4, s3, a4
+L	88	0	00002494: sh a4, 0xfffffffe(a5)
+E	85	0	Dc
+S	85	0	Rn
+E	86	0	Dc
+S	86	0	Rn
+E	84	0	Rn
+S	84	0	Ds
+L	84	1	map:  = r15(p61), r13(p35), \nprev: \nAL alloc: 27 \nIQ alloc: 12 
+L	84	2	map:  = r15(p61), r13(p35), \nprev: \nAL alloc: 27 \nIQ alloc: 12 
+E	82	0	Ds
+S	82	0	Sc
+E	83	0	Ds
+S	83	0	Sc
+E	81	0	Sc
+S	81	0	Is
+E	79	0	Is
+S	79	0	Rr
+E	73	0	Rr
+S	73	0	X
+L	73	1	\nd:0x8001fa92 = fu(a:0x8001fa94, b:0x31)\nop:0b001, size:0b01, signed:0b1
+L	73	2	\nd:0x8001fa92 = fu(a:0x8001fa94, b:0x31)\nop:0b001, size:0b01, signed:0b1
+E	76	0	X
+S	76	0	Rw
+E	72	0	X
+S	72	0	Rw
+E	70	0	Rw
+S	70	0	Cm
+L	70	1	\nrelease: 
+L	70	2	\nrelease: 
+E	71	0	Rw
+S	71	0	Cm
+L	71	1	\nrelease: 
+L	71	2	\nrelease: 
+C	1
+E	70	0	Cm
+R	70	46221	0
+E	71	0	Cm
+R	71	46222	0
+I	94	94	0
+L	94	1	(g:266308,c0)\n
+S	94	0	Np
+E	92	0	Np
+S	92	0	F
+E	93	0	Np
+S	93	0	F
+E	90	0	F
+S	90	0	Pd
+L	90	1	optype:0b0 ALU-code:0b1100\n
+L	90	2	optype:0b0 ALU-code:0b1100\n
+E	91	0	F
+S	91	0	Pd
+L	91	1	optype:0b0 ALU-code:0b0\n
+L	91	2	optype:0b0 ALU-code:0b0\n
+E	89	0	Pd
+S	89	0	Dc
+L	89	0	00002498: bne a5, a3, 0xfffffff0
+E	87	0	Dc
+S	87	0	Rn
+E	88	0	Dc
+S	88	0	Rn
+E	85	0	Rn
+S	85	0	Ds
+L	85	1	map: r14(p63),  = r15(p61), \nprev: r14(p49), \nAL alloc: 28 \nIQ alloc: 15 
+L	85	2	map: r14(p63),  = r15(p61), \nprev: r14(p49), \nAL alloc: 28 \nIQ alloc: 15 
+E	86	0	Rn
+S	86	0	Ds
+L	86	1	map: r15(p38),  = r15(p61), \nprev: r15(p61), \nAL alloc: 29 \nIQ alloc: 2 
+L	86	2	map: r15(p38),  = r15(p61), \nprev: r15(p61), \nAL alloc: 29 \nIQ alloc: 2 
+E	84	0	Ds
+S	84	0	Sc
+E	75	0	Sc
+S	75	0	Is
+E	81	0	Is
+S	81	0	Rr
+E	79	0	Rr
+S	79	0	X
+L	79	1	\nd:0x249c = fu(a:0x8001fa96, b:0x8001fa9e), alu:0b0000, op:0b010
+L	79	2	\nd:0x249c = fu(a:0x8001fa96, b:0x8001fa9e), alu:0b0000, op:0b010
+E	73	0	X
+S	73	0	Mt
+L	73	1	\nstore(#0x31, [#0x2fa92])\n
+L	73	2	\nstore(#0x31, [#0x2fa92])\n
+E	72	0	Rw
+S	72	0	Cm
+L	72	1	\nrelease: p48, 
+L	72	2	\nrelease: p48, 
+C	1
+E	72	0	Cm
+R	72	46223	0
+I	95	95	0
+L	95	1	(g:266316,c0)\n
+S	95	0	Np
+I	96	96	0
+L	96	1	(g:266320,c0)\n
+S	96	0	Np
+E	94	0	Np
+S	94	0	F
+E	92	0	F
+S	92	0	Pd
+L	92	1	optype:0b0 ALU-code:0b0\n
+L	92	2	optype:0b0 ALU-code:0b0\n
+E	93	0	F
+S	93	0	Pd
+L	93	1	optype:0b1 ALU-code:0b1110\n
+L	93	2	optype:0b1 ALU-code:0b1110\n
+E	90	0	Pd
+S	90	0	Dc
+E	91	0	Pd
+S	91	0	Dc
+L	90	0	00002488: lhu a4, 0x0(a5)
+L	91	0	0000248c: addi a5, a5, 0x2
+E	89	0	Dc
+S	89	0	Rn
+E	87	0	Rn
+S	87	0	Ds
+L	87	1	map: r14(p55),  = r19(p52), r14(p63), \nprev: r14(p63), \nAL alloc: 30 \nIQ alloc: 14 
+L	87	2	map: r14(p55),  = r19(p52), r14(p63), \nprev: r14(p63), \nAL alloc: 30 \nIQ alloc: 14 
+E	88	0	Rn
+S	88	0	Ds
+L	88	1	map:  = r15(p38), r14(p55), \nprev: \nAL alloc: 31 \nIQ alloc: 5 
+L	88	2	map:  = r15(p38), r14(p55), \nprev: \nAL alloc: 31 \nIQ alloc: 5 
+E	86	0	Ds
+S	86	0	Sc
+E	85	0	Ds
+S	85	0	Sc
+E	84	0	Sc
+S	84	0	Is
+E	75	0	Is
+S	75	0	Rr
+E	81	0	Rr
+S	81	0	X
+L	81	1	\nd:0x8001fa98 = fu(a:0x8001fa96, b:0x2), alu:0b0000, op:0b000
+L	81	2	\nd:0x8001fa98 = fu(a:0x8001fa96, b:0x2), alu:0b0000, op:0b000
+E	73	0	Mt
+S	73	0	Ma
+E	79	0	X
+S	79	0	Rw
+C	1
+I	97	97	0
+L	97	1	(g:266324,c0)\n
+S	97	0	Np
+I	98	98	0
+L	98	1	(g:266328,c0)\n
+S	98	0	Np
+E	95	0	Np
+S	95	0	F
+E	96	0	Np
+S	96	0	F
+E	94	0	F
+S	94	0	Pd
+L	94	1	optype:0b10 ALU-code:0b0\n
+L	94	2	optype:0b10 ALU-code:0b0\n
+E	92	0	Pd
+S	92	0	Dc
+E	93	0	Pd
+S	93	0	Dc
+L	92	0	00002490: add a4, s3, a4
+L	93	0	00002494: sh a4, 0xfffffffe(a5)
+E	90	0	Dc
+S	90	0	Rn
+E	91	0	Dc
+S	91	0	Rn
+E	89	0	Rn
+S	89	0	Ds
+L	89	1	map:  = r15(p38), r13(p35), \nprev: \nAL alloc: 32 \nIQ alloc: 10 
+L	89	2	map:  = r15(p38), r13(p35), \nprev: \nAL alloc: 32 \nIQ alloc: 10 
+E	88	0	Ds
+S	88	0	Sc
+E	87	0	Ds
+S	87	0	Sc
+E	86	0	Sc
+S	86	0	Is
+E	84	0	Is
+S	84	0	Rr
+E	75	0	Rr
+S	75	0	X
+L	75	1	\nd:0x8001fa94 = fu(a:0x8001fa94, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	75	2	\nd:0x8001fa94 = fu(a:0x8001fa94, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	81	0	X
+S	81	0	Rw
+E	73	0	Ma
+S	73	0	Rw
+C	1
+I	99	99	0
+L	99	1	(g:266332,c0)\n
+S	99	0	Np
+E	97	0	Np
+S	97	0	F
+E	98	0	Np
+S	98	0	F
+E	95	0	F
+S	95	0	Pd
+L	95	1	optype:0b0 ALU-code:0b1100\n
+L	95	2	optype:0b0 ALU-code:0b1100\n
+E	96	0	F
+S	96	0	Pd
+L	96	1	optype:0b0 ALU-code:0b0\n
+L	96	2	optype:0b0 ALU-code:0b0\n
+E	94	0	Pd
+S	94	0	Dc
+L	94	0	00002498: bne a5, a3, 0xfffffff0
+E	92	0	Dc
+S	92	0	Rn
+E	93	0	Dc
+S	93	0	Rn
+E	90	0	Rn
+S	90	0	Ds
+L	90	1	map: r14(p17),  = r15(p38), \nprev: r14(p55), \nAL alloc: 33 \nIQ alloc: 13 
+L	90	2	map: r14(p17),  = r15(p38), \nprev: r14(p55), \nAL alloc: 33 \nIQ alloc: 13 
+E	91	0	Rn
+S	91	0	Ds
+L	91	1	map: r15(p51),  = r15(p38), \nprev: r15(p38), \nAL alloc: 34 \nIQ alloc: 0 
+L	91	2	map: r15(p51),  = r15(p38), \nprev: r15(p38), \nAL alloc: 34 \nIQ alloc: 0 
+E	89	0	Ds
+S	89	0	Sc
+E	77	0	Sc
+S	77	0	Is
+E	86	0	Is
+S	86	0	Rr
+E	84	0	Rr
+S	84	0	X
+L	84	1	\nd:0x249c = fu(a:0x8001fa98, b:0x8001fa9e), alu:0b0000, op:0b010
+L	84	2	\nd:0x249c = fu(a:0x8001fa98, b:0x8001fa9e), alu:0b0000, op:0b010
+E	75	0	X
+S	75	0	Mt
+L	75	1	\n = load([#0x2fa94])
+L	75	2	\n = load([#0x2fa94])
+E	73	0	Rw
+S	73	0	Cm
+L	73	1	\nrelease: 
+L	73	2	\nrelease: 
+E	74	0	Rw
+S	74	0	Cm
+L	74	1	\nrelease: 
+L	74	2	\nrelease: 
+C	1
+E	73	0	Cm
+R	73	46224	0
+E	74	0	Cm
+R	74	46225	0
+I	100	100	0
+L	100	1	(g:266340,c0)\n
+S	100	0	Np
+I	101	101	0
+L	101	1	(g:266344,c0)\n
+S	101	0	Np
+E	99	0	Np
+S	99	0	F
+E	97	0	F
+S	97	0	Pd
+L	97	1	optype:0b0 ALU-code:0b0\n
+L	97	2	optype:0b0 ALU-code:0b0\n
+E	98	0	F
+S	98	0	Pd
+L	98	1	optype:0b1 ALU-code:0b1110\n
+L	98	2	optype:0b1 ALU-code:0b1110\n
+E	95	0	Pd
+S	95	0	Dc
+E	96	0	Pd
+S	96	0	Dc
+L	95	0	00002488: lhu a4, 0x0(a5)
+L	96	0	0000248c: addi a5, a5, 0x2
+E	94	0	Dc
+S	94	0	Rn
+E	92	0	Rn
+S	92	0	Ds
+L	92	1	map: r14(p36),  = r19(p52), r14(p17), \nprev: r14(p17), \nAL alloc: 35 \nIQ alloc: 7 
+L	92	2	map: r14(p36),  = r19(p52), r14(p17), \nprev: r14(p17), \nAL alloc: 35 \nIQ alloc: 7 
+E	93	0	Rn
+S	93	0	Ds
+L	93	1	map:  = r15(p51), r14(p36), \nprev: \nAL alloc: 36 \nIQ alloc: 1 
+L	93	2	map:  = r15(p51), r14(p36), \nprev: \nAL alloc: 36 \nIQ alloc: 1 
+E	91	0	Ds
+S	91	0	Sc
+E	90	0	Ds
+S	90	0	Sc
+E	89	0	Sc
+S	89	0	Is
+E	78	0	Sc
+S	78	0	Is
+E	77	0	Is
+S	77	0	Rr
+E	86	0	Rr
+S	86	0	X
+L	86	1	\nd:0x8001fa9a = fu(a:0x8001fa98, b:0x2), alu:0b0000, op:0b000
+L	86	2	\nd:0x8001fa9a = fu(a:0x8001fa98, b:0x2), alu:0b0000, op:0b000
+E	75	0	Mt
+S	75	0	Ma
+L	75	1	\n#0x82 = load()
+L	75	2	\n#0x82 = load()
+E	84	0	X
+S	84	0	Rw
+C	1
+I	102	102	0
+L	102	1	(g:266348,c0)\n
+S	102	0	Np
+I	103	103	0
+L	103	1	(g:266352,c0)\n
+S	103	0	Np
+E	100	0	Np
+S	100	0	F
+E	101	0	Np
+S	101	0	F
+E	99	0	F
+S	99	0	Pd
+L	99	1	optype:0b10 ALU-code:0b0\n
+L	99	2	optype:0b10 ALU-code:0b0\n
+E	97	0	Pd
+S	97	0	Dc
+E	98	0	Pd
+S	98	0	Dc
+L	97	0	00002490: add a4, s3, a4
+L	98	0	00002494: sh a4, 0xfffffffe(a5)
+E	95	0	Dc
+S	95	0	Rn
+E	96	0	Dc
+S	96	0	Rn
+E	94	0	Rn
+S	94	0	Ds
+L	94	1	map:  = r15(p51), r13(p35), \nprev: \nAL alloc: 37 \nIQ alloc: 12 
+L	94	2	map:  = r15(p51), r13(p35), \nprev: \nAL alloc: 37 \nIQ alloc: 12 
+E	93	0	Ds
+S	93	0	Sc
+E	92	0	Ds
+S	92	0	Sc
+E	91	0	Sc
+S	91	0	Is
+E	89	0	Is
+S	89	0	Rr
+E	78	0	Is
+S	78	0	Rr
+E	77	0	Rr
+S	77	0	X
+L	77	1	\nd:0x93 = fu(a:0x11, b:0x82), alu:0b0000, op:0b000
+L	77	2	\nd:0x93 = fu(a:0x11, b:0x82), alu:0b0000, op:0b000
+E	86	0	X
+S	86	0	Rw
+E	75	0	Ma
+S	75	0	Rw
+C	1
+I	104	104	0
+L	104	1	(g:266356,c0)\n
+S	104	0	Np
+E	102	0	Np
+S	102	0	F
+E	103	0	Np
+S	103	0	F
+E	100	0	F
+S	100	0	Pd
+L	100	1	optype:0b0 ALU-code:0b1100\n
+L	100	2	optype:0b0 ALU-code:0b1100\n
+E	101	0	F
+S	101	0	Pd
+L	101	1	optype:0b0 ALU-code:0b0\n
+L	101	2	optype:0b0 ALU-code:0b0\n
+E	99	0	Pd
+S	99	0	Dc
+L	99	0	00002498: bne a5, a3, 0xfffffff0
+E	97	0	Dc
+S	97	0	Rn
+E	98	0	Dc
+S	98	0	Rn
+E	95	0	Rn
+S	95	0	Ds
+L	95	1	map: r14(p46),  = r15(p51), \nprev: r14(p36), \nAL alloc: 38 \nIQ alloc: 2 
+L	95	2	map: r14(p46),  = r15(p51), \nprev: r14(p36), \nAL alloc: 38 \nIQ alloc: 2 
+E	96	0	Rn
+S	96	0	Ds
+L	96	1	map: r15(p42),  = r15(p51), \nprev: r15(p51), \nAL alloc: 39 \nIQ alloc: 11 
+L	96	2	map: r15(p42),  = r15(p51), \nprev: r15(p51), \nAL alloc: 39 \nIQ alloc: 11 
+E	94	0	Ds
+S	94	0	Sc
+E	91	0	Is
+S	91	0	Rr
+E	89	0	Rr
+S	89	0	X
+L	89	1	\nd:0x249c = fu(a:0x8001fa9a, b:0x8001fa9e), alu:0b0000, op:0b010
+L	89	2	\nd:0x249c = fu(a:0x8001fa9a, b:0x8001fa9e), alu:0b0000, op:0b010
+E	78	0	Rr
+S	78	0	X
+L	78	1	\nd:0x8001fa94 = fu(a:0x8001fa96, b:0x93)\nop:0b001, size:0b01, signed:0b1
+L	78	2	\nd:0x8001fa94 = fu(a:0x8001fa96, b:0x93)\nop:0b001, size:0b01, signed:0b1
+E	77	0	X
+S	77	0	Rw
+E	75	0	Rw
+S	75	0	Cm
+L	75	1	\nrelease: 
+L	75	2	\nrelease: 
+E	76	0	Rw
+S	76	0	Cm
+L	76	1	\nrelease: 
+L	76	2	\nrelease: 
+C	1
+E	75	0	Cm
+R	75	46226	0
+E	76	0	Cm
+R	76	46227	0
+I	105	105	0
+L	105	1	(g:266364,c0)\n
+S	105	0	Np
+I	106	106	0
+L	106	1	(g:266368,c0)\n
+S	106	0	Np
+E	104	0	Np
+S	104	0	F
+E	102	0	F
+S	102	0	Pd
+L	102	1	optype:0b0 ALU-code:0b0\n
+L	102	2	optype:0b0 ALU-code:0b0\n
+E	103	0	F
+S	103	0	Pd
+L	103	1	optype:0b1 ALU-code:0b1110\n
+L	103	2	optype:0b1 ALU-code:0b1110\n
+E	100	0	Pd
+S	100	0	Dc
+E	101	0	Pd
+S	101	0	Dc
+L	100	0	00002488: lhu a4, 0x0(a5)
+L	101	0	0000248c: addi a5, a5, 0x2
+E	99	0	Dc
+S	99	0	Rn
+E	97	0	Rn
+S	97	0	Ds
+L	97	1	map: r14(p33),  = r19(p52), r14(p46), \nprev: r14(p46), \nAL alloc: 40 \nIQ alloc: 6 
+L	97	2	map: r14(p33),  = r19(p52), r14(p46), \nprev: r14(p46), \nAL alloc: 40 \nIQ alloc: 6 
+E	98	0	Rn
+S	98	0	Ds
+L	98	1	map:  = r15(p42), r14(p33), \nprev: \nAL alloc: 41 \nIQ alloc: 10 
+L	98	2	map:  = r15(p42), r14(p33), \nprev: \nAL alloc: 41 \nIQ alloc: 10 
+E	95	0	Ds
+S	95	0	Sc
+E	96	0	Ds
+S	96	0	Sc
+E	94	0	Sc
+S	94	0	Is
+E	80	0	Sc
+S	80	0	Is
+E	91	0	Rr
+S	91	0	X
+L	91	1	\nd:0x8001fa9c = fu(a:0x8001fa9a, b:0x2), alu:0b0000, op:0b000
+L	91	2	\nd:0x8001fa9c = fu(a:0x8001fa9a, b:0x2), alu:0b0000, op:0b000
+E	78	0	X
+S	78	0	Mt
+L	78	1	\nstore(#0x93, [#0x2fa94])\n
+L	78	2	\nstore(#0x93, [#0x2fa94])\n
+E	89	0	X
+S	89	0	Rw
+E	77	0	Rw
+S	77	0	Cm
+L	77	1	\nrelease: p16, 
+L	77	2	\nrelease: p16, 
+C	1
+E	77	0	Cm
+R	77	46228	0
+I	107	107	0
+L	107	1	(g:266372,c0)\n
+S	107	0	Np
+I	108	108	0
+L	108	1	(g:266376,c0)\n
+S	108	0	Np
+E	105	0	Np
+S	105	0	F
+E	106	0	Np
+S	106	0	F
+E	104	0	F
+S	104	0	Pd
+L	104	1	optype:0b10 ALU-code:0b0\n
+L	104	2	optype:0b10 ALU-code:0b0\n
+E	102	0	Pd
+S	102	0	Dc
+E	103	0	Pd
+S	103	0	Dc
+L	102	0	00002490: add a4, s3, a4
+L	103	0	00002494: sh a4, 0xfffffffe(a5)
+E	100	0	Dc
+S	100	0	Rn
+E	101	0	Dc
+S	101	0	Rn
+E	99	0	Rn
+S	99	0	Ds
+L	99	1	map:  = r15(p42), r13(p35), \nprev: \nAL alloc: 42 \nIQ alloc: 0 
+L	99	2	map:  = r15(p42), r13(p35), \nprev: \nAL alloc: 42 \nIQ alloc: 0 
+E	97	0	Ds
+S	97	0	Sc
+E	98	0	Ds
+S	98	0	Sc
+E	96	0	Sc
+S	96	0	Is
+E	94	0	Is
+S	94	0	Rr
+E	80	0	Is
+S	80	0	Rr
+E	78	0	Mt
+S	78	0	Ma
+E	91	0	X
+S	91	0	Rw
+C	1
+S	107	1	stl
+E	107	0	Np
+S	107	0	F
+S	108	1	stl
+E	108	0	Np
+S	108	0	F
+S	105	1	stl
+E	105	0	F
+S	105	0	Pd
+L	105	1	optype:0b0 ALU-code:0b1100\n
+L	105	2	optype:0b0 ALU-code:0b1100\n
+S	106	1	stl
+E	106	0	F
+S	106	0	Pd
+L	106	1	optype:0b0 ALU-code:0b0\n
+L	106	2	optype:0b0 ALU-code:0b0\n
+S	104	1	stl
+E	104	0	Pd
+S	104	0	Dc
+L	104	0	00002498: bne a5, a3, 0xfffffff0
+S	102	1	stl
+E	102	0	Dc
+S	102	0	Rn
+S	103	1	stl
+E	103	0	Dc
+S	103	0	Rn
+E	100	0	Rn
+S	100	0	Ds
+L	100	1	map: r14(p31),  = r15(p42), \nprev: r14(p33), \nAL alloc: 43 \nIQ alloc: 3 
+L	100	2	map: r14(p31),  = r15(p42), \nprev: r14(p33), \nAL alloc: 43 \nIQ alloc: 3 
+E	101	0	Rn
+S	101	0	Ds
+L	101	1	map: r15(p3),  = r15(p42), \nprev: r15(p42), \nAL alloc: 44 \nIQ alloc: 12 
+L	101	2	map: r15(p3),  = r15(p42), \nprev: r15(p42), \nAL alloc: 44 \nIQ alloc: 12 
+E	99	0	Ds
+S	99	0	Sc
+E	96	0	Is
+S	96	0	Rr
+E	94	0	Rr
+S	94	0	X
+L	94	1	\nd:0x249c = fu(a:0x8001fa9c, b:0x8001fa9e), alu:0b0000, op:0b010
+L	94	2	\nd:0x249c = fu(a:0x8001fa9c, b:0x8001fa9e), alu:0b0000, op:0b010
+E	80	0	Rr
+S	80	0	X
+L	80	1	\nd:0x8001fa96 = fu(a:0x8001fa96, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	80	2	\nd:0x8001fa96 = fu(a:0x8001fa96, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	78	0	Ma
+S	78	0	Rw
+C	1
+I	109	109	0
+L	109	1	(g:266380,c0)\n
+S	109	0	Np
+E	107	1	stl
+E	107	0	F
+S	107	0	F
+E	108	1	stl
+E	108	0	F
+S	108	0	F
+E	105	1	stl
+E	105	0	Pd
+S	105	0	Pd
+L	105	1	optype:0b0 ALU-code:0b1100\n
+L	105	2	optype:0b0 ALU-code:0b1100\n
+E	106	1	stl
+E	106	0	Pd
+S	106	0	Pd
+L	106	1	optype:0b0 ALU-code:0b0\n
+L	106	2	optype:0b0 ALU-code:0b0\n
+E	104	1	stl
+E	104	0	Dc
+S	104	0	Dc
+E	102	1	stl
+E	102	0	Rn
+S	102	0	Rn
+E	103	1	stl
+E	103	0	Rn
+S	103	0	Rn
+E	100	0	Ds
+S	100	0	Sc
+E	101	0	Ds
+S	101	0	Sc
+E	99	0	Sc
+S	99	0	Is
+E	96	0	Rr
+S	96	0	X
+L	96	1	\nd:0x8001fa9e = fu(a:0x8001fa9c, b:0x2), alu:0b0000, op:0b000
+L	96	2	\nd:0x8001fa9e = fu(a:0x8001fa9c, b:0x2), alu:0b0000, op:0b000
+E	80	0	X
+S	80	0	Mt
+L	80	1	\n = load([#0x2fa96])
+L	80	2	\n = load([#0x2fa96])
+E	94	0	X
+S	94	0	Rw
+E	78	0	Rw
+S	78	0	Cm
+L	78	1	\nrelease: 
+L	78	2	\nrelease: 
+E	79	0	Rw
+S	79	0	Cm
+L	79	1	\nrelease: 
+L	79	2	\nrelease: 
+C	1
+E	78	0	Cm
+R	78	46229	0
+E	79	0	Cm
+R	79	46230	0
+S	109	1	stl
+E	109	0	Np
+S	109	0	F
+S	107	1	stl
+E	107	0	F
+S	107	0	Pd
+L	107	1	optype:0b0 ALU-code:0b0\n
+L	107	2	optype:0b0 ALU-code:0b0\n
+S	108	1	stl
+E	108	0	F
+S	108	0	Pd
+L	108	1	optype:0b1 ALU-code:0b1110\n
+L	108	2	optype:0b1 ALU-code:0b1110\n
+S	105	1	stl
+E	105	0	Pd
+S	105	0	Dc
+S	106	1	stl
+E	106	0	Pd
+S	106	0	Dc
+L	105	0	00002488: lhu a4, 0x0(a5)
+L	106	0	0000248c: addi a5, a5, 0x2
+S	104	1	stl
+E	104	0	Dc
+S	104	0	Rn
+E	102	0	Rn
+S	102	0	Ds
+L	102	1	map: r14(p37),  = r19(p52), r14(p31), \nprev: r14(p31), \nAL alloc: 45 \nIQ alloc: 11 
+L	102	2	map: r14(p37),  = r19(p52), r14(p31), \nprev: r14(p31), \nAL alloc: 45 \nIQ alloc: 11 
+E	103	0	Rn
+S	103	0	Ds
+L	103	1	map:  = r15(p3), r14(p37), \nprev: \nAL alloc: 46 \nIQ alloc: 4 
+L	103	2	map:  = r15(p3), r14(p37), \nprev: \nAL alloc: 46 \nIQ alloc: 4 
+E	82	0	Sc
+S	82	0	Is
+E	99	0	Is
+S	99	0	Rr
+E	80	0	Mt
+S	80	0	Ma
+L	80	1	\n#0xdc = load()
+L	80	2	\n#0xdc = load()
+E	96	0	X
+S	96	0	Rw
+C	1
+I	110	110	0
+L	110	1	(g:266388,c0)\n
+S	110	0	Np
+I	111	111	0
+L	111	1	(g:266392,c0)\n
+S	111	0	Np
+E	109	1	stl
+E	109	0	F
+S	109	0	F
+E	107	1	stl
+E	107	0	Pd
+S	107	0	Pd
+L	107	1	optype:0b0 ALU-code:0b0\n
+L	107	2	optype:0b0 ALU-code:0b0\n
+E	108	1	stl
+E	108	0	Pd
+S	108	0	Pd
+L	108	1	optype:0b1 ALU-code:0b1110\n
+L	108	2	optype:0b1 ALU-code:0b1110\n
+E	105	1	stl
+E	105	0	Dc
+S	105	0	Dc
+E	106	1	stl
+E	106	0	Dc
+S	106	0	Dc
+E	104	1	stl
+E	104	0	Rn
+S	104	0	Rn
+E	103	0	Ds
+S	103	0	Sc
+E	102	0	Ds
+S	102	0	Sc
+E	101	0	Sc
+S	101	0	Is
+E	83	0	Sc
+S	83	0	Is
+E	82	0	Is
+S	82	0	Rr
+E	99	0	Rr
+S	99	0	X
+L	99	1	\nd:0x249c = fu(a:0x8001fa9e, b:0x8001fa9e), alu:0b0000, op:0b010\nBr-pred-miss-ex
+L	99	2	\nd:0x249c = fu(a:0x8001fa9e, b:0x8001fa9e), alu:0b0000, op:0b010\nBr-pred-miss-ex
+E	80	0	Ma
+S	80	0	Rw
+C	1
+E	110	0	Np
+S	110	0	F
+E	111	0	Np
+S	111	0	F
+E	109	0	F
+S	109	0	Pd
+L	109	1	optype:0b10 ALU-code:0b0\n
+L	109	2	optype:0b10 ALU-code:0b0\n
+E	107	0	Pd
+S	107	0	Dc
+E	108	0	Pd
+S	108	0	Dc
+L	107	0	00002490: add a4, s3, a4
+L	108	0	00002494: sh a4, 0xfffffffe(a5)
+E	105	0	Dc
+S	105	0	Rn
+E	106	0	Dc
+S	106	0	Rn
+E	104	0	Rn
+S	104	0	Ds
+L	104	1	map:  = r15(p3), r13(p35), \nprev: \nAL alloc: 47 \nIQ alloc: 0 
+L	104	2	map:  = r15(p3), r13(p35), \nprev: \nAL alloc: 47 \nIQ alloc: 0 
+E	101	0	Is
+S	101	0	Rr
+E	83	0	Is
+S	83	0	Rr
+E	82	0	Rr
+S	82	0	X
+L	82	1	\nd:0xed = fu(a:0x11, b:0xdc), alu:0b0000, op:0b000
+L	82	2	\nd:0xed = fu(a:0x11, b:0xdc), alu:0b0000, op:0b000
+E	99	0	X
+S	99	0	Rw
+E	80	0	Rw
+S	80	0	Cm
+L	80	1	\nrelease: 
+L	80	2	\nrelease: 
+E	81	0	Rw
+S	81	0	Cm
+L	81	1	\nrelease: 
+L	81	2	\nrelease: 
+C	1
+E	80	0	Cm
+R	80	46231	0
+E	81	0	Cm
+R	81	46232	0
+I	112	112	0
+L	112	1	(g:266404,c0)\n
+S	112	0	Np
+E	110	0	F
+S	110	0	Pd
+L	110	1	optype:0b0 ALU-code:0b1100\n
+L	110	2	optype:0b0 ALU-code:0b1100\n
+E	110	0	Pd
+R	110	0	1
+E	111	0	F
+S	111	0	Pd
+L	111	1	optype:0b0 ALU-code:0b0\n
+L	111	2	optype:0b0 ALU-code:0b0\n
+E	111	0	Pd
+R	111	0	1
+E	109	0	Pd
+S	109	0	Dc
+E	109	0	Dc
+R	109	0	1
+L	109	0	00002498: bne a5, a3, 0xfffffff0
+E	107	0	Dc
+S	107	0	Rn
+E	107	0	Rn
+R	107	0	1
+E	108	0	Dc
+S	108	0	Rn
+E	108	0	Rn
+R	108	0	1
+E	105	0	Rn
+S	105	0	Ds
+L	105	1	map: r14(p26),  = r15(p3), \nprev: r14(p37), \nAL alloc: 48 \nIQ alloc: 8 
+L	105	2	map: r14(p26),  = r15(p3), \nprev: r14(p37), \nAL alloc: 48 \nIQ alloc: 8 
+E	105	0	Ds
+R	105	0	1
+E	106	0	Rn
+S	106	0	Ds
+L	106	1	map: r15(p4),  = r15(p3), \nprev: r15(p3), \nAL alloc: 49 \nIQ alloc: 12 
+L	106	2	map: r15(p4),  = r15(p3), \nprev: r15(p3), \nAL alloc: 49 \nIQ alloc: 12 
+E	106	0	Ds
+R	106	0	1
+E	104	0	Ds
+S	104	0	Sc
+E	104	0	Sc
+R	104	0	1
+E	100	0	Sc
+R	100	0	1
+E	103	0	Sc
+R	103	0	1
+E	102	0	Sc
+R	102	0	1
+E	101	0	Rr
+S	101	0	X
+L	101	1	\nd:0x8001faa0 = fu(a:0x8001fa9e, b:0x2), alu:0b0000, op:0b000
+L	101	2	\nd:0x8001faa0 = fu(a:0x8001fa9e, b:0x2), alu:0b0000, op:0b000
+E	101	0	X
+R	101	0	1
+E	83	0	Rr
+S	83	0	X
+L	83	1	\nd:0x8001fa96 = fu(a:0x8001fa98, b:0xed)\nop:0b001, size:0b01, signed:0b1
+L	83	2	\nd:0x8001fa96 = fu(a:0x8001fa98, b:0xed)\nop:0b001, size:0b01, signed:0b1
+E	82	0	X
+S	82	0	Rw
+C	1
+I	113	113	0
+L	113	1	(g:266408,c0)\n
+S	113	0	Np
+I	114	114	0
+L	114	1	(g:266412,c0)\n
+S	114	0	Np
+E	112	0	Np
+S	112	0	F
+E	85	0	Sc
+S	85	0	Is
+E	83	0	X
+S	83	0	Mt
+L	83	1	\nstore(#0xed, [#0x2fa96])\n
+L	83	2	\nstore(#0xed, [#0x2fa96])\n
+C	1
+I	115	115	0
+L	115	1	(g:266416,c0)\n
+S	115	0	Np
+I	116	116	0
+L	116	1	(g:266420,c0)\n
+S	116	0	Np
+E	113	0	Np
+S	113	0	F
+E	114	0	Np
+S	114	0	F
+E	112	0	F
+S	112	0	Pd
+L	112	1	optype:0b0 ALU-code:0b0\n
+L	112	2	optype:0b0 ALU-code:0b0\n
+E	85	0	Is
+S	85	0	Rr
+E	83	0	Mt
+S	83	0	Ma
+C	1
+S	115	1	stl
+E	115	0	Np
+S	115	0	F
+L	115	1	i-cache-miss\n
+L	115	2	i-cache-miss\n
+S	116	1	stl
+E	116	0	Np
+S	116	0	F
+E	113	0	F
+S	113	0	Pd
+L	113	1	optype:0b0 ALU-code:0b1\n
+L	113	2	optype:0b0 ALU-code:0b1\n
+E	114	0	F
+S	114	0	Pd
+L	114	1	optype:0b10 ALU-code:0b0\n
+L	114	2	optype:0b10 ALU-code:0b0\n
+E	112	0	Pd
+S	112	0	Dc
+L	112	0	0000249c: addi s0/fp, a6, 0x1
+E	85	0	Rr
+S	85	0	X
+L	85	1	\nd:0x8001fa98 = fu(a:0x8001fa98, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	85	2	\nd:0x8001fa98 = fu(a:0x8001fa98, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	83	0	Ma
+S	83	0	Rw
+C	1
+S	113	1	stl
+E	113	0	Pd
+S	113	0	Dc
+S	114	1	stl
+E	114	0	Pd
+S	114	0	Dc
+L	113	0	000024a0: sub a3, a1, s4
+L	114	0	000024a4: beq a7, s0/fp, 0xc
+S	112	1	stl
+E	112	0	Dc
+S	112	0	Rn
+E	87	0	Sc
+S	87	0	Is
+E	85	0	X
+S	85	0	Mt
+L	85	1	\n = load([#0x2fa98])
+L	85	2	\n = load([#0x2fa98])
+C	1
+E	88	0	Sc
+S	88	0	Is
+E	87	0	Is
+S	87	0	Rr
+E	85	0	Mt
+S	85	0	Ma
+L	85	1	\n#0xbe = load()
+L	85	2	\n#0xbe = load()
+C	1
+E	88	0	Is
+S	88	0	Rr
+E	87	0	Rr
+S	87	0	X
+L	87	1	\nd:0xcf = fu(a:0x11, b:0xbe), alu:0b0000, op:0b000
+L	87	2	\nd:0xcf = fu(a:0x11, b:0xbe), alu:0b0000, op:0b000
+E	85	0	Ma
+S	85	0	Rw
+C	1
+E	113	1	stl
+E	113	0	Dc
+S	113	0	Dc
+E	114	1	stl
+E	114	0	Dc
+S	114	0	Dc
+E	112	1	stl
+E	112	0	Rn
+S	112	0	Rn
+E	88	0	Rr
+S	88	0	X
+L	88	1	\nd:0x8001fa98 = fu(a:0x8001fa9a, b:0xcf)\nop:0b001, size:0b01, signed:0b1
+L	88	2	\nd:0x8001fa98 = fu(a:0x8001fa9a, b:0xcf)\nop:0b001, size:0b01, signed:0b1
+E	87	0	X
+S	87	0	Rw
+C	1
+E	113	0	Dc
+S	113	0	Rn
+E	114	0	Dc
+S	114	0	Rn
+E	112	0	Rn
+S	112	0	Ds
+L	112	1	map: r8(p29),  = r16(p43), \nprev: r8(p7), \nAL alloc: 43 \nIQ alloc: 9 
+L	112	2	map: r8(p29),  = r16(p43), \nprev: r8(p7), \nAL alloc: 43 \nIQ alloc: 9 
+E	90	0	Sc
+S	90	0	Is
+E	88	0	X
+S	88	0	Mt
+L	88	1	\nstore(#0xcf, [#0x2fa98])\n
+L	88	2	\nstore(#0xcf, [#0x2fa98])\n
+C	1
+E	113	0	Rn
+S	113	0	Ds
+L	113	1	map: r13(p21),  = r11(p22), r20(p44), \nprev: r13(p35), \nAL alloc: 44 \nIQ alloc: 0 
+L	113	2	map: r13(p21),  = r11(p22), r20(p44), \nprev: r13(p35), \nAL alloc: 44 \nIQ alloc: 0 
+E	114	0	Rn
+S	114	0	Ds
+L	114	1	map:  = r17(p9), r8(p29), \nprev: \nAL alloc: 45 \nIQ alloc: 3 
+L	114	2	map:  = r17(p9), r8(p29), \nprev: \nAL alloc: 45 \nIQ alloc: 3 
+E	112	0	Ds
+S	112	0	Sc
+E	90	0	Is
+S	90	0	Rr
+E	88	0	Mt
+S	88	0	Ma
+C	1
+E	113	0	Ds
+S	113	0	Sc
+E	114	0	Ds
+S	114	0	Sc
+E	112	0	Sc
+S	112	0	Is
+E	90	0	Rr
+S	90	0	X
+L	90	1	\nd:0x8001fa9a = fu(a:0x8001fa9a, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	90	2	\nd:0x8001fa9a = fu(a:0x8001fa9a, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	88	0	Ma
+S	88	0	Rw
+E	82	0	Rw
+S	82	0	Cm
+L	82	1	\nrelease: 
+L	82	2	\nrelease: 
+E	83	0	Rw
+S	83	0	Cm
+L	83	1	\nrelease: 
+L	83	2	\nrelease: 
+C	1
+E	82	0	Cm
+R	82	46233	0
+E	83	0	Cm
+R	83	46234	0
+E	113	0	Sc
+S	113	0	Is
+E	114	0	Sc
+S	114	0	Is
+E	112	0	Is
+S	112	0	Rr
+E	90	0	X
+S	90	0	Mt
+L	90	1	\n = load([#0x2fa9a])
+L	90	2	\n = load([#0x2fa9a])
+E	84	0	Rw
+S	84	0	Cm
+L	84	1	\nrelease: p20, 
+L	84	2	\nrelease: p20, 
+E	85	0	Rw
+S	85	0	Cm
+L	85	1	\nrelease: 
+L	85	2	\nrelease: 
+C	1
+E	84	0	Cm
+R	84	46235	0
+E	85	0	Cm
+R	85	46236	0
+E	92	0	Sc
+S	92	0	Is
+E	113	0	Is
+S	113	0	Rr
+E	114	0	Is
+S	114	0	Rr
+E	112	0	Rr
+S	112	0	X
+L	112	1	\nd:0x1 = fu(a:0x0, b:0x1), alu:0b0000, op:0b000
+L	112	2	\nd:0x1 = fu(a:0x0, b:0x1), alu:0b0000, op:0b000
+E	90	0	Mt
+S	90	0	Ma
+L	90	1	\n#0x90 = load()
+L	90	2	\n#0x90 = load()
+E	86	0	Rw
+S	86	0	Cm
+L	86	1	\nrelease: 
+L	86	2	\nrelease: 
+E	87	0	Rw
+S	87	0	Cm
+L	87	1	\nrelease: p49, 
+L	87	2	\nrelease: p49, 
+C	1
+E	86	0	Cm
+R	86	46237	0
+E	87	0	Cm
+R	87	46238	0
+I	117	117	0
+L	117	1	(g:266424,c0)\n
+S	117	0	Np
+I	118	118	0
+L	118	1	(g:266428,c0)\n
+S	118	0	Np
+E	115	1	stl
+E	115	0	F
+S	115	0	F
+E	116	1	stl
+E	116	0	F
+S	116	0	F
+E	93	0	Sc
+S	93	0	Is
+E	92	0	Is
+S	92	0	Rr
+E	113	0	Rr
+S	113	0	X
+L	113	1	\nd:0x8001fab0 = fu(a:0x8001fa8c, b:0xffffffdc), alu:0b0001, op:0b000
+L	113	2	\nd:0x8001fab0 = fu(a:0x8001fa8c, b:0xffffffdc), alu:0b0001, op:0b000
+E	114	0	Rr
+S	114	0	X
+L	114	1	\nd:0x24a8 = fu(a:0x9, b:0x1), alu:0b0000, op:0b010
+L	114	2	\nd:0x24a8 = fu(a:0x9, b:0x1), alu:0b0000, op:0b010
+E	112	0	X
+S	112	0	Rw
+E	90	0	Ma
+S	90	0	Rw
+E	88	0	Rw
+S	88	0	Cm
+L	88	1	\nrelease: p61, 
+L	88	2	\nrelease: p61, 
+E	89	0	Rw
+S	89	0	Cm
+L	89	1	\nrelease: p63, 
+L	89	2	\nrelease: p63, 
+C	1
+E	88	0	Cm
+R	88	46239	0
+E	89	0	Cm
+R	89	46240	0
+S	117	1	stl
+E	117	0	Np
+S	117	0	F
+L	117	1	i-cache-miss\n
+L	117	2	i-cache-miss\n
+S	118	1	stl
+E	118	0	Np
+S	118	0	F
+E	115	0	F
+S	115	0	Pd
+L	115	1	optype:0b0 ALU-code:0b0\n
+L	115	2	optype:0b0 ALU-code:0b0\n
+E	116	0	F
+S	116	0	Pd
+L	116	1	optype:0b10 ALU-code:0b0\n
+L	116	2	optype:0b10 ALU-code:0b0\n
+E	93	0	Is
+S	93	0	Rr
+E	92	0	Rr
+S	92	0	X
+L	92	1	\nd:0xa1 = fu(a:0x11, b:0x90), alu:0b0000, op:0b000
+L	92	2	\nd:0xa1 = fu(a:0x11, b:0x90), alu:0b0000, op:0b000
+E	113	0	X
+S	113	0	Rw
+E	114	0	X
+S	114	0	Rw
+E	90	0	Rw
+S	90	0	Cm
+L	90	1	\nrelease: 
+L	90	2	\nrelease: 
+E	91	0	Rw
+S	91	0	Cm
+L	91	1	\nrelease: 
+L	91	2	\nrelease: 
+C	1
+E	90	0	Cm
+R	90	46241	0
+E	91	0	Cm
+R	91	46242	0
+E	115	0	Pd
+S	115	0	Dc
+E	116	0	Pd
+S	116	0	Dc
+L	116	1	Br-pred-miss-id\n
+L	116	2	Br-pred-miss-id\n
+L	115	0	000024a8: addi a6, s0/fp, 0x0
+L	116	0	000024ac: jal zero, 0xffffffd4
+E	93	0	Rr
+S	93	0	X
+L	93	1	\nd:0x8001fa9a = fu(a:0x8001fa9c, b:0xa1)\nop:0b001, size:0b01, signed:0b1
+L	93	2	\nd:0x8001fa9a = fu(a:0x8001fa9c, b:0xa1)\nop:0b001, size:0b01, signed:0b1
+E	92	0	X
+S	92	0	Rw
+C	1
+I	119	119	0
+L	119	1	(g:266432,c0)\n
+S	119	0	Np
+I	120	120	0
+L	120	1	(g:266436,c0)\n
+S	120	0	Np
+E	117	1	stl
+E	117	0	F
+S	117	0	F
+E	117	0	F
+R	117	0	1
+E	118	1	stl
+E	118	0	F
+S	118	0	F
+E	118	0	F
+R	118	0	1
+E	115	0	Dc
+S	115	0	Rn
+E	116	0	Dc
+S	116	0	Rn
+E	95	0	Sc
+S	95	0	Is
+E	93	0	X
+S	93	0	Mt
+L	93	1	\nstore(#0xa1, [#0x2fa9a])\n
+L	93	2	\nstore(#0xa1, [#0x2fa9a])\n
+E	92	0	Rw
+S	92	0	Cm
+L	92	1	\nrelease: 
+L	92	2	\nrelease: 
+C	1
+E	92	0	Cm
+R	92	46243	0
+S	119	1	stl
+E	119	0	Np
+S	119	0	F
+L	119	1	i-cache-miss\n
+L	119	2	i-cache-miss\n
+S	120	1	stl
+E	120	0	Np
+S	120	0	F
+E	115	0	Rn
+S	115	0	Ds
+L	115	1	map: r16(p58),  = r8(p29), \nprev: r16(p43), \nAL alloc: 46 \nIQ alloc: 15 
+L	115	2	map: r16(p58),  = r8(p29), \nprev: r16(p43), \nAL alloc: 46 \nIQ alloc: 15 
+E	116	0	Rn
+S	116	0	Ds
+L	116	1	map:  = \nprev: \nAL alloc: 47 \nIQ alloc: 4 
+L	116	2	map:  = \nprev: \nAL alloc: 47 \nIQ alloc: 4 
+E	95	0	Is
+S	95	0	Rr
+E	93	0	Mt
+S	93	0	Ma
+C	1
+E	116	0	Ds
+S	116	0	Sc
+E	115	0	Ds
+S	115	0	Sc
+E	95	0	Rr
+S	95	0	X
+L	95	1	\nd:0x8001fa9c = fu(a:0x8001fa9c, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	95	2	\nd:0x8001fa9c = fu(a:0x8001fa9c, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	93	0	Ma
+S	93	0	Rw
+C	1
+E	116	0	Sc
+S	116	0	Is
+E	115	0	Sc
+S	115	0	Is
+E	95	0	X
+S	95	0	Mt
+L	95	1	\n = load([#0x2fa9c])
+L	95	2	\n = load([#0x2fa9c])
+E	93	0	Rw
+S	93	0	Cm
+L	93	1	\nrelease: 
+L	93	2	\nrelease: 
+E	94	0	Rw
+S	94	0	Cm
+L	94	1	\nrelease: 
+L	94	2	\nrelease: 
+C	1
+E	93	0	Cm
+R	93	46244	0
+E	94	0	Cm
+R	94	46245	0
+E	97	0	Sc
+S	97	0	Is
+E	116	0	Is
+S	116	0	Rr
+E	115	0	Is
+S	115	0	Rr
+E	95	0	Mt
+S	95	0	Ma
+L	95	1	\n#0x92 = load()
+L	95	2	\n#0x92 = load()
+C	1
+E	98	0	Sc
+S	98	0	Is
+E	97	0	Is
+S	97	0	Rr
+E	116	0	Rr
+S	116	0	X
+L	116	1	\nd:0x24b0 = fu(a:0x24ac, b:0x4901000), alu:0b0000, op:0b010
+L	116	2	\nd:0x24b0 = fu(a:0x24ac, b:0x4901000), alu:0b0000, op:0b010
+E	115	0	Rr
+S	115	0	X
+L	115	1	\nd:0x1 = fu(a:0x1, b:0x0), alu:0b0000, op:0b000
+L	115	2	\nd:0x1 = fu(a:0x1, b:0x0), alu:0b0000, op:0b000
+E	95	0	Ma
+S	95	0	Rw
+C	1
+E	98	0	Is
+S	98	0	Rr
+E	97	0	Rr
+S	97	0	X
+L	97	1	\nd:0xa3 = fu(a:0x11, b:0x92), alu:0b0000, op:0b000
+L	97	2	\nd:0xa3 = fu(a:0x11, b:0x92), alu:0b0000, op:0b000
+E	116	0	X
+S	116	0	Rw
+E	115	0	X
+S	115	0	Rw
+E	95	0	Rw
+S	95	0	Cm
+L	95	1	\nrelease: 
+L	95	2	\nrelease: 
+E	96	0	Rw
+S	96	0	Cm
+L	96	1	\nrelease: 
+L	96	2	\nrelease: 
+C	1
+E	95	0	Cm
+R	95	46246	0
+E	96	0	Cm
+R	96	46247	0
+E	98	0	Rr
+S	98	0	X
+L	98	1	\nd:0x8001fa9c = fu(a:0x8001fa9e, b:0xa3)\nop:0b001, size:0b01, signed:0b1
+L	98	2	\nd:0x8001fa9c = fu(a:0x8001fa9e, b:0xa3)\nop:0b001, size:0b01, signed:0b1
+E	97	0	X
+S	97	0	Rw
+C	1
+I	121	121	0
+L	121	1	(g:266440,c0)\n
+S	121	0	Np
+I	122	122	0
+L	122	1	(g:266444,c0)\n
+S	122	0	Np
+E	119	1	stl
+E	119	0	F
+S	119	0	F
+E	120	1	stl
+E	120	0	F
+S	120	0	F
+E	98	0	X
+S	98	0	Mt
+L	98	1	\nstore(#0xa3, [#0x2fa9c])\n
+L	98	2	\nstore(#0xa3, [#0x2fa9c])\n
+E	97	0	Rw
+S	97	0	Cm
+L	97	1	\nrelease: 
+L	97	2	\nrelease: 
+C	1
+E	97	0	Cm
+R	97	46248	0
+I	123	123	0
+L	123	1	(g:266448,c0)\n
+S	123	0	Np
+I	124	124	0
+L	124	1	(g:266452,c0)\n
+S	124	0	Np
+E	121	0	Np
+S	121	0	F
+E	122	0	Np
+S	122	0	F
+E	119	0	F
+S	119	0	Pd
+L	119	1	optype:0b0 ALU-code:0b1\n
+L	119	2	optype:0b0 ALU-code:0b1\n
+E	120	0	F
+S	120	0	Pd
+L	120	1	optype:0b0 ALU-code:0b0\n
+L	120	2	optype:0b0 ALU-code:0b0\n
+E	98	0	Mt
+S	98	0	Ma
+C	1
+I	125	125	0
+L	125	1	(g:266456,c0)\n
+S	125	0	Np
+E	123	0	Np
+S	123	0	F
+E	124	0	Np
+S	124	0	F
+E	121	0	F
+S	121	0	Pd
+L	121	1	optype:0b0 ALU-code:0b1100\n
+L	121	2	optype:0b0 ALU-code:0b1100\n
+E	122	0	F
+S	122	0	Pd
+L	122	1	optype:0b0 ALU-code:0b0\n
+L	122	2	optype:0b0 ALU-code:0b0\n
+E	119	0	Pd
+S	119	0	Dc
+E	120	0	Pd
+S	120	0	Dc
+L	119	0	00002480: sub a1, a3, s1
+L	120	0	00002484: addi a5, a1, 0x0
+E	98	0	Ma
+S	98	0	Rw
+C	1
+I	126	126	0
+L	126	1	(g:266464,c0)\n
+S	126	0	Np
+I	127	127	0
+L	127	1	(g:266468,c0)\n
+S	127	0	Np
+E	125	0	Np
+S	125	0	F
+E	123	0	F
+S	123	0	Pd
+L	123	1	optype:0b0 ALU-code:0b0\n
+L	123	2	optype:0b0 ALU-code:0b0\n
+E	124	0	F
+S	124	0	Pd
+L	124	1	optype:0b1 ALU-code:0b1110\n
+L	124	2	optype:0b1 ALU-code:0b1110\n
+E	121	0	Pd
+S	121	0	Dc
+E	122	0	Pd
+S	122	0	Dc
+L	121	0	00002488: lhu a4, 0x0(a5)
+L	122	0	0000248c: addi a5, a5, 0x2
+E	119	0	Dc
+S	119	0	Rn
+E	120	0	Dc
+S	120	0	Rn
+E	98	0	Rw
+S	98	0	Cm
+L	98	1	\nrelease: 
+L	98	2	\nrelease: 
+E	99	0	Rw
+S	99	0	Cm
+L	99	1	\nrelease: 
+L	99	2	\nrelease: 
+C	1
+E	98	0	Cm
+R	98	46249	0
+E	99	0	Cm
+R	99	46250	0
+I	128	128	0
+L	128	1	(g:266472,c0)\n
+S	128	0	Np
+I	129	129	0
+L	129	1	(g:266476,c0)\n
+S	129	0	Np
+E	126	0	Np
+S	126	0	F
+E	127	0	Np
+S	127	0	F
+E	125	0	F
+S	125	0	Pd
+L	125	1	optype:0b10 ALU-code:0b0\n
+L	125	2	optype:0b10 ALU-code:0b0\n
+E	123	0	Pd
+S	123	0	Dc
+E	124	0	Pd
+S	124	0	Dc
+L	123	0	00002490: add a4, s3, a4
+L	124	0	00002494: sh a4, 0xfffffffe(a5)
+E	121	0	Dc
+S	121	0	Rn
+E	122	0	Dc
+S	122	0	Rn
+E	119	0	Rn
+S	119	0	Ds
+L	119	1	map: r11(p28),  = r13(p21), r9(p1), \nprev: r11(p22), \nAL alloc: 48 \nIQ alloc: 14 
+L	119	2	map: r11(p28),  = r13(p21), r9(p1), \nprev: r11(p22), \nAL alloc: 48 \nIQ alloc: 14 
+E	120	0	Rn
+S	120	0	Ds
+L	120	1	map: r15(p15),  = r11(p28), \nprev: r15(p42), \nAL alloc: 49 \nIQ alloc: 8 
+L	120	2	map: r15(p15),  = r11(p28), \nprev: r15(p42), \nAL alloc: 49 \nIQ alloc: 8 
+E	112	0	Rw
+S	112	0	Cm
+L	112	1	\nrelease: 
+L	112	2	\nrelease: 
+E	113	0	Rw
+S	113	0	Cm
+L	113	1	\nrelease: 
+L	113	2	\nrelease: 
+C	1
+E	112	0	Cm
+R	112	46251	0
+E	113	0	Cm
+R	113	46252	0
+I	130	130	0
+L	130	1	(g:266480,c0)\n
+S	130	0	Np
+E	128	0	Np
+S	128	0	F
+E	129	0	Np
+S	129	0	F
+E	126	0	F
+S	126	0	Pd
+L	126	1	optype:0b0 ALU-code:0b1100\n
+L	126	2	optype:0b0 ALU-code:0b1100\n
+E	127	0	F
+S	127	0	Pd
+L	127	1	optype:0b0 ALU-code:0b0\n
+L	127	2	optype:0b0 ALU-code:0b0\n
+E	125	0	Pd
+S	125	0	Dc
+L	125	0	00002498: bne a5, a3, 0xfffffff0
+E	123	0	Dc
+S	123	0	Rn
+E	124	0	Dc
+S	124	0	Rn
+E	121	0	Rn
+S	121	0	Ds
+L	121	1	map: r14(p56),  = r15(p15), \nprev: r14(p33), \nAL alloc: 50 \nIQ alloc: 11 
+L	121	2	map: r14(p56),  = r15(p15), \nprev: r14(p33), \nAL alloc: 50 \nIQ alloc: 11 
+E	122	0	Rn
+S	122	0	Ds
+L	122	1	map: r15(p50),  = r15(p15), \nprev: r15(p15), \nAL alloc: 51 \nIQ alloc: 5 
+L	122	2	map: r15(p50),  = r15(p15), \nprev: r15(p15), \nAL alloc: 51 \nIQ alloc: 5 
+E	120	0	Ds
+S	120	0	Sc
+E	119	0	Ds
+S	119	0	Sc
+E	114	0	Rw
+S	114	0	Cm
+L	114	1	\nrelease: p7, 
+L	114	2	\nrelease: p7, 
+E	115	0	Rw
+S	115	0	Cm
+L	115	1	\nrelease: p35, 
+L	115	2	\nrelease: p35, 
+C	1
+E	114	0	Cm
+R	114	46253	0
+E	115	0	Cm
+R	115	46254	0
+I	131	131	0
+L	131	1	(g:266488,c0)\n
+S	131	0	Np
+I	132	132	0
+L	132	1	(g:266492,c0)\n
+S	132	0	Np
+E	130	0	Np
+S	130	0	F
+E	128	0	F
+S	128	0	Pd
+L	128	1	optype:0b0 ALU-code:0b0\n
+L	128	2	optype:0b0 ALU-code:0b0\n
+E	129	0	F
+S	129	0	Pd
+L	129	1	optype:0b1 ALU-code:0b1110\n
+L	129	2	optype:0b1 ALU-code:0b1110\n
+E	126	0	Pd
+S	126	0	Dc
+E	127	0	Pd
+S	127	0	Dc
+L	126	0	00002488: lhu a4, 0x0(a5)
+L	127	0	0000248c: addi a5, a5, 0x2
+E	125	0	Dc
+S	125	0	Rn
+E	123	0	Rn
+S	123	0	Ds
+L	123	1	map: r14(p27),  = r19(p52), r14(p56), \nprev: r14(p56), \nAL alloc: 52 \nIQ alloc: 12 
+L	123	2	map: r14(p27),  = r19(p52), r14(p56), \nprev: r14(p56), \nAL alloc: 52 \nIQ alloc: 12 
+E	124	0	Rn
+S	124	0	Ds
+L	124	1	map:  = r15(p50), r14(p27), \nprev: \nAL alloc: 53 \nIQ alloc: 9 
+L	124	2	map:  = r15(p50), r14(p27), \nprev: \nAL alloc: 53 \nIQ alloc: 9 
+E	122	0	Ds
+S	122	0	Sc
+E	121	0	Ds
+S	121	0	Sc
+E	119	0	Sc
+S	119	0	Is
+E	116	0	Rw
+S	116	0	Cm
+L	116	1	\nrelease: 
+L	116	2	\nrelease: 
+C	1
+E	116	0	Cm
+R	116	46255	0
+I	133	133	0
+L	133	1	(g:266496,c0)\n
+S	133	0	Np
+I	134	134	0
+L	134	1	(g:266500,c0)\n
+S	134	0	Np
+E	131	0	Np
+S	131	0	F
+E	132	0	Np
+S	132	0	F
+E	130	0	F
+S	130	0	Pd
+L	130	1	optype:0b10 ALU-code:0b0\n
+L	130	2	optype:0b10 ALU-code:0b0\n
+E	128	0	Pd
+S	128	0	Dc
+E	129	0	Pd
+S	129	0	Dc
+L	128	0	00002490: add a4, s3, a4
+L	129	0	00002494: sh a4, 0xfffffffe(a5)
+E	126	0	Dc
+S	126	0	Rn
+E	127	0	Dc
+S	127	0	Rn
+E	125	0	Rn
+S	125	0	Ds
+L	125	1	map:  = r15(p50), r13(p21), \nprev: \nAL alloc: 54 \nIQ alloc: 13 
+L	125	2	map:  = r15(p50), r13(p21), \nprev: \nAL alloc: 54 \nIQ alloc: 13 
+E	124	0	Ds
+S	124	0	Sc
+E	123	0	Ds
+S	123	0	Sc
+E	120	0	Sc
+S	120	0	Is
+E	119	0	Is
+S	119	0	Rr
+C	1
+I	135	135	0
+L	135	1	(g:266504,c0)\n
+S	135	0	Np
+E	133	0	Np
+S	133	0	F
+E	134	0	Np
+S	134	0	F
+E	131	0	F
+S	131	0	Pd
+L	131	1	optype:0b0 ALU-code:0b1100\n
+L	131	2	optype:0b0 ALU-code:0b1100\n
+E	132	0	F
+S	132	0	Pd
+L	132	1	optype:0b0 ALU-code:0b0\n
+L	132	2	optype:0b0 ALU-code:0b0\n
+E	130	0	Pd
+S	130	0	Dc
+L	130	0	00002498: bne a5, a3, 0xfffffff0
+E	128	0	Dc
+S	128	0	Rn
+E	129	0	Dc
+S	129	0	Rn
+E	126	0	Rn
+S	126	0	Ds
+L	126	1	map: r14(p47),  = r15(p50), \nprev: r14(p27), \nAL alloc: 55 \nIQ alloc: 0 
+L	126	2	map: r14(p47),  = r15(p50), \nprev: r14(p27), \nAL alloc: 55 \nIQ alloc: 0 
+E	127	0	Rn
+S	127	0	Ds
+L	127	1	map: r15(p48),  = r15(p50), \nprev: r15(p50), \nAL alloc: 56 \nIQ alloc: 3 
+L	127	2	map: r15(p48),  = r15(p50), \nprev: r15(p50), \nAL alloc: 56 \nIQ alloc: 3 
+E	125	0	Ds
+S	125	0	Sc
+E	122	0	Sc
+S	122	0	Is
+E	121	0	Sc
+S	121	0	Is
+E	120	0	Is
+S	120	0	Rr
+E	119	0	Rr
+S	119	0	X
+L	119	1	\nd:0x8001fa9e = fu(a:0x8001fab0, b:0x12), alu:0b0001, op:0b000
+L	119	2	\nd:0x8001fa9e = fu(a:0x8001fab0, b:0x12), alu:0b0001, op:0b000
+C	1
+I	136	136	0
+L	136	1	(g:266512,c0)\n
+S	136	0	Np
+I	137	137	0
+L	137	1	(g:266516,c0)\n
+S	137	0	Np
+E	135	0	Np
+S	135	0	F
+E	133	0	F
+S	133	0	Pd
+L	133	1	optype:0b0 ALU-code:0b0\n
+L	133	2	optype:0b0 ALU-code:0b0\n
+E	134	0	F
+S	134	0	Pd
+L	134	1	optype:0b1 ALU-code:0b1110\n
+L	134	2	optype:0b1 ALU-code:0b1110\n
+E	131	0	Pd
+S	131	0	Dc
+E	132	0	Pd
+S	132	0	Dc
+L	131	0	00002488: lhu a4, 0x0(a5)
+L	132	0	0000248c: addi a5, a5, 0x2
+E	130	0	Dc
+S	130	0	Rn
+E	128	0	Rn
+S	128	0	Ds
+L	128	1	map: r14(p53),  = r19(p52), r14(p47), \nprev: r14(p47), \nAL alloc: 57 \nIQ alloc: 7 
+L	128	2	map: r14(p53),  = r19(p52), r14(p47), \nprev: r14(p47), \nAL alloc: 57 \nIQ alloc: 7 
+E	129	0	Rn
+S	129	0	Ds
+L	129	1	map:  = r15(p48), r14(p53), \nprev: \nAL alloc: 58 \nIQ alloc: 1 
+L	129	2	map:  = r15(p48), r14(p53), \nprev: \nAL alloc: 58 \nIQ alloc: 1 
+E	126	0	Ds
+S	126	0	Sc
+E	127	0	Ds
+S	127	0	Sc
+E	125	0	Sc
+S	125	0	Is
+E	122	0	Is
+S	122	0	Rr
+E	121	0	Is
+S	121	0	Rr
+E	120	0	Rr
+S	120	0	X
+L	120	1	\nd:0x8001fa9e = fu(a:0x8001fa9e, b:0x0), alu:0b0000, op:0b000
+L	120	2	\nd:0x8001fa9e = fu(a:0x8001fa9e, b:0x0), alu:0b0000, op:0b000
+E	119	0	X
+S	119	0	Rw
+C	1
+I	138	138	0
+L	138	1	(g:266520,c0)\n
+S	138	0	Np
+I	139	139	0
+L	139	1	(g:266524,c0)\n
+S	139	0	Np
+E	136	0	Np
+S	136	0	F
+E	137	0	Np
+S	137	0	F
+E	135	0	F
+S	135	0	Pd
+L	135	1	optype:0b10 ALU-code:0b0\n
+L	135	2	optype:0b10 ALU-code:0b0\n
+E	133	0	Pd
+S	133	0	Dc
+E	134	0	Pd
+S	134	0	Dc
+L	133	0	00002490: add a4, s3, a4
+L	134	0	00002494: sh a4, 0xfffffffe(a5)
+E	131	0	Dc
+S	131	0	Rn
+E	132	0	Dc
+S	132	0	Rn
+E	130	0	Rn
+S	130	0	Ds
+L	130	1	map:  = r15(p48), r13(p21), \nprev: \nAL alloc: 59 \nIQ alloc: 2 
+L	130	2	map:  = r15(p48), r13(p21), \nprev: \nAL alloc: 59 \nIQ alloc: 2 
+E	129	0	Ds
+S	129	0	Sc
+E	128	0	Ds
+S	128	0	Sc
+E	127	0	Sc
+S	127	0	Is
+E	125	0	Is
+S	125	0	Rr
+E	122	0	Rr
+S	122	0	X
+L	122	1	\nd:0x8001faa0 = fu(a:0x8001fa9e, b:0x2), alu:0b0000, op:0b000
+L	122	2	\nd:0x8001faa0 = fu(a:0x8001fa9e, b:0x2), alu:0b0000, op:0b000
+E	121	0	Rr
+S	121	0	X
+L	121	1	\nd:0x8001fa9e = fu(a:0x8001fa9e, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	121	2	\nd:0x8001fa9e = fu(a:0x8001fa9e, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	120	0	X
+S	120	0	Rw
+E	119	0	Rw
+S	119	0	Cm
+L	119	1	\nrelease: 
+L	119	2	\nrelease: 
+C	1
+E	119	0	Cm
+R	119	46256	0
+I	140	140	0
+L	140	1	(g:266528,c0)\n
+S	140	0	Np
+E	138	0	Np
+S	138	0	F
+E	139	0	Np
+S	139	0	F
+E	136	0	F
+S	136	0	Pd
+L	136	1	optype:0b0 ALU-code:0b1100\n
+L	136	2	optype:0b0 ALU-code:0b1100\n
+E	137	0	F
+S	137	0	Pd
+L	137	1	optype:0b0 ALU-code:0b0\n
+L	137	2	optype:0b0 ALU-code:0b0\n
+E	135	0	Pd
+S	135	0	Dc
+L	135	0	00002498: bne a5, a3, 0xfffffff0
+E	133	0	Dc
+S	133	0	Rn
+E	134	0	Dc
+S	134	0	Rn
+E	131	0	Rn
+S	131	0	Ds
+L	131	1	map: r14(p18),  = r15(p48), \nprev: r14(p53), \nAL alloc: 60 \nIQ alloc: 4 
+L	131	2	map: r14(p18),  = r15(p48), \nprev: r14(p53), \nAL alloc: 60 \nIQ alloc: 4 
+E	132	0	Rn
+S	132	0	Ds
+L	132	1	map: r15(p16),  = r15(p48), \nprev: r15(p48), \nAL alloc: 61 \nIQ alloc: 15 
+L	132	2	map: r15(p16),  = r15(p48), \nprev: r15(p48), \nAL alloc: 61 \nIQ alloc: 15 
+E	130	0	Ds
+S	130	0	Sc
+E	123	0	Sc
+S	123	0	Is
+E	127	0	Is
+S	127	0	Rr
+E	125	0	Rr
+S	125	0	X
+L	125	1	\nd:0x249c = fu(a:0x8001faa0, b:0x8001fab0), alu:0b0000, op:0b010
+L	125	2	\nd:0x249c = fu(a:0x8001faa0, b:0x8001fab0), alu:0b0000, op:0b010
+E	121	0	X
+S	121	0	Mt
+L	121	1	\n = load([#0x2fa9e])
+L	121	2	\n = load([#0x2fa9e])
+E	122	0	X
+S	122	0	Rw
+E	120	0	Rw
+S	120	0	Cm
+L	120	1	\nrelease: p22, 
+L	120	2	\nrelease: p22, 
+C	1
+E	120	0	Cm
+R	120	46257	0
+I	141	141	0
+L	141	1	(g:266536,c0)\n
+S	141	0	Np
+I	142	142	0
+L	142	1	(g:266540,c0)\n
+S	142	0	Np
+E	140	0	Np
+S	140	0	F
+E	138	0	F
+S	138	0	Pd
+L	138	1	optype:0b0 ALU-code:0b0\n
+L	138	2	optype:0b0 ALU-code:0b0\n
+E	139	0	F
+S	139	0	Pd
+L	139	1	optype:0b1 ALU-code:0b1110\n
+L	139	2	optype:0b1 ALU-code:0b1110\n
+E	136	0	Pd
+S	136	0	Dc
+E	137	0	Pd
+S	137	0	Dc
+L	136	0	00002488: lhu a4, 0x0(a5)
+L	137	0	0000248c: addi a5, a5, 0x2
+E	135	0	Dc
+S	135	0	Rn
+E	133	0	Rn
+S	133	0	Ds
+L	133	1	map: r14(p23),  = r19(p52), r14(p18), \nprev: r14(p18), \nAL alloc: 62 \nIQ alloc: 6 
+L	133	2	map: r14(p23),  = r19(p52), r14(p18), \nprev: r14(p18), \nAL alloc: 62 \nIQ alloc: 6 
+E	134	0	Rn
+S	134	0	Ds
+L	134	1	map:  = r15(p16), r14(p23), \nprev: \nAL alloc: 63 \nIQ alloc: 10 
+L	134	2	map:  = r15(p16), r14(p23), \nprev: \nAL alloc: 63 \nIQ alloc: 10 
+E	131	0	Ds
+S	131	0	Sc
+E	132	0	Ds
+S	132	0	Sc
+E	130	0	Sc
+S	130	0	Is
+E	124	0	Sc
+S	124	0	Is
+E	123	0	Is
+S	123	0	Rr
+E	127	0	Rr
+S	127	0	X
+L	127	1	\nd:0x8001faa2 = fu(a:0x8001faa0, b:0x2), alu:0b0000, op:0b000
+L	127	2	\nd:0x8001faa2 = fu(a:0x8001faa0, b:0x2), alu:0b0000, op:0b000
+E	121	0	Mt
+S	121	0	Ma
+L	121	1	\n#0x14 = load()
+L	121	2	\n#0x14 = load()
+E	125	0	X
+S	125	0	Rw
+C	1
+I	143	143	0
+L	143	1	(g:266544,c0)\n
+S	143	0	Np
+I	144	144	0
+L	144	1	(g:266548,c0)\n
+S	144	0	Np
+E	141	0	Np
+S	141	0	F
+E	142	0	Np
+S	142	0	F
+E	140	0	F
+S	140	0	Pd
+L	140	1	optype:0b10 ALU-code:0b0\n
+L	140	2	optype:0b10 ALU-code:0b0\n
+E	138	0	Pd
+S	138	0	Dc
+E	139	0	Pd
+S	139	0	Dc
+L	138	0	00002490: add a4, s3, a4
+L	139	0	00002494: sh a4, 0xfffffffe(a5)
+E	136	0	Dc
+S	136	0	Rn
+E	137	0	Dc
+S	137	0	Rn
+E	135	0	Rn
+S	135	0	Ds
+L	135	1	map:  = r15(p16), r13(p21), \nprev: \nAL alloc: 0 \nIQ alloc: 14 
+L	135	2	map:  = r15(p16), r13(p21), \nprev: \nAL alloc: 0 \nIQ alloc: 14 
+E	133	0	Ds
+S	133	0	Sc
+E	134	0	Ds
+S	134	0	Sc
+E	132	0	Sc
+S	132	0	Is
+E	130	0	Is
+S	130	0	Rr
+E	124	0	Is
+S	124	0	Rr
+E	123	0	Rr
+S	123	0	X
+L	123	1	\nd:0x25 = fu(a:0x11, b:0x14), alu:0b0000, op:0b000
+L	123	2	\nd:0x25 = fu(a:0x11, b:0x14), alu:0b0000, op:0b000
+E	127	0	X
+S	127	0	Rw
+E	121	0	Ma
+S	121	0	Rw
+C	1
+I	145	145	0
+L	145	1	(g:266552,c0)\n
+S	145	0	Np
+E	143	0	Np
+S	143	0	F
+E	144	0	Np
+S	144	0	F
+E	141	0	F
+S	141	0	Pd
+L	141	1	optype:0b0 ALU-code:0b1100\n
+L	141	2	optype:0b0 ALU-code:0b1100\n
+E	142	0	F
+S	142	0	Pd
+L	142	1	optype:0b0 ALU-code:0b0\n
+L	142	2	optype:0b0 ALU-code:0b0\n
+E	140	0	Pd
+S	140	0	Dc
+L	140	0	00002498: bne a5, a3, 0xfffffff0
+E	138	0	Dc
+S	138	0	Rn
+E	139	0	Dc
+S	139	0	Rn
+E	136	0	Rn
+S	136	0	Ds
+L	136	1	map: r14(p41),  = r15(p16), \nprev: r14(p23), \nAL alloc: 1 \nIQ alloc: 8 
+L	136	2	map: r14(p41),  = r15(p16), \nprev: r14(p23), \nAL alloc: 1 \nIQ alloc: 8 
+E	137	0	Rn
+S	137	0	Ds
+L	137	1	map: r15(p5),  = r15(p16), \nprev: r15(p16), \nAL alloc: 2 \nIQ alloc: 5 
+L	137	2	map: r15(p5),  = r15(p16), \nprev: r15(p16), \nAL alloc: 2 \nIQ alloc: 5 
+E	135	0	Ds
+S	135	0	Sc
+E	132	0	Is
+S	132	0	Rr
+E	130	0	Rr
+S	130	0	X
+L	130	1	\nd:0x249c = fu(a:0x8001faa2, b:0x8001fab0), alu:0b0000, op:0b010
+L	130	2	\nd:0x249c = fu(a:0x8001faa2, b:0x8001fab0), alu:0b0000, op:0b010
+E	124	0	Rr
+S	124	0	X
+L	124	1	\nd:0x8001fa9e = fu(a:0x8001faa0, b:0x25)\nop:0b001, size:0b01, signed:0b1
+L	124	2	\nd:0x8001fa9e = fu(a:0x8001faa0, b:0x25)\nop:0b001, size:0b01, signed:0b1
+E	123	0	X
+S	123	0	Rw
+E	121	0	Rw
+S	121	0	Cm
+L	121	1	\nrelease: 
+L	121	2	\nrelease: 
+E	122	0	Rw
+S	122	0	Cm
+L	122	1	\nrelease: 
+L	122	2	\nrelease: 
+C	1
+E	121	0	Cm
+R	121	46258	0
+E	122	0	Cm
+R	122	46259	0
+I	146	146	0
+L	146	1	(g:266560,c0)\n
+S	146	0	Np
+I	147	147	0
+L	147	1	(g:266564,c0)\n
+S	147	0	Np
+E	145	0	Np
+S	145	0	F
+E	143	0	F
+S	143	0	Pd
+L	143	1	optype:0b0 ALU-code:0b0\n
+L	143	2	optype:0b0 ALU-code:0b0\n
+E	144	0	F
+S	144	0	Pd
+L	144	1	optype:0b1 ALU-code:0b1110\n
+L	144	2	optype:0b1 ALU-code:0b1110\n
+E	141	0	Pd
+S	141	0	Dc
+E	142	0	Pd
+S	142	0	Dc
+L	141	0	00002488: lhu a4, 0x0(a5)
+L	142	0	0000248c: addi a5, a5, 0x2
+E	140	0	Dc
+S	140	0	Rn
+E	138	0	Rn
+S	138	0	Ds
+L	138	1	map: r14(p11),  = r19(p52), r14(p41), \nprev: r14(p41), \nAL alloc: 3 \nIQ alloc: 13 
+L	138	2	map: r14(p11),  = r19(p52), r14(p41), \nprev: r14(p41), \nAL alloc: 3 \nIQ alloc: 13 
+E	139	0	Rn
+S	139	0	Ds
+L	139	1	map:  = r15(p5), r14(p11), \nprev: \nAL alloc: 4 \nIQ alloc: 3 
+L	139	2	map:  = r15(p5), r14(p11), \nprev: \nAL alloc: 4 \nIQ alloc: 3 
+E	137	0	Ds
+S	137	0	Sc
+E	136	0	Ds
+S	136	0	Sc
+E	135	0	Sc
+S	135	0	Is
+E	126	0	Sc
+S	126	0	Is
+E	132	0	Rr
+S	132	0	X
+L	132	1	\nd:0x8001faa4 = fu(a:0x8001faa2, b:0x2), alu:0b0000, op:0b000
+L	132	2	\nd:0x8001faa4 = fu(a:0x8001faa2, b:0x2), alu:0b0000, op:0b000
+E	124	0	X
+S	124	0	Mt
+L	124	1	\nstore(#0x25, [#0x2fa9e])\n
+L	124	2	\nstore(#0x25, [#0x2fa9e])\n
+E	130	0	X
+S	130	0	Rw
+E	123	0	Rw
+S	123	0	Cm
+L	123	1	\nrelease: p33, 
+L	123	2	\nrelease: p33, 
+C	1
+E	123	0	Cm
+R	123	46260	0
+I	148	148	0
+L	148	1	(g:266568,c0)\n
+S	148	0	Np
+I	149	149	0
+L	149	1	(g:266572,c0)\n
+S	149	0	Np
+E	146	0	Np
+S	146	0	F
+E	147	0	Np
+S	147	0	F
+E	145	0	F
+S	145	0	Pd
+L	145	1	optype:0b10 ALU-code:0b0\n
+L	145	2	optype:0b10 ALU-code:0b0\n
+E	143	0	Pd
+S	143	0	Dc
+E	144	0	Pd
+S	144	0	Dc
+L	143	0	00002490: add a4, s3, a4
+L	144	0	00002494: sh a4, 0xfffffffe(a5)
+E	141	0	Dc
+S	141	0	Rn
+E	142	0	Dc
+S	142	0	Rn
+E	140	0	Rn
+S	140	0	Ds
+L	140	1	map:  = r15(p5), r13(p21), \nprev: \nAL alloc: 5 \nIQ alloc: 11 
+L	140	2	map:  = r15(p5), r13(p21), \nprev: \nAL alloc: 5 \nIQ alloc: 11 
+E	139	0	Ds
+S	139	0	Sc
+E	138	0	Ds
+S	138	0	Sc
+E	137	0	Sc
+S	137	0	Is
+E	135	0	Is
+S	135	0	Rr
+E	126	0	Is
+S	126	0	Rr
+E	124	0	Mt
+S	124	0	Ma
+E	132	0	X
+S	132	0	Rw
+C	1
+I	150	150	0
+L	150	1	(g:266576,c0)\n
+S	150	0	Np
+E	148	0	Np
+S	148	0	F
+E	149	0	Np
+S	149	0	F
+E	146	0	F
+S	146	0	Pd
+L	146	1	optype:0b0 ALU-code:0b1100\n
+L	146	2	optype:0b0 ALU-code:0b1100\n
+E	147	0	F
+S	147	0	Pd
+L	147	1	optype:0b0 ALU-code:0b0\n
+L	147	2	optype:0b0 ALU-code:0b0\n
+E	145	0	Pd
+S	145	0	Dc
+L	145	0	00002498: bne a5, a3, 0xfffffff0
+E	143	0	Dc
+S	143	0	Rn
+E	144	0	Dc
+S	144	0	Rn
+E	141	0	Rn
+S	141	0	Ds
+L	141	1	map: r14(p4),  = r15(p5), \nprev: r14(p11), \nAL alloc: 6 \nIQ alloc: 12 
+L	141	2	map: r14(p4),  = r15(p5), \nprev: r14(p11), \nAL alloc: 6 \nIQ alloc: 12 
+E	142	0	Rn
+S	142	0	Ds
+L	142	1	map: r15(p26),  = r15(p5), \nprev: r15(p5), \nAL alloc: 7 \nIQ alloc: 2 
+L	142	2	map: r15(p26),  = r15(p5), \nprev: r15(p5), \nAL alloc: 7 \nIQ alloc: 2 
+E	140	0	Ds
+S	140	0	Sc
+E	137	0	Is
+S	137	0	Rr
+E	135	0	Rr
+S	135	0	X
+L	135	1	\nd:0x249c = fu(a:0x8001faa4, b:0x8001fab0), alu:0b0000, op:0b010
+L	135	2	\nd:0x249c = fu(a:0x8001faa4, b:0x8001fab0), alu:0b0000, op:0b010
+E	126	0	Rr
+S	126	0	X
+L	126	1	\nd:0x8001faa0 = fu(a:0x8001faa0, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	126	2	\nd:0x8001faa0 = fu(a:0x8001faa0, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	124	0	Ma
+S	124	0	Rw
+C	1
+I	151	151	0
+L	151	1	(g:266584,c0)\n
+S	151	0	Np
+I	152	152	0
+L	152	1	(g:266588,c0)\n
+S	152	0	Np
+E	150	0	Np
+S	150	0	F
+E	148	0	F
+S	148	0	Pd
+L	148	1	optype:0b0 ALU-code:0b0\n
+L	148	2	optype:0b0 ALU-code:0b0\n
+E	149	0	F
+S	149	0	Pd
+L	149	1	optype:0b1 ALU-code:0b1110\n
+L	149	2	optype:0b1 ALU-code:0b1110\n
+E	146	0	Pd
+S	146	0	Dc
+E	147	0	Pd
+S	147	0	Dc
+L	146	0	00002488: lhu a4, 0x0(a5)
+L	147	0	0000248c: addi a5, a5, 0x2
+E	145	0	Dc
+S	145	0	Rn
+E	143	0	Rn
+S	143	0	Ds
+L	143	1	map: r14(p37),  = r19(p52), r14(p4), \nprev: r14(p4), \nAL alloc: 8 \nIQ alloc: 15 
+L	143	2	map: r14(p37),  = r19(p52), r14(p4), \nprev: r14(p4), \nAL alloc: 8 \nIQ alloc: 15 
+E	144	0	Rn
+S	144	0	Ds
+L	144	1	map:  = r15(p26), r14(p37), \nprev: \nAL alloc: 9 \nIQ alloc: 9 
+L	144	2	map:  = r15(p26), r14(p37), \nprev: \nAL alloc: 9 \nIQ alloc: 9 
+E	142	0	Ds
+S	142	0	Sc
+E	141	0	Ds
+S	141	0	Sc
+E	128	0	Sc
+S	128	0	Is
+E	137	0	Rr
+S	137	0	X
+L	137	1	\nd:0x8001faa6 = fu(a:0x8001faa4, b:0x2), alu:0b0000, op:0b000
+L	137	2	\nd:0x8001faa6 = fu(a:0x8001faa4, b:0x2), alu:0b0000, op:0b000
+E	126	0	X
+S	126	0	Mt
+L	126	1	\n = load([#0x2faa0])
+L	126	2	\n = load([#0x2faa0])
+E	135	0	X
+S	135	0	Rw
+E	124	0	Rw
+S	124	0	Cm
+L	124	1	\nrelease: 
+L	124	2	\nrelease: 
+E	125	0	Rw
+S	125	0	Cm
+L	125	1	\nrelease: 
+L	125	2	\nrelease: 
+C	1
+E	124	0	Cm
+R	124	46261	0
+E	125	0	Cm
+R	125	46262	0
+I	153	153	0
+L	153	1	(g:266592,c0)\n
+S	153	0	Np
+I	154	154	0
+L	154	1	(g:266596,c0)\n
+S	154	0	Np
+E	151	0	Np
+S	151	0	F
+E	152	0	Np
+S	152	0	F
+E	150	0	F
+S	150	0	Pd
+L	150	1	optype:0b10 ALU-code:0b0\n
+L	150	2	optype:0b10 ALU-code:0b0\n
+E	148	0	Pd
+S	148	0	Dc
+E	149	0	Pd
+S	149	0	Dc
+L	148	0	00002490: add a4, s3, a4
+L	149	0	00002494: sh a4, 0xfffffffe(a5)
+E	146	0	Dc
+S	146	0	Rn
+E	147	0	Dc
+S	147	0	Rn
+E	145	0	Rn
+S	145	0	Ds
+L	145	1	map:  = r15(p26), r13(p21), \nprev: \nAL alloc: 10 \nIQ alloc: 14 
+L	145	2	map:  = r15(p26), r13(p21), \nprev: \nAL alloc: 10 \nIQ alloc: 14 
+E	144	0	Ds
+S	144	0	Sc
+E	143	0	Ds
+S	143	0	Sc
+E	142	0	Sc
+S	142	0	Is
+E	140	0	Sc
+S	140	0	Is
+E	129	0	Sc
+S	129	0	Is
+E	128	0	Is
+S	128	0	Rr
+E	126	0	Mt
+S	126	0	Ma
+L	126	1	\n#0x16 = load()
+L	126	2	\n#0x16 = load()
+E	137	0	X
+S	137	0	Rw
+C	1
+I	155	155	0
+L	155	1	(g:266600,c0)\n
+S	155	0	Np
+E	153	0	Np
+S	153	0	F
+E	154	0	Np
+S	154	0	F
+E	151	0	F
+S	151	0	Pd
+L	151	1	optype:0b0 ALU-code:0b1100\n
+L	151	2	optype:0b0 ALU-code:0b1100\n
+E	152	0	F
+S	152	0	Pd
+L	152	1	optype:0b0 ALU-code:0b0\n
+L	152	2	optype:0b0 ALU-code:0b0\n
+E	150	0	Pd
+S	150	0	Dc
+L	150	0	00002498: bne a5, a3, 0xfffffff0
+E	148	0	Dc
+S	148	0	Rn
+E	149	0	Dc
+S	149	0	Rn
+E	146	0	Rn
+S	146	0	Ds
+L	146	1	map: r14(p3),  = r15(p26), \nprev: r14(p37), \nAL alloc: 11 \nIQ alloc: 5 
+L	146	2	map: r14(p3),  = r15(p26), \nprev: r14(p37), \nAL alloc: 11 \nIQ alloc: 5 
+E	147	0	Rn
+S	147	0	Ds
+L	147	1	map: r15(p31),  = r15(p26), \nprev: r15(p26), \nAL alloc: 12 \nIQ alloc: 0 
+L	147	2	map: r15(p31),  = r15(p26), \nprev: r15(p26), \nAL alloc: 12 \nIQ alloc: 0 
+E	145	0	Ds
+S	145	0	Sc
+E	142	0	Is
+S	142	0	Rr
+E	140	0	Is
+S	140	0	Rr
+E	129	0	Is
+S	129	0	Rr
+E	128	0	Rr
+S	128	0	X
+L	128	1	\nd:0x27 = fu(a:0x11, b:0x16), alu:0b0000, op:0b000
+L	128	2	\nd:0x27 = fu(a:0x11, b:0x16), alu:0b0000, op:0b000
+E	126	0	Ma
+S	126	0	Rw
+C	1
+S	155	1	stl
+E	155	0	Np
+S	155	0	F
+S	153	1	stl
+E	153	0	F
+S	153	0	Pd
+L	153	1	optype:0b0 ALU-code:0b0\n
+L	153	2	optype:0b0 ALU-code:0b0\n
+S	154	1	stl
+E	154	0	F
+S	154	0	Pd
+L	154	1	optype:0b1 ALU-code:0b1110\n
+L	154	2	optype:0b1 ALU-code:0b1110\n
+S	151	1	stl
+E	151	0	Pd
+S	151	0	Dc
+S	152	1	stl
+E	152	0	Pd
+S	152	0	Dc
+L	151	0	00002488: lhu a4, 0x0(a5)
+L	152	0	0000248c: addi a5, a5, 0x2
+S	150	1	stl
+E	150	0	Dc
+S	150	0	Rn
+E	148	0	Rn
+S	148	0	Ds
+L	148	1	map: r14(p20),  = r19(p52), r14(p3), \nprev: r14(p3), \nAL alloc: 13 \nIQ alloc: 7 
+L	148	2	map: r14(p20),  = r19(p52), r14(p3), \nprev: r14(p3), \nAL alloc: 13 \nIQ alloc: 7 
+E	149	0	Rn
+S	149	0	Ds
+L	149	1	map:  = r15(p31), r14(p20), \nprev: \nAL alloc: 14 \nIQ alloc: 2 
+L	149	2	map:  = r15(p31), r14(p20), \nprev: \nAL alloc: 14 \nIQ alloc: 2 
+E	147	0	Ds
+S	147	0	Sc
+E	146	0	Ds
+S	146	0	Sc
+E	145	0	Sc
+S	145	0	Is
+E	142	0	Rr
+S	142	0	X
+L	142	1	\nd:0x8001faa8 = fu(a:0x8001faa6, b:0x2), alu:0b0000, op:0b000
+L	142	2	\nd:0x8001faa8 = fu(a:0x8001faa6, b:0x2), alu:0b0000, op:0b000
+E	140	0	Rr
+S	140	0	X
+L	140	1	\nd:0x249c = fu(a:0x8001faa6, b:0x8001fab0), alu:0b0000, op:0b010
+L	140	2	\nd:0x249c = fu(a:0x8001faa6, b:0x8001fab0), alu:0b0000, op:0b010
+E	129	0	Rr
+S	129	0	X
+L	129	1	\nd:0x8001faa0 = fu(a:0x8001faa2, b:0x27)\nop:0b001, size:0b01, signed:0b1
+L	129	2	\nd:0x8001faa0 = fu(a:0x8001faa2, b:0x27)\nop:0b001, size:0b01, signed:0b1
+E	128	0	X
+S	128	0	Rw
+E	126	0	Rw
+S	126	0	Cm
+L	126	1	\nrelease: 
+L	126	2	\nrelease: 
+E	127	0	Rw
+S	127	0	Cm
+L	127	1	\nrelease: 
+L	127	2	\nrelease: 
+C	1
+E	126	0	Cm
+R	126	46263	0
+E	127	0	Cm
+R	127	46264	0
+I	156	156	0
+L	156	1	(g:266608,c0)\n
+S	156	0	Np
+I	157	157	0
+L	157	1	(g:266612,c0)\n
+S	157	0	Np
+E	155	1	stl
+E	155	0	F
+S	155	0	F
+E	153	1	stl
+E	153	0	Pd
+S	153	0	Pd
+L	153	1	optype:0b0 ALU-code:0b0\n
+L	153	2	optype:0b0 ALU-code:0b0\n
+E	154	1	stl
+E	154	0	Pd
+S	154	0	Pd
+L	154	1	optype:0b1 ALU-code:0b1110\n
+L	154	2	optype:0b1 ALU-code:0b1110\n
+E	151	1	stl
+E	151	0	Dc
+S	151	0	Dc
+E	152	1	stl
+E	152	0	Dc
+S	152	0	Dc
+E	150	1	stl
+E	150	0	Rn
+S	150	0	Rn
+E	149	0	Ds
+S	149	0	Sc
+E	148	0	Ds
+S	148	0	Sc
+E	147	0	Sc
+S	147	0	Is
+E	131	0	Sc
+S	131	0	Is
+E	145	0	Is
+S	145	0	Rr
+E	129	0	X
+S	129	0	Mt
+L	129	1	\nstore(#0x27, [#0x2faa0])\n
+L	129	2	\nstore(#0x27, [#0x2faa0])\n
+E	142	0	X
+S	142	0	Rw
+E	140	0	X
+S	140	0	Rw
+E	128	0	Rw
+S	128	0	Cm
+L	128	1	\nrelease: p27, 
+L	128	2	\nrelease: p27, 
+C	1
+E	128	0	Cm
+R	128	46265	0
+I	158	158	0
+L	158	1	(g:266616,c0)\n
+S	158	0	Np
+I	159	159	0
+L	159	1	(g:266620,c0)\n
+S	159	0	Np
+E	156	0	Np
+S	156	0	F
+E	157	0	Np
+S	157	0	F
+E	155	0	F
+S	155	0	Pd
+L	155	1	optype:0b10 ALU-code:0b0\n
+L	155	2	optype:0b10 ALU-code:0b0\n
+E	153	0	Pd
+S	153	0	Dc
+E	154	0	Pd
+S	154	0	Dc
+L	153	0	00002490: add a4, s3, a4
+L	154	0	00002494: sh a4, 0xfffffffe(a5)
+E	151	0	Dc
+S	151	0	Rn
+E	152	0	Dc
+S	152	0	Rn
+E	150	0	Rn
+S	150	0	Ds
+L	150	1	map:  = r15(p31), r13(p21), \nprev: \nAL alloc: 15 \nIQ alloc: 11 
+L	150	2	map:  = r15(p31), r13(p21), \nprev: \nAL alloc: 15 \nIQ alloc: 11 
+E	147	0	Is
+S	147	0	Rr
+E	131	0	Is
+S	131	0	Rr
+E	145	0	Rr
+S	145	0	X
+L	145	1	\nd:0x249c = fu(a:0x8001faa8, b:0x8001fab0), alu:0b0000, op:0b010
+L	145	2	\nd:0x249c = fu(a:0x8001faa8, b:0x8001fab0), alu:0b0000, op:0b010
+E	129	0	Mt
+S	129	0	Ma
+C	1
+S	158	1	stl
+E	158	0	Np
+S	158	0	F
+S	159	1	stl
+E	159	0	Np
+S	159	0	F
+S	156	1	stl
+E	156	0	F
+S	156	0	Pd
+L	156	1	optype:0b0 ALU-code:0b1100\n
+L	156	2	optype:0b0 ALU-code:0b1100\n
+S	157	1	stl
+E	157	0	F
+S	157	0	Pd
+L	157	1	optype:0b0 ALU-code:0b0\n
+L	157	2	optype:0b0 ALU-code:0b0\n
+S	155	1	stl
+E	155	0	Pd
+S	155	0	Dc
+L	155	0	00002498: bne a5, a3, 0xfffffff0
+S	153	1	stl
+E	153	0	Dc
+S	153	0	Rn
+S	154	1	stl
+E	154	0	Dc
+S	154	0	Rn
+E	151	0	Rn
+S	151	0	Ds
+L	151	1	map: r14(p49),  = r15(p31), \nprev: r14(p20), \nAL alloc: 16 \nIQ alloc: 14 
+L	151	2	map: r14(p49),  = r15(p31), \nprev: r14(p20), \nAL alloc: 16 \nIQ alloc: 14 
+E	152	0	Rn
+S	152	0	Ds
+L	152	1	map: r15(p61),  = r15(p31), \nprev: r15(p31), \nAL alloc: 17 \nIQ alloc: 1 
+L	152	2	map: r15(p61),  = r15(p31), \nprev: r15(p31), \nAL alloc: 17 \nIQ alloc: 1 
+E	150	0	Ds
+S	150	0	Sc
+E	147	0	Rr
+S	147	0	X
+L	147	1	\nd:0x8001faaa = fu(a:0x8001faa8, b:0x2), alu:0b0000, op:0b000
+L	147	2	\nd:0x8001faaa = fu(a:0x8001faa8, b:0x2), alu:0b0000, op:0b000
+E	131	0	Rr
+S	131	0	X
+L	131	1	\nd:0x8001faa2 = fu(a:0x8001faa2, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	131	2	\nd:0x8001faa2 = fu(a:0x8001faa2, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	145	0	X
+S	145	0	Rw
+E	129	0	Ma
+S	129	0	Rw
+C	1
+I	160	160	0
+L	160	1	(g:266624,c0)\n
+S	160	0	Np
+E	158	1	stl
+E	158	0	F
+S	158	0	F
+E	159	1	stl
+E	159	0	F
+S	159	0	F
+E	156	1	stl
+E	156	0	Pd
+S	156	0	Pd
+L	156	1	optype:0b0 ALU-code:0b1100\n
+L	156	2	optype:0b0 ALU-code:0b1100\n
+E	157	1	stl
+E	157	0	Pd
+S	157	0	Pd
+L	157	1	optype:0b0 ALU-code:0b0\n
+L	157	2	optype:0b0 ALU-code:0b0\n
+E	155	1	stl
+E	155	0	Dc
+S	155	0	Dc
+E	153	1	stl
+E	153	0	Rn
+S	153	0	Rn
+E	154	1	stl
+E	154	0	Rn
+S	154	0	Rn
+E	152	0	Ds
+S	152	0	Sc
+E	151	0	Ds
+S	151	0	Sc
+E	133	0	Sc
+S	133	0	Is
+E	150	0	Sc
+S	150	0	Is
+E	131	0	X
+S	131	0	Mt
+L	131	1	\n = load([#0x2faa2])
+L	131	2	\n = load([#0x2faa2])
+E	147	0	X
+S	147	0	Rw
+E	129	0	Rw
+S	129	0	Cm
+L	129	1	\nrelease: 
+L	129	2	\nrelease: 
+E	130	0	Rw
+S	130	0	Cm
+L	130	1	\nrelease: 
+L	130	2	\nrelease: 
+C	1
+E	129	0	Cm
+R	129	46266	0
+E	130	0	Cm
+R	130	46267	0
+I	161	161	0
+L	161	1	(g:266632,c0)\n
+S	161	0	Np
+I	162	162	0
+L	162	1	(g:266636,c0)\n
+S	162	0	Np
+E	160	0	Np
+S	160	0	F
+E	158	0	F
+S	158	0	Pd
+L	158	1	optype:0b0 ALU-code:0b0\n
+L	158	2	optype:0b0 ALU-code:0b0\n
+E	159	0	F
+S	159	0	Pd
+L	159	1	optype:0b1 ALU-code:0b1110\n
+L	159	2	optype:0b1 ALU-code:0b1110\n
+E	156	0	Pd
+S	156	0	Dc
+E	157	0	Pd
+S	157	0	Dc
+L	156	0	00002488: lhu a4, 0x0(a5)
+L	157	0	0000248c: addi a5, a5, 0x2
+E	155	0	Dc
+S	155	0	Rn
+E	153	0	Rn
+S	153	0	Ds
+L	153	1	map: r14(p63),  = r19(p52), r14(p49), \nprev: r14(p49), \nAL alloc: 18 \nIQ alloc: 0 
+L	153	2	map: r14(p63),  = r19(p52), r14(p49), \nprev: r14(p49), \nAL alloc: 18 \nIQ alloc: 0 
+E	154	0	Rn
+S	154	0	Ds
+L	154	1	map:  = r15(p61), r14(p63), \nprev: \nAL alloc: 19 \nIQ alloc: 4 
+L	154	2	map:  = r15(p61), r14(p63), \nprev: \nAL alloc: 19 \nIQ alloc: 4 
+E	152	0	Sc
+S	152	0	Is
+E	134	0	Sc
+S	134	0	Is
+E	133	0	Is
+S	133	0	Rr
+E	150	0	Is
+S	150	0	Rr
+E	131	0	Mt
+S	131	0	Ma
+L	131	1	\n#0x18 = load()
+L	131	2	\n#0x18 = load()
+C	1
+I	163	163	0
+L	163	1	(g:266640,c0)\n
+S	163	0	Np
+I	164	164	0
+L	164	1	(g:266644,c0)\n
+S	164	0	Np
+E	161	0	Np
+S	161	0	F
+E	162	0	Np
+S	162	0	F
+E	160	0	F
+S	160	0	Pd
+L	160	1	optype:0b10 ALU-code:0b0\n
+L	160	2	optype:0b10 ALU-code:0b0\n
+E	158	0	Pd
+S	158	0	Dc
+E	159	0	Pd
+S	159	0	Dc
+L	158	0	00002490: add a4, s3, a4
+L	159	0	00002494: sh a4, 0xfffffffe(a5)
+E	156	0	Dc
+S	156	0	Rn
+E	157	0	Dc
+S	157	0	Rn
+E	155	0	Rn
+S	155	0	Ds
+L	155	1	map:  = r15(p61), r13(p21), \nprev: \nAL alloc: 20 \nIQ alloc: 6 
+L	155	2	map:  = r15(p61), r13(p21), \nprev: \nAL alloc: 20 \nIQ alloc: 6 
+E	153	0	Ds
+S	153	0	Sc
+E	154	0	Ds
+S	154	0	Sc
+E	152	0	Is
+S	152	0	Rr
+E	134	0	Is
+S	134	0	Rr
+E	133	0	Rr
+S	133	0	X
+L	133	1	\nd:0x29 = fu(a:0x11, b:0x18), alu:0b0000, op:0b000
+L	133	2	\nd:0x29 = fu(a:0x11, b:0x18), alu:0b0000, op:0b000
+E	150	0	Rr
+S	150	0	X
+L	150	1	\nd:0x249c = fu(a:0x8001faaa, b:0x8001fab0), alu:0b0000, op:0b010
+L	150	2	\nd:0x249c = fu(a:0x8001faaa, b:0x8001fab0), alu:0b0000, op:0b010
+E	131	0	Ma
+S	131	0	Rw
+C	1
+S	163	1	stl
+E	163	0	Np
+S	163	0	F
+S	164	1	stl
+E	164	0	Np
+S	164	0	F
+S	161	1	stl
+E	161	0	F
+S	161	0	Pd
+L	161	1	optype:0b0 ALU-code:0b1100\n
+L	161	2	optype:0b0 ALU-code:0b1100\n
+S	162	1	stl
+E	162	0	F
+S	162	0	Pd
+L	162	1	optype:0b0 ALU-code:0b0\n
+L	162	2	optype:0b0 ALU-code:0b0\n
+S	160	1	stl
+E	160	0	Pd
+S	160	0	Dc
+L	160	0	00002498: bne a5, a3, 0xfffffff0
+S	158	1	stl
+E	158	0	Dc
+S	158	0	Rn
+S	159	1	stl
+E	159	0	Dc
+S	159	0	Rn
+E	156	0	Rn
+S	156	0	Ds
+L	156	1	map: r14(p55),  = r15(p61), \nprev: r14(p63), \nAL alloc: 21 \nIQ alloc: 11 
+L	156	2	map: r14(p55),  = r15(p61), \nprev: r14(p63), \nAL alloc: 21 \nIQ alloc: 11 
+E	157	0	Rn
+S	157	0	Ds
+L	157	1	map: r15(p38),  = r15(p61), \nprev: r15(p61), \nAL alloc: 22 \nIQ alloc: 1 
+L	157	2	map: r15(p38),  = r15(p61), \nprev: r15(p61), \nAL alloc: 22 \nIQ alloc: 1 
+E	155	0	Ds
+S	155	0	Sc
+E	152	0	Rr
+S	152	0	X
+L	152	1	\nd:0x8001faac = fu(a:0x8001faaa, b:0x2), alu:0b0000, op:0b000
+L	152	2	\nd:0x8001faac = fu(a:0x8001faaa, b:0x2), alu:0b0000, op:0b000
+E	134	0	Rr
+S	134	0	X
+L	134	1	\nd:0x8001faa2 = fu(a:0x8001faa4, b:0x29)\nop:0b001, size:0b01, signed:0b1
+L	134	2	\nd:0x8001faa2 = fu(a:0x8001faa4, b:0x29)\nop:0b001, size:0b01, signed:0b1
+E	133	0	X
+S	133	0	Rw
+E	150	0	X
+S	150	0	Rw
+E	131	0	Rw
+S	131	0	Cm
+L	131	1	\nrelease: 
+L	131	2	\nrelease: 
+E	132	0	Rw
+S	132	0	Cm
+L	132	1	\nrelease: 
+L	132	2	\nrelease: 
+C	1
+E	131	0	Cm
+R	131	46268	0
+E	132	0	Cm
+R	132	46269	0
+E	157	0	Ds
+S	157	0	Sc
+E	156	0	Ds
+S	156	0	Sc
+E	155	0	Sc
+S	155	0	Is
+E	136	0	Sc
+S	136	0	Is
+E	134	0	X
+S	134	0	Mt
+L	134	1	\nstore(#0x29, [#0x2faa2])\n
+L	134	2	\nstore(#0x29, [#0x2faa2])\n
+E	152	0	X
+S	152	0	Rw
+E	133	0	Rw
+S	133	0	Cm
+L	133	1	\nrelease: p53, 
+L	133	2	\nrelease: p53, 
+C	1
+E	133	0	Cm
+R	133	46270	0
+I	165	165	0
+L	165	1	(g:266648,c0)\n
+S	165	0	Np
+E	163	1	stl
+E	163	0	F
+S	163	0	F
+E	164	1	stl
+E	164	0	F
+S	164	0	F
+E	161	1	stl
+E	161	0	Pd
+S	161	0	Pd
+L	161	1	optype:0b0 ALU-code:0b1100\n
+L	161	2	optype:0b0 ALU-code:0b1100\n
+E	162	1	stl
+E	162	0	Pd
+S	162	0	Pd
+L	162	1	optype:0b0 ALU-code:0b0\n
+L	162	2	optype:0b0 ALU-code:0b0\n
+E	160	1	stl
+E	160	0	Dc
+S	160	0	Dc
+E	158	1	stl
+E	158	0	Rn
+S	158	0	Rn
+E	159	1	stl
+E	159	0	Rn
+S	159	0	Rn
+E	157	0	Sc
+S	157	0	Is
+E	155	0	Is
+S	155	0	Rr
+E	136	0	Is
+S	136	0	Rr
+E	134	0	Mt
+S	134	0	Ma
+C	1
+S	165	1	stl
+E	165	0	Np
+S	165	0	F
+S	163	1	stl
+E	163	0	F
+S	163	0	Pd
+L	163	1	optype:0b0 ALU-code:0b0\n
+L	163	2	optype:0b0 ALU-code:0b0\n
+S	164	1	stl
+E	164	0	F
+S	164	0	Pd
+L	164	1	optype:0b1 ALU-code:0b1110\n
+L	164	2	optype:0b1 ALU-code:0b1110\n
+S	161	1	stl
+E	161	0	Pd
+S	161	0	Dc
+S	162	1	stl
+E	162	0	Pd
+S	162	0	Dc
+L	161	0	00002488: lhu a4, 0x0(a5)
+L	162	0	0000248c: addi a5, a5, 0x2
+S	160	1	stl
+E	160	0	Dc
+S	160	0	Rn
+E	158	0	Rn
+S	158	0	Ds
+L	158	1	map: r14(p17),  = r19(p52), r14(p55), \nprev: r14(p55), \nAL alloc: 23 \nIQ alloc: 10 
+L	158	2	map: r14(p17),  = r19(p52), r14(p55), \nprev: r14(p55), \nAL alloc: 23 \nIQ alloc: 10 
+E	159	0	Rn
+S	159	0	Ds
+L	159	1	map:  = r15(p38), r14(p17), \nprev: \nAL alloc: 24 \nIQ alloc: 6 
+L	159	2	map:  = r15(p38), r14(p17), \nprev: \nAL alloc: 24 \nIQ alloc: 6 
+E	157	0	Is
+S	157	0	Rr
+E	155	0	Rr
+S	155	0	X
+L	155	1	\nd:0x249c = fu(a:0x8001faac, b:0x8001fab0), alu:0b0000, op:0b010
+L	155	2	\nd:0x249c = fu(a:0x8001faac, b:0x8001fab0), alu:0b0000, op:0b010
+E	136	0	Rr
+S	136	0	X
+L	136	1	\nd:0x8001faa4 = fu(a:0x8001faa4, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	136	2	\nd:0x8001faa4 = fu(a:0x8001faa4, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	134	0	Ma
+S	134	0	Rw
+C	1
+I	166	166	0
+L	166	1	(g:266656,c0)\n
+S	166	0	Np
+I	167	167	0
+L	167	1	(g:266660,c0)\n
+S	167	0	Np
+E	165	1	stl
+E	165	0	F
+S	165	0	F
+E	163	1	stl
+E	163	0	Pd
+S	163	0	Pd
+L	163	1	optype:0b0 ALU-code:0b0\n
+L	163	2	optype:0b0 ALU-code:0b0\n
+E	164	1	stl
+E	164	0	Pd
+S	164	0	Pd
+L	164	1	optype:0b1 ALU-code:0b1110\n
+L	164	2	optype:0b1 ALU-code:0b1110\n
+E	161	1	stl
+E	161	0	Dc
+S	161	0	Dc
+E	162	1	stl
+E	162	0	Dc
+S	162	0	Dc
+E	160	1	stl
+E	160	0	Rn
+S	160	0	Rn
+E	159	0	Ds
+S	159	0	Sc
+E	158	0	Ds
+S	158	0	Sc
+E	138	0	Sc
+S	138	0	Is
+E	157	0	Rr
+S	157	0	X
+L	157	1	\nd:0x8001faae = fu(a:0x8001faac, b:0x2), alu:0b0000, op:0b000
+L	157	2	\nd:0x8001faae = fu(a:0x8001faac, b:0x2), alu:0b0000, op:0b000
+E	136	0	X
+S	136	0	Mt
+L	136	1	\n = load([#0x2faa4])
+L	136	2	\n = load([#0x2faa4])
+E	155	0	X
+S	155	0	Rw
+E	134	0	Rw
+S	134	0	Cm
+L	134	1	\nrelease: 
+L	134	2	\nrelease: 
+E	135	0	Rw
+S	135	0	Cm
+L	135	1	\nrelease: 
+L	135	2	\nrelease: 
+C	1
+E	134	0	Cm
+R	134	46271	0
+E	135	0	Cm
+R	135	46272	0
+I	168	168	0
+L	168	1	(g:266664,c0)\n
+S	168	0	Np
+I	169	169	0
+L	169	1	(g:266668,c0)\n
+S	169	0	Np
+E	166	0	Np
+S	166	0	F
+E	167	0	Np
+S	167	0	F
+E	165	0	F
+S	165	0	Pd
+L	165	1	optype:0b10 ALU-code:0b0\n
+L	165	2	optype:0b10 ALU-code:0b0\n
+E	163	0	Pd
+S	163	0	Dc
+E	164	0	Pd
+S	164	0	Dc
+L	163	0	00002490: add a4, s3, a4
+L	164	0	00002494: sh a4, 0xfffffffe(a5)
+E	161	0	Dc
+S	161	0	Rn
+E	162	0	Dc
+S	162	0	Rn
+E	160	0	Rn
+S	160	0	Ds
+L	160	1	map:  = r15(p38), r13(p21), \nprev: \nAL alloc: 25 \nIQ alloc: 1 
+L	160	2	map:  = r15(p38), r13(p21), \nprev: \nAL alloc: 25 \nIQ alloc: 1 
+E	139	0	Sc
+S	139	0	Is
+E	138	0	Is
+S	138	0	Rr
+E	136	0	Mt
+S	136	0	Ma
+L	136	1	\n#0x1a = load()
+L	136	2	\n#0x1a = load()
+E	157	0	X
+S	157	0	Rw
+C	1
+S	168	1	stl
+E	168	0	Np
+S	168	0	F
+S	169	1	stl
+E	169	0	Np
+S	169	0	F
+S	166	1	stl
+E	166	0	F
+S	166	0	Pd
+L	166	1	optype:0b0 ALU-code:0b1100\n
+L	166	2	optype:0b0 ALU-code:0b1100\n
+S	167	1	stl
+E	167	0	F
+S	167	0	Pd
+L	167	1	optype:0b0 ALU-code:0b0\n
+L	167	2	optype:0b0 ALU-code:0b0\n
+S	165	1	stl
+E	165	0	Pd
+S	165	0	Dc
+L	165	0	00002498: bne a5, a3, 0xfffffff0
+S	163	1	stl
+E	163	0	Dc
+S	163	0	Rn
+S	164	1	stl
+E	164	0	Dc
+S	164	0	Rn
+E	161	0	Rn
+S	161	0	Ds
+L	161	1	map: r14(p36),  = r15(p38), \nprev: r14(p17), \nAL alloc: 26 \nIQ alloc: 8 
+L	161	2	map: r14(p36),  = r15(p38), \nprev: r14(p17), \nAL alloc: 26 \nIQ alloc: 8 
+E	162	0	Rn
+S	162	0	Ds
+L	162	1	map: r15(p51),  = r15(p38), \nprev: r15(p38), \nAL alloc: 27 \nIQ alloc: 13 
+L	162	2	map: r15(p51),  = r15(p38), \nprev: r15(p38), \nAL alloc: 27 \nIQ alloc: 13 
+E	160	0	Ds
+S	160	0	Sc
+E	139	0	Is
+S	139	0	Rr
+E	138	0	Rr
+S	138	0	X
+L	138	1	\nd:0x2b = fu(a:0x11, b:0x1a), alu:0b0000, op:0b000
+L	138	2	\nd:0x2b = fu(a:0x11, b:0x1a), alu:0b0000, op:0b000
+E	136	0	Ma
+S	136	0	Rw
+C	1
+E	161	0	Ds
+S	161	0	Sc
+E	162	0	Ds
+S	162	0	Sc
+E	160	0	Sc
+S	160	0	Is
+E	139	0	Rr
+S	139	0	X
+L	139	1	\nd:0x8001faa4 = fu(a:0x8001faa6, b:0x2b)\nop:0b001, size:0b01, signed:0b1
+L	139	2	\nd:0x8001faa4 = fu(a:0x8001faa6, b:0x2b)\nop:0b001, size:0b01, signed:0b1
+E	138	0	X
+S	138	0	Rw
+E	136	0	Rw
+S	136	0	Cm
+L	136	1	\nrelease: 
+L	136	2	\nrelease: 
+E	137	0	Rw
+S	137	0	Cm
+L	137	1	\nrelease: 
+L	137	2	\nrelease: 
+C	1
+E	136	0	Cm
+R	136	46273	0
+E	137	0	Cm
+R	137	46274	0
+I	170	170	0
+L	170	1	(g:266672,c0)\n
+S	170	0	Np
+E	168	1	stl
+E	168	0	F
+S	168	0	F
+E	169	1	stl
+E	169	0	F
+S	169	0	F
+E	166	1	stl
+E	166	0	Pd
+S	166	0	Pd
+L	166	1	optype:0b0 ALU-code:0b1100\n
+L	166	2	optype:0b0 ALU-code:0b1100\n
+E	167	1	stl
+E	167	0	Pd
+S	167	0	Pd
+L	167	1	optype:0b0 ALU-code:0b0\n
+L	167	2	optype:0b0 ALU-code:0b0\n
+E	165	1	stl
+E	165	0	Dc
+S	165	0	Dc
+E	163	1	stl
+E	163	0	Rn
+S	163	0	Rn
+E	164	1	stl
+E	164	0	Rn
+S	164	0	Rn
+E	162	0	Sc
+S	162	0	Is
+E	141	0	Sc
+S	141	0	Is
+E	160	0	Is
+S	160	0	Rr
+E	139	0	X
+S	139	0	Mt
+L	139	1	\nstore(#0x2b, [#0x2faa4])\n
+L	139	2	\nstore(#0x2b, [#0x2faa4])\n
+E	138	0	Rw
+S	138	0	Cm
+L	138	1	\nrelease: p23, 
+L	138	2	\nrelease: p23, 
+C	1
+E	138	0	Cm
+R	138	46275	0
+S	170	1	stl
+E	170	0	Np
+S	170	0	F
+S	168	1	stl
+E	168	0	F
+S	168	0	Pd
+L	168	1	optype:0b0 ALU-code:0b0\n
+L	168	2	optype:0b0 ALU-code:0b0\n
+S	169	1	stl
+E	169	0	F
+S	169	0	Pd
+L	169	1	optype:0b1 ALU-code:0b1110\n
+L	169	2	optype:0b1 ALU-code:0b1110\n
+S	166	1	stl
+E	166	0	Pd
+S	166	0	Dc
+S	167	1	stl
+E	167	0	Pd
+S	167	0	Dc
+L	166	0	00002488: lhu a4, 0x0(a5)
+L	167	0	0000248c: addi a5, a5, 0x2
+S	165	1	stl
+E	165	0	Dc
+S	165	0	Rn
+E	163	0	Rn
+S	163	0	Ds
+L	163	1	map: r14(p46),  = r19(p52), r14(p36), \nprev: r14(p36), \nAL alloc: 28 \nIQ alloc: 1 
+L	163	2	map: r14(p46),  = r19(p52), r14(p36), \nprev: r14(p36), \nAL alloc: 28 \nIQ alloc: 1 
+E	164	0	Rn
+S	164	0	Ds
+L	164	1	map:  = r15(p51), r14(p46), \nprev: \nAL alloc: 29 \nIQ alloc: 3 
+L	164	2	map:  = r15(p51), r14(p46), \nprev: \nAL alloc: 29 \nIQ alloc: 3 
+E	162	0	Is
+S	162	0	Rr
+E	141	0	Is
+S	141	0	Rr
+E	160	0	Rr
+S	160	0	X
+L	160	1	\nd:0x249c = fu(a:0x8001faae, b:0x8001fab0), alu:0b0000, op:0b010
+L	160	2	\nd:0x249c = fu(a:0x8001faae, b:0x8001fab0), alu:0b0000, op:0b010
+E	139	0	Mt
+S	139	0	Ma
+C	1
+E	163	0	Ds
+S	163	0	Sc
+E	164	0	Ds
+S	164	0	Sc
+E	162	0	Rr
+S	162	0	X
+L	162	1	\nd:0x8001fab0 = fu(a:0x8001faae, b:0x2), alu:0b0000, op:0b000
+L	162	2	\nd:0x8001fab0 = fu(a:0x8001faae, b:0x2), alu:0b0000, op:0b000
+E	141	0	Rr
+S	141	0	X
+L	141	1	\nd:0x8001faa6 = fu(a:0x8001faa6, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	141	2	\nd:0x8001faa6 = fu(a:0x8001faa6, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	160	0	X
+S	160	0	Rw
+E	139	0	Ma
+S	139	0	Rw
+C	1
+I	171	171	0
+L	171	1	(g:266680,c0)\n
+S	171	0	Np
+I	172	172	0
+L	172	1	(g:266684,c0)\n
+S	172	0	Np
+E	170	1	stl
+E	170	0	F
+S	170	0	F
+E	168	1	stl
+E	168	0	Pd
+S	168	0	Pd
+L	168	1	optype:0b0 ALU-code:0b0\n
+L	168	2	optype:0b0 ALU-code:0b0\n
+E	169	1	stl
+E	169	0	Pd
+S	169	0	Pd
+L	169	1	optype:0b1 ALU-code:0b1110\n
+L	169	2	optype:0b1 ALU-code:0b1110\n
+E	166	1	stl
+E	166	0	Dc
+S	166	0	Dc
+E	167	1	stl
+E	167	0	Dc
+S	167	0	Dc
+E	165	1	stl
+E	165	0	Rn
+S	165	0	Rn
+E	143	0	Sc
+S	143	0	Is
+E	141	0	X
+S	141	0	Mt
+L	141	1	\n = load([#0x2faa6])
+L	141	2	\n = load([#0x2faa6])
+E	162	0	X
+S	162	0	Rw
+E	139	0	Rw
+S	139	0	Cm
+L	139	1	\nrelease: 
+L	139	2	\nrelease: 
+E	140	0	Rw
+S	140	0	Cm
+L	140	1	\nrelease: 
+L	140	2	\nrelease: 
+C	1
+E	139	0	Cm
+R	139	46276	0
+E	140	0	Cm
+R	140	46277	0
+I	173	173	0
+L	173	1	(g:266688,c0)\n
+S	173	0	Np
+I	174	174	0
+L	174	1	(g:266692,c0)\n
+S	174	0	Np
+E	171	0	Np
+S	171	0	F
+E	172	0	Np
+S	172	0	F
+E	170	0	F
+S	170	0	Pd
+L	170	1	optype:0b10 ALU-code:0b0\n
+L	170	2	optype:0b10 ALU-code:0b0\n
+E	168	0	Pd
+S	168	0	Dc
+E	169	0	Pd
+S	169	0	Dc
+L	168	0	00002490: add a4, s3, a4
+L	169	0	00002494: sh a4, 0xfffffffe(a5)
+E	166	0	Dc
+S	166	0	Rn
+E	167	0	Dc
+S	167	0	Rn
+E	165	0	Rn
+S	165	0	Ds
+L	165	1	map:  = r15(p51), r13(p21), \nprev: \nAL alloc: 30 \nIQ alloc: 13 
+L	165	2	map:  = r15(p51), r13(p21), \nprev: \nAL alloc: 30 \nIQ alloc: 13 
+E	144	0	Sc
+S	144	0	Is
+E	143	0	Is
+S	143	0	Rr
+E	141	0	Mt
+S	141	0	Ma
+L	141	1	\n#0x1c = load()
+L	141	2	\n#0x1c = load()
+C	1
+S	173	1	stl
+E	173	0	Np
+S	173	0	F
+S	174	1	stl
+E	174	0	Np
+S	174	0	F
+S	171	1	stl
+E	171	0	F
+S	171	0	Pd
+L	171	1	optype:0b0 ALU-code:0b1100\n
+L	171	2	optype:0b0 ALU-code:0b1100\n
+S	172	1	stl
+E	172	0	F
+S	172	0	Pd
+L	172	1	optype:0b0 ALU-code:0b0\n
+L	172	2	optype:0b0 ALU-code:0b0\n
+S	170	1	stl
+E	170	0	Pd
+S	170	0	Dc
+L	170	0	00002498: bne a5, a3, 0xfffffff0
+S	168	1	stl
+E	168	0	Dc
+S	168	0	Rn
+S	169	1	stl
+E	169	0	Dc
+S	169	0	Rn
+E	166	0	Rn
+S	166	0	Ds
+L	166	1	map: r14(p7),  = r15(p51), \nprev: r14(p46), \nAL alloc: 31 \nIQ alloc: 12 
+L	166	2	map: r14(p7),  = r15(p51), \nprev: r14(p46), \nAL alloc: 31 \nIQ alloc: 12 
+E	167	0	Rn
+S	167	0	Ds
+L	167	1	map: r15(p35),  = r15(p51), \nprev: r15(p51), \nAL alloc: 32 \nIQ alloc: 15 
+L	167	2	map: r15(p35),  = r15(p51), \nprev: r15(p51), \nAL alloc: 32 \nIQ alloc: 15 
+E	165	0	Ds
+S	165	0	Sc
+E	144	0	Is
+S	144	0	Rr
+E	143	0	Rr
+S	143	0	X
+L	143	1	\nd:0x2d = fu(a:0x11, b:0x1c), alu:0b0000, op:0b000
+L	143	2	\nd:0x2d = fu(a:0x11, b:0x1c), alu:0b0000, op:0b000
+E	141	0	Ma
+S	141	0	Rw
+C	1
+E	166	0	Ds
+S	166	0	Sc
+E	167	0	Ds
+S	167	0	Sc
+E	165	0	Sc
+S	165	0	Is
+E	144	0	Rr
+S	144	0	X
+L	144	1	\nd:0x8001faa6 = fu(a:0x8001faa8, b:0x2d)\nop:0b001, size:0b01, signed:0b1
+L	144	2	\nd:0x8001faa6 = fu(a:0x8001faa8, b:0x2d)\nop:0b001, size:0b01, signed:0b1
+E	143	0	X
+S	143	0	Rw
+E	141	0	Rw
+S	141	0	Cm
+L	141	1	\nrelease: 
+L	141	2	\nrelease: 
+E	142	0	Rw
+S	142	0	Cm
+L	142	1	\nrelease: 
+L	142	2	\nrelease: 
+C	1
+E	141	0	Cm
+R	141	46278	0
+E	142	0	Cm
+R	142	46279	0
+I	175	175	0
+L	175	1	(g:266696,c0)\n
+S	175	0	Np
+E	173	1	stl
+E	173	0	F
+S	173	0	F
+E	174	1	stl
+E	174	0	F
+S	174	0	F
+E	171	1	stl
+E	171	0	Pd
+S	171	0	Pd
+L	171	1	optype:0b0 ALU-code:0b1100\n
+L	171	2	optype:0b0 ALU-code:0b1100\n
+E	172	1	stl
+E	172	0	Pd
+S	172	0	Pd
+L	172	1	optype:0b0 ALU-code:0b0\n
+L	172	2	optype:0b0 ALU-code:0b0\n
+E	170	1	stl
+E	170	0	Dc
+S	170	0	Dc
+E	168	1	stl
+E	168	0	Rn
+S	168	0	Rn
+E	169	1	stl
+E	169	0	Rn
+S	169	0	Rn
+E	167	0	Sc
+S	167	0	Is
+E	146	0	Sc
+S	146	0	Is
+E	165	0	Is
+S	165	0	Rr
+E	144	0	X
+S	144	0	Mt
+L	144	1	\nstore(#0x2d, [#0x2faa6])\n
+L	144	2	\nstore(#0x2d, [#0x2faa6])\n
+E	143	0	Rw
+S	143	0	Cm
+L	143	1	\nrelease: p11, 
+L	143	2	\nrelease: p11, 
+C	1
+E	143	0	Cm
+R	143	46280	0
+S	175	1	stl
+E	175	0	Np
+S	175	0	F
+S	173	1	stl
+E	173	0	F
+S	173	0	Pd
+L	173	1	optype:0b0 ALU-code:0b0\n
+L	173	2	optype:0b0 ALU-code:0b0\n
+S	174	1	stl
+E	174	0	F
+S	174	0	Pd
+L	174	1	optype:0b1 ALU-code:0b1110\n
+L	174	2	optype:0b1 ALU-code:0b1110\n
+S	171	1	stl
+E	171	0	Pd
+S	171	0	Dc
+S	172	1	stl
+E	172	0	Pd
+S	172	0	Dc
+L	171	0	00002488: lhu a4, 0x0(a5)
+L	172	0	0000248c: addi a5, a5, 0x2
+S	170	1	stl
+E	170	0	Dc
+S	170	0	Rn
+E	168	0	Rn
+S	168	0	Ds
+L	168	1	map: r14(p43),  = r19(p52), r14(p7), \nprev: r14(p7), \nAL alloc: 33 \nIQ alloc: 13 
+L	168	2	map: r14(p43),  = r19(p52), r14(p7), \nprev: r14(p7), \nAL alloc: 33 \nIQ alloc: 13 
+E	169	0	Rn
+S	169	0	Ds
+L	169	1	map:  = r15(p35), r14(p43), \nprev: \nAL alloc: 34 \nIQ alloc: 9 
+L	169	2	map:  = r15(p35), r14(p43), \nprev: \nAL alloc: 34 \nIQ alloc: 9 
+E	167	0	Is
+S	167	0	Rr
+E	146	0	Is
+S	146	0	Rr
+E	165	0	Rr
+S	165	0	X
+L	165	1	\nd:0x249c = fu(a:0x8001fab0, b:0x8001fab0), alu:0b0000, op:0b010\nBr-pred-miss-ex
+L	165	2	\nd:0x249c = fu(a:0x8001fab0, b:0x8001fab0), alu:0b0000, op:0b010\nBr-pred-miss-ex
+E	144	0	Mt
+S	144	0	Ma
+C	1
+E	169	0	Ds
+S	169	0	Sc
+E	168	0	Ds
+S	168	0	Sc
+E	167	0	Rr
+S	167	0	X
+L	167	1	\nd:0x8001fab2 = fu(a:0x8001fab0, b:0x2), alu:0b0000, op:0b000
+L	167	2	\nd:0x8001fab2 = fu(a:0x8001fab0, b:0x2), alu:0b0000, op:0b000
+E	146	0	Rr
+S	146	0	X
+L	146	1	\nd:0x8001faa8 = fu(a:0x8001faa8, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	146	2	\nd:0x8001faa8 = fu(a:0x8001faa8, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	165	0	X
+S	165	0	Rw
+E	144	0	Ma
+S	144	0	Rw
+C	1
+I	176	176	0
+L	176	1	(g:266704,c0)\n
+S	176	0	Np
+E	175	1	stl
+E	175	0	F
+S	175	0	F
+E	175	0	F
+R	175	0	1
+E	173	1	stl
+E	173	0	Pd
+S	173	0	Pd
+L	173	1	optype:0b0 ALU-code:0b0\n
+L	173	2	optype:0b0 ALU-code:0b0\n
+E	173	0	Pd
+R	173	0	1
+E	174	1	stl
+E	174	0	Pd
+S	174	0	Pd
+L	174	1	optype:0b1 ALU-code:0b1110\n
+L	174	2	optype:0b1 ALU-code:0b1110\n
+E	174	0	Pd
+R	174	0	1
+E	171	1	stl
+E	171	0	Dc
+S	171	0	Dc
+E	171	0	Dc
+R	171	0	1
+E	172	1	stl
+E	172	0	Dc
+S	172	0	Dc
+E	172	0	Dc
+R	172	0	1
+E	170	1	stl
+E	170	0	Rn
+S	170	0	Rn
+E	170	0	Rn
+R	170	0	1
+E	169	0	Sc
+R	169	0	1
+E	166	0	Sc
+R	166	0	1
+E	168	0	Sc
+R	168	0	1
+E	148	0	Sc
+S	148	0	Is
+E	146	0	X
+S	146	0	Mt
+L	146	1	\n = load([#0x2faa8])
+L	146	2	\n = load([#0x2faa8])
+E	167	0	X
+S	167	0	Rw
+E	167	0	Rw
+R	167	0	1
+C	1
+I	177	177	0
+L	177	1	(g:266708,c0)\n
+S	177	0	Np
+I	178	178	0
+L	178	1	(g:266712,c0)\n
+S	178	0	Np
+E	176	0	Np
+S	176	0	F
+E	149	0	Sc
+S	149	0	Is
+E	148	0	Is
+S	148	0	Rr
+E	146	0	Mt
+S	146	0	Ma
+L	146	1	\n#0x1e = load()
+L	146	2	\n#0x1e = load()
+C	1
+I	179	179	0
+L	179	1	(g:266716,c0)\n
+S	179	0	Np
+I	180	180	0
+L	180	1	(g:266720,c0)\n
+S	180	0	Np
+E	177	0	Np
+S	177	0	F
+E	178	0	Np
+S	178	0	F
+E	176	0	F
+S	176	0	Pd
+L	176	1	optype:0b0 ALU-code:0b0\n
+L	176	2	optype:0b0 ALU-code:0b0\n
+E	149	0	Is
+S	149	0	Rr
+E	148	0	Rr
+S	148	0	X
+L	148	1	\nd:0x2f = fu(a:0x11, b:0x1e), alu:0b0000, op:0b000
+L	148	2	\nd:0x2f = fu(a:0x11, b:0x1e), alu:0b0000, op:0b000
+E	146	0	Ma
+S	146	0	Rw
+C	1
+I	181	181	0
+L	181	1	(g:266724,c0)\n
+S	181	0	Np
+I	182	182	0
+L	182	1	(g:266728,c0)\n
+S	182	0	Np
+E	179	0	Np
+S	179	0	F
+E	180	0	Np
+S	180	0	F
+E	177	0	F
+S	177	0	Pd
+L	177	1	optype:0b0 ALU-code:0b1\n
+L	177	2	optype:0b0 ALU-code:0b1\n
+E	178	0	F
+S	178	0	Pd
+L	178	1	optype:0b10 ALU-code:0b0\n
+L	178	2	optype:0b10 ALU-code:0b0\n
+E	176	0	Pd
+S	176	0	Dc
+L	176	0	0000249c: addi s0/fp, a6, 0x1
+E	149	0	Rr
+S	149	0	X
+L	149	1	\nd:0x8001faa8 = fu(a:0x8001faaa, b:0x2f)\nop:0b001, size:0b01, signed:0b1
+L	149	2	\nd:0x8001faa8 = fu(a:0x8001faaa, b:0x2f)\nop:0b001, size:0b01, signed:0b1
+E	148	0	X
+S	148	0	Rw
+C	1
+S	181	1	stl
+E	181	0	Np
+S	181	0	F
+S	182	1	stl
+E	182	0	Np
+S	182	0	F
+S	179	1	stl
+E	179	0	F
+S	179	0	Pd
+L	179	1	optype:0b0 ALU-code:0b0\n
+L	179	2	optype:0b0 ALU-code:0b0\n
+S	180	1	stl
+E	180	0	F
+S	180	0	Pd
+L	180	1	optype:0b10 ALU-code:0b0\n
+L	180	2	optype:0b10 ALU-code:0b0\n
+S	177	1	stl
+E	177	0	Pd
+S	177	0	Dc
+S	178	1	stl
+E	178	0	Pd
+S	178	0	Dc
+L	177	0	000024a0: sub a3, a1, s4
+L	178	0	000024a4: beq a7, s0/fp, 0xc
+S	176	1	stl
+E	176	0	Dc
+S	176	0	Rn
+E	151	0	Sc
+S	151	0	Is
+E	149	0	X
+S	149	0	Mt
+L	149	1	\nstore(#0x2f, [#0x2faa8])\n
+L	149	2	\nstore(#0x2f, [#0x2faa8])\n
+C	1
+I	183	183	0
+L	183	1	(g:266732,c0)\n
+S	183	0	Np
+I	184	184	0
+L	184	1	(g:266736,c0)\n
+S	184	0	Np
+E	181	1	stl
+E	181	0	F
+S	181	0	F
+E	182	1	stl
+E	182	0	F
+S	182	0	F
+E	179	1	stl
+E	179	0	Pd
+S	179	0	Pd
+L	179	1	optype:0b0 ALU-code:0b0\n
+L	179	2	optype:0b0 ALU-code:0b0\n
+E	180	1	stl
+E	180	0	Pd
+S	180	0	Pd
+L	180	1	optype:0b10 ALU-code:0b0\n
+L	180	2	optype:0b10 ALU-code:0b0\n
+E	177	1	stl
+E	177	0	Dc
+S	177	0	Dc
+E	178	1	stl
+E	178	0	Dc
+S	178	0	Dc
+E	176	1	stl
+E	176	0	Rn
+S	176	0	Rn
+E	151	0	Is
+S	151	0	Rr
+E	149	0	Mt
+S	149	0	Ma
+C	1
+S	183	1	stl
+E	183	0	Np
+S	183	0	F
+L	183	1	i-cache-miss\n
+L	183	2	i-cache-miss\n
+S	184	1	stl
+E	184	0	Np
+S	184	0	F
+E	181	0	F
+S	181	0	Pd
+L	181	1	optype:0b0 ALU-code:0b0\n
+L	181	2	optype:0b0 ALU-code:0b0\n
+E	182	0	F
+S	182	0	Pd
+L	182	1	optype:0b0 ALU-code:0b0\n
+L	182	2	optype:0b0 ALU-code:0b0\n
+E	179	0	Pd
+S	179	0	Dc
+E	180	0	Pd
+S	180	0	Dc
+L	180	1	Br-pred-miss-id\n
+L	180	2	Br-pred-miss-id\n
+L	179	0	000024a8: addi a6, s0/fp, 0x0
+L	180	0	000024ac: jal zero, 0xffffffd4
+E	177	0	Dc
+S	177	0	Rn
+E	178	0	Dc
+S	178	0	Rn
+E	176	0	Rn
+S	176	0	Ds
+L	176	1	map: r8(p22),  = r16(p58), \nprev: r8(p29), \nAL alloc: 31 \nIQ alloc: 15 
+L	176	2	map: r8(p22),  = r16(p58), \nprev: r8(p29), \nAL alloc: 31 \nIQ alloc: 15 
+E	151	0	Rr
+S	151	0	X
+L	151	1	\nd:0x8001faaa = fu(a:0x8001faaa, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	151	2	\nd:0x8001faaa = fu(a:0x8001faaa, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	149	0	Ma
+S	149	0	Rw
+C	1
+I	185	185	0
+L	185	1	(g:266740,c0)\n
+S	185	0	Np
+I	186	186	0
+L	186	1	(g:266744,c0)\n
+S	186	0	Np
+E	183	1	stl
+E	183	0	F
+S	183	0	F
+E	183	0	F
+R	183	0	1
+E	184	1	stl
+E	184	0	F
+S	184	0	F
+E	184	0	F
+R	184	0	1
+E	181	0	Pd
+S	181	0	Dc
+E	181	0	Dc
+R	181	0	1
+E	182	0	Pd
+S	182	0	Dc
+E	182	0	Dc
+R	182	0	1
+L	181	0	000024b0: addi a1, zero, 0x0
+L	182	0	000024b4: addi a7, zero, 0x0
+E	179	0	Dc
+S	179	0	Rn
+E	180	0	Dc
+S	180	0	Rn
+E	177	0	Rn
+S	177	0	Ds
+L	177	1	map: r13(p42),  = r11(p28), r20(p44), \nprev: r13(p21), \nAL alloc: 32 \nIQ alloc: 5 
+L	177	2	map: r13(p42),  = r11(p28), r20(p44), \nprev: r13(p21), \nAL alloc: 32 \nIQ alloc: 5 
+E	178	0	Rn
+S	178	0	Ds
+L	178	1	map:  = r17(p9), r8(p22), \nprev: \nAL alloc: 33 \nIQ alloc: 7 
+L	178	2	map:  = r17(p9), r8(p22), \nprev: \nAL alloc: 33 \nIQ alloc: 7 
+E	176	0	Ds
+S	176	0	Sc
+E	153	0	Sc
+S	153	0	Is
+E	151	0	X
+S	151	0	Mt
+L	151	1	\n = load([#0x2faaa])
+L	151	2	\n = load([#0x2faaa])
+C	1
+S	185	1	stl
+E	185	0	Np
+S	185	0	F
+L	185	1	i-cache-miss\n
+L	185	2	i-cache-miss\n
+S	186	1	stl
+E	186	0	Np
+S	186	0	F
+E	179	0	Rn
+S	179	0	Ds
+L	179	1	map: r16(p33),  = r8(p22), \nprev: r16(p58), \nAL alloc: 34 \nIQ alloc: 2 
+L	179	2	map: r16(p33),  = r8(p22), \nprev: r16(p58), \nAL alloc: 34 \nIQ alloc: 2 
+E	180	0	Rn
+S	180	0	Ds
+L	180	1	map:  = \nprev: \nAL alloc: 35 \nIQ alloc: 9 
+L	180	2	map:  = \nprev: \nAL alloc: 35 \nIQ alloc: 9 
+E	177	0	Ds
+S	177	0	Sc
+E	178	0	Ds
+S	178	0	Sc
+E	176	0	Sc
+S	176	0	Is
+E	154	0	Sc
+S	154	0	Is
+E	153	0	Is
+S	153	0	Rr
+E	151	0	Mt
+S	151	0	Ma
+L	151	1	\n#0x20 = load()
+L	151	2	\n#0x20 = load()
+C	1
+E	179	0	Ds
+S	179	0	Sc
+E	180	0	Ds
+S	180	0	Sc
+E	177	0	Sc
+S	177	0	Is
+E	176	0	Is
+S	176	0	Rr
+E	154	0	Is
+S	154	0	Rr
+E	153	0	Rr
+S	153	0	X
+L	153	1	\nd:0x31 = fu(a:0x11, b:0x20), alu:0b0000, op:0b000
+L	153	2	\nd:0x31 = fu(a:0x11, b:0x20), alu:0b0000, op:0b000
+E	151	0	Ma
+S	151	0	Rw
+C	1
+E	179	0	Sc
+S	179	0	Is
+E	178	0	Sc
+S	178	0	Is
+E	177	0	Is
+S	177	0	Rr
+E	176	0	Rr
+S	176	0	X
+L	176	1	\nd:0x2 = fu(a:0x1, b:0x1), alu:0b0000, op:0b000
+L	176	2	\nd:0x2 = fu(a:0x1, b:0x1), alu:0b0000, op:0b000
+E	154	0	Rr
+S	154	0	X
+L	154	1	\nd:0x8001faaa = fu(a:0x8001faac, b:0x31)\nop:0b001, size:0b01, signed:0b1
+L	154	2	\nd:0x8001faaa = fu(a:0x8001faac, b:0x31)\nop:0b001, size:0b01, signed:0b1
+E	153	0	X
+S	153	0	Rw
+E	144	0	Rw
+S	144	0	Cm
+L	144	1	\nrelease: 
+L	144	2	\nrelease: 
+E	145	0	Rw
+S	145	0	Cm
+L	145	1	\nrelease: 
+L	145	2	\nrelease: 
+C	1
+E	144	0	Cm
+R	144	46281	0
+E	145	0	Cm
+R	145	46282	0
+E	180	0	Sc
+S	180	0	Is
+E	156	0	Sc
+S	156	0	Is
+E	179	0	Is
+S	179	0	Rr
+E	178	0	Is
+S	178	0	Rr
+E	177	0	Rr
+S	177	0	X
+L	177	1	\nd:0x8001fac2 = fu(a:0x8001fa9e, b:0xffffffdc), alu:0b0001, op:0b000
+L	177	2	\nd:0x8001fac2 = fu(a:0x8001fa9e, b:0xffffffdc), alu:0b0001, op:0b000
+E	154	0	X
+S	154	0	Mt
+L	154	1	\nstore(#0x31, [#0x2faaa])\n
+L	154	2	\nstore(#0x31, [#0x2faaa])\n
+E	176	0	X
+S	176	0	Rw
+E	146	0	Rw
+S	146	0	Cm
+L	146	1	\nrelease: 
+L	146	2	\nrelease: 
+E	147	0	Rw
+S	147	0	Cm
+L	147	1	\nrelease: 
+L	147	2	\nrelease: 
+C	1
+E	146	0	Cm
+R	146	46283	0
+E	147	0	Cm
+R	147	46284	0
+E	180	0	Is
+S	180	0	Rr
+E	156	0	Is
+S	156	0	Rr
+E	179	0	Rr
+S	179	0	X
+L	179	1	\nd:0x2 = fu(a:0x2, b:0x0), alu:0b0000, op:0b000
+L	179	2	\nd:0x2 = fu(a:0x2, b:0x0), alu:0b0000, op:0b000
+E	178	0	Rr
+S	178	0	X
+L	178	1	\nd:0x24a8 = fu(a:0x9, b:0x2), alu:0b0000, op:0b010
+L	178	2	\nd:0x24a8 = fu(a:0x9, b:0x2), alu:0b0000, op:0b010
+E	154	0	Mt
+S	154	0	Ma
+E	177	0	X
+S	177	0	Rw
+E	148	0	Rw
+S	148	0	Cm
+L	148	1	\nrelease: p37, 
+L	148	2	\nrelease: p37, 
+E	149	0	Rw
+S	149	0	Cm
+L	149	1	\nrelease: p26, 
+L	149	2	\nrelease: p26, 
+C	1
+E	148	0	Cm
+R	148	46285	0
+E	149	0	Cm
+R	149	46286	0
+E	180	0	Rr
+S	180	0	X
+L	180	1	\nd:0x24b0 = fu(a:0x24ac, b:0x4901), alu:0b0000, op:0b010
+L	180	2	\nd:0x24b0 = fu(a:0x24ac, b:0x4901), alu:0b0000, op:0b010
+E	156	0	Rr
+S	156	0	X
+L	156	1	\nd:0x8001faac = fu(a:0x8001faac, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	156	2	\nd:0x8001faac = fu(a:0x8001faac, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	179	0	X
+S	179	0	Rw
+E	178	0	X
+S	178	0	Rw
+E	154	0	Ma
+S	154	0	Rw
+E	150	0	Rw
+S	150	0	Cm
+L	150	1	\nrelease: p3, 
+L	150	2	\nrelease: p3, 
+E	151	0	Rw
+S	151	0	Cm
+L	151	1	\nrelease: 
+L	151	2	\nrelease: 
+C	1
+E	150	0	Cm
+R	150	46287	0
+E	151	0	Cm
+R	151	46288	0
+E	158	0	Sc
+S	158	0	Is
+E	156	0	X
+S	156	0	Mt
+L	156	1	\n = load([#0x2faac])
+L	156	2	\n = load([#0x2faac])
+E	180	0	X
+S	180	0	Rw
+E	152	0	Rw
+S	152	0	Cm
+L	152	1	\nrelease: 
+L	152	2	\nrelease: 
+E	153	0	Rw
+S	153	0	Cm
+L	153	1	\nrelease: p20, 
+L	153	2	\nrelease: p20, 
+C	1
+E	152	0	Cm
+R	152	46289	0
+E	153	0	Cm
+R	153	46290	0
+E	159	0	Sc
+S	159	0	Is
+E	158	0	Is
+S	158	0	Rr
+E	156	0	Mt
+S	156	0	Ma
+L	156	1	\n#0x22 = load()
+L	156	2	\n#0x22 = load()
+E	154	0	Rw
+S	154	0	Cm
+L	154	1	\nrelease: p31, 
+L	154	2	\nrelease: p31, 
+E	155	0	Rw
+S	155	0	Cm
+L	155	1	\nrelease: p49, 
+L	155	2	\nrelease: p49, 
+C	1
+E	154	0	Cm
+R	154	46291	0
+E	155	0	Cm
+R	155	46292	0
+I	187	187	0
+L	187	1	(g:266748,c0)\n
+S	187	0	Np
+I	188	188	0
+L	188	1	(g:266752,c0)\n
+S	188	0	Np
+E	185	1	stl
+E	185	0	F
+S	185	0	F
+E	186	1	stl
+E	186	0	F
+S	186	0	F
+E	159	0	Is
+S	159	0	Rr
+E	158	0	Rr
+S	158	0	X
+L	158	1	\nd:0x33 = fu(a:0x11, b:0x22), alu:0b0000, op:0b000
+L	158	2	\nd:0x33 = fu(a:0x11, b:0x22), alu:0b0000, op:0b000
+E	156	0	Ma
+S	156	0	Rw
+C	1
+I	189	189	0
+L	189	1	(g:266756,c0)\n
+S	189	0	Np
+I	190	190	0
+L	190	1	(g:266760,c0)\n
+S	190	0	Np
+E	187	0	Np
+S	187	0	F
+E	188	0	Np
+S	188	0	F
+E	185	0	F
+S	185	0	Pd
+L	185	1	optype:0b0 ALU-code:0b1\n
+L	185	2	optype:0b0 ALU-code:0b1\n
+E	186	0	F
+S	186	0	Pd
+L	186	1	optype:0b0 ALU-code:0b0\n
+L	186	2	optype:0b0 ALU-code:0b0\n
+E	159	0	Rr
+S	159	0	X
+L	159	1	\nd:0x8001faac = fu(a:0x8001faae, b:0x33)\nop:0b001, size:0b01, signed:0b1
+L	159	2	\nd:0x8001faac = fu(a:0x8001faae, b:0x33)\nop:0b001, size:0b01, signed:0b1
+E	158	0	X
+S	158	0	Rw
+E	156	0	Rw
+S	156	0	Cm
+L	156	1	\nrelease: 
+L	156	2	\nrelease: 
+E	157	0	Rw
+S	157	0	Cm
+L	157	1	\nrelease: 
+L	157	2	\nrelease: 
+C	1
+E	156	0	Cm
+R	156	46293	0
+E	157	0	Cm
+R	157	46294	0
+I	191	191	0
+L	191	1	(g:266764,c0)\n
+S	191	0	Np
+E	189	0	Np
+S	189	0	F
+E	190	0	Np
+S	190	0	F
+E	187	0	F
+S	187	0	Pd
+L	187	1	optype:0b0 ALU-code:0b1100\n
+L	187	2	optype:0b0 ALU-code:0b1100\n
+E	188	0	F
+S	188	0	Pd
+L	188	1	optype:0b0 ALU-code:0b0\n
+L	188	2	optype:0b0 ALU-code:0b0\n
+E	185	0	Pd
+S	185	0	Dc
+E	186	0	Pd
+S	186	0	Dc
+L	185	0	00002480: sub a1, a3, s1
+L	186	0	00002484: addi a5, a1, 0x0
+E	161	0	Sc
+S	161	0	Is
+E	159	0	X
+S	159	0	Mt
+L	159	1	\nstore(#0x33, [#0x2faac])\n
+L	159	2	\nstore(#0x33, [#0x2faac])\n
+E	158	0	Rw
+S	158	0	Cm
+L	158	1	\nrelease: p63, 
+L	158	2	\nrelease: p63, 
+C	1
+E	158	0	Cm
+R	158	46295	0
+I	192	192	0
+L	192	1	(g:266772,c0)\n
+S	192	0	Np
+I	193	193	0
+L	193	1	(g:266776,c0)\n
+S	193	0	Np
+E	191	0	Np
+S	191	0	F
+E	189	0	F
+S	189	0	Pd
+L	189	1	optype:0b0 ALU-code:0b0\n
+L	189	2	optype:0b0 ALU-code:0b0\n
+E	190	0	F
+S	190	0	Pd
+L	190	1	optype:0b1 ALU-code:0b1110\n
+L	190	2	optype:0b1 ALU-code:0b1110\n
+E	187	0	Pd
+S	187	0	Dc
+E	188	0	Pd
+S	188	0	Dc
+L	187	0	00002488: lhu a4, 0x0(a5)
+L	188	0	0000248c: addi a5, a5, 0x2
+E	185	0	Dc
+S	185	0	Rn
+E	186	0	Dc
+S	186	0	Rn
+E	161	0	Is
+S	161	0	Rr
+E	159	0	Mt
+S	159	0	Ma
+C	1
+I	194	194	0
+L	194	1	(g:266780,c0)\n
+S	194	0	Np
+I	195	195	0
+L	195	1	(g:266784,c0)\n
+S	195	0	Np
+E	192	0	Np
+S	192	0	F
+E	193	0	Np
+S	193	0	F
+E	191	0	F
+S	191	0	Pd
+L	191	1	optype:0b10 ALU-code:0b0\n
+L	191	2	optype:0b10 ALU-code:0b0\n
+E	189	0	Pd
+S	189	0	Dc
+E	190	0	Pd
+S	190	0	Dc
+L	189	0	00002490: add a4, s3, a4
+L	190	0	00002494: sh a4, 0xfffffffe(a5)
+E	187	0	Dc
+S	187	0	Rn
+E	188	0	Dc
+S	188	0	Rn
+E	185	0	Rn
+S	185	0	Ds
+L	185	1	map: r11(p15),  = r13(p42), r9(p1), \nprev: r11(p28), \nAL alloc: 36 \nIQ alloc: 14 
+L	185	2	map: r11(p15),  = r13(p42), r9(p1), \nprev: r11(p28), \nAL alloc: 36 \nIQ alloc: 14 
+E	186	0	Rn
+S	186	0	Ds
+L	186	1	map: r15(p56),  = r11(p15), \nprev: r15(p51), \nAL alloc: 37 \nIQ alloc: 0 
+L	186	2	map: r15(p56),  = r11(p15), \nprev: r15(p51), \nAL alloc: 37 \nIQ alloc: 0 
+E	161	0	Rr
+S	161	0	X
+L	161	1	\nd:0x8001faae = fu(a:0x8001faae, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	161	2	\nd:0x8001faae = fu(a:0x8001faae, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	159	0	Ma
+S	159	0	Rw
+C	1
+I	196	196	0
+L	196	1	(g:266788,c0)\n
+S	196	0	Np
+E	194	0	Np
+S	194	0	F
+E	195	0	Np
+S	195	0	F
+E	192	0	F
+S	192	0	Pd
+L	192	1	optype:0b0 ALU-code:0b1100\n
+L	192	2	optype:0b0 ALU-code:0b1100\n
+E	193	0	F
+S	193	0	Pd
+L	193	1	optype:0b0 ALU-code:0b0\n
+L	193	2	optype:0b0 ALU-code:0b0\n
+E	191	0	Pd
+S	191	0	Dc
+L	191	0	00002498: bne a5, a3, 0xfffffff0
+E	189	0	Dc
+S	189	0	Rn
+E	190	0	Dc
+S	190	0	Rn
+E	187	0	Rn
+S	187	0	Ds
+L	187	1	map: r14(p27),  = r15(p56), \nprev: r14(p46), \nAL alloc: 38 \nIQ alloc: 12 
+L	187	2	map: r14(p27),  = r15(p56), \nprev: r14(p46), \nAL alloc: 38 \nIQ alloc: 12 
+E	188	0	Rn
+S	188	0	Ds
+L	188	1	map: r15(p50),  = r15(p56), \nprev: r15(p56), \nAL alloc: 39 \nIQ alloc: 13 
+L	188	2	map: r15(p50),  = r15(p56), \nprev: r15(p56), \nAL alloc: 39 \nIQ alloc: 13 
+E	186	0	Ds
+S	186	0	Sc
+E	185	0	Ds
+S	185	0	Sc
+E	163	0	Sc
+S	163	0	Is
+E	161	0	X
+S	161	0	Mt
+L	161	1	\n = load([#0x2faae])
+L	161	2	\n = load([#0x2faae])
+E	159	0	Rw
+S	159	0	Cm
+L	159	1	\nrelease: 
+L	159	2	\nrelease: 
+E	160	0	Rw
+S	160	0	Cm
+L	160	1	\nrelease: 
+L	160	2	\nrelease: 
+C	1
+E	159	0	Cm
+R	159	46296	0
+E	160	0	Cm
+R	160	46297	0
+I	197	197	0
+L	197	1	(g:266796,c0)\n
+S	197	0	Np
+I	198	198	0
+L	198	1	(g:266800,c0)\n
+S	198	0	Np
+E	196	0	Np
+S	196	0	F
+E	194	0	F
+S	194	0	Pd
+L	194	1	optype:0b0 ALU-code:0b0\n
+L	194	2	optype:0b0 ALU-code:0b0\n
+E	195	0	F
+S	195	0	Pd
+L	195	1	optype:0b1 ALU-code:0b1110\n
+L	195	2	optype:0b1 ALU-code:0b1110\n
+E	192	0	Pd
+S	192	0	Dc
+E	193	0	Pd
+S	193	0	Dc
+L	192	0	00002488: lhu a4, 0x0(a5)
+L	193	0	0000248c: addi a5, a5, 0x2
+E	191	0	Dc
+S	191	0	Rn
+E	189	0	Rn
+S	189	0	Ds
+L	189	1	map: r14(p47),  = r19(p52), r14(p27), \nprev: r14(p27), \nAL alloc: 40 \nIQ alloc: 15 
+L	189	2	map: r14(p47),  = r19(p52), r14(p27), \nprev: r14(p27), \nAL alloc: 40 \nIQ alloc: 15 
+E	190	0	Rn
+S	190	0	Ds
+L	190	1	map:  = r15(p50), r14(p47), \nprev: \nAL alloc: 41 \nIQ alloc: 5 
+L	190	2	map:  = r15(p50), r14(p47), \nprev: \nAL alloc: 41 \nIQ alloc: 5 
+E	187	0	Ds
+S	187	0	Sc
+E	188	0	Ds
+S	188	0	Sc
+E	185	0	Sc
+S	185	0	Is
+E	164	0	Sc
+S	164	0	Is
+E	163	0	Is
+S	163	0	Rr
+E	161	0	Mt
+S	161	0	Ma
+L	161	1	\n#0x24 = load()
+L	161	2	\n#0x24 = load()
+C	1
+I	199	199	0
+L	199	1	(g:266804,c0)\n
+S	199	0	Np
+I	200	200	0
+L	200	1	(g:266808,c0)\n
+S	200	0	Np
+E	197	0	Np
+S	197	0	F
+E	198	0	Np
+S	198	0	F
+E	196	0	F
+S	196	0	Pd
+L	196	1	optype:0b10 ALU-code:0b0\n
+L	196	2	optype:0b10 ALU-code:0b0\n
+E	194	0	Pd
+S	194	0	Dc
+E	195	0	Pd
+S	195	0	Dc
+L	194	0	00002490: add a4, s3, a4
+L	195	0	00002494: sh a4, 0xfffffffe(a5)
+E	192	0	Dc
+S	192	0	Rn
+E	193	0	Dc
+S	193	0	Rn
+E	191	0	Rn
+S	191	0	Ds
+L	191	1	map:  = r15(p50), r13(p42), \nprev: \nAL alloc: 42 \nIQ alloc: 2 
+L	191	2	map:  = r15(p50), r13(p42), \nprev: \nAL alloc: 42 \nIQ alloc: 2 
+E	190	0	Ds
+S	190	0	Sc
+E	189	0	Ds
+S	189	0	Sc
+E	186	0	Sc
+S	186	0	Is
+E	185	0	Is
+S	185	0	Rr
+E	164	0	Is
+S	164	0	Rr
+E	163	0	Rr
+S	163	0	X
+L	163	1	\nd:0x35 = fu(a:0x11, b:0x24), alu:0b0000, op:0b000
+L	163	2	\nd:0x35 = fu(a:0x11, b:0x24), alu:0b0000, op:0b000
+E	161	0	Ma
+S	161	0	Rw
+C	1
+I	201	201	0
+L	201	1	(g:266812,c0)\n
+S	201	0	Np
+E	199	0	Np
+S	199	0	F
+E	200	0	Np
+S	200	0	F
+E	197	0	F
+S	197	0	Pd
+L	197	1	optype:0b0 ALU-code:0b1100\n
+L	197	2	optype:0b0 ALU-code:0b1100\n
+E	198	0	F
+S	198	0	Pd
+L	198	1	optype:0b0 ALU-code:0b0\n
+L	198	2	optype:0b0 ALU-code:0b0\n
+E	196	0	Pd
+S	196	0	Dc
+L	196	0	00002498: bne a5, a3, 0xfffffff0
+E	194	0	Dc
+S	194	0	Rn
+E	195	0	Dc
+S	195	0	Rn
+E	192	0	Rn
+S	192	0	Ds
+L	192	1	map: r14(p53),  = r15(p50), \nprev: r14(p47), \nAL alloc: 43 \nIQ alloc: 7 
+L	192	2	map: r14(p53),  = r15(p50), \nprev: r14(p47), \nAL alloc: 43 \nIQ alloc: 7 
+E	193	0	Rn
+S	193	0	Ds
+L	193	1	map: r15(p48),  = r15(p50), \nprev: r15(p50), \nAL alloc: 44 \nIQ alloc: 4 
+L	193	2	map: r15(p48),  = r15(p50), \nprev: r15(p50), \nAL alloc: 44 \nIQ alloc: 4 
+E	191	0	Ds
+S	191	0	Sc
+E	188	0	Sc
+S	188	0	Is
+E	186	0	Is
+S	186	0	Rr
+E	185	0	Rr
+S	185	0	X
+L	185	1	\nd:0x8001fab0 = fu(a:0x8001fac2, b:0x12), alu:0b0001, op:0b000
+L	185	2	\nd:0x8001fab0 = fu(a:0x8001fac2, b:0x12), alu:0b0001, op:0b000
+E	164	0	Rr
+S	164	0	X
+L	164	1	\nd:0x8001faae = fu(a:0x8001fab0, b:0x35)\nop:0b001, size:0b01, signed:0b1
+L	164	2	\nd:0x8001faae = fu(a:0x8001fab0, b:0x35)\nop:0b001, size:0b01, signed:0b1
+E	163	0	X
+S	163	0	Rw
+E	161	0	Rw
+S	161	0	Cm
+L	161	1	\nrelease: 
+L	161	2	\nrelease: 
+E	162	0	Rw
+S	162	0	Cm
+L	162	1	\nrelease: 
+L	162	2	\nrelease: 
+C	1
+E	161	0	Cm
+R	161	46298	0
+E	162	0	Cm
+R	162	46299	0
+I	202	202	0
+L	202	1	(g:266820,c0)\n
+S	202	0	Np
+I	203	203	0
+L	203	1	(g:266824,c0)\n
+S	203	0	Np
+E	201	0	Np
+S	201	0	F
+E	199	0	F
+S	199	0	Pd
+L	199	1	optype:0b0 ALU-code:0b0\n
+L	199	2	optype:0b0 ALU-code:0b0\n
+E	200	0	F
+S	200	0	Pd
+L	200	1	optype:0b1 ALU-code:0b1110\n
+L	200	2	optype:0b1 ALU-code:0b1110\n
+E	197	0	Pd
+S	197	0	Dc
+E	198	0	Pd
+S	198	0	Dc
+L	197	0	00002488: lhu a4, 0x0(a5)
+L	198	0	0000248c: addi a5, a5, 0x2
+E	196	0	Dc
+S	196	0	Rn
+E	194	0	Rn
+S	194	0	Ds
+L	194	1	map: r14(p18),  = r19(p52), r14(p53), \nprev: r14(p53), \nAL alloc: 45 \nIQ alloc: 9 
+L	194	2	map: r14(p18),  = r19(p52), r14(p53), \nprev: r14(p53), \nAL alloc: 45 \nIQ alloc: 9 
+E	195	0	Rn
+S	195	0	Ds
+L	195	1	map:  = r15(p48), r14(p18), \nprev: \nAL alloc: 46 \nIQ alloc: 11 
+L	195	2	map:  = r15(p48), r14(p18), \nprev: \nAL alloc: 46 \nIQ alloc: 11 
+E	193	0	Ds
+S	193	0	Sc
+E	192	0	Ds
+S	192	0	Sc
+E	191	0	Sc
+S	191	0	Is
+E	187	0	Sc
+S	187	0	Is
+E	188	0	Is
+S	188	0	Rr
+E	186	0	Rr
+S	186	0	X
+L	186	1	\nd:0x8001fab0 = fu(a:0x8001fab0, b:0x0), alu:0b0000, op:0b000
+L	186	2	\nd:0x8001fab0 = fu(a:0x8001fab0, b:0x0), alu:0b0000, op:0b000
+E	164	0	X
+S	164	0	Mt
+L	164	1	\nstore(#0x35, [#0x2faae])\n
+L	164	2	\nstore(#0x35, [#0x2faae])\n
+E	185	0	X
+S	185	0	Rw
+E	163	0	Rw
+S	163	0	Cm
+L	163	1	\nrelease: p17, 
+L	163	2	\nrelease: p17, 
+C	1
+E	163	0	Cm
+R	163	46300	0
+I	204	204	0
+L	204	1	(g:266828,c0)\n
+S	204	0	Np
+I	205	205	0
+L	205	1	(g:266832,c0)\n
+S	205	0	Np
+E	202	0	Np
+S	202	0	F
+E	203	0	Np
+S	203	0	F
+E	201	0	F
+S	201	0	Pd
+L	201	1	optype:0b10 ALU-code:0b0\n
+L	201	2	optype:0b10 ALU-code:0b0\n
+E	199	0	Pd
+S	199	0	Dc
+E	200	0	Pd
+S	200	0	Dc
+L	199	0	00002490: add a4, s3, a4
+L	200	0	00002494: sh a4, 0xfffffffe(a5)
+E	197	0	Dc
+S	197	0	Rn
+E	198	0	Dc
+S	198	0	Rn
+E	196	0	Rn
+S	196	0	Ds
+L	196	1	map:  = r15(p48), r13(p42), \nprev: \nAL alloc: 47 \nIQ alloc: 10 
+L	196	2	map:  = r15(p48), r13(p42), \nprev: \nAL alloc: 47 \nIQ alloc: 10 
+E	194	0	Ds
+S	194	0	Sc
+E	195	0	Ds
+S	195	0	Sc
+E	193	0	Sc
+S	193	0	Is
+E	191	0	Is
+S	191	0	Rr
+E	187	0	Is
+S	187	0	Rr
+E	188	0	Rr
+S	188	0	X
+L	188	1	\nd:0x8001fab2 = fu(a:0x8001fab0, b:0x2), alu:0b0000, op:0b000
+L	188	2	\nd:0x8001fab2 = fu(a:0x8001fab0, b:0x2), alu:0b0000, op:0b000
+E	164	0	Mt
+S	164	0	Ma
+E	186	0	X
+S	186	0	Rw
+C	1
+I	206	206	0
+L	206	1	(g:266836,c0)\n
+S	206	0	Np
+E	204	0	Np
+S	204	0	F
+E	205	0	Np
+S	205	0	F
+E	202	0	F
+S	202	0	Pd
+L	202	1	optype:0b0 ALU-code:0b1100\n
+L	202	2	optype:0b0 ALU-code:0b1100\n
+E	203	0	F
+S	203	0	Pd
+L	203	1	optype:0b0 ALU-code:0b0\n
+L	203	2	optype:0b0 ALU-code:0b0\n
+E	201	0	Pd
+S	201	0	Dc
+L	201	0	00002498: bne a5, a3, 0xfffffff0
+E	199	0	Dc
+S	199	0	Rn
+E	200	0	Dc
+S	200	0	Rn
+E	197	0	Rn
+S	197	0	Ds
+L	197	1	map: r14(p23),  = r15(p48), \nprev: r14(p18), \nAL alloc: 48 \nIQ alloc: 6 
+L	197	2	map: r14(p23),  = r15(p48), \nprev: r14(p18), \nAL alloc: 48 \nIQ alloc: 6 
+E	198	0	Rn
+S	198	0	Ds
+L	198	1	map: r15(p16),  = r15(p48), \nprev: r15(p48), \nAL alloc: 49 \nIQ alloc: 8 
+L	198	2	map: r15(p16),  = r15(p48), \nprev: r15(p48), \nAL alloc: 49 \nIQ alloc: 8 
+E	196	0	Ds
+S	196	0	Sc
+E	193	0	Is
+S	193	0	Rr
+E	191	0	Rr
+S	191	0	X
+L	191	1	\nd:0x249c = fu(a:0x8001fab2, b:0x8001fac2), alu:0b0000, op:0b010
+L	191	2	\nd:0x249c = fu(a:0x8001fab2, b:0x8001fac2), alu:0b0000, op:0b010
+E	187	0	Rr
+S	187	0	X
+L	187	1	\nd:0x8001fab0 = fu(a:0x8001fab0, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	187	2	\nd:0x8001fab0 = fu(a:0x8001fab0, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	188	0	X
+S	188	0	Rw
+E	164	0	Ma
+S	164	0	Rw
+C	1
+I	207	207	0
+L	207	1	(g:266844,c0)\n
+S	207	0	Np
+I	208	208	0
+L	208	1	(g:266848,c0)\n
+S	208	0	Np
+E	206	0	Np
+S	206	0	F
+E	204	0	F
+S	204	0	Pd
+L	204	1	optype:0b0 ALU-code:0b0\n
+L	204	2	optype:0b0 ALU-code:0b0\n
+E	205	0	F
+S	205	0	Pd
+L	205	1	optype:0b1 ALU-code:0b1110\n
+L	205	2	optype:0b1 ALU-code:0b1110\n
+E	202	0	Pd
+S	202	0	Dc
+E	203	0	Pd
+S	203	0	Dc
+L	202	0	00002488: lhu a4, 0x0(a5)
+L	203	0	0000248c: addi a5, a5, 0x2
+E	201	0	Dc
+S	201	0	Rn
+E	199	0	Rn
+S	199	0	Ds
+L	199	1	map: r14(p41),  = r19(p52), r14(p23), \nprev: r14(p23), \nAL alloc: 50 \nIQ alloc: 1 
+L	199	2	map: r14(p41),  = r19(p52), r14(p23), \nprev: r14(p23), \nAL alloc: 50 \nIQ alloc: 1 
+E	200	0	Rn
+S	200	0	Ds
+L	200	1	map:  = r15(p16), r14(p41), \nprev: \nAL alloc: 51 \nIQ alloc: 14 
+L	200	2	map:  = r15(p16), r14(p41), \nprev: \nAL alloc: 51 \nIQ alloc: 14 
+E	197	0	Ds
+S	197	0	Sc
+E	198	0	Ds
+S	198	0	Sc
+E	196	0	Sc
+S	196	0	Is
+E	189	0	Sc
+S	189	0	Is
+E	193	0	Rr
+S	193	0	X
+L	193	1	\nd:0x8001fab4 = fu(a:0x8001fab2, b:0x2), alu:0b0000, op:0b000
+L	193	2	\nd:0x8001fab4 = fu(a:0x8001fab2, b:0x2), alu:0b0000, op:0b000
+E	187	0	X
+S	187	0	Mt
+L	187	1	\n = load([#0x2fab0])
+L	187	2	\n = load([#0x2fab0])
+E	191	0	X
+S	191	0	Rw
+E	164	0	Rw
+S	164	0	Cm
+L	164	1	\nrelease: 
+L	164	2	\nrelease: 
+E	165	0	Rw
+S	165	0	Cm
+L	165	1	\nrelease: 
+L	165	2	\nrelease: 
+C	1
+E	164	0	Cm
+R	164	46301	0
+E	165	0	Cm
+R	165	46302	0
+I	209	209	0
+L	209	1	(g:266852,c0)\n
+S	209	0	Np
+I	210	210	0
+L	210	1	(g:266856,c0)\n
+S	210	0	Np
+E	207	0	Np
+S	207	0	F
+E	208	0	Np
+S	208	0	F
+E	206	0	F
+S	206	0	Pd
+L	206	1	optype:0b10 ALU-code:0b0\n
+L	206	2	optype:0b10 ALU-code:0b0\n
+E	204	0	Pd
+S	204	0	Dc
+E	205	0	Pd
+S	205	0	Dc
+L	204	0	00002490: add a4, s3, a4
+L	205	0	00002494: sh a4, 0xfffffffe(a5)
+E	202	0	Dc
+S	202	0	Rn
+E	203	0	Dc
+S	203	0	Rn
+E	201	0	Rn
+S	201	0	Ds
+L	201	1	map:  = r15(p16), r13(p42), \nprev: \nAL alloc: 52 \nIQ alloc: 0 
+L	201	2	map:  = r15(p16), r13(p42), \nprev: \nAL alloc: 52 \nIQ alloc: 0 
+E	199	0	Ds
+S	199	0	Sc
+E	200	0	Ds
+S	200	0	Sc
+E	198	0	Sc
+S	198	0	Is
+E	190	0	Sc
+S	190	0	Is
+E	196	0	Is
+S	196	0	Rr
+E	189	0	Is
+S	189	0	Rr
+E	187	0	Mt
+S	187	0	Ma
+L	187	1	\n#0x26 = load()
+L	187	2	\n#0x26 = load()
+E	193	0	X
+S	193	0	Rw
+E	176	0	Rw
+S	176	0	Cm
+L	176	1	\nrelease: 
+L	176	2	\nrelease: 
+E	177	0	Rw
+S	177	0	Cm
+L	177	1	\nrelease: 
+L	177	2	\nrelease: 
+C	1
+E	176	0	Cm
+R	176	46303	0
+E	177	0	Cm
+R	177	46304	0
+I	211	211	0
+L	211	1	(g:266860,c0)\n
+S	211	0	Np
+E	209	0	Np
+S	209	0	F
+E	210	0	Np
+S	210	0	F
+E	207	0	F
+S	207	0	Pd
+L	207	1	optype:0b0 ALU-code:0b1100\n
+L	207	2	optype:0b0 ALU-code:0b1100\n
+E	208	0	F
+S	208	0	Pd
+L	208	1	optype:0b0 ALU-code:0b0\n
+L	208	2	optype:0b0 ALU-code:0b0\n
+E	206	0	Pd
+S	206	0	Dc
+L	206	0	00002498: bne a5, a3, 0xfffffff0
+E	204	0	Dc
+S	204	0	Rn
+E	205	0	Dc
+S	205	0	Rn
+E	202	0	Rn
+S	202	0	Ds
+L	202	1	map: r14(p11),  = r15(p16), \nprev: r14(p41), \nAL alloc: 53 \nIQ alloc: 13 
+L	202	2	map: r14(p11),  = r15(p16), \nprev: r14(p41), \nAL alloc: 53 \nIQ alloc: 13 
+E	203	0	Rn
+S	203	0	Ds
+L	203	1	map: r15(p5),  = r15(p16), \nprev: r15(p16), \nAL alloc: 54 \nIQ alloc: 3 
+L	203	2	map: r15(p5),  = r15(p16), \nprev: r15(p16), \nAL alloc: 54 \nIQ alloc: 3 
+E	201	0	Ds
+S	201	0	Sc
+E	198	0	Is
+S	198	0	Rr
+E	190	0	Is
+S	190	0	Rr
+E	196	0	Rr
+S	196	0	X
+L	196	1	\nd:0x249c = fu(a:0x8001fab4, b:0x8001fac2), alu:0b0000, op:0b010
+L	196	2	\nd:0x249c = fu(a:0x8001fab4, b:0x8001fac2), alu:0b0000, op:0b010
+E	189	0	Rr
+S	189	0	X
+L	189	1	\nd:0x37 = fu(a:0x11, b:0x26), alu:0b0000, op:0b000
+L	189	2	\nd:0x37 = fu(a:0x11, b:0x26), alu:0b0000, op:0b000
+E	187	0	Ma
+S	187	0	Rw
+E	178	0	Rw
+S	178	0	Cm
+L	178	1	\nrelease: p29, 
+L	178	2	\nrelease: p29, 
+E	179	0	Rw
+S	179	0	Cm
+L	179	1	\nrelease: p21, 
+L	179	2	\nrelease: p21, 
+C	1
+E	178	0	Cm
+R	178	46305	0
+E	179	0	Cm
+R	179	46306	0
+I	212	212	0
+L	212	1	(g:266868,c0)\n
+S	212	0	Np
+I	213	213	0
+L	213	1	(g:266872,c0)\n
+S	213	0	Np
+E	211	0	Np
+S	211	0	F
+E	209	0	F
+S	209	0	Pd
+L	209	1	optype:0b0 ALU-code:0b0\n
+L	209	2	optype:0b0 ALU-code:0b0\n
+E	210	0	F
+S	210	0	Pd
+L	210	1	optype:0b1 ALU-code:0b1110\n
+L	210	2	optype:0b1 ALU-code:0b1110\n
+E	207	0	Pd
+S	207	0	Dc
+E	208	0	Pd
+S	208	0	Dc
+L	207	0	00002488: lhu a4, 0x0(a5)
+L	208	0	0000248c: addi a5, a5, 0x2
+E	206	0	Dc
+S	206	0	Rn
+E	204	0	Rn
+S	204	0	Ds
+L	204	1	map: r14(p4),  = r19(p52), r14(p11), \nprev: r14(p11), \nAL alloc: 55 \nIQ alloc: 2 
+L	204	2	map: r14(p4),  = r19(p52), r14(p11), \nprev: r14(p11), \nAL alloc: 55 \nIQ alloc: 2 
+E	205	0	Rn
+S	205	0	Ds
+L	205	1	map:  = r15(p5), r14(p4), \nprev: \nAL alloc: 56 \nIQ alloc: 4 
+L	205	2	map:  = r15(p5), r14(p4), \nprev: \nAL alloc: 56 \nIQ alloc: 4 
+E	203	0	Ds
+S	203	0	Sc
+E	202	0	Ds
+S	202	0	Sc
+E	201	0	Sc
+S	201	0	Is
+E	198	0	Rr
+S	198	0	X
+L	198	1	\nd:0x8001fab6 = fu(a:0x8001fab4, b:0x2), alu:0b0000, op:0b000
+L	198	2	\nd:0x8001fab6 = fu(a:0x8001fab4, b:0x2), alu:0b0000, op:0b000
+E	190	0	Rr
+S	190	0	X
+L	190	1	\nd:0x8001fab0 = fu(a:0x8001fab2, b:0x37)\nop:0b001, size:0b01, signed:0b1
+L	190	2	\nd:0x8001fab0 = fu(a:0x8001fab2, b:0x37)\nop:0b001, size:0b01, signed:0b1
+E	196	0	X
+S	196	0	Rw
+E	189	0	X
+S	189	0	Rw
+E	180	0	Rw
+S	180	0	Cm
+L	180	1	\nrelease: 
+L	180	2	\nrelease: 
+E	185	0	Rw
+S	185	0	Cm
+L	185	1	\nrelease: p58, 
+L	185	2	\nrelease: p58, 
+C	1
+E	180	0	Cm
+R	180	46307	0
+E	185	0	Cm
+R	185	46308	0
+I	214	214	0
+L	214	1	(g:266876,c0)\n
+S	214	0	Np
+I	215	215	0
+L	215	1	(g:266880,c0)\n
+S	215	0	Np
+E	212	0	Np
+S	212	0	F
+E	213	0	Np
+S	213	0	F
+E	211	0	F
+S	211	0	Pd
+L	211	1	optype:0b10 ALU-code:0b0\n
+L	211	2	optype:0b10 ALU-code:0b0\n
+E	209	0	Pd
+S	209	0	Dc
+E	210	0	Pd
+S	210	0	Dc
+L	209	0	00002490: add a4, s3, a4
+L	210	0	00002494: sh a4, 0xfffffffe(a5)
+E	207	0	Dc
+S	207	0	Rn
+E	208	0	Dc
+S	208	0	Rn
+E	206	0	Rn
+S	206	0	Ds
+L	206	1	map:  = r15(p5), r13(p42), \nprev: \nAL alloc: 57 \nIQ alloc: 12 
+L	206	2	map:  = r15(p5), r13(p42), \nprev: \nAL alloc: 57 \nIQ alloc: 12 
+E	204	0	Ds
+S	204	0	Sc
+E	205	0	Ds
+S	205	0	Sc
+E	203	0	Sc
+S	203	0	Is
+E	192	0	Sc
+S	192	0	Is
+E	201	0	Is
+S	201	0	Rr
+E	190	0	X
+S	190	0	Mt
+L	190	1	\nstore(#0x37, [#0x2fab0])\n
+L	190	2	\nstore(#0x37, [#0x2fab0])\n
+E	198	0	X
+S	198	0	Rw
+E	186	0	Rw
+S	186	0	Cm
+L	186	1	\nrelease: 
+L	186	2	\nrelease: 
+E	187	0	Rw
+S	187	0	Cm
+L	187	1	\nrelease: p28, 
+L	187	2	\nrelease: p28, 
+C	1
+E	186	0	Cm
+R	186	46309	0
+E	187	0	Cm
+R	187	46310	0
+I	216	216	0
+L	216	1	(g:266884,c0)\n
+S	216	0	Np
+E	214	0	Np
+S	214	0	F
+E	215	0	Np
+S	215	0	F
+E	212	0	F
+S	212	0	Pd
+L	212	1	optype:0b0 ALU-code:0b1100\n
+L	212	2	optype:0b0 ALU-code:0b1100\n
+E	213	0	F
+S	213	0	Pd
+L	213	1	optype:0b0 ALU-code:0b0\n
+L	213	2	optype:0b0 ALU-code:0b0\n
+E	211	0	Pd
+S	211	0	Dc
+L	211	0	00002498: bne a5, a3, 0xfffffff0
+E	209	0	Dc
+S	209	0	Rn
+E	210	0	Dc
+S	210	0	Rn
+E	207	0	Rn
+S	207	0	Ds
+L	207	1	map: r14(p43),  = r15(p5), \nprev: r14(p4), \nAL alloc: 58 \nIQ alloc: 10 
+L	207	2	map: r14(p43),  = r15(p5), \nprev: r14(p4), \nAL alloc: 58 \nIQ alloc: 10 
+E	208	0	Rn
+S	208	0	Ds
+L	208	1	map: r15(p35),  = r15(p5), \nprev: r15(p5), \nAL alloc: 59 \nIQ alloc: 15 
+L	208	2	map: r15(p35),  = r15(p5), \nprev: r15(p5), \nAL alloc: 59 \nIQ alloc: 15 
+E	206	0	Ds
+S	206	0	Sc
+E	203	0	Is
+S	203	0	Rr
+E	192	0	Is
+S	192	0	Rr
+E	201	0	Rr
+S	201	0	X
+L	201	1	\nd:0x249c = fu(a:0x8001fab6, b:0x8001fac2), alu:0b0000, op:0b010
+L	201	2	\nd:0x249c = fu(a:0x8001fab6, b:0x8001fac2), alu:0b0000, op:0b010
+E	190	0	Mt
+S	190	0	Ma
+E	188	0	Rw
+S	188	0	Cm
+L	188	1	\nrelease: p51, 
+L	188	2	\nrelease: p51, 
+E	189	0	Rw
+S	189	0	Cm
+L	189	1	\nrelease: p46, 
+L	189	2	\nrelease: p46, 
+C	1
+E	188	0	Cm
+R	188	46311	0
+E	189	0	Cm
+R	189	46312	0
+I	217	217	0
+L	217	1	(g:266892,c0)\n
+S	217	0	Np
+I	218	218	0
+L	218	1	(g:266896,c0)\n
+S	218	0	Np
+E	216	0	Np
+S	216	0	F
+E	214	0	F
+S	214	0	Pd
+L	214	1	optype:0b0 ALU-code:0b0\n
+L	214	2	optype:0b0 ALU-code:0b0\n
+E	215	0	F
+S	215	0	Pd
+L	215	1	optype:0b1 ALU-code:0b1110\n
+L	215	2	optype:0b1 ALU-code:0b1110\n
+E	212	0	Pd
+S	212	0	Dc
+E	213	0	Pd
+S	213	0	Dc
+L	212	0	00002488: lhu a4, 0x0(a5)
+L	213	0	0000248c: addi a5, a5, 0x2
+E	211	0	Dc
+S	211	0	Rn
+E	209	0	Rn
+S	209	0	Ds
+L	209	1	map: r14(p7),  = r19(p52), r14(p43), \nprev: r14(p43), \nAL alloc: 60 \nIQ alloc: 8 
+L	209	2	map: r14(p7),  = r19(p52), r14(p43), \nprev: r14(p43), \nAL alloc: 60 \nIQ alloc: 8 
+E	210	0	Rn
+S	210	0	Ds
+L	210	1	map:  = r15(p35), r14(p7), \nprev: \nAL alloc: 61 \nIQ alloc: 0 
+L	210	2	map:  = r15(p35), r14(p7), \nprev: \nAL alloc: 61 \nIQ alloc: 0 
+E	207	0	Ds
+S	207	0	Sc
+E	208	0	Ds
+S	208	0	Sc
+E	206	0	Sc
+S	206	0	Is
+E	203	0	Rr
+S	203	0	X
+L	203	1	\nd:0x8001fab8 = fu(a:0x8001fab6, b:0x2), alu:0b0000, op:0b000
+L	203	2	\nd:0x8001fab8 = fu(a:0x8001fab6, b:0x2), alu:0b0000, op:0b000
+E	192	0	Rr
+S	192	0	X
+L	192	1	\nd:0x8001fab2 = fu(a:0x8001fab2, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	192	2	\nd:0x8001fab2 = fu(a:0x8001fab2, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	201	0	X
+S	201	0	Rw
+E	190	0	Ma
+S	190	0	Rw
+C	1
+I	219	219	0
+L	219	1	(g:266900,c0)\n
+S	219	0	Np
+I	220	220	0
+L	220	1	(g:266904,c0)\n
+S	220	0	Np
+E	217	0	Np
+S	217	0	F
+E	218	0	Np
+S	218	0	F
+E	216	0	F
+S	216	0	Pd
+L	216	1	optype:0b10 ALU-code:0b0\n
+L	216	2	optype:0b10 ALU-code:0b0\n
+E	214	0	Pd
+S	214	0	Dc
+E	215	0	Pd
+S	215	0	Dc
+L	214	0	00002490: add a4, s3, a4
+L	215	0	00002494: sh a4, 0xfffffffe(a5)
+E	212	0	Dc
+S	212	0	Rn
+E	213	0	Dc
+S	213	0	Rn
+E	211	0	Rn
+S	211	0	Ds
+L	211	1	map:  = r15(p35), r13(p42), \nprev: \nAL alloc: 62 \nIQ alloc: 5 
+L	211	2	map:  = r15(p35), r13(p42), \nprev: \nAL alloc: 62 \nIQ alloc: 5 
+E	210	0	Ds
+S	210	0	Sc
+E	209	0	Ds
+S	209	0	Sc
+E	194	0	Sc
+S	194	0	Is
+E	206	0	Is
+S	206	0	Rr
+E	192	0	X
+S	192	0	Mt
+L	192	1	\n = load([#0x2fab2])
+L	192	2	\n = load([#0x2fab2])
+E	203	0	X
+S	203	0	Rw
+E	190	0	Rw
+S	190	0	Cm
+L	190	1	\nrelease: 
+L	190	2	\nrelease: 
+E	191	0	Rw
+S	191	0	Cm
+L	191	1	\nrelease: 
+L	191	2	\nrelease: 
+C	1
+E	190	0	Cm
+R	190	46313	0
+E	191	0	Cm
+R	191	46314	0
+I	221	221	0
+L	221	1	(g:266908,c0)\n
+S	221	0	Np
+E	219	0	Np
+S	219	0	F
+E	220	0	Np
+S	220	0	F
+E	217	0	F
+S	217	0	Pd
+L	217	1	optype:0b0 ALU-code:0b1100\n
+L	217	2	optype:0b0 ALU-code:0b1100\n
+E	218	0	F
+S	218	0	Pd
+L	218	1	optype:0b0 ALU-code:0b0\n
+L	218	2	optype:0b0 ALU-code:0b0\n
+E	216	0	Pd
+S	216	0	Dc
+L	216	0	00002498: bne a5, a3, 0xfffffff0
+E	214	0	Dc
+S	214	0	Rn
+E	215	0	Dc
+S	215	0	Rn
+E	212	0	Rn
+S	212	0	Ds
+L	212	1	map: r14(p37),  = r15(p35), \nprev: r14(p7), \nAL alloc: 63 \nIQ alloc: 3 
+L	212	2	map: r14(p37),  = r15(p35), \nprev: r14(p7), \nAL alloc: 63 \nIQ alloc: 3 
+E	213	0	Rn
+S	213	0	Ds
+L	213	1	map: r15(p26),  = r15(p35), \nprev: r15(p35), \nAL alloc: 0 \nIQ alloc: 12 
+L	213	2	map: r15(p26),  = r15(p35), \nprev: r15(p35), \nAL alloc: 0 \nIQ alloc: 12 
+E	211	0	Ds
+S	211	0	Sc
+E	208	0	Sc
+S	208	0	Is
+E	195	0	Sc
+S	195	0	Is
+E	194	0	Is
+S	194	0	Rr
+E	206	0	Rr
+S	206	0	X
+L	206	1	\nd:0x249c = fu(a:0x8001fab8, b:0x8001fac2), alu:0b0000, op:0b010
+L	206	2	\nd:0x249c = fu(a:0x8001fab8, b:0x8001fac2), alu:0b0000, op:0b010
+E	192	0	Mt
+S	192	0	Ma
+L	192	1	\n#0x28 = load()
+L	192	2	\n#0x28 = load()
+C	1
+S	221	1	stl
+E	221	0	Np
+S	221	0	F
+S	219	1	stl
+E	219	0	F
+S	219	0	Pd
+L	219	1	optype:0b0 ALU-code:0b0\n
+L	219	2	optype:0b0 ALU-code:0b0\n
+S	220	1	stl
+E	220	0	F
+S	220	0	Pd
+L	220	1	optype:0b1 ALU-code:0b1110\n
+L	220	2	optype:0b1 ALU-code:0b1110\n
+S	217	1	stl
+E	217	0	Pd
+S	217	0	Dc
+S	218	1	stl
+E	218	0	Pd
+S	218	0	Dc
+L	217	0	00002488: lhu a4, 0x0(a5)
+L	218	0	0000248c: addi a5, a5, 0x2
+S	216	1	stl
+E	216	0	Dc
+S	216	0	Rn
+E	214	0	Rn
+S	214	0	Ds
+L	214	1	map: r14(p3),  = r19(p52), r14(p37), \nprev: r14(p37), \nAL alloc: 1 \nIQ alloc: 7 
+L	214	2	map: r14(p3),  = r19(p52), r14(p37), \nprev: r14(p37), \nAL alloc: 1 \nIQ alloc: 7 
+E	215	0	Rn
+S	215	0	Ds
+L	215	1	map:  = r15(p26), r14(p3), \nprev: \nAL alloc: 2 \nIQ alloc: 9 
+L	215	2	map:  = r15(p26), r14(p3), \nprev: \nAL alloc: 2 \nIQ alloc: 9 
+E	212	0	Ds
+S	212	0	Sc
+E	213	0	Ds
+S	213	0	Sc
+E	211	0	Sc
+S	211	0	Is
+E	208	0	Is
+S	208	0	Rr
+E	195	0	Is
+S	195	0	Rr
+E	194	0	Rr
+S	194	0	X
+L	194	1	\nd:0x39 = fu(a:0x11, b:0x28), alu:0b0000, op:0b000
+L	194	2	\nd:0x39 = fu(a:0x11, b:0x28), alu:0b0000, op:0b000
+E	206	0	X
+S	206	0	Rw
+E	192	0	Ma
+S	192	0	Rw
+C	1
+I	222	222	0
+L	222	1	(g:266916,c0)\n
+S	222	0	Np
+I	223	223	0
+L	223	1	(g:266920,c0)\n
+S	223	0	Np
+E	221	1	stl
+E	221	0	F
+S	221	0	F
+E	219	1	stl
+E	219	0	Pd
+S	219	0	Pd
+L	219	1	optype:0b0 ALU-code:0b0\n
+L	219	2	optype:0b0 ALU-code:0b0\n
+E	220	1	stl
+E	220	0	Pd
+S	220	0	Pd
+L	220	1	optype:0b1 ALU-code:0b1110\n
+L	220	2	optype:0b1 ALU-code:0b1110\n
+E	217	1	stl
+E	217	0	Dc
+S	217	0	Dc
+E	218	1	stl
+E	218	0	Dc
+S	218	0	Dc
+E	216	1	stl
+E	216	0	Rn
+S	216	0	Rn
+E	214	0	Ds
+S	214	0	Sc
+E	215	0	Ds
+S	215	0	Sc
+E	213	0	Sc
+S	213	0	Is
+E	211	0	Is
+S	211	0	Rr
+E	208	0	Rr
+S	208	0	X
+L	208	1	\nd:0x8001faba = fu(a:0x8001fab8, b:0x2), alu:0b0000, op:0b000
+L	208	2	\nd:0x8001faba = fu(a:0x8001fab8, b:0x2), alu:0b0000, op:0b000
+E	195	0	Rr
+S	195	0	X
+L	195	1	\nd:0x8001fab2 = fu(a:0x8001fab4, b:0x39)\nop:0b001, size:0b01, signed:0b1
+L	195	2	\nd:0x8001fab2 = fu(a:0x8001fab4, b:0x39)\nop:0b001, size:0b01, signed:0b1
+E	194	0	X
+S	194	0	Rw
+E	192	0	Rw
+S	192	0	Cm
+L	192	1	\nrelease: 
+L	192	2	\nrelease: 
+E	193	0	Rw
+S	193	0	Cm
+L	193	1	\nrelease: 
+L	193	2	\nrelease: 
+C	1
+E	192	0	Cm
+R	192	46315	0
+E	193	0	Cm
+R	193	46316	0
+I	224	224	0
+L	224	1	(g:266924,c0)\n
+S	224	0	Np
+I	225	225	0
+L	225	1	(g:266928,c0)\n
+S	225	0	Np
+E	222	0	Np
+S	222	0	F
+E	223	0	Np
+S	223	0	F
+E	221	0	F
+S	221	0	Pd
+L	221	1	optype:0b10 ALU-code:0b0\n
+L	221	2	optype:0b10 ALU-code:0b0\n
+E	219	0	Pd
+S	219	0	Dc
+E	220	0	Pd
+S	220	0	Dc
+L	219	0	00002490: add a4, s3, a4
+L	220	0	00002494: sh a4, 0xfffffffe(a5)
+E	217	0	Dc
+S	217	0	Rn
+E	218	0	Dc
+S	218	0	Rn
+E	216	0	Rn
+S	216	0	Ds
+L	216	1	map:  = r15(p26), r13(p42), \nprev: \nAL alloc: 3 \nIQ alloc: 15 
+L	216	2	map:  = r15(p26), r13(p42), \nprev: \nAL alloc: 3 \nIQ alloc: 15 
+E	197	0	Sc
+S	197	0	Is
+E	213	0	Is
+S	213	0	Rr
+E	211	0	Rr
+S	211	0	X
+L	211	1	\nd:0x249c = fu(a:0x8001faba, b:0x8001fac2), alu:0b0000, op:0b010
+L	211	2	\nd:0x249c = fu(a:0x8001faba, b:0x8001fac2), alu:0b0000, op:0b010
+E	195	0	X
+S	195	0	Mt
+L	195	1	\nstore(#0x39, [#0x2fab2])\n
+L	195	2	\nstore(#0x39, [#0x2fab2])\n
+E	208	0	X
+S	208	0	Rw
+E	194	0	Rw
+S	194	0	Cm
+L	194	1	\nrelease: p47, 
+L	194	2	\nrelease: p47, 
+C	1
+E	194	0	Cm
+R	194	46317	0
+S	224	1	stl
+E	224	0	Np
+S	224	0	F
+S	225	1	stl
+E	225	0	Np
+S	225	0	F
+S	222	1	stl
+E	222	0	F
+S	222	0	Pd
+L	222	1	optype:0b0 ALU-code:0b1100\n
+L	222	2	optype:0b0 ALU-code:0b1100\n
+S	223	1	stl
+E	223	0	F
+S	223	0	Pd
+L	223	1	optype:0b0 ALU-code:0b0\n
+L	223	2	optype:0b0 ALU-code:0b0\n
+S	221	1	stl
+E	221	0	Pd
+S	221	0	Dc
+L	221	0	00002498: bne a5, a3, 0xfffffff0
+S	219	1	stl
+E	219	0	Dc
+S	219	0	Rn
+S	220	1	stl
+E	220	0	Dc
+S	220	0	Rn
+E	217	0	Rn
+S	217	0	Ds
+L	217	1	map: r14(p20),  = r15(p26), \nprev: r14(p3), \nAL alloc: 4 \nIQ alloc: 5 
+L	217	2	map: r14(p20),  = r15(p26), \nprev: r14(p3), \nAL alloc: 4 \nIQ alloc: 5 
+E	218	0	Rn
+S	218	0	Ds
+L	218	1	map: r15(p31),  = r15(p26), \nprev: r15(p26), \nAL alloc: 5 \nIQ alloc: 12 
+L	218	2	map: r15(p31),  = r15(p26), \nprev: r15(p26), \nAL alloc: 5 \nIQ alloc: 12 
+E	216	0	Ds
+S	216	0	Sc
+E	197	0	Is
+S	197	0	Rr
+E	213	0	Rr
+S	213	0	X
+L	213	1	\nd:0x8001fabc = fu(a:0x8001faba, b:0x2), alu:0b0000, op:0b000
+L	213	2	\nd:0x8001fabc = fu(a:0x8001faba, b:0x2), alu:0b0000, op:0b000
+E	195	0	Mt
+S	195	0	Ma
+E	211	0	X
+S	211	0	Rw
+C	1
+E	217	0	Ds
+S	217	0	Sc
+E	218	0	Ds
+S	218	0	Sc
+E	216	0	Sc
+S	216	0	Is
+E	197	0	Rr
+S	197	0	X
+L	197	1	\nd:0x8001fab4 = fu(a:0x8001fab4, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	197	2	\nd:0x8001fab4 = fu(a:0x8001fab4, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	213	0	X
+S	213	0	Rw
+E	195	0	Ma
+S	195	0	Rw
+C	1
+I	226	226	0
+L	226	1	(g:266932,c0)\n
+S	226	0	Np
+E	224	1	stl
+E	224	0	F
+S	224	0	F
+E	225	1	stl
+E	225	0	F
+S	225	0	F
+E	222	1	stl
+E	222	0	Pd
+S	222	0	Pd
+L	222	1	optype:0b0 ALU-code:0b1100\n
+L	222	2	optype:0b0 ALU-code:0b1100\n
+E	223	1	stl
+E	223	0	Pd
+S	223	0	Pd
+L	223	1	optype:0b0 ALU-code:0b0\n
+L	223	2	optype:0b0 ALU-code:0b0\n
+E	221	1	stl
+E	221	0	Dc
+S	221	0	Dc
+E	219	1	stl
+E	219	0	Rn
+S	219	0	Rn
+E	220	1	stl
+E	220	0	Rn
+S	220	0	Rn
+E	218	0	Sc
+S	218	0	Is
+E	199	0	Sc
+S	199	0	Is
+E	216	0	Is
+S	216	0	Rr
+E	197	0	X
+S	197	0	Mt
+L	197	1	\n = load([#0x2fab4])
+L	197	2	\n = load([#0x2fab4])
+E	195	0	Rw
+S	195	0	Cm
+L	195	1	\nrelease: 
+L	195	2	\nrelease: 
+E	196	0	Rw
+S	196	0	Cm
+L	196	1	\nrelease: 
+L	196	2	\nrelease: 
+C	1
+E	195	0	Cm
+R	195	46318	0
+E	196	0	Cm
+R	196	46319	0
+I	227	227	0
+L	227	1	(g:266940,c0)\n
+S	227	0	Np
+I	228	228	0
+L	228	1	(g:266944,c0)\n
+S	228	0	Np
+E	226	0	Np
+S	226	0	F
+E	224	0	F
+S	224	0	Pd
+L	224	1	optype:0b0 ALU-code:0b0\n
+L	224	2	optype:0b0 ALU-code:0b0\n
+E	225	0	F
+S	225	0	Pd
+L	225	1	optype:0b1 ALU-code:0b1110\n
+L	225	2	optype:0b1 ALU-code:0b1110\n
+E	222	0	Pd
+S	222	0	Dc
+E	223	0	Pd
+S	223	0	Dc
+L	222	0	00002488: lhu a4, 0x0(a5)
+L	223	0	0000248c: addi a5, a5, 0x2
+E	221	0	Dc
+S	221	0	Rn
+E	219	0	Rn
+S	219	0	Ds
+L	219	1	map: r14(p49),  = r19(p52), r14(p20), \nprev: r14(p20), \nAL alloc: 6 \nIQ alloc: 11 
+L	219	2	map: r14(p49),  = r19(p52), r14(p20), \nprev: r14(p20), \nAL alloc: 6 \nIQ alloc: 11 
+E	220	0	Rn
+S	220	0	Ds
+L	220	1	map:  = r15(p31), r14(p49), \nprev: \nAL alloc: 7 \nIQ alloc: 15 
+L	220	2	map:  = r15(p31), r14(p49), \nprev: \nAL alloc: 7 \nIQ alloc: 15 
+E	200	0	Sc
+S	200	0	Is
+E	218	0	Is
+S	218	0	Rr
+E	199	0	Is
+S	199	0	Rr
+E	216	0	Rr
+S	216	0	X
+L	216	1	\nd:0x249c = fu(a:0x8001fabc, b:0x8001fac2), alu:0b0000, op:0b010
+L	216	2	\nd:0x249c = fu(a:0x8001fabc, b:0x8001fac2), alu:0b0000, op:0b010
+E	197	0	Mt
+S	197	0	Ma
+L	197	1	\n#0x2a = load()
+L	197	2	\n#0x2a = load()
+C	1
+I	229	229	0
+L	229	1	(g:266948,c0)\n
+S	229	0	Np
+I	230	230	0
+L	230	1	(g:266952,c0)\n
+S	230	0	Np
+E	227	0	Np
+S	227	0	F
+E	228	0	Np
+S	228	0	F
+E	226	0	F
+S	226	0	Pd
+L	226	1	optype:0b10 ALU-code:0b0\n
+L	226	2	optype:0b10 ALU-code:0b0\n
+E	224	0	Pd
+S	224	0	Dc
+E	225	0	Pd
+S	225	0	Dc
+L	224	0	00002490: add a4, s3, a4
+L	225	0	00002494: sh a4, 0xfffffffe(a5)
+E	222	0	Dc
+S	222	0	Rn
+E	223	0	Dc
+S	223	0	Rn
+E	221	0	Rn
+S	221	0	Ds
+L	221	1	map:  = r15(p31), r13(p42), \nprev: \nAL alloc: 8 \nIQ alloc: 6 
+L	221	2	map:  = r15(p31), r13(p42), \nprev: \nAL alloc: 8 \nIQ alloc: 6 
+E	219	0	Ds
+S	219	0	Sc
+E	220	0	Ds
+S	220	0	Sc
+E	200	0	Is
+S	200	0	Rr
+E	218	0	Rr
+S	218	0	X
+L	218	1	\nd:0x8001fabe = fu(a:0x8001fabc, b:0x2), alu:0b0000, op:0b000
+L	218	2	\nd:0x8001fabe = fu(a:0x8001fabc, b:0x2), alu:0b0000, op:0b000
+E	199	0	Rr
+S	199	0	X
+L	199	1	\nd:0x3b = fu(a:0x11, b:0x2a), alu:0b0000, op:0b000
+L	199	2	\nd:0x3b = fu(a:0x11, b:0x2a), alu:0b0000, op:0b000
+E	216	0	X
+S	216	0	Rw
+E	197	0	Ma
+S	197	0	Rw
+C	1
+S	229	1	stl
+E	229	0	Np
+S	229	0	F
+S	230	1	stl
+E	230	0	Np
+S	230	0	F
+S	227	1	stl
+E	227	0	F
+S	227	0	Pd
+L	227	1	optype:0b0 ALU-code:0b1100\n
+L	227	2	optype:0b0 ALU-code:0b1100\n
+S	228	1	stl
+E	228	0	F
+S	228	0	Pd
+L	228	1	optype:0b0 ALU-code:0b0\n
+L	228	2	optype:0b0 ALU-code:0b0\n
+S	226	1	stl
+E	226	0	Pd
+S	226	0	Dc
+L	226	0	00002498: bne a5, a3, 0xfffffff0
+S	224	1	stl
+E	224	0	Dc
+S	224	0	Rn
+S	225	1	stl
+E	225	0	Dc
+S	225	0	Rn
+E	222	0	Rn
+S	222	0	Ds
+L	222	1	map: r14(p63),  = r15(p31), \nprev: r14(p49), \nAL alloc: 9 \nIQ alloc: 12 
+L	222	2	map: r14(p63),  = r15(p31), \nprev: r14(p49), \nAL alloc: 9 \nIQ alloc: 12 
+E	223	0	Rn
+S	223	0	Ds
+L	223	1	map: r15(p61),  = r15(p31), \nprev: r15(p31), \nAL alloc: 10 \nIQ alloc: 1 
+L	223	2	map: r15(p61),  = r15(p31), \nprev: r15(p31), \nAL alloc: 10 \nIQ alloc: 1 
+E	221	0	Ds
+S	221	0	Sc
+E	200	0	Rr
+S	200	0	X
+L	200	1	\nd:0x8001fab4 = fu(a:0x8001fab6, b:0x3b)\nop:0b001, size:0b01, signed:0b1
+L	200	2	\nd:0x8001fab4 = fu(a:0x8001fab6, b:0x3b)\nop:0b001, size:0b01, signed:0b1
+E	218	0	X
+S	218	0	Rw
+E	199	0	X
+S	199	0	Rw
+E	197	0	Rw
+S	197	0	Cm
+L	197	1	\nrelease: 
+L	197	2	\nrelease: 
+E	198	0	Rw
+S	198	0	Cm
+L	198	1	\nrelease: 
+L	198	2	\nrelease: 
+C	1
+E	197	0	Cm
+R	197	46320	0
+E	198	0	Cm
+R	198	46321	0
+E	223	0	Ds
+S	223	0	Sc
+E	222	0	Ds
+S	222	0	Sc
+E	221	0	Sc
+S	221	0	Is
+E	202	0	Sc
+S	202	0	Is
+E	200	0	X
+S	200	0	Mt
+L	200	1	\nstore(#0x3b, [#0x2fab4])\n
+L	200	2	\nstore(#0x3b, [#0x2fab4])\n
+E	199	0	Rw
+S	199	0	Cm
+L	199	1	\nrelease: p18, 
+L	199	2	\nrelease: p18, 
+C	1
+E	199	0	Cm
+R	199	46322	0
+I	231	231	0
+L	231	1	(g:266956,c0)\n
+S	231	0	Np
+E	229	1	stl
+E	229	0	F
+S	229	0	F
+E	230	1	stl
+E	230	0	F
+S	230	0	F
+E	227	1	stl
+E	227	0	Pd
+S	227	0	Pd
+L	227	1	optype:0b0 ALU-code:0b1100\n
+L	227	2	optype:0b0 ALU-code:0b1100\n
+E	228	1	stl
+E	228	0	Pd
+S	228	0	Pd
+L	228	1	optype:0b0 ALU-code:0b0\n
+L	228	2	optype:0b0 ALU-code:0b0\n
+E	226	1	stl
+E	226	0	Dc
+S	226	0	Dc
+E	224	1	stl
+E	224	0	Rn
+S	224	0	Rn
+E	225	1	stl
+E	225	0	Rn
+S	225	0	Rn
+E	223	0	Sc
+S	223	0	Is
+E	221	0	Is
+S	221	0	Rr
+E	202	0	Is
+S	202	0	Rr
+E	200	0	Mt
+S	200	0	Ma
+C	1
+S	231	1	stl
+E	231	0	Np
+S	231	0	F
+S	229	1	stl
+E	229	0	F
+S	229	0	Pd
+L	229	1	optype:0b0 ALU-code:0b0\n
+L	229	2	optype:0b0 ALU-code:0b0\n
+S	230	1	stl
+E	230	0	F
+S	230	0	Pd
+L	230	1	optype:0b1 ALU-code:0b1110\n
+L	230	2	optype:0b1 ALU-code:0b1110\n
+S	227	1	stl
+E	227	0	Pd
+S	227	0	Dc
+S	228	1	stl
+E	228	0	Pd
+S	228	0	Dc
+L	227	0	00002488: lhu a4, 0x0(a5)
+L	228	0	0000248c: addi a5, a5, 0x2
+S	226	1	stl
+E	226	0	Dc
+S	226	0	Rn
+E	224	0	Rn
+S	224	0	Ds
+L	224	1	map: r14(p55),  = r19(p52), r14(p63), \nprev: r14(p63), \nAL alloc: 11 \nIQ alloc: 14 
+L	224	2	map: r14(p55),  = r19(p52), r14(p63), \nprev: r14(p63), \nAL alloc: 11 \nIQ alloc: 14 
+E	225	0	Rn
+S	225	0	Ds
+L	225	1	map:  = r15(p61), r14(p55), \nprev: \nAL alloc: 12 \nIQ alloc: 6 
+L	225	2	map:  = r15(p61), r14(p55), \nprev: \nAL alloc: 12 \nIQ alloc: 6 
+E	223	0	Is
+S	223	0	Rr
+E	221	0	Rr
+S	221	0	X
+L	221	1	\nd:0x249c = fu(a:0x8001fabe, b:0x8001fac2), alu:0b0000, op:0b010
+L	221	2	\nd:0x249c = fu(a:0x8001fabe, b:0x8001fac2), alu:0b0000, op:0b010
+E	202	0	Rr
+S	202	0	X
+L	202	1	\nd:0x8001fab6 = fu(a:0x8001fab6, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	202	2	\nd:0x8001fab6 = fu(a:0x8001fab6, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	200	0	Ma
+S	200	0	Rw
+C	1
+I	232	232	0
+L	232	1	(g:266964,c0)\n
+S	232	0	Np
+I	233	233	0
+L	233	1	(g:266968,c0)\n
+S	233	0	Np
+E	231	1	stl
+E	231	0	F
+S	231	0	F
+E	229	1	stl
+E	229	0	Pd
+S	229	0	Pd
+L	229	1	optype:0b0 ALU-code:0b0\n
+L	229	2	optype:0b0 ALU-code:0b0\n
+E	230	1	stl
+E	230	0	Pd
+S	230	0	Pd
+L	230	1	optype:0b1 ALU-code:0b1110\n
+L	230	2	optype:0b1 ALU-code:0b1110\n
+E	227	1	stl
+E	227	0	Dc
+S	227	0	Dc
+E	228	1	stl
+E	228	0	Dc
+S	228	0	Dc
+E	226	1	stl
+E	226	0	Rn
+S	226	0	Rn
+E	225	0	Ds
+S	225	0	Sc
+E	224	0	Ds
+S	224	0	Sc
+E	204	0	Sc
+S	204	0	Is
+E	223	0	Rr
+S	223	0	X
+L	223	1	\nd:0x8001fac0 = fu(a:0x8001fabe, b:0x2), alu:0b0000, op:0b000
+L	223	2	\nd:0x8001fac0 = fu(a:0x8001fabe, b:0x2), alu:0b0000, op:0b000
+E	202	0	X
+S	202	0	Mt
+L	202	1	\n = load([#0x2fab6])
+L	202	2	\n = load([#0x2fab6])
+E	221	0	X
+S	221	0	Rw
+E	200	0	Rw
+S	200	0	Cm
+L	200	1	\nrelease: 
+L	200	2	\nrelease: 
+E	201	0	Rw
+S	201	0	Cm
+L	201	1	\nrelease: 
+L	201	2	\nrelease: 
+C	1
+E	200	0	Cm
+R	200	46323	0
+E	201	0	Cm
+R	201	46324	0
+I	234	234	0
+L	234	1	(g:266972,c0)\n
+S	234	0	Np
+I	235	235	0
+L	235	1	(g:266976,c0)\n
+S	235	0	Np
+E	232	0	Np
+S	232	0	F
+E	233	0	Np
+S	233	0	F
+E	231	0	F
+S	231	0	Pd
+L	231	1	optype:0b10 ALU-code:0b0\n
+L	231	2	optype:0b10 ALU-code:0b0\n
+E	229	0	Pd
+S	229	0	Dc
+E	230	0	Pd
+S	230	0	Dc
+L	229	0	00002490: add a4, s3, a4
+L	230	0	00002494: sh a4, 0xfffffffe(a5)
+E	227	0	Dc
+S	227	0	Rn
+E	228	0	Dc
+S	228	0	Rn
+E	226	0	Rn
+S	226	0	Ds
+L	226	1	map:  = r15(p61), r13(p42), \nprev: \nAL alloc: 13 \nIQ alloc: 1 
+L	226	2	map:  = r15(p61), r13(p42), \nprev: \nAL alloc: 13 \nIQ alloc: 1 
+E	205	0	Sc
+S	205	0	Is
+E	204	0	Is
+S	204	0	Rr
+E	202	0	Mt
+S	202	0	Ma
+L	202	1	\n#0x2c = load()
+L	202	2	\n#0x2c = load()
+E	223	0	X
+S	223	0	Rw
+C	1
+S	234	1	stl
+E	234	0	Np
+S	234	0	F
+S	235	1	stl
+E	235	0	Np
+S	235	0	F
+S	232	1	stl
+E	232	0	F
+S	232	0	Pd
+L	232	1	optype:0b0 ALU-code:0b1100\n
+L	232	2	optype:0b0 ALU-code:0b1100\n
+S	233	1	stl
+E	233	0	F
+S	233	0	Pd
+L	233	1	optype:0b0 ALU-code:0b0\n
+L	233	2	optype:0b0 ALU-code:0b0\n
+S	231	1	stl
+E	231	0	Pd
+S	231	0	Dc
+L	231	0	00002498: bne a5, a3, 0xfffffff0
+S	229	1	stl
+E	229	0	Dc
+S	229	0	Rn
+S	230	1	stl
+E	230	0	Dc
+S	230	0	Rn
+E	227	0	Rn
+S	227	0	Ds
+L	227	1	map: r14(p17),  = r15(p61), \nprev: r14(p55), \nAL alloc: 14 \nIQ alloc: 13 
+L	227	2	map: r14(p17),  = r15(p61), \nprev: r14(p55), \nAL alloc: 14 \nIQ alloc: 13 
+E	228	0	Rn
+S	228	0	Ds
+L	228	1	map: r15(p38),  = r15(p61), \nprev: r15(p61), \nAL alloc: 15 \nIQ alloc: 2 
+L	228	2	map: r15(p38),  = r15(p61), \nprev: r15(p61), \nAL alloc: 15 \nIQ alloc: 2 
+E	226	0	Ds
+S	226	0	Sc
+E	205	0	Is
+S	205	0	Rr
+E	204	0	Rr
+S	204	0	X
+L	204	1	\nd:0x3d = fu(a:0x11, b:0x2c), alu:0b0000, op:0b000
+L	204	2	\nd:0x3d = fu(a:0x11, b:0x2c), alu:0b0000, op:0b000
+E	202	0	Ma
+S	202	0	Rw
+C	1
+E	228	0	Ds
+S	228	0	Sc
+E	227	0	Ds
+S	227	0	Sc
+E	226	0	Sc
+S	226	0	Is
+E	205	0	Rr
+S	205	0	X
+L	205	1	\nd:0x8001fab6 = fu(a:0x8001fab8, b:0x3d)\nop:0b001, size:0b01, signed:0b1
+L	205	2	\nd:0x8001fab6 = fu(a:0x8001fab8, b:0x3d)\nop:0b001, size:0b01, signed:0b1
+E	204	0	X
+S	204	0	Rw
+E	202	0	Rw
+S	202	0	Cm
+L	202	1	\nrelease: 
+L	202	2	\nrelease: 
+E	203	0	Rw
+S	203	0	Cm
+L	203	1	\nrelease: 
+L	203	2	\nrelease: 
+C	1
+E	202	0	Cm
+R	202	46325	0
+E	203	0	Cm
+R	203	46326	0
+I	236	236	0
+L	236	1	(g:266980,c0)\n
+S	236	0	Np
+E	234	1	stl
+E	234	0	F
+S	234	0	F
+E	235	1	stl
+E	235	0	F
+S	235	0	F
+E	232	1	stl
+E	232	0	Pd
+S	232	0	Pd
+L	232	1	optype:0b0 ALU-code:0b1100\n
+L	232	2	optype:0b0 ALU-code:0b1100\n
+E	233	1	stl
+E	233	0	Pd
+S	233	0	Pd
+L	233	1	optype:0b0 ALU-code:0b0\n
+L	233	2	optype:0b0 ALU-code:0b0\n
+E	231	1	stl
+E	231	0	Dc
+S	231	0	Dc
+E	229	1	stl
+E	229	0	Rn
+S	229	0	Rn
+E	230	1	stl
+E	230	0	Rn
+S	230	0	Rn
+E	228	0	Sc
+S	228	0	Is
+E	207	0	Sc
+S	207	0	Is
+E	226	0	Is
+S	226	0	Rr
+E	205	0	X
+S	205	0	Mt
+L	205	1	\nstore(#0x3d, [#0x2fab6])\n
+L	205	2	\nstore(#0x3d, [#0x2fab6])\n
+E	204	0	Rw
+S	204	0	Cm
+L	204	1	\nrelease: p41, 
+L	204	2	\nrelease: p41, 
+C	1
+E	204	0	Cm
+R	204	46327	0
+S	236	1	stl
+E	236	0	Np
+S	236	0	F
+S	234	1	stl
+E	234	0	F
+S	234	0	Pd
+L	234	1	optype:0b0 ALU-code:0b0\n
+L	234	2	optype:0b0 ALU-code:0b0\n
+S	235	1	stl
+E	235	0	F
+S	235	0	Pd
+L	235	1	optype:0b1 ALU-code:0b1110\n
+L	235	2	optype:0b1 ALU-code:0b1110\n
+S	232	1	stl
+E	232	0	Pd
+S	232	0	Dc
+S	233	1	stl
+E	233	0	Pd
+S	233	0	Dc
+L	232	0	00002488: lhu a4, 0x0(a5)
+L	233	0	0000248c: addi a5, a5, 0x2
+S	231	1	stl
+E	231	0	Dc
+S	231	0	Rn
+E	229	0	Rn
+S	229	0	Ds
+L	229	1	map: r14(p36),  = r19(p52), r14(p17), \nprev: r14(p17), \nAL alloc: 16 \nIQ alloc: 1 
+L	229	2	map: r14(p36),  = r19(p52), r14(p17), \nprev: r14(p17), \nAL alloc: 16 \nIQ alloc: 1 
+E	230	0	Rn
+S	230	0	Ds
+L	230	1	map:  = r15(p38), r14(p36), \nprev: \nAL alloc: 17 \nIQ alloc: 4 
+L	230	2	map:  = r15(p38), r14(p36), \nprev: \nAL alloc: 17 \nIQ alloc: 4 
+E	228	0	Is
+S	228	0	Rr
+E	207	0	Is
+S	207	0	Rr
+E	226	0	Rr
+S	226	0	X
+L	226	1	\nd:0x249c = fu(a:0x8001fac0, b:0x8001fac2), alu:0b0000, op:0b010
+L	226	2	\nd:0x249c = fu(a:0x8001fac0, b:0x8001fac2), alu:0b0000, op:0b010
+E	205	0	Mt
+S	205	0	Ma
+C	1
+E	229	0	Ds
+S	229	0	Sc
+E	230	0	Ds
+S	230	0	Sc
+E	228	0	Rr
+S	228	0	X
+L	228	1	\nd:0x8001fac2 = fu(a:0x8001fac0, b:0x2), alu:0b0000, op:0b000
+L	228	2	\nd:0x8001fac2 = fu(a:0x8001fac0, b:0x2), alu:0b0000, op:0b000
+E	207	0	Rr
+S	207	0	X
+L	207	1	\nd:0x8001fab8 = fu(a:0x8001fab8, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	207	2	\nd:0x8001fab8 = fu(a:0x8001fab8, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	226	0	X
+S	226	0	Rw
+E	205	0	Ma
+S	205	0	Rw
+C	1
+I	237	237	0
+L	237	1	(g:266988,c0)\n
+S	237	0	Np
+I	238	238	0
+L	238	1	(g:266992,c0)\n
+S	238	0	Np
+E	236	1	stl
+E	236	0	F
+S	236	0	F
+E	234	1	stl
+E	234	0	Pd
+S	234	0	Pd
+L	234	1	optype:0b0 ALU-code:0b0\n
+L	234	2	optype:0b0 ALU-code:0b0\n
+E	235	1	stl
+E	235	0	Pd
+S	235	0	Pd
+L	235	1	optype:0b1 ALU-code:0b1110\n
+L	235	2	optype:0b1 ALU-code:0b1110\n
+E	232	1	stl
+E	232	0	Dc
+S	232	0	Dc
+E	233	1	stl
+E	233	0	Dc
+S	233	0	Dc
+E	231	1	stl
+E	231	0	Rn
+S	231	0	Rn
+E	209	0	Sc
+S	209	0	Is
+E	207	0	X
+S	207	0	Mt
+L	207	1	\n = load([#0x2fab8])
+L	207	2	\n = load([#0x2fab8])
+E	228	0	X
+S	228	0	Rw
+E	205	0	Rw
+S	205	0	Cm
+L	205	1	\nrelease: 
+L	205	2	\nrelease: 
+E	206	0	Rw
+S	206	0	Cm
+L	206	1	\nrelease: 
+L	206	2	\nrelease: 
+C	1
+E	205	0	Cm
+R	205	46328	0
+E	206	0	Cm
+R	206	46329	0
+I	239	239	0
+L	239	1	(g:266996,c0)\n
+S	239	0	Np
+I	240	240	0
+L	240	1	(g:267000,c0)\n
+S	240	0	Np
+E	237	0	Np
+S	237	0	F
+E	238	0	Np
+S	238	0	F
+E	236	0	F
+S	236	0	Pd
+L	236	1	optype:0b10 ALU-code:0b0\n
+L	236	2	optype:0b10 ALU-code:0b0\n
+E	234	0	Pd
+S	234	0	Dc
+E	235	0	Pd
+S	235	0	Dc
+L	234	0	00002490: add a4, s3, a4
+L	235	0	00002494: sh a4, 0xfffffffe(a5)
+E	232	0	Dc
+S	232	0	Rn
+E	233	0	Dc
+S	233	0	Rn
+E	231	0	Rn
+S	231	0	Ds
+L	231	1	map:  = r15(p38), r13(p42), \nprev: \nAL alloc: 18 \nIQ alloc: 2 
+L	231	2	map:  = r15(p38), r13(p42), \nprev: \nAL alloc: 18 \nIQ alloc: 2 
+E	210	0	Sc
+S	210	0	Is
+E	209	0	Is
+S	209	0	Rr
+E	207	0	Mt
+S	207	0	Ma
+L	207	1	\n#0x2e = load()
+L	207	2	\n#0x2e = load()
+C	1
+S	239	1	stl
+E	239	0	Np
+S	239	0	F
+S	240	1	stl
+E	240	0	Np
+S	240	0	F
+S	237	1	stl
+E	237	0	F
+S	237	0	Pd
+L	237	1	optype:0b0 ALU-code:0b1100\n
+L	237	2	optype:0b0 ALU-code:0b1100\n
+S	238	1	stl
+E	238	0	F
+S	238	0	Pd
+L	238	1	optype:0b0 ALU-code:0b0\n
+L	238	2	optype:0b0 ALU-code:0b0\n
+S	236	1	stl
+E	236	0	Pd
+S	236	0	Dc
+L	236	0	00002498: bne a5, a3, 0xfffffff0
+S	234	1	stl
+E	234	0	Dc
+S	234	0	Rn
+S	235	1	stl
+E	235	0	Dc
+S	235	0	Rn
+E	232	0	Rn
+S	232	0	Ds
+L	232	1	map: r14(p29),  = r15(p38), \nprev: r14(p36), \nAL alloc: 19 \nIQ alloc: 10 
+L	232	2	map: r14(p29),  = r15(p38), \nprev: r14(p36), \nAL alloc: 19 \nIQ alloc: 10 
+E	233	0	Rn
+S	233	0	Ds
+L	233	1	map: r15(p21),  = r15(p38), \nprev: r15(p38), \nAL alloc: 20 \nIQ alloc: 8 
+L	233	2	map: r15(p21),  = r15(p38), \nprev: r15(p38), \nAL alloc: 20 \nIQ alloc: 8 
+E	231	0	Ds
+S	231	0	Sc
+E	210	0	Is
+S	210	0	Rr
+E	209	0	Rr
+S	209	0	X
+L	209	1	\nd:0x3f = fu(a:0x11, b:0x2e), alu:0b0000, op:0b000
+L	209	2	\nd:0x3f = fu(a:0x11, b:0x2e), alu:0b0000, op:0b000
+E	207	0	Ma
+S	207	0	Rw
+C	1
+E	233	0	Ds
+S	233	0	Sc
+E	232	0	Ds
+S	232	0	Sc
+E	231	0	Sc
+S	231	0	Is
+E	210	0	Rr
+S	210	0	X
+L	210	1	\nd:0x8001fab8 = fu(a:0x8001faba, b:0x3f)\nop:0b001, size:0b01, signed:0b1
+L	210	2	\nd:0x8001fab8 = fu(a:0x8001faba, b:0x3f)\nop:0b001, size:0b01, signed:0b1
+E	209	0	X
+S	209	0	Rw
+E	207	0	Rw
+S	207	0	Cm
+L	207	1	\nrelease: 
+L	207	2	\nrelease: 
+E	208	0	Rw
+S	208	0	Cm
+L	208	1	\nrelease: 
+L	208	2	\nrelease: 
+C	1
+E	207	0	Cm
+R	207	46330	0
+E	208	0	Cm
+R	208	46331	0
+I	241	241	0
+L	241	1	(g:267004,c0)\n
+S	241	0	Np
+E	239	1	stl
+E	239	0	F
+S	239	0	F
+E	240	1	stl
+E	240	0	F
+S	240	0	F
+E	237	1	stl
+E	237	0	Pd
+S	237	0	Pd
+L	237	1	optype:0b0 ALU-code:0b1100\n
+L	237	2	optype:0b0 ALU-code:0b1100\n
+E	238	1	stl
+E	238	0	Pd
+S	238	0	Pd
+L	238	1	optype:0b0 ALU-code:0b0\n
+L	238	2	optype:0b0 ALU-code:0b0\n
+E	236	1	stl
+E	236	0	Dc
+S	236	0	Dc
+E	234	1	stl
+E	234	0	Rn
+S	234	0	Rn
+E	235	1	stl
+E	235	0	Rn
+S	235	0	Rn
+E	233	0	Sc
+S	233	0	Is
+E	212	0	Sc
+S	212	0	Is
+E	231	0	Is
+S	231	0	Rr
+E	210	0	X
+S	210	0	Mt
+L	210	1	\nstore(#0x3f, [#0x2fab8])\n
+L	210	2	\nstore(#0x3f, [#0x2fab8])\n
+E	209	0	Rw
+S	209	0	Cm
+L	209	1	\nrelease: p4, 
+L	209	2	\nrelease: p4, 
+C	1
+E	209	0	Cm
+R	209	46332	0
+S	241	1	stl
+E	241	0	Np
+S	241	0	F
+S	239	1	stl
+E	239	0	F
+S	239	0	Pd
+L	239	1	optype:0b0 ALU-code:0b0\n
+L	239	2	optype:0b0 ALU-code:0b0\n
+S	240	1	stl
+E	240	0	F
+S	240	0	Pd
+L	240	1	optype:0b1 ALU-code:0b1110\n
+L	240	2	optype:0b1 ALU-code:0b1110\n
+S	237	1	stl
+E	237	0	Pd
+S	237	0	Dc
+S	238	1	stl
+E	238	0	Pd
+S	238	0	Dc
+L	237	0	00002488: lhu a4, 0x0(a5)
+L	238	0	0000248c: addi a5, a5, 0x2
+S	236	1	stl
+E	236	0	Dc
+S	236	0	Rn
+E	234	0	Rn
+S	234	0	Ds
+L	234	1	map: r14(p58),  = r19(p52), r14(p29), \nprev: r14(p29), \nAL alloc: 21 \nIQ alloc: 2 
+L	234	2	map: r14(p58),  = r19(p52), r14(p29), \nprev: r14(p29), \nAL alloc: 21 \nIQ alloc: 2 
+E	235	0	Rn
+S	235	0	Ds
+L	235	1	map:  = r15(p21), r14(p58), \nprev: \nAL alloc: 22 \nIQ alloc: 0 
+L	235	2	map:  = r15(p21), r14(p58), \nprev: \nAL alloc: 22 \nIQ alloc: 0 
+E	233	0	Is
+S	233	0	Rr
+E	212	0	Is
+S	212	0	Rr
+E	231	0	Rr
+S	231	0	X
+L	231	1	\nd:0x249c = fu(a:0x8001fac2, b:0x8001fac2), alu:0b0000, op:0b010\nBr-pred-miss-ex
+L	231	2	\nd:0x249c = fu(a:0x8001fac2, b:0x8001fac2), alu:0b0000, op:0b010\nBr-pred-miss-ex
+E	210	0	Mt
+S	210	0	Ma
+C	1
+E	235	0	Ds
+S	235	0	Sc
+E	234	0	Ds
+S	234	0	Sc
+E	233	0	Rr
+S	233	0	X
+L	233	1	\nd:0x8001fac4 = fu(a:0x8001fac2, b:0x2), alu:0b0000, op:0b000
+L	233	2	\nd:0x8001fac4 = fu(a:0x8001fac2, b:0x2), alu:0b0000, op:0b000
+E	212	0	Rr
+S	212	0	X
+L	212	1	\nd:0x8001faba = fu(a:0x8001faba, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	212	2	\nd:0x8001faba = fu(a:0x8001faba, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	231	0	X
+S	231	0	Rw
+E	210	0	Ma
+S	210	0	Rw
+C	1
+I	242	242	0
+L	242	1	(g:267012,c0)\n
+S	242	0	Np
+E	241	1	stl
+E	241	0	F
+S	241	0	F
+E	241	0	F
+R	241	0	1
+E	239	1	stl
+E	239	0	Pd
+S	239	0	Pd
+L	239	1	optype:0b0 ALU-code:0b0\n
+L	239	2	optype:0b0 ALU-code:0b0\n
+E	239	0	Pd
+R	239	0	1
+E	240	1	stl
+E	240	0	Pd
+S	240	0	Pd
+L	240	1	optype:0b1 ALU-code:0b1110\n
+L	240	2	optype:0b1 ALU-code:0b1110\n
+E	240	0	Pd
+R	240	0	1
+E	237	1	stl
+E	237	0	Dc
+S	237	0	Dc
+E	237	0	Dc
+R	237	0	1
+E	238	1	stl
+E	238	0	Dc
+S	238	0	Dc
+E	238	0	Dc
+R	238	0	1
+E	236	1	stl
+E	236	0	Rn
+S	236	0	Rn
+E	236	0	Rn
+R	236	0	1
+E	235	0	Sc
+R	235	0	1
+E	234	0	Sc
+R	234	0	1
+E	232	0	Sc
+R	232	0	1
+E	214	0	Sc
+S	214	0	Is
+E	212	0	X
+S	212	0	Mt
+L	212	1	\n = load([#0x2faba])
+L	212	2	\n = load([#0x2faba])
+E	233	0	X
+S	233	0	Rw
+E	233	0	Rw
+R	233	0	1
+C	1
+I	243	243	0
+L	243	1	(g:267016,c0)\n
+S	243	0	Np
+I	244	244	0
+L	244	1	(g:267020,c0)\n
+S	244	0	Np
+E	242	0	Np
+S	242	0	F
+E	215	0	Sc
+S	215	0	Is
+E	214	0	Is
+S	214	0	Rr
+E	212	0	Mt
+S	212	0	Ma
+L	212	1	\n#0x30 = load()
+L	212	2	\n#0x30 = load()
+C	1
+E	243	0	Np
+S	243	0	F
+E	244	0	Np
+S	244	0	F
+E	242	0	F
+S	242	0	Pd
+L	242	1	optype:0b0 ALU-code:0b0\n
+L	242	2	optype:0b0 ALU-code:0b0\n
+E	215	0	Is
+S	215	0	Rr
+E	214	0	Rr
+S	214	0	X
+L	214	1	\nd:0x41 = fu(a:0x11, b:0x30), alu:0b0000, op:0b000
+L	214	2	\nd:0x41 = fu(a:0x11, b:0x30), alu:0b0000, op:0b000
+E	212	0	Ma
+S	212	0	Rw
+C	1
+E	243	0	F
+S	243	0	Pd
+L	243	1	optype:0b0 ALU-code:0b1\n
+L	243	2	optype:0b0 ALU-code:0b1\n
+E	244	0	F
+S	244	0	Pd
+L	244	1	optype:0b10 ALU-code:0b0\n
+L	244	2	optype:0b10 ALU-code:0b0\n
+E	242	0	Pd
+S	242	0	Dc
+L	242	0	0000249c: addi s0/fp, a6, 0x1
+E	215	0	Rr
+S	215	0	X
+L	215	1	\nd:0x8001faba = fu(a:0x8001fabc, b:0x41)\nop:0b001, size:0b01, signed:0b1
+L	215	2	\nd:0x8001faba = fu(a:0x8001fabc, b:0x41)\nop:0b001, size:0b01, signed:0b1
+E	214	0	X
+S	214	0	Rw
+C	1
+S	243	1	stl
+E	243	0	Pd
+S	243	0	Dc
+S	244	1	stl
+E	244	0	Pd
+S	244	0	Dc
+L	243	0	000024a0: sub a3, a1, s4
+L	244	0	000024a4: beq a7, s0/fp, 0xc
+S	242	1	stl
+E	242	0	Dc
+S	242	0	Rn
+E	217	0	Sc
+S	217	0	Is
+E	215	0	X
+S	215	0	Mt
+L	215	1	\nstore(#0x41, [#0x2faba])\n
+L	215	2	\nstore(#0x41, [#0x2faba])\n
+C	1
+E	243	1	stl
+E	243	0	Dc
+S	243	0	Dc
+E	244	1	stl
+E	244	0	Dc
+S	244	0	Dc
+E	242	1	stl
+E	242	0	Rn
+S	242	0	Rn
+E	217	0	Is
+S	217	0	Rr
+E	215	0	Mt
+S	215	0	Ma
+C	1
+E	243	0	Dc
+S	243	0	Rn
+E	244	0	Dc
+S	244	0	Rn
+E	242	0	Rn
+S	242	0	Ds
+L	242	1	map: r8(p28),  = r16(p33), \nprev: r8(p22), \nAL alloc: 19 \nIQ alloc: 8 
+L	242	2	map: r8(p28),  = r16(p33), \nprev: r8(p22), \nAL alloc: 19 \nIQ alloc: 8 
+E	217	0	Rr
+S	217	0	X
+L	217	1	\nd:0x8001fabc = fu(a:0x8001fabc, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	217	2	\nd:0x8001fabc = fu(a:0x8001fabc, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	215	0	Ma
+S	215	0	Rw
+C	1
+E	243	0	Rn
+S	243	0	Ds
+L	243	1	map: r13(p51),  = r11(p15), r20(p44), \nprev: r13(p42), \nAL alloc: 20 \nIQ alloc: 3 
+L	243	2	map: r13(p51),  = r11(p15), r20(p44), \nprev: r13(p42), \nAL alloc: 20 \nIQ alloc: 3 
+E	244	0	Rn
+S	244	0	Ds
+L	244	1	map:  = r17(p9), r8(p28), \nprev: \nAL alloc: 21 \nIQ alloc: 7 
+L	244	2	map:  = r17(p9), r8(p28), \nprev: \nAL alloc: 21 \nIQ alloc: 7 
+E	242	0	Ds
+S	242	0	Sc
+E	219	0	Sc
+S	219	0	Is
+E	217	0	X
+S	217	0	Mt
+L	217	1	\n = load([#0x2fabc])
+L	217	2	\n = load([#0x2fabc])
+C	1
+E	243	0	Ds
+S	243	0	Sc
+E	244	0	Ds
+S	244	0	Sc
+E	242	0	Sc
+S	242	0	Is
+E	220	0	Sc
+S	220	0	Is
+E	219	0	Is
+S	219	0	Rr
+E	217	0	Mt
+S	217	0	Ma
+L	217	1	\n#0x32 = load()
+L	217	2	\n#0x32 = load()
+C	1
+E	243	0	Sc
+S	243	0	Is
+E	242	0	Is
+S	242	0	Rr
+E	220	0	Is
+S	220	0	Rr
+E	219	0	Rr
+S	219	0	X
+L	219	1	\nd:0x43 = fu(a:0x11, b:0x32), alu:0b0000, op:0b000
+L	219	2	\nd:0x43 = fu(a:0x11, b:0x32), alu:0b0000, op:0b000
+E	217	0	Ma
+S	217	0	Rw
+C	1
+E	244	0	Sc
+S	244	0	Is
+E	243	0	Is
+S	243	0	Rr
+E	242	0	Rr
+S	242	0	X
+L	242	1	\nd:0x3 = fu(a:0x2, b:0x1), alu:0b0000, op:0b000
+L	242	2	\nd:0x3 = fu(a:0x2, b:0x1), alu:0b0000, op:0b000
+E	220	0	Rr
+S	220	0	X
+L	220	1	\nd:0x8001fabc = fu(a:0x8001fabe, b:0x43)\nop:0b001, size:0b01, signed:0b1
+L	220	2	\nd:0x8001fabc = fu(a:0x8001fabe, b:0x43)\nop:0b001, size:0b01, signed:0b1
+E	219	0	X
+S	219	0	Rw
+E	210	0	Rw
+S	210	0	Cm
+L	210	1	\nrelease: 
+L	210	2	\nrelease: 
+E	211	0	Rw
+S	211	0	Cm
+L	211	1	\nrelease: 
+L	211	2	\nrelease: 
+C	1
+E	210	0	Cm
+R	210	46333	0
+E	211	0	Cm
+R	211	46334	0
+E	222	0	Sc
+S	222	0	Is
+E	244	0	Is
+S	244	0	Rr
+E	243	0	Rr
+S	243	0	X
+L	243	1	\nd:0x8001fad4 = fu(a:0x8001fab0, b:0xffffffdc), alu:0b0001, op:0b000
+L	243	2	\nd:0x8001fad4 = fu(a:0x8001fab0, b:0xffffffdc), alu:0b0001, op:0b000
+E	220	0	X
+S	220	0	Mt
+L	220	1	\nstore(#0x43, [#0x2fabc])\n
+L	220	2	\nstore(#0x43, [#0x2fabc])\n
+E	242	0	X
+S	242	0	Rw
+E	212	0	Rw
+S	212	0	Cm
+L	212	1	\nrelease: 
+L	212	2	\nrelease: 
+E	213	0	Rw
+S	213	0	Cm
+L	213	1	\nrelease: 
+L	213	2	\nrelease: 
+C	1
+E	212	0	Cm
+R	212	46335	0
+E	213	0	Cm
+R	213	46336	0
+E	222	0	Is
+S	222	0	Rr
+E	244	0	Rr
+S	244	0	X
+L	244	1	\nd:0x24a8 = fu(a:0x9, b:0x3), alu:0b0000, op:0b010
+L	244	2	\nd:0x24a8 = fu(a:0x9, b:0x3), alu:0b0000, op:0b010
+E	220	0	Mt
+S	220	0	Ma
+E	243	0	X
+S	243	0	Rw
+E	214	0	Rw
+S	214	0	Cm
+L	214	1	\nrelease: p7, 
+L	214	2	\nrelease: p7, 
+E	215	0	Rw
+S	215	0	Cm
+L	215	1	\nrelease: p35, 
+L	215	2	\nrelease: p35, 
+C	1
+E	214	0	Cm
+R	214	46337	0
+E	215	0	Cm
+R	215	46338	0
+E	222	0	Rr
+S	222	0	X
+L	222	1	\nd:0x8001fabe = fu(a:0x8001fabe, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	222	2	\nd:0x8001fabe = fu(a:0x8001fabe, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	244	0	X
+S	244	0	Rw
+E	220	0	Ma
+S	220	0	Rw
+E	216	0	Rw
+S	216	0	Cm
+L	216	1	\nrelease: p37, 
+L	216	2	\nrelease: p37, 
+E	217	0	Rw
+S	217	0	Cm
+L	217	1	\nrelease: 
+L	217	2	\nrelease: 
+C	1
+E	216	0	Cm
+R	216	46339	0
+E	217	0	Cm
+R	217	46340	0
+E	222	0	X
+S	222	0	Mt
+L	222	1	\n = load([#0x2fabe])
+L	222	2	\n = load([#0x2fabe])
+E	218	0	Rw
+S	218	0	Cm
+L	218	1	\nrelease: 
+L	218	2	\nrelease: 
+E	219	0	Rw
+S	219	0	Cm
+L	219	1	\nrelease: p3, 
+L	219	2	\nrelease: p3, 
+C	1
+E	218	0	Cm
+R	218	46341	0
+E	219	0	Cm
+R	219	46342	0
+E	224	0	Sc
+S	224	0	Is
+E	222	0	Mt
+S	222	0	Ma
+L	222	1	\n#0x34 = load()
+L	222	2	\n#0x34 = load()
+E	220	0	Rw
+S	220	0	Cm
+L	220	1	\nrelease: p26, 
+L	220	2	\nrelease: p26, 
+E	221	0	Rw
+S	221	0	Cm
+L	221	1	\nrelease: p20, 
+L	221	2	\nrelease: p20, 
+C	1
+E	220	0	Cm
+R	220	46343	0
+E	221	0	Cm
+R	221	46344	0
+E	225	0	Sc
+S	225	0	Is
+E	224	0	Is
+S	224	0	Rr
+E	222	0	Ma
+S	222	0	Rw
+C	1
+E	225	0	Is
+S	225	0	Rr
+E	224	0	Rr
+S	224	0	X
+L	224	1	\nd:0x45 = fu(a:0x11, b:0x34), alu:0b0000, op:0b000
+L	224	2	\nd:0x45 = fu(a:0x11, b:0x34), alu:0b0000, op:0b000
+E	222	0	Rw
+S	222	0	Cm
+L	222	1	\nrelease: 
+L	222	2	\nrelease: 
+E	223	0	Rw
+S	223	0	Cm
+L	223	1	\nrelease: 
+L	223	2	\nrelease: 
+C	1
+E	222	0	Cm
+R	222	46345	0
+E	223	0	Cm
+R	223	46346	0
+E	225	0	Rr
+S	225	0	X
+L	225	1	\nd:0x8001fabe = fu(a:0x8001fac0, b:0x45)\nop:0b001, size:0b01, signed:0b1
+L	225	2	\nd:0x8001fabe = fu(a:0x8001fac0, b:0x45)\nop:0b001, size:0b01, signed:0b1
+E	224	0	X
+S	224	0	Rw
+C	1
+E	227	0	Sc
+S	227	0	Is
+E	225	0	X
+S	225	0	Mt
+L	225	1	\nstore(#0x45, [#0x2fabe])\n
+L	225	2	\nstore(#0x45, [#0x2fabe])\n
+E	224	0	Rw
+S	224	0	Cm
+L	224	1	\nrelease: 
+L	224	2	\nrelease: 
+C	1
+E	224	0	Cm
+R	224	46347	0
+E	227	0	Is
+S	227	0	Rr
+E	225	0	Mt
+S	225	0	Ma
+C	1
+E	227	0	Rr
+S	227	0	X
+L	227	1	\nd:0x8001fac0 = fu(a:0x8001fac0, b:0x0)\nop:0b000, size:0b01, signed:0b0
+L	227	2	\nd:0x8001fac0 = fu(a:0x8001fac0, b:0x0)\nop:0b000, size:0b01, signed:0b0
+E	225	0	Ma
+S	225	0	Rw
+C	1
+E	229	0	Sc
+S	229	0	Is
+E	227	0	X
+S	227	0	Mt
+L	227	1	\n = load([#0x2fac0])
+L	227	2	\n = load([#0x2fac0])
+E	225	0	Rw
+S	225	0	Cm
+L	225	1	\nrelease: 
+L	225	2	\nrelease: 
+E	226	0	Rw
+S	226	0	Cm
+L	226	1	\nrelease: 
+L	226	2	\nrelease: 
+C	1
+E	225	0	Cm
+R	225	46348	0
+E	226	0	Cm
+R	226	46349	0
+E	230	0	Sc
+S	230	0	Is
+E	229	0	Is
+S	229	0	Rr
+E	227	0	Mt
+S	227	0	Ma
+L	227	1	\n#0x36 = load()
+L	227	2	\n#0x36 = load()
+C	1
+E	230	0	Is
+S	230	0	Rr
+E	229	0	Rr
+S	229	0	X
+L	229	1	\nd:0x47 = fu(a:0x11, b:0x36), alu:0b0000, op:0b000
+L	229	2	\nd:0x47 = fu(a:0x11, b:0x36), alu:0b0000, op:0b000
+E	227	0	Ma
+S	227	0	Rw
+C	1
+E	230	0	Rr
+S	230	0	X
+L	230	1	\nd:0x8001fac0 = fu(a:0x8001fac2, b:0x47)\nop:0b001, size:0b01, signed:0b1
+L	230	2	\nd:0x8001fac0 = fu(a:0x8001fac2, b:0x47)\nop:0b001, size:0b01, signed:0b1
+E	229	0	X
+S	229	0	Rw
+E	227	0	Rw
+S	227	0	Cm
+L	227	1	\nrelease: 
+L	227	2	\nrelease: 
+E	228	0	Rw
+S	228	0	Cm
+L	228	1	\nrelease: 
+L	228	2	\nrelease: 
+C	1
+E	227	0	Cm
+R	227	46350	0
+E	228	0	Cm
+R	228	46351	0
+E	230	0	X
+S	230	0	Mt
+L	230	1	\nstore(#0x47, [#0x2fac0])\n
+L	230	2	\nstore(#0x47, [#0x2fac0])\n
+E	229	0	Rw
+S	229	0	Cm
+L	229	1	\nrelease: p55, 
+L	229	2	\nrelease: p55, 
+C	1
+E	229	0	Cm
+R	229	46352	0
+E	230	0	Mt
+S	230	0	Ma
+C	1
+E	230	0	Ma
+S	230	0	Rw
+C	1
+E	230	0	Rw
+S	230	0	Cm
+L	230	1	\nrelease: 
+L	230	2	\nrelease: 
+E	231	0	Rw
+S	231	0	Cm
+L	231	1	\nrelease: 
+L	231	2	\nrelease: 
+C	1
+E	230	0	Cm
+R	230	46353	0
+E	231	0	Cm
+R	231	46354	0
+E	242	0	Rw
+S	242	0	Cm
+L	242	1	\nrelease: 
+L	242	2	\nrelease: 
+E	243	0	Rw
+S	243	0	Cm
+L	243	1	\nrelease: 
+L	243	2	\nrelease: 
+C	1
+E	242	0	Cm
+R	242	46355	0
+E	243	0	Cm
+R	243	46356	0
+E	244	0	Rw
+S	244	0	Cm
+L	244	1	\nrelease: p22, 
+L	244	2	\nrelease: p22, 
+C	1
+E	244	0	Cm
+R	244	46357	0
