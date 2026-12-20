@@ -186,12 +186,14 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
       val redirect = Input(new Redirect)
       val train    = Input(Bool()) // BTB and PHT: conditional branch at 0x1000, taken to 0x1000
       val out      = Output(Vec(c.renameWidth, new MicroOp))
+      val outRas   = Output(Vec(c.renameWidth, new RasSnapshot))
     })
     val mem = Module(new IdealICache(words, 0x1000))
     mem.init.valid := false.B
     mem.init.bits  := DontCare
     val fe  = Module(new Frontend)
     fe.io.imem <> mem.io
+    io.outRas      := fe.io.outRas
     fe.io.active   := !io.train
     fe.io.stall    := io.stall
     fe.io.redirect := io.redirect
@@ -324,8 +326,8 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
       for (_ <- 0 until 40 if !seen) {
         val o = dut.io.out(0)
         if (o.valid.peek().litToBoolean && o.pc.peek().litValue == 0x1000) {
-          o.rasSnap.sp.expect(1.U)
-          o.rasSnap.stack(0).expect(0x1004.U)
+          dut.io.outRas(0).sp.expect(1.U)
+          dut.io.outRas(0).stack(0).expect(0x1004.U)
           seen = true
         }
         dut.clock.step()

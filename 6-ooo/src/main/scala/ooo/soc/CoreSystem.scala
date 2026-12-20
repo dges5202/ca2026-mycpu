@@ -71,7 +71,9 @@ class CoreSystem(
   core.io.stall                           := false.B
   core.io.msip                            := clint.io.msip
   core.io.mtip                            := clint.io.mtip
-  core.io.meip                            := simCtrl.io.meip || uart.io.irq
+  // From a register: the UART's interrupt comes from its receive queue, a long way from the core's trap logic. It is a
+  // level, and software clears it by reading the queue, so one cycle later changes nothing for a program.
+  core.io.meip                            := RegNext(simCtrl.io.meip || uart.io.irq, false.B)
   core.io.time                            := clint.io.time
   core.io.memInit                         := io.memInit
   core.io.recoveryStart.valid             := false.B

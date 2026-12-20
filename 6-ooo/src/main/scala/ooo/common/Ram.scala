@@ -41,13 +41,38 @@ class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtMo
 object LutRam {
   /** The data read at each address; `write` is the write port. */
   def apply(depth: Int, width: Int, raddr: Seq[UInt], write: Valid[LutRamWrite], clock: Clock, init: BigInt = 0): Seq[UInt] = {
-    val m = Module(new LutRam(depth, width, raddr.size, init))
-    m.clock := clock
-    m.raddr := VecInit(raddr.map(a => a.pad(log2Ceil(depth))(log2Ceil(depth) - 1, 0))).asUInt
-    m.wen   := write.valid
-    m.waddr := write.bits.addr
-    m.wdata := write.bits.data
-    raddr.indices.map(r => m.rdata(width * (r + 1) - 1, width * r))
+    // A LUT RAM primitive deeper than 64 has one read port besides the write port, and Vivado then gives up on several
+    // reads: one copy for each. Vivado takes at most 16 ports on one memory: copies of at most 12 reads.
+    val perCopy = if (depth > 64) 1 else raddr.size min 12
+    raddr.grouped(perCopy).toSeq.flatMap { rs =>
+      val m = Module(new LutRam(depth, width, rs.size, init))
+      m.clock := clock
+      m.raddr := VecInit(rs.map(a => a.pad(log2Ceil(depth))(log2Ceil(depth) - 1, 0))).asUInt
+      m.wen   := write.valid
+      m.waddr := write.bits.addr
+      m.wdata := write.bits.data
+      rs.indices.map(r => m.rdata(width * (r + 1) - 1, width * r))
+    }
+  }
+}
+
+/** LUT RAM with several write ports: a LUT RAM has one, so each port writes its own copy, and a small table in flip-flops says
+  * which copy was written last for each address (live value table, as RSD's `DistributedMultiPortRAM`). Of two writes
+  * to one address in a cycle the later port counts.
+  */
+object MultiWriteRam {
+  def apply(depth: Int, width: Int, raddr: Seq[UInt], writes: Seq[Valid[LutRamWrite]], clock: Clock): Seq[UInt] = {
+    val copies = writes.map(w => LutRam(depth, width, raddr, w, clock))
+    if (writes.size == 1) copies.head
+    else {
+      val last = RegInit(VecInit(Seq.fill(depth)(0.U(log2Ceil(writes.size).W))))
+      val sel  = writes.map(w => Mux(w.valid, UIntToOH(w.bits.addr, depth), 0.U(depth.W)))
+      for (a <- 0 until depth; (m, p) <- sel.zipWithIndex) when(m(a))(last(a) := p.U)
+      raddr.indices.map { r =>
+        val from = last(raddr(r))
+        Mux1H(copies.zipWithIndex.map { case (d, p) => (from === p.U) -> d(r) })
+      }
+    }
   }
 }
 

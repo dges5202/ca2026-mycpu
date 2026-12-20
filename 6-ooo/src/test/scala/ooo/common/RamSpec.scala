@@ -15,6 +15,15 @@ class LutRamHarness extends Module {
   LutRam(16, 5, io.raddr, io.write, clock, init = 9).zip(io.rdata).foreach { case (d, o) => o := d }
 }
 
+class MultiWriteRamHarness extends Module {
+  val io = IO(new Bundle {
+    val raddr = Input(Vec(2, UInt(4.W)))
+    val rdata = Output(Vec(2, UInt(5.W)))
+    val write = Input(Vec(3, Valid(new LutRamWrite(16, 5))))
+  })
+  MultiWriteRam(16, 5, io.raddr, io.write, clock).zip(io.rdata).foreach { case (d, o) => o := d }
+}
+
 class BlockRamHarness extends Module {
   val a = IO(new BlockRamPort(16, 4))
   val b = IO(new BlockRamPort(16, 4))
@@ -36,6 +45,24 @@ class RamSpec extends AnyFlatSpec with ChiselSim {
         r.zipWithIndex.foreach { case (x, i) => dut.io.rdata(i).expect(model(x).U) }
         dut.clock.step()
         if (en) model(w) = d
+      }
+    }
+  }
+
+  "MultiWriteRam" should "read the last write to an address, whichever port wrote it" in {
+    simulate(new MultiWriteRamHarness) { dut =>
+      val rnd   = new scala.util.Random(3)
+      val model = Array.fill(16)(0)
+      dut.io.write.foreach(_.valid.poke(false.B))
+      dut.reset.poke(true.B); dut.clock.step(); dut.reset.poke(false.B)
+      for (_ <- 0 until 600) {
+        val r = Seq.fill(2)(rnd.nextInt(16))
+        val w = Seq.fill(3)((rnd.nextBoolean(), rnd.nextInt(16), rnd.nextInt(32)))
+        r.zipWithIndex.foreach { case (x, i) => dut.io.raddr(i).poke(x.U) }
+        w.zip(dut.io.write).foreach { case ((en, a, d), p) => p.valid.poke(en.B); p.bits.addr.poke(a.U); p.bits.data.poke(d.U) }
+        r.zipWithIndex.foreach { case (x, i) => dut.io.rdata(i).expect(model(x).U) }
+        dut.clock.step()
+        w.foreach { case (en, a, d) => if (en) model(a) = d }
       }
     }
   }

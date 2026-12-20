@@ -245,7 +245,6 @@ class Core(
   val exMispTarget = Reg(UInt(32.W))
   val exMispPc     = Reg(UInt(32.W)) // only for io.brMissExecPc
   val exMispGh     = Reg(UInt(c.historyBits.W))
-  val exMispRas    = Reg(new RasSnapshot)
 
   // Back-end stages of every issue lane (int, complex, load, store): SC (select) -> IS -> RR -> EX, then
   // int WB; mem MT, MA, WB; complex EX2, EX3, WB (D-016, RSD *BackEnd).
@@ -351,8 +350,11 @@ class Core(
   frontend.io.rasRestore.bits := Mux(
     recovery.io.rasRestore.valid,
     recovery.io.rasRestore.bits,
-    Mux(fiValid, fiInfo.rasSnap, Mux(violValid, violInfo.rasSnap, Mux(takeRefetch, lsq.io.headRas, exMispRas)))
+    rob.io.ras
   )
+  // The instruction to recover at has just completed, or is the ROB head, so its ROB entry is still its own.
+  rob.io.rasIdx := AgeTag.index(
+    Mux(fiValid, fiInfo.robTag, Mux(violValid, violInfo.robTag, Mux(takeRefetch, rob.io.headTag, exMispTag))), c.robTagBits)
 
   val dispReady =
     !serStall && !recovery.io.busy && !exMispValid && !violValid && !takeTrap && !takeRefetch && !mretRedir &&
@@ -383,6 +385,7 @@ class Core(
     val isTrapUop = u.exception // ecall/ebreak / fetch fault
     val v = u.valid && dispReady
     rob.io.enq(i).valid          := v
+    rob.io.enqRas(i)             := frontend.io.outRas(i)
     rob.io.enq(i).bits.pc        := u.pc
     rob.io.enq(i).bits.inst      := u.inst
     rob.io.enq(i).bits.lrd       := u.lrd
@@ -608,7 +611,6 @@ class Core(
   lsq.io.loadExec(0).bits.mdpWait  := ldU.mdpWait
   lsq.io.loadExec(0).bits.pc       := ldU.pc
   lsq.io.loadExec(0).bits.ghSnap   := ldU.ghSnap
-  lsq.io.loadExec(0).bits.rasSnap  := ldU.rasSnap
   lsq.io.loadExec(0).bits.serial   := ldU.devSerial
   // RSD `MemoryTagAccessStage`: a device load that was not renamed serialized does not access the device;
   // it completes marked for refetch, and is fetched again from the ROB head (D-092).
@@ -679,7 +681,6 @@ class Core(
   exMispTarget := wbTarget(mispSel)
   // RSD `Gshare`: a mispredicted conditional branch restores its history with its real direction shifted in
   exMispGh := Mux(mispU.isBranch, Cat(mispU.ghSnap(c.historyBits - 2, 0), wbTaken(mispSel).asUInt), mispU.ghSnap)
-  exMispRas    := mispU.rasSnap
 
   // ==== Load lane after EX: MT (LSQ read), MA, WB ====
   // A serialize op takes the same stages, so the LSQ returns no load in the cycle it is in MT. Younger

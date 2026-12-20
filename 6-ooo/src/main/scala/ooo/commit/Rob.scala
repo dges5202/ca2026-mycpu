@@ -3,7 +3,7 @@ package ooo.commit
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{AgeTag, CommitRecord, LutRam, LutRamWrite, UndoRecord}
+import ooo.common.{AgeTag, CommitRecord, LutRam, LutRamWrite, RasSnapshot, UndoRecord}
 import ooo.config.CoreConfig
 
 class RobEnq(implicit c: CoreConfig) extends Bundle {
@@ -58,6 +58,11 @@ class Rob(implicit c: CoreConfig) extends Module {
 
   val io = IO(new Bundle {
     val enq       = Input(Vec(c.renameWidth, Valid(new RobEnq)))
+    /** With `enq`: the RAS after the instruction. */
+    val enqRas    = Input(Vec(c.renameWidth, new RasSnapshot))
+    /** The RAS that came with the entry `rasIdx`, until another instruction takes the entry. */
+    val rasIdx    = Input(UInt(idxBits.W))
+    val ras       = Output(new RasSnapshot)
     val enqReady  = Output(Bool())
     val enqTags   = Output(Vec(c.renameWidth, UInt(c.robTagBits.W)))
     val complete  = Input(Vec(nCmp, Valid(new RobComplete)))
@@ -109,6 +114,9 @@ class Rob(implicit c: CoreConfig) extends Module {
   private def bankOf(i: UInt): UInt = if (bankBits == 0) 0.U(1.W) else i(bankBits - 1, 0)
   private def rowOf(i: UInt): UInt  = i(idxBits - 1, bankBits)
   private val bankWr     = Wire(Vec(nBanks, Valid(new LutRamWrite(1 << rowBits, (new RobEnq).getWidth))))
+  private val rasWr      = Wire(Vec(nBanks, Valid(new LutRamWrite(1 << rowBits, (new RasSnapshot).getWidth))))
+  io.ras := VecInit(rasWr.map(w => LutRam(1 << rowBits, (new RasSnapshot).getWidth, Seq(rowOf(io.rasIdx)), w, clock).head))(
+    bankOf(io.rasIdx)).asTypeOf(new RasSnapshot)
   private val walkFrom   = Wire(UInt(idxBits.W)) // the lowest entry that the walk reads
   private val bankRd     = (0 until nBanks).map { b =>
     // the entry of bank b among the nBanks entries from `from`
@@ -157,6 +165,9 @@ class Rob(implicit c: CoreConfig) extends Module {
     bankWr(b).valid     := sel.asUInt.orR
     bankWr(b).bits.addr := Mux1H(sel, allocIdxs.map(rowOf))
     bankWr(b).bits.data := Mux1H(sel, io.enq.map(_.bits.asUInt))
+    rasWr(b).valid      := bankWr(b).valid
+    rasWr(b).bits.addr  := bankWr(b).bits.addr
+    rasWr(b).bits.data  := Mux1H(sel, io.enqRas.map(_.asUInt))
   }
   when(io.enqReady && nEnq =/= 0.U) {
     tailIdx  := aIdx

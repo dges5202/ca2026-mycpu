@@ -3,7 +3,7 @@ package ooo.mem
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{AgeTag, CommitRecord, LutRam, LutRamWrite, RasSnapshot}
+import ooo.common.{AgeTag, CommitRecord, LutRam, LutRamWrite}
 import ooo.config.CoreConfig
 
 class SqEntry(implicit c: CoreConfig) extends Bundle {
@@ -41,7 +41,6 @@ class LqEntry(implicit c: CoreConfig) extends Bundle {
 class LoadRestart(implicit c: CoreConfig) extends Bundle {
   val pc      = UInt(32.W)
   val ghSnap  = UInt(c.historyBits.W)
-  val rasSnap = new RasSnapshot
 }
 
 class StoreExecReq(implicit c: CoreConfig) extends Bundle {
@@ -61,7 +60,6 @@ class LoadExecReq(implicit c: CoreConfig) extends Bundle {
   val mdpWait  = Bool()
   val pc       = UInt(32.W)
   val ghSnap   = UInt(c.historyBits.W)
-  val rasSnap  = new RasSnapshot
   val serial   = Bool()
 }
 
@@ -76,7 +74,6 @@ class LsqViolation(implicit c: CoreConfig) extends Bundle {
   val robTag  = UInt(c.robTagBits.W)
   val pc      = UInt(32.W)
   val ghSnap  = UInt(c.historyBits.W)
-  val rasSnap = new RasSnapshot
 }
 
 /** Same-cycle peek of a committed store's mem payload (for commitTrace). */
@@ -146,7 +143,6 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     val robHeadTag  = Input(UInt(c.robTagBits.W))
     /** History and RAS snapshot of the load at the ROB head, for a device-load refetch (D-092). */
     val headGh      = Output(UInt(c.historyBits.W))
-    val headRas     = Output(new RasSnapshot)
     /** For the cycle accounting: the load at the ROB head missed the D$ / is a device load, and has no data yet. */
     val headMiss    = Output(Bool())
     val headDev     = Output(Bool())
@@ -464,7 +460,6 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
       val r = Wire(new LoadRestart)
       r.pc      := le.bits.pc
       r.ghSnap  := le.bits.ghSnap
-      r.rasSnap := le.bits.rasSnap
       val hit = VecInit(lq.map(e => e.valid && e.robTag === le.bits.robTag))
       w.valid     := le.valid && hit.asUInt.orR
       w.bits.addr := OHToUInt(hit)
@@ -480,7 +475,6 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     }
   }
   io.headGh  := restart(0).ghSnap
-  io.headRas := restart(0).rasSnap
   private def headLoad(p: LqEntry => Bool): Bool =
     VecInit(lq.zip(headOh).map { case (e, h) => h && e.addrValid && !e.done && p(e) }).asUInt.orR
   io.forwarded := respFire && allFwd
@@ -494,7 +488,9 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   val ordHit = VecInit(lq.map { le => // an applied store is older and overlaps
     VecInit((0 until c.storeIssueWidth).map { p =>
       val st = stg(p)
-      applyV(p) && AgeTag.isOlder(st.robTag, le.robTag, c.robTagBits) && wordOf(st.addr) === wordOf(le.addr) &&
+      // Not gated by the flush: a load that a flushed store overtakes is younger than that store, so the core drops the
+      // violation with the same flush, and an older one is found first.
+      stgV(p) && AgeTag.isOlder(st.robTag, le.robTag, c.robTagBits) && wordOf(st.addr) === wordOf(le.addr) &&
         (lanes(st.addr, st.size) & lanes(le.addr, le.size)) =/= 0.U
     }).asUInt.orR && le.valid
   })
@@ -512,7 +508,6 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   io.violation.bits.robTag  := viol._3
   io.violation.bits.pc      := restart(1).pc
   io.violation.bits.ghSnap  := restart(1).ghSnap
-  io.violation.bits.rasSnap := restart(1).rasSnap
 
   // ---- LQ entry updates (later `when`s win) ----
   val allocMask = Wire(Vec(c.renameWidth, UInt(c.lqEntries.W)))

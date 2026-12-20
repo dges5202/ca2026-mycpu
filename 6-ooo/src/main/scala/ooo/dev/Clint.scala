@@ -96,11 +96,13 @@ class Clint(tickDivisor: Int = 1) extends Module {
   // timer interrupt is pending, from the two 64-bit registers alone, so it needs no acknowledge
   // (handout §T3.5; bootcamp 2.4 for `Cat` and bit ranges; Privileged spec §3.2.1, "Machine
   // Timer Registers", for when the interrupt is pending).
+  val mtimecmp_next = WireDefault(mtimecmp)
   when(write && at(MtimecmpLo)){
-    mtimecmp := Cat(mtimecmp(63, 32), wdata(31, 0))
+    mtimecmp_next := Cat(mtimecmp(63, 32), wdata(31, 0))
   }.elsewhen(write && at(MtimecmpHi)){
-    mtimecmp := Cat(wdata(31, 0), mtimecmp(31, 0))
+    mtimecmp_next := Cat(wdata(31, 0), mtimecmp(31, 0))
   }
+  mtimecmp := mtimecmp_next
 
   val mtime_default = WireDefault(mtime)
   when(write && at(MtimeLo)){
@@ -109,9 +111,12 @@ class Clint(tickDivisor: Int = 1) extends Module {
     mtime_default := Cat(wdata(31, 0), mtime(31, 0))
   }
 
-  mtime := Mux(tick, mtime_default + 1.U, mtime_default)
+  val mtime_next = Mux(tick, mtime_default + 1.U, mtime_default)
+  mtime := mtime_next
 
-  io.mtip := mtime >= mtimecmp
+  // The same as `mtime >= mtimecmp` in every cycle, but from a register: the 64-bit comparison is on the values that the
+  // two registers are about to take, not in front of the core's interrupt logic.
+  io.mtip := RegNext(mtime_next >= mtimecmp_next, false.B)
 }
 
 object Clint {

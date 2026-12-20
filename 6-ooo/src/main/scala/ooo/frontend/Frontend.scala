@@ -36,6 +36,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val serialNext = Input(Bool())
     val stall    = Input(Bool()) // the back end cannot take the group in RN
     val out      = Output(Vec(c.renameWidth, new MicroOp))
+    /** With `out`: the RAS after the instruction, to restore after a recovery at it (D-012, D-073). */
+    val outRas   = Output(Vec(c.renameWidth, new RasSnapshot))
     val undo     = Input(Vec(c.renameWidth, new UndoRecord))
     val commit   = Input(Vec(c.commitWidth, Valid(new CommitRecord)))
     val decodeRedirect = Output(new Redirect)
@@ -73,6 +75,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
   val extraI  = Seq.fill(c.frontEndStages - 5)(Reg(Vec(c.fetchWidth, new PredictedInst)))
   val idU     = RegInit(VecInit(Seq.fill(c.renameWidth)(0.U.asTypeOf(new MicroOp))))
   val rnU     = RegInit(VecInit(Seq.fill(c.renameWidth)(0.U.asTypeOf(new MicroOp))))
+  val rnRas   = Reg(Vec(c.renameWidth, new RasSnapshot))
+  io.outRas  := rnRas
   val rnRedir = RegInit(0.U.asTypeOf(new Redirect)) // correction found in ID by the group now in RN
   val rnInfoPc   = RegInit(0.U(32.W))
   val rnInfoKind = RegInit(0.U(2.W))
@@ -184,7 +188,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
   }
   for (i <- 0 until c.renameWidth) {
     val fromOp = (0 to i).map(j => rasOpOh(j)).reduce(_ || _)
-    afterKill(i).rasSnap := Mux(fromOp, rasAfter, bp.io.rasSnap)
+    when(!stall)(rnRas(i) := Mux(fromOp, rasAfter, bp.io.rasSnap))
   }
 
   when(!stall) {

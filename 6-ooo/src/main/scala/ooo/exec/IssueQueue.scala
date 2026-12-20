@@ -3,8 +3,23 @@ package ooo.exec
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{AgeTag, MicroOp}
+import ooo.common.{AgeTag, LutRamWrite, MicroOp, MultiWriteRam}
 import ooo.config.CoreConfig
+
+/** What the select logic looks at in every entry, in flip-flops; the whole uop is in LUT RAM and only read when it issues. */
+class IqEntry(implicit c: CoreConfig) extends Bundle {
+  val robTag    = UInt(c.robTagBits.W)
+  val prs1      = UInt(c.prfIdxBits.W)
+  val prs2      = UInt(c.prfIdxBits.W)
+  val waitRs1   = Bool() // has a source register that is not x0
+  val waitRs2   = Bool()
+  val serialize = Bool()
+  val onIntLane = Bool()
+  val isComplex = Bool()
+  val isDivOp   = Bool()
+  val onLoadLane = Bool()
+  val isStore   = Bool()
+}
 
 /** Parameterized unified Issue Queue (wakeup from PRF readyMask, age-tag flush).
   *
@@ -46,7 +61,7 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   })
 
   val valids  = RegInit(VecInit(Seq.fill(c.iqEntries)(false.B)))
-  val entries = Reg(Vec(c.iqEntries, new MicroOp))
+  val entries = Reg(Vec(c.iqEntries, new IqEntry))
 
   // Free list. Pointers wrap by themselves, so the size must be a power of two.
   require(isPow2(c.iqEntries) && c.iqEntries >= 2)
@@ -70,24 +85,24 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   // Readiness per entry
   val readyVec = VecInit((0 until c.iqEntries).map { i =>
     val e   = entries(i)
-    val r1  = !e.hasRs1 || e.prs1 === 0.U || io.readyMask(e.prs1)
-    val r2  = !e.hasRs2 || e.prs2 === 0.U || io.readyMask(e.prs2)
+    val r1  = !e.waitRs1 || io.readyMask(e.prs1)
+    val r2  = !e.waitRs2 || io.readyMask(e.prs2)
     val atHead = !e.serialize || e.robTag === io.robHeadTag
     valids(i) && r1 && r2 && atHead && !io.issueBlock
   })
 
   // Select: one picker per class. The classes are disjoint, so the pickers do not interact.
   val pickedMask = Wire(Vec(c.issueWidth, UInt(c.iqEntries.W)))
-  def pick(firstLane: Int, grants: Int, inClass: MicroOp => Bool): Unit = {
+  val issueIdx   = Wire(Vec(c.issueWidth, UInt(idxBits.W)))
+  def pick(firstLane: Int, grants: Int, inClass: IqEntry => Bool): Unit = {
     for (g <- 0 until grants) {
       val lane = firstLane + g
-      val req  = VecInit((0 until c.iqEntries).map { i =>
-        if (i % grants == g) readyVec(i) && inClass(entries(i)) else false.B
-      }).asUInt
-      val idx = PriorityEncoder(req)
-      pickedMask(lane)     := Mux(req.orR, UIntToOH(idx, c.iqEntries), 0.U(c.iqEntries.W))
+      val own  = (g until c.iqEntries by grants).map(i => i -> (readyVec(i) && inClass(entries(i))))
+      val req  = VecInit(own.map(_._2)).asUInt
+      val oh   = PriorityEncoderOH(req)
+      pickedMask(lane)     := VecInit((0 until c.iqEntries).map(i => if (i % grants == g) oh(i / grants) else false.B)).asUInt
       io.issue(lane).valid := req.orR
-      io.issue(lane).bits  := entries(idx)
+      issueIdx(lane)       := Mux1H(oh, own.map(_._1.U(idxBits.W)))
     }
   }
   pick(0, c.intIssueWidth, _.onIntLane)
@@ -96,18 +111,46 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   pick(c.loadLane, c.loadIssueWidth, _.onLoadLane)
   pick(c.storeLane, c.storeIssueWidth, _.isStore)
   val issuedAny = pickedMask.reduce(_ | _)
-  private def left(inClass: MicroOp => Bool): Bool =
+  private def left(inClass: IqEntry => Bool): Bool =
     VecInit((0 until c.iqEntries).map(i => readyVec(i) && !issuedAny(i) && inClass(entries(i)))).asUInt.orR
   io.intLeft  := left(_.onIntLane)
   io.loadLeft := left(_.onLoadLane)
 
   // Allocation: the next entries of the free list, in order.
+  val enqSlot     = Wire(Vec(c.renameWidth, UInt(idxBits.W)))
   val enqSlotMask = Wire(Vec(c.renameWidth, UInt(c.iqEntries.W)))
   var popCount    = 0.U(log2Ceil(c.renameWidth + 1).W)
   for (k <- 0 until c.renameWidth) {
     val doEnq = io.enq(k).valid && io.enqReady
-    enqSlotMask(k) := Mux(doEnq, UIntToOH(freeList(freeHead + popCount), c.iqEntries), 0.U(c.iqEntries.W))
+    enqSlot(k)     := freeList(freeHead + popCount)
+    enqSlotMask(k) := Mux(doEnq, UIntToOH(enqSlot(k), c.iqEntries), 0.U(c.iqEntries.W))
     popCount        = popCount + doEnq
+  }
+
+  private val uopBits = (new MicroOp).getWidth
+  private val uopWr   = (0 until c.renameWidth).map { k =>
+    val w = Wire(Valid(new LutRamWrite(c.iqEntries, uopBits)))
+    w.valid     := enqSlotMask(k).orR
+    w.bits.addr := enqSlot(k)
+    w.bits.data := io.enq(k).bits.asUInt
+    w
+  }
+  MultiWriteRam(c.iqEntries, uopBits, issueIdx, uopWr, clock).zip(io.issue).foreach { case (d, i) => i.bits := d.asTypeOf(new MicroOp) }
+  private val enqEntry = io.enq.map { q =>
+    val u = q.bits
+    val e = Wire(new IqEntry)
+    e.robTag     := u.robTag
+    e.prs1       := u.prs1
+    e.prs2       := u.prs2
+    e.waitRs1    := u.hasRs1 && u.prs1 =/= 0.U
+    e.waitRs2    := u.hasRs2 && u.prs2 =/= 0.U
+    e.serialize  := u.serialize
+    e.onIntLane  := u.onIntLane
+    e.isComplex  := u.isComplex
+    e.isDivOp    := u.isDivOp
+    e.onLoadLane := u.onLoadLane
+    e.isStore    := u.isStore
+    e
   }
 
   // Release: entries issued in the last cycle, by lane, then returned ones. An entry that is issued and
@@ -152,13 +195,12 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     // Check if any enq lane targets slot i
     val enqHits = VecInit((0 until c.renameWidth).map(k => enqSlotMask(k)(i)))
     val enqHit  = enqHits.asUInt.orR
-    val enqLane = PriorityEncoder(enqHits)
 
     when(younger(i) || isIssued) {
       valids(i) := false.B
     }.elsewhen(enqHit) {
       valids(i)  := true.B
-      entries(i) := io.enq(enqLane).bits
+      entries(i) := Mux1H(enqHits, enqEntry)
     }
   }
 }

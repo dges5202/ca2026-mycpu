@@ -1771,3 +1771,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - To be stated in the report if the best configuration changes: the Dhrystone and Embench results of `TageWidth4Alu4Slot` were known by then. The choice is still made on CoreMark alone (D-103), and nothing is tuned for single Embench programs.
 - Decided by: the student.
 - Affects: `PROGRESS.md`, `MILESTONES.md` (M8 is finished after the freeze).
+
+## D-118: the physical register file goes from flip-flops to LUT RAM with a live value table
+
+- Date: 2026-12-21
+- Status: Decided
+- Area: RTL / synthesis
+- Context: D-026 kept flip-flops until Vivado showed the cost. The second synthesis of the whole core (xc7z020, out of context) gives 7,975 LUTs for `RsdMatched` and 10,232 for `TageWidth4Alu4Slot`, one of the largest modules of each; the best configuration does not fit the chip yet.
+- Options considered: keep the register array; (b) of D-026, one LUT RAM copy per write port and a table that says which copy was written last for each register, as RSD (recommended by Claude Code).
+- Decision: (b) (student: 「可以 改」). Read and write timing stay the same, so the cycles do too.
+- Proposed by / decided by: proposal by Claude Code; decided by the student.
+- Affects: `exec/PhysicalRegFile`, `common/Ram` (`MultiWriteRam`); supersedes the first part of D-026.

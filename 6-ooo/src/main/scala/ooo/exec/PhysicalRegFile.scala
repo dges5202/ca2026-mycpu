@@ -3,6 +3,7 @@ package ooo.exec
 
 import chisel3._
 import chisel3.util._
+import ooo.common.{LutRamWrite, MultiWriteRam}
 import ooo.config.CoreConfig
 
 class PrfReadPort(implicit c: CoreConfig) extends Bundle {
@@ -41,18 +42,28 @@ class PhysicalRegFile(
     val readyMask  = Output(UInt(c.physRegs.W))
   })
 
-  val regs = RegInit(VecInit(Seq.fill(c.physRegs)(0.U(32.W))))
+  // LUT RAM with a live value table (D-118, as RSD), which a reset does not clear. A register keeps reading 0 from reset
+  // until its first write, as with the flip-flops before.
+  private val regs = MultiWriteRam(c.physRegs, 32, io.read.map(_.addr), io.write.map { p =>
+    val w = Wire(Valid(new LutRamWrite(c.physRegs, 32)))
+    w.valid     := p.en && p.addr =/= 0.U
+    w.bits.addr := p.addr
+    w.bits.data := p.data
+    w
+  }, clock)
 
   // Lower 32 physical regs are initial arch map (ready at reset); p0 always ready.
   val initReady = ((BigInt(1) << c.archRegs) - 1).U(c.physRegs.W)
   val ready     = RegInit(initReady)
 
   val valid     = RegInit(initReady)
+  val zero      = RegInit(VecInit(Seq.fill(c.physRegs)(true.B)))
+  for (w <- io.write; i <- 1 until c.physRegs) when(w.en && w.addr === i.U)(zero(i) := false.B)
 
   // Combinational read (optional same-cycle write bypass)
   for (r <- 0 until readPorts) {
     val addr = io.read(r).addr
-    var d    = Mux(addr === 0.U, 0.U(32.W), regs(addr))
+    var d    = Mux(addr === 0.U || zero(addr), 0.U(32.W), regs(r))
     var v    = valid(addr)
     val fwd = if (bypass) 0 until writePorts else Nil
     for (w <- fwd) {
@@ -80,9 +91,6 @@ class PhysicalRegFile(
   }
   for (w <- 0 until writePorts) {
     val wp = io.write(w)
-    when(wp.en && wp.addr =/= 0.U) {
-      regs(wp.addr) := wp.data
-    }
     val setMask = (1.U(c.physRegs.W) << wp.addr)(c.physRegs - 1, 0)
     nextReady = Mux(wp.en && wp.addr =/= 0.U, nextReady | setMask, nextReady)
     nextValid = Mux(wp.en && wp.addr =/= 0.U, nextValid | setMask, nextValid)

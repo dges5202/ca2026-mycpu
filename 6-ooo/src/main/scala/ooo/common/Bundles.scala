@@ -47,7 +47,6 @@ class MicroOp(implicit c: CoreConfig) extends Bundle {
   val btbMisp   = Bool() // decode corrected its prediction (counted at commit)
   val ghSnap    = UInt(c.historyBits.W)
   val phtPrev   = UInt(2.W) // PHT counter read at fetch; WB writes it +-1 (RSD `phtPrevValue`); TAGE: the provider
-  val rasSnap   = new RasSnapshot // RAS at lookup; restore on EX mispredict (D-073)
   val robTag    = UInt(c.robTagBits.W)
   val prs1      = UInt(c.prfIdxBits.W)
   val prs2      = UInt(c.prfIdxBits.W)

@@ -75,7 +75,10 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   // ---- arrays ----
   val valid = Seq.fill(ways)(RegInit(VecInit(Seq.fill(sets)(false.B))))
   val dirty = Seq.fill(ways)(RegInit(VecInit(Seq.fill(sets)(false.B))))
-  val lru   = RegInit(VecInit(Seq.fill(sets)(0.U(1.W)))) // tree-LRU state: the way used last (RSD TreeLRU_*)
+  // Each writer decodes its set once for all of these bits.
+  def writeBit(bits: Vec[Bool], en: Bool, setOh: UInt, value: Bool): Unit =
+    for (s <- 0 until sets) when(en && setOh(s))(bits(s) := value)
+  val lru   = RegInit(VecInit(Seq.fill(sets)(false.B))) // tree-LRU state: the way used last (RSD TreeLRU_*)
 
   // ---- MSHRs (RSD MissStatusHandlingRegister) ----
   object Ph extends ChiselEnum {
@@ -114,6 +117,7 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   val fillLate = RegNext(fill(0) && fill(1), false.B)
   val fillId   = !fill(0) || fillLate
   assert(!(fillLate && fill.asUInt.orR))
+  val mshrSetOh = mshrSet.map(s => UIntToOH(s, sets))
   val tags = Seq.tabulate(ways) { w =>
     val wr = Wire(Valid(new LutRamWrite(sets, tagBits)))
     wr.valid     := (fill.asUInt.orR || fillLate) && mshr(fillId).evictWay === w.U
@@ -245,16 +249,16 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
     stWaitId := stAllocId
   }
   when(stMshrDone)(stWaitV := false.B)
+  val stSetOh = UIntToOH(setOf(st.bits.addr), sets)
   for (w <- 0 until ways) {
     stWrite(w) := stHitDone && stWay === w.U
-    when(stWrite(w))(dirty(w)(setOf(st.bits.addr)) := true.B)
+    writeBit(dirty(w), stWrite(w), stSetOh, true.B)
   }
 
   // ---- replacement update (RSD: hit way on a hit, evicted way on a fill; one update per set and cycle) ----
-  when(io.load.hit && ldHit)(lru(setOf(ld.bits.addr)) := ldWay)
-  when(stHitDone && !(io.load.hit && ldHit && setOf(ld.bits.addr) === setOf(st.bits.addr))) {
-    lru(setOf(st.bits.addr)) := stWay
-  }
+  // (the load's write is the later one, so it counts if both are to one set)
+  writeBit(lru, stHitDone, stSetOh, stWay(0))
+  writeBit(lru, io.load.hit && ldHit, UIntToOH(setOf(ld.bits.addr), sets), ldWay(0))
 
   // ---- memory requests: the first MSHR that asks (RSD DCacheMemoryReqPortArbiter) ----
   val memReqV = Wire(Vec(nMshr, Bool()))
@@ -331,12 +335,12 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
           e.tagOut(w)   := tags(w)(2 + m)
           e.validOut(w) := valid(w)(s)
         }
-        e.line  := lineIn(~lru(s)) // the way evicted below; nothing hits in the set, so it stays the same
+        e.line  := lineIn(!lru(s)) // the way evicted below; nothing hits in the set, so it stays the same
         e.phase := Ph.VictimData
       }
       is(Ph.VictimData) {
         val s     = setOf(e.addr)
-        val evict = ~lru(s) // RSD TreeLRU_CalcEvictedWay for 2 ways
+        val evict = (!lru(s)).asUInt // RSD TreeLRU_CalcEvictedWay for 2 ways
         val vV    = e.validOut(evict)
         val vD    = Mux(evict === 1.U, dirty(1)(s), dirty(0)(s))
         e.evictWay    := evict
@@ -379,15 +383,12 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
       is(Ph.MissWriteCacheReq) {
         mshrArrReq(m) := true.B
         when(mshrGrt(m)) {
-          val s = setOf(e.addr)
           for (w <- 0 until ways) {
-            when(e.evictWay === w.U) {
-              valid(w)(s) := true.B
-              dirty(w)(s) := e.byStore
-            }
+            writeBit(valid(w), e.evictWay === w.U, mshrSetOh(m), true.B)
+            writeBit(dirty(w), e.evictWay === w.U, mshrSetOh(m), e.byStore)
           }
           fill(m) := true.B
-          lru(s)  := e.evictWay
+          writeBit(lru, true.B, mshrSetOh(m), e.evictWay(0))
           e.phase := Ph.Complete
         }.elsewhen(e.allocFlushed) {
           e.phase := Ph.Complete
@@ -403,16 +404,16 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
       is(Ph.FlushVictimReq) {
         // one array access reads the way and makes it invalid and clean
         mshrArrReq(m) := true.B
-        when(mshrGrt(m)) {
+        when(mshrGrt(m) && (m == 0).B) { // only MSHR 0 flushes
           val s = e.flushIndex
           for (w <- 0 until ways) {
             when(e.evictWay === w.U) {
               e.validOut(0) := valid(w)(s)
               e.tagOut(0)   := tags(w)(2 + m)
               e.victimDirty := dirty(w)(s)
-              valid(w)(s)   := false.B
-              dirty(w)(s)   := false.B
             }
+            writeBit(valid(w), e.evictWay === w.U, mshrSetOh(m), false.B)
+            writeBit(dirty(w), e.evictWay === w.U, mshrSetOh(m), false.B)
           }
           e.phase := Ph.FlushVictimTag
         }
