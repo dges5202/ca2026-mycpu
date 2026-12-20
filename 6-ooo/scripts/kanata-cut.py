@@ -55,6 +55,7 @@ def main():
             if p[0] == "R":
                 live.discard(p[1])
                 done += p[3] == "0"
+                p[2] = str(done)  # counted from the cut: Konata takes the last one as the number of commits
             if now != last:
                 out.write(f"C=\t{now}\n" if last is None else f"C\t{now - last}\n")
                 last = now

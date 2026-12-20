@@ -20,6 +20,7 @@ build/
 obj_dir/
 *.jou
 *.log
+!results/tests/*.log
 *.str
 *.pb
 .Xil/
@@ -42,6 +43,7 @@ comparison/kanata/*.kanata
 third_party/rsd/
 third_party/embench-iot/
 third_party/riscv-isa-sim/
+third_party/konata/
 
 # OS / editor
 .DS_Store

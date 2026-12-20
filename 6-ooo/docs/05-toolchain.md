@@ -69,7 +69,7 @@ Per-core linker script + start-up code; timed code at the same address modulo 2 
 
 | Tool | Use | Status |
 |------|-----|--------|
-| Konata | view Kanata logs of both cores | **get**: Linux release from https://github.com/shioyadan/Konata/releases, run in WSL (WSLg), in line with keeping tools in WSL (D-003/D-004). The Windows release reading `\\wsl.localhost\...` also works. |
+| Konata v1.2.0 | view Kanata logs of both cores | installed in `third_party/konata` (git-ignored). Since v1.0.0 it is a web page, the same zip for every system: `konata.sh` serves the traces in WSL and any browser opens them |
 | Python scripts in `scripts/` | IPC tables, geo-mean, partition identity check | write when M6 starts |
 
 ## 5. Synthesis (M9)
@@ -108,8 +108,9 @@ not covered by `decision.md`, stop and ask the student; record the answer as a n
 
 ### 7.2 Konata (M6)
 
-1. Download the Linux x64 release zip from the Konata releases page into `~/.local/opt/konata`.
-2. Run it in WSL (WSLg) and open the RSD `Kanata.log` from 7.1 step 5. Check: pipeline view shows.
+1. Unpack `konata-v1.2.0.zip` of https://github.com/shioyadan/Konata/releases/tag/v1.2.0 in `third_party/konata`
+   (sha256 `14f42cceef005224062d7de5fb4a228e056d3fb354b5e34695fd72e6599ae662`).
+2. `bash third_party/konata/konata-v1.2.0/konata.sh <trace> [<second trace>]` and open the URL it prints. Done 2026-12-20 with the three samples in `comparison/kanata/`.
 
 ### 7.3 Vivado in WSL (before M8) — [D-006](../decision.md)
 
