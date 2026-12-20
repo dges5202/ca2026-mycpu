@@ -68,14 +68,16 @@ bool report(const char* what, const uint64_t* ev, uint64_t cycles) {
   return exact;
 }
 
-// Instructions that commit in this cycle. COMMIT_WIDTH: set by scripts/build-bench-sim.sh, 2 or 4.
+// Instructions that commit in this cycle. COMMIT_WIDTH: set by scripts/build-bench-sim.sh, 2, 3 or 4.
 unsigned commits(const VCoreSystem& t) {
 #if COMMIT_WIDTH == 4
   return t.io_commitTrace_0_valid + t.io_commitTrace_1_valid + t.io_commitTrace_2_valid + t.io_commitTrace_3_valid;
+#elif COMMIT_WIDTH == 3
+  return t.io_commitTrace_0_valid + t.io_commitTrace_1_valid + t.io_commitTrace_2_valid;
 #elif COMMIT_WIDTH == 2
   return t.io_commitTrace_0_valid + t.io_commitTrace_1_valid;
 #else
-#error "COMMIT_WIDTH must be 2 or 4"
+#error "COMMIT_WIDTH must be 2, 3 or 4"
 #endif
 }
 
@@ -202,8 +204,10 @@ int main(int argc, char** argv) {
       if (cycles >= commitFrom && cycles < commitTo) {
         PRINT_COMMIT(0)
         PRINT_COMMIT(1)
-#if COMMIT_WIDTH == 4
+#if COMMIT_WIDTH >= 3
         PRINT_COMMIT(2)
+#endif
+#if COMMIT_WIDTH == 4
         PRINT_COMMIT(3)
 #endif
         if (full && t.io_trapTrace_valid)

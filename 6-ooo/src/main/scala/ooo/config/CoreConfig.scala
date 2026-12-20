@@ -167,6 +167,10 @@ object CoreConfig {
   val TageWidth4Alu4SlotWindow: CoreConfig =
     TageWidth4Window.copy(name = "TageWidth4Alu4SlotWindow", intIssueWidth = TageWidth4Alu4.intIssueWidth, ghPerSlot = true)
 
+  /** Experiment: the best configuration 3 wide from fetch to commit, with 3 int ALUs (to fit the xc7z020). */
+  val TageWidth3Alu3Slot: CoreConfig =
+    TageWidth4Alu4.copy(name = "TageWidth3Alu3Slot", fetchWidth = 3, renameWidth = 3, commitWidth = 3, intIssueWidth = 3, ghPerSlot = true)
+
   /** Experiment: `Width4` with `phtTrainCurrent`, and with both. */
   val trainCurrent: Seq[CoreConfig] = Seq(
     Width4.copy(name = "Width4Train", phtTrainCurrent = true),
@@ -175,5 +179,5 @@ object CoreConfig {
   /** Configurations that can be built by name (`scripts/build-bench-sim.sh`). */
   val named: Map[String, CoreConfig] =
     Seq(RsdMatched, Tage, TageTag8, TageNoGate, CrossLine, TageCrossLine, Window, WindowRet4, TageCrossWindow, TageCrossWindowRet4,
-      Width4, TageWidth4, TageWidth4Alu4, TageWidth4Window).concat(perSlot).concat(trainCurrent).concat(Seq(TageWidth4Alu4SlotWindow)).map(c => c.name -> c).toMap
+      Width4, TageWidth4, TageWidth4Alu4, TageWidth4Window).concat(perSlot).concat(trainCurrent).concat(Seq(TageWidth4Alu4SlotWindow, TageWidth3Alu3Slot)).map(c => c.name -> c).toMap
 }

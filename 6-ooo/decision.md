@@ -1782,3 +1782,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Decision: (b) (student: 「可以 改」). Read and write timing stay the same, so the cycles do too.
 - Proposed by / decided by: proposal by Claude Code; decided by the student.
 - Affects: `exec/PhysicalRegFile`, `common/Ram` (`MultiWriteRam`); supersedes the first part of D-026.
+
+## D-119: the best configuration becomes 3 wide (`TageWidth3Alu3Slot`), a trade-off for area and timing
+
+- Date: 2026-12-21
+- Status: Decided
+- Area: configuration / synthesis
+- Context: after the M9 area work (same cycles), out-of-context synthesis on the xc7z020 (53,200 LUTs) gives `TageWidth4Alu4Slot` 55,524 LUTs (104%, 53,679 with `-directive AreaOptimized_high`) and a slowest path of 31.3 ns, so it cannot be placed and routed on the chip. The student asked what a 3-wide core gives. `TageWidth3Alu3Slot` is `TageWidth4Alu4Slot` with fetch, rename and commit 3 wide and 3 int ALUs: CoreMark IPC 1.191 (mean of the three layouts, D-108) against 1.243 (-4.2%), 44,993 LUTs (85%), slowest path 27.4 ns (synthesis estimate). By IPC over the path delay it is about 10% faster than the 4-wide core.
+- Options considered: keep `TageWidth4Alu4Slot` and (A) shrink it further, (B) place and route it on a larger chip, (C) report only its synthesis on the xc7z020 (Claude Code recommended C with B); or make the 3-wide configuration the best one.
+- Decision: the 3-wide configuration is the best one (student: 「先這樣 而且這個也可以說是比較 就完全可以說是為了權衡做出的決定」). The report presents it as a trade-off and compares it with the 4-wide core.
+- To be stated in the report: the 3-wide configuration was measured on all 19 programs (Dhrystone and Embench included) in the same run as CoreMark, and the choice was made after seeing the area; D-103/D-105 choose on CoreMark alone, and the reason here is the chip's size.
+- Proposed by / decided by: question by the student, measurement by Claude Code; decided by the student.
+- Affects: `config/CoreConfig` (`TageWidth3Alu3Slot`), `sim/bench_main.cpp` (3 commit slots), `docs/ooo-configs.md`, `PROGRESS.md`; supersedes the choice of the best configuration in D-115 (and D-112/D-114 for the best configuration; `TageWidth4Alu4Slot` stays as a comparison).
