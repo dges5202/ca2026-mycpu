@@ -1805,3 +1805,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Decision: start now (student: 「開始切 不然現在也不確定要做啥 就當探索方向」), as exploration.
 - Proposed by / decided by: proposal by Claude Code; decided by the student.
 - Affects: `rename/FreeList`, `frontend/*`, `cache/ICache`, `lsu/Lsq`, `cache/DCache`; changes are kept only by measurement.
+
+## D-121: the HackMD development log is updated every working day by the agent, with the token kept outside the repo
+
+- Date: 2026-12-21
+- Status: Decided
+- Area: process / deliverables
+- Context: the instructor's mail of 2026-12-20 requires at least five meaningful, incremental HackMD updates a week until 2027-01-19, with public images and no replacing of the whole document. The student's note is https://hackmd.io/@dges5202/arch2026-term-project (first version 2026-12-21). The student had put the HackMD API token in `docs/00-requirements.md`; it was moved to `~/.config/hackmd.token` before any commit, and the student knows it also appears in this chat.
+- Options considered: the student pastes each update by hand; the agent appends an entry every working day through the API (`scripts/hackmd-push.py`, mirror in `notes/hackmd/`) and the rule goes into `AGENTS.md` (Claude Code recommended); regenerate the token now.
+- Decision: the second, so that no day is forgotten (student: 「是不是要寫一下AGENT.MD 讓我們每天都會更新一次 避免忘記?」). The student accepts the risk of the token having been in the chat and does not regenerate it now (student: 「沒差 我可以接受這個資安風險」).
+- Proposed by / decided by: proposal by Claude Code; decided by the student.
+- Affects: `AGENTS.md` (new section), `scripts/hackmd-push.py`, `notes/hackmd/`; M10 (HackMD development log).

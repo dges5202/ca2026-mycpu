@@ -32,6 +32,22 @@ Every decision the student makes goes into [`decision.md`](decision.md), in the 
 - Microarchitecture decisions also get an ADR in `docs/decisions/`, linked from the entry.
 - Read `decision.md` before large changes, together with `PROGRESS.md`.
 
+## HackMD development log (required, at least 5 updates a week until 2027-01-19)
+
+The course reads the student's HackMD note, not this repo: https://hackmd.io/@dges5202/arch2026-term-project
+Its mirror is [`notes/hackmd/arch2026-term-project.md`](notes/hackmd/arch2026-term-project.md); [`scripts/hackmd-push.py`](scripts/hackmd-push.py) pushes it.
+
+- **Every day that work happens, append one dated entry** to the end of the *Development log* section of the mirror and push it, before the session ends. Do not wait to be asked.
+  At the start of a session run `scripts/hackmd-push.py --check` and look at the last entry's date; if a day is missing, add it first.
+- The updates must be meaningful and incremental: what was done, what was measured, what went wrong, what comes next. Do not pad a day with nothing; if nothing was done, say so to the student instead of inventing an entry.
+- **Never delete or replace the document.** Append entries; correct earlier text only for errors, and say so in the entry. When a result changes, update the tables in sections 2 to 6 too, and add the date.
+- Every number in an entry comes from a file in the repo (`comparison/results/`, `decision.md`, a log) or a run; do not write a number from memory. State negative results as plainly as positive ones.
+- Student decisions of the day go into the entry with their D-number; mention a decision only after it is in `decision.md`.
+- If the student edited the note on HackMD, the script stops: run `scripts/hackmd-push.py --pull`, merge, and push again. Use `--force` only when the student says so.
+- Images must be publicly viewable. Check the page without a login (fetch the public URL) after pushing.
+- The API token lives in `~/.config/hackmd.token` (or `$HACKMD_TOKEN`). **Never write it into the repo**, a log, a commit message or the HackMD note.
+- Keep the source-code line of the note true (the repository is not public yet; the location is the student's decision).
+
 ## Please do
 
 - Read [`PROGRESS.md`](PROGRESS.md), [`MILESTONES.md`](MILESTONES.md) and [`decision.md`](decision.md) before large changes.
@@ -63,7 +79,7 @@ Every decision the student makes goes into [`decision.md`](decision.md), in the 
 2. State the smallest change and the test that will prove it.
 3. Implement; run the relevant sim/tests.
 4. Update `PROGRESS.md` (done / blocked / next), append any student decision to `decision.md`, and, if needed, an ADR.
-5. Remind the student to paste a weekly note into HackMD.
+5. Append the day's entry to the HackMD development log and push it (see the section above).
 
 ## Hard technical invariants (from spec)
 
