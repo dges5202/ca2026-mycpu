@@ -319,10 +319,16 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   val anyUnknown = unknownV.orR
   val unknownTag = Mux1H(firstFrom(unknownV, sqHead), sq.map(_.robTag))
 
+  // A load predicted to depend on a store waits while a store older than it has no address. Worked out from the state
+  // of the last cycle (D-120: the search from the SQ head was on the slowest path). A load has its address a few cycles
+  // after its entry is allocated, so the bit is current by then; when a store gets its address, a waiting load can
+  // start a cycle later than before.
+  val blockedByStoreR = RegNext(VecInit(lq.map(le => anyUnknown && AgeTag.isOlder(unknownTag, le.robTag, c.robTagBits))))
+
   // Not gated by flushTag: the core drops a response whose load is flushed in the same cycle.
   val lqStartVec = VecInit((0 until c.lqEntries).map { li =>
     val le = lq(li)
-    val blockedByStore = anyUnknown && AgeTag.isOlder(unknownTag, le.robTag, c.robTagBits)
+    val blockedByStore = blockedByStoreR(li)
     // A device load starts only when it was renamed serialized (D-092: one that was not is fetched again
     // from the ROB head), as the ROB head, with no older store left, so it is never on a wrong path and
     // sees every older device store done. The stores older than the ROB head are the committed ones, at the SQ's head.
