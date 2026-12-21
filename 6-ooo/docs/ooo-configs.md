@@ -59,7 +59,9 @@ Full comparison, row by row: [`02-rsd-matched-params.md`](02-rsd-matched-params.
 
 ## Choice of the best configuration
 
-**Chosen on 2026-12-20: `TageWidth4Alu4Slot`** ([D-115](../decision.md)): TAGE, a fetch spans 2 lines, 4 wide, 4 int ALUs, per-slot history, the window of `RsdMatched`. Mean CoreMark IPC 1.2429.
+**Best configuration since 2026-12-21: `TageWidth3Alu3Slot`** ([D-119](../decision.md)): `TageWidth4Alu4Slot` 3 wide from fetch to commit with 3 int ALUs, a trade-off for the xc7z020. Mean CoreMark IPC 1.1907; 45,461 LUTs and 35.6 MHz after place and route ([`m9-vivado.md`](../comparison/results/m9-vivado.md)).
+
+**Chosen on 2026-12-20: `TageWidth4Alu4Slot`** ([D-115](../decision.md)): TAGE, a fetch spans 2 lines, 4 wide, 4 int ALUs, per-slot history, the window of `RsdMatched`. Mean CoreMark IPC 1.2429. It does not fit the xc7z020 (55,524 LUTs after synthesis) and stays as a comparison.
 Committed before Dhrystone or Embench ran for IPC on any M7 configuration.
 
 The larger window is not a candidate. With it (`TageWidth4Alu4SlotWindow`) the mean is 0.4 % higher, but two of three layouts are slower, so the difference is inside the layout noise, and it doubles
