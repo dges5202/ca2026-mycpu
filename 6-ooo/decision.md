@@ -1816,3 +1816,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Decision: the second, so that no day is forgotten (student: 「是不是要寫一下AGENT.MD 讓我們每天都會更新一次 避免忘記?」). The student accepts the risk of the token having been in the chat and does not regenerate it now (student: 「沒差 我可以接受這個資安風險」).
 - Proposed by / decided by: proposal by Claude Code; decided by the student.
 - Affects: `AGENTS.md` (new section), `scripts/hackmd-push.py`, `notes/hackmd/`; M10 (HackMD development log).
+
+## D-122: the aim of the timing work is IPC × Fmax at or above RSD's; RSD's Fmax is measured at tighter clock targets
+
+- Date: 2026-12-21
+- Status: Decided
+- Area: M7 / M9, goal and method
+- Context: after place and route (`comparison/results/m9-vivado.md`) `TageWidth3Alu3Slot` has IPC × Fmax 42.4 against RSD's 59.0 (RSD 63.6 MHz is a lower bound: RSD met its 16 ns target, and Vivado stops improving a path once the target is met). To match RSD's 59.0 at the same IPC the clock would have to be about 49.5 MHz, a slowest path of about 20 ns instead of 28.1 ns. The student explained the reason for doing this now: 「目前還有時間 所以我才打算開始對這個做優化與權衡 1/19才交 所以還有時間」.
+- Options considered: (a) aim for IPC × Fmax at or above RSD's and spend the time until the RTL freeze (D-117) on it; (b) accept "IPC higher, clock lower" and report it as a trade-off. For the method: run RSD again at tighter clock targets so that its Fmax is a value and not a bound, or keep 63.6 MHz as a lower bound (Claude Code recommended running it).
+- Decision: (a), as a wish, not a promise (student: 「IPC × Fmax 追到 RSD 以上 這是我希望 但是能不能 就不好說」); and RSD is measured at tighter targets (student: 「可以啊」). If the aim is not reached, the report states the result as it is.
+- Rules kept from D-120: every cut is kept by IPC × Fmax; every kept cut is checked against Spike (CoreMark, Dhrystone, some Embench) and the 49 co-simulation tests before the next; anything chosen after seeing results is written as such in the report.
+- Proposed by / decided by: proposal by Claude Code; decided by the student.
+- Affects: `comparison/results/m9-vivado.md` (RSD's row), RTL timing work until the freeze on 2027-01-05, the HackMD log.
