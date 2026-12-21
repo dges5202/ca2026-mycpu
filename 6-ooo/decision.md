@@ -1828,3 +1828,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Rules kept from D-120: every cut is kept by IPC × Fmax; every kept cut is checked against Spike (CoreMark, Dhrystone, some Embench) and the 49 co-simulation tests before the next; anything chosen after seeing results is written as such in the report.
 - Proposed by / decided by: proposal by Claude Code; decided by the student.
 - Affects: `comparison/results/m9-vivado.md` (RSD's row), RTL timing work until the freeze on 2027-01-05, the HackMD log.
+
+## D-123: next timing steps: first the cuts that keep the cycles, then a deeper load pipeline
+
+- Date: 2026-12-21
+- Status: Decided
+- Area: RTL / timing (D-120, D-122)
+- Context: after five cuts (commits up to `3aa1b9c`) `TageWidth3Alu3Slot` is at 21.0 ns, 47.7 MHz (timing directives, 19 ns target), IPC × Fmax 57.1 against RSD's 71.1. Parity needs about 16.8 ns. The slowest paths are now in the LSQ: the load pick, the store-to-load forwarding check and the hit decision in one cycle; then the recovery signals that the dispatch waits on in the same cycle. Splitting the load path adds a cycle of load latency (wakeup, bypass, replay and violation timing change), several hours of work with an IPC cost.
+- Options considered (Claude Code): (A) a load pipeline one stage deeper; (B) stop the timing work here and report it as it is; (C) first the changes that keep every cycle (D$ MSHR state worked out a cycle ahead, dispatch not waiting on this cycle's recovery signals), about 1 ns, then decide on A (recommended).
+- Decision: C, then A (student: 「先C再A?」).
+- Proposed by / decided by: proposal by Claude Code; decided by the student.
+- Affects: `mem/DCache`, `mem/Lsq`, `Core` (dispatch), then the memory pipeline; each change measured and checked as in D-122.
