@@ -1,0 +1,204 @@
+# Out-of-Order Superscalar MyCPU That Surpasses RSD in IPC — development log
+
+- Student: 吳東岳 (`dges5202`), individual project
+- Course listing: https://hackmd.io/@sysprog/arch2026-projects
+- Detailed spec: https://hackmd.io/@sysprog/HJUp6qVx7l
+- Source code: not public yet (the repository location is still to be decided; it will be linked here before the deadline)
+- Deadline: materials and demonstration before 2027-01-19
+- This page is a running log: new entries are added at the end of [Development log](#Development-log), earlier text is only corrected, not replaced.
+
+## 1. Goal
+
+Rebuild MyCPU (Lab 3, five-stage, in-order, single issue, RV32IM + Zicsr/Zicntr/Zihpm/Zifencei) as a **parameterized out-of-order superscalar core in Chisel 7**, and beat **RSD v1.2.0** in IPC on the same workloads, under the same ISA, compiler, cache configuration and memory timing.
+
+Rules of the spec that shape the work:
+
+- Two phases ([D-084](#Decisions)): first `RsdMatched`, a configuration that copies RSD's structure and is measured within 5 % of RSD ([D-085](#Decisions)); then one change at a time (TAGE, fetch across lines, width, window) and their combination, so that width gains are separated from other gains.
+- One best configuration, chosen by **CoreMark IPC alone** and committed before the other suites run, must beat RSD on CoreMark, Dhrystone and Embench-IoT (geometric mean).
+- Same binaries, flags and code addresses on both cores; IPC from `minstret` / `mcycle` (double-read); fixed memory delay on both sides.
+- Area and timing from Vivado 2024.2 (xc7z020) for three designs: RSD, `RsdMatched`, the best configuration.
+
+## 2. Status (2026-12-21)
+
+| Milestone | State |
+|---|---|
+| M0 to M5: skeleton, front end, ROB / CSR / traps, issue / execute / replay, LSQ / caches / devices / `fence.i` | done |
+| M6: `RsdMatched` against RSD, fair harness | done: Dhrystone +3.3 %, CoreMark +4.0 %, Embench geo-mean +4.7 % (13 programs) |
+| M7: beat RSD, attribution | measured; best configuration chosen; explanation of the wins and losses still to be written |
+| M8: verification | in progress: four core bugs found and fixed; unit tests pass on the two main configurations; full run of every configuration after the RTL freeze |
+| M9: Vivado cost | first full round done (table in section 6) |
+| M10: report, video (own voice), recorded defense with an AI agent | not started |
+
+## 3. Method of the comparison
+
+- **RSD v1.2.0** with FP, Zba, Zicond and Zicfilp disabled and a fixed memory delay (fluctuation range 1) (D-042). Miss latencies are the same on both cores: I$ 11 cycles per line, D$ 21 cycles.
+- **Same programs**: CoreMark, Dhrystone and Embench-IoT 1.0 (15 programs), the same sources, GCC flags and libc on both cores (D-097). Both cores run the same binary; the timed region is the same.
+- **Fair IPC** = Δ`minstret` / Δ`mcycle` over the timed region. The instruction counts of the two cores differ by 8 or less in every program.
+- **Same instruction stream**: the committed PC stream of the timed region is compared between the cores for CoreMark, Dhrystone and the 13 Embench programs that fit RSD's ROM (`comparison/results/pc-stream.csv`).
+- **Code layout matters.** Moving only the code's alignment moved some programs by up to 14 points, and one program (nsichneu) differed by 15 % from layout alone. So MyCPU's Embench is linked at RSD's code addresses (D-100), and every M7 change is measured on three CoreMark layouts (pads 0, 644 and 1280 bytes, D-108).
+- **Fast measurement**: a C++ Verilator harness (D-102) runs a program 15 to 20 times faster than the ChiselSim run used at first, and starts every program from clean memory.
+
+## 4. `RsdMatched` against RSD (M6)
+
+Fair IPC, same binaries, RSD's code addresses. Positive means MyCPU is faster.
+
+| Program | `RsdMatched` | RSD | Δ |
+|---|---:|---:|---:|
+| Dhrystone | 1.4067 | 1.3621 | +3.27 % |
+| CoreMark | 0.9588 | 0.9217 | +4.03 % |
+| aha-mont64 | 1.2091 | 1.2087 | +0.03 % |
+| crc32 | 1.4870 | 1.5704 | −5.31 % |
+| edn | 1.6641 | 1.6232 | +2.52 % |
+| huffbench | 0.6694 | 0.6496 | +3.05 % |
+| matmult-int | 1.3119 | 1.2940 | +1.38 % |
+| nettle-aes | 1.1061 | 1.0360 | +6.77 % |
+| nettle-sha256 | 0.3799 | 0.3786 | +0.34 % |
+| nsichneu | 0.1488 | 0.1487 | +0.11 % |
+| qrduino | 0.6284 | 0.5869 | +7.06 % |
+| sglib-combined | 0.4954 | 0.4569 | +8.41 % |
+| slre | 1.1474 | 0.9288 | +23.53 % |
+| statemate | 1.5351 | 1.4664 | +4.68 % |
+| ud | 1.1199 | 1.0011 | +11.87 % |
+| **Embench geo-mean (13)** | 0.8383 | 0.8003 | **+4.74 %** |
+
+picojpeg and wikisort do not fit RSD's ROM, so Embench is compared on 13 of 15 programs (D-099); both run on MyCPU.
+
+Why some programs are further than 5 % away (D-104: explained, not tuned away):
+
+- **CoreMark** was +12.9 % at first. The cause was RSD's global-history timing: RSD restores the history at write-back and redirects fetch a cycle later, so a wrong-path fetch group shifts it again, and it shifts the history for a conditional branch in the slot after a predicted-taken jump. Both were copied (D-098); the gap went to +4.0 %.
+- **nsichneu** (+15 % at first) was code layout only: RSD linked at MyCPU's alignment gives +0.0 %.
+- **ud** (+11.9 %): RSD's scheduler. A store that waits for a divide issues early and is replayed; its predicted-dependent load is released at the store's issue and violates, 1478 times. Recorded as an intended difference (D-101).
+- **slre** (+23.5 %): the return-address-stack restore and layout explain part of it; the rest (RSD has more mispredicted `ret`s and more decode redirects) is not traced.
+
+## 5. Beating RSD (M7)
+
+CoreMark IPC, mean of the three layouts. Each row is `RsdMatched` plus the named change.
+
+| Configuration | Change | CoreMark IPC | vs RSD |
+|---|---|---:|---:|
+| RSD v1.2.0 | | 0.9267 | |
+| `RsdMatched` | none | 0.9674 | +4.4 % |
+| `Tage` | TAGE in place of gshare, same 4096 bits | 1.1102 | +19.8 % |
+| `CrossLine` | fetch may span 2 lines | 0.9628 | +3.9 % |
+| `TageCrossLine` | both | 1.1240 | +21.3 % |
+| `Window` | ROB, IQ, LQ, SQ, registers doubled | 0.8537 | −7.9 % |
+| `Width4` | 4 wide, 3 int ALUs | 0.9589 | +3.5 % |
+| `TageWidth4` | `Tage` and `Width4` | 1.2130 | +30.9 % |
+| `TageWidth4Alu4` | with 4 int ALUs | 1.2234 | +32.0 % |
+| `TageWidth4Alu4Slot` | with per-slot branch history | **1.2429** | **+34.1 %** |
+
+What the numbers say:
+
+- **TAGE is the largest single gain** (+14.8 % over `RsdMatched`); width alone gives nothing (−0.9 %) but on top of TAGE it gives +9.3 %: the changes interact (TAGE alone +14.8 %, width alone −0.9 %, independent effects would give +13.8 %, measured +25.4 %).
+- **A larger window makes CoreMark slower** (−11.7 %). Cause, confirmed with a control build: after a flush the issue queue returns its entries 2 a cycle, and rename waits for all of them (RSD's rule), so a queue twice as long waits twice as long after every mispredict. The cycle accounting shows the ROB is almost never full, so the window is not the limit on CoreMark.
+- **Wider fetch raises mispredicts with gshare** (6584 to 8562 per run), partly because all slots of a group look up with the history from before the group; a per-slot history takes back 42 % of the extra committed mispredicts.
+
+Best configuration chosen on CoreMark alone, committed before Dhrystone and Embench ran for IPC (D-115): `TageWidth4Alu4Slot`.
+
+| Program | RSD | `TageWidth4Alu4Slot` | vs RSD |
+|---|---:|---:|---:|
+| CoreMark (pad 0) | 0.9217 | 1.2237 | +32.8 % |
+| Dhrystone | 1.3621 | 2.1652 | +59.0 % |
+| Embench geo-mean (13) | 0.8003 | 0.9870 | +23.3 % |
+
+Slower than RSD on two single programs: crc32 (−4.6 %) and nsichneu (−1.0 %); `RsdMatched` is already behind on crc32 and level on nsichneu.
+
+## 6. Area and timing (M9)
+
+Out of context on `xc7z020clg484-1`, synthesized, placed and routed, without performance counters and without the main memory.
+
+`TageWidth4Alu4Slot` did not fit the chip (55,524 LUTs, 104 %, 31.3 ns after synthesis). The student decided (D-119) to make the best configuration 3 wide, `TageWidth3Alu3Slot`: fetch, rename and commit 3 wide, 3 int ALUs, as a trade-off for area and timing. It was measured on all 19 programs in the same run as CoreMark; the choice was made after the area was known, which is different from the CoreMark-only rule and is stated here for that reason.
+
+| | RSD | `RsdMatched` | `TageWidth3Alu3Slot` |
+|---|---:|---:|---:|
+| LUT (of 53,200) | 19,696 (37 %) | 33,711 (63 %) | 45,461 (85 %) |
+| Flip-flops (of 106,400) | 10,898 | 12,104 | 14,525 |
+| BRAM tiles (of 140) | 15.5 | 8 | 8 |
+| Clock target | 16 ns | 20 ns | 20 ns |
+| Worst slack | +0.282 ns | −4.048 ns | −8.094 ns |
+| Fmax (target − slack) | 63.6 MHz (lower bound) | 41.6 MHz | 35.6 MHz |
+| CoreMark IPC (three layouts) | 0.927 | 0.967 | 1.191 |
+| IPC × Fmax (million instructions a second) | 59.0 | 40.2 | 42.4 |
+
+- **The IPC goal is met**: against RSD, CoreMark +28.5 %, Dhrystone +41.4 %, Embench geo-mean +20.2 %.
+- **In IPC × Fmax the best configuration is about 28 % behind RSD**, because its clock is slower (35.6 MHz against at least 63.6 MHz). This is an honest result and will be stated as such in the report.
+- Slowest paths are about 80 % routing delay, chains of several modules in one cycle (ROB commit and flush → freed registers → free list → rename → fetch → I$ tag → I$ replacement bits; ROB → LSQ; LSQ load pick → D$ → MSHR → replay → violation record). Cutting them with registers is the current exploration (D-120); each cut is kept only if IPC × Fmax improves.
+
+## 7. Verification and the errors it found
+
+- 49 co-simulation tests (all of rv32ui, rv32um and one own test for `fence.i`): every commit is compared with Spike (PC and all registers), and a second leg checks RSD against Spike on the same ELF.
+- CoreMark, Dhrystone and all 15 Embench programs commit the same as Spike, instruction by instruction, on `RsdMatched` and `TageWidth4Alu4Slot`.
+- **A load-store-queue error that only one program showed.** huffbench committed other instructions than Spike from commit 285972 on. A committed store stays in the store queue until the D$ takes it; if that takes until the ROB has gone round twice, its tag belongs to a younger instruction, and the queue matched on the tag only, so the younger store overwrote address and data of the old one. It had been in the LSQ since the first version, in `RsdMatched` too, where no program hit it. Now a committed entry does not match; a unit test fails without the fix. After the fix every configuration was rebuilt: CoreMark cycles unchanged on all 57 runs.
+- **Four more core errors** fixed in M8: access-fault handling, ROB undo order, `minstret` after `mcountinhibit`, and a replay livelock.
+- ACT4, random programs against a golden model, rv32emu comparison and Verilator lint scripts exist; every configuration runs through all of them after the RTL freeze.
+
+## 8. Decisions
+
+Every decision is recorded with its options, the proposer and the decider in `decision.md` (D-001 to D-120). The ones that shaped the results:
+
+| ID | Decision |
+|---|---|
+| D-042 | Freeze RSD: FP and Z* off, fixed memory latency |
+| D-084 / D-085 | Match RSD first, then ablation; "level" means within 5 % IPC |
+| D-087 | Replay by valid bit, as RSD's source (the spec's description of RSD differs) |
+| D-096 | `RsdMatched` uses RSD's divider (early termination) |
+| D-097 | Same binaries on both cores |
+| D-098 | Copy RSD's branch-history timing (CoreMark +12.9 % to +4.0 %) |
+| D-100 / D-101 | Embench at RSD's code addresses; ud kept as an intended difference |
+| D-102 | C++ Verilator harness for all IPC numbers |
+| D-103 / D-105 / D-108 | Three code layouts; choose on CoreMark alone |
+| D-115 / D-119 | Best configuration: `TageWidth4Alu4Slot`, then `TageWidth3Alu3Slot` for the chip |
+| D-117 | Schedule: RTL freeze on 2027-01-05, report and video 1/9 to 1/17 |
+| D-120 | Cut the long single-cycle chains for a higher clock (exploration) |
+
+## 9. Schedule
+
+| Dates | Work |
+|---|---|
+| 12/21 to 12/27 | caches and BTB into BRAM, first Vivado run (done early), timing cuts |
+| 12/28 to 1/4 | further performance changes chosen from area and timing |
+| 1/5 | RTL freeze, only bug fixes after it |
+| 1/5 to 1/8 | every listed configuration through all tests; IPC and Vivado again |
+| 1/9 to 1/17 | report, this log, the video (own voice) and the recorded defense |
+| 1/18 | spare |
+
+## 10. AI usage
+
+The RTL, tests and scripts were written with AI coding agents (Cursor and Claude Code) under the student's decisions: each non-trivial choice in `decision.md` lists who proposed it and who decided it. Every result in this log comes from a run that can be repeated from the repository (commands in `docs/ooo-harness.md`, `comparison/results/m9-vivado.md`). The course's AI disclosure will be completed with the final report.
+
+## Development log
+
+Entries are in date order; the newest is at the end.
+
+### 2026-12-08 to 12-09: baseline and the comparison method
+- RSD v1.2.0 freeze (D-042): random memory latency had made the branch-predictor results noise; with a fixed latency the earlier "wins" of two predictor ideas disappeared.
+- Pad noise measured at about ±2.1 % (D-044): a code shift alone changes IPC by that much, which is why layouts are controlled from now on.
+- Embench: all 15 programs run on RSD with its own libc; with the same libc as MyCPU (D-097) 13 fit RSD's ROM.
+- TAGE experiment inside RSD: the first version was 15 % *worse* than gshare on CoreMark ×10; a software model of the same predictor was much better (D-047), which located a latency bug in the Verilog; the fixed version gained 13.8 % (D-048).
+- M1 to M3: parameterized skeleton, fetch / decode / rename, ROB and CSRs; the co-simulation gate (rv32ui and rv32um against Spike, 1 to 1) passed on 12-09.
+
+### 2026-12-10 to 12-13: co-simulation and the back end
+- Two real errors found by rv32ui `jalr`: a second flush during a ROB undo walk restarted from the tail and skipped records; a slot behind an unpredicted `jalr` redirected the front end. Both fixed with regression tests.
+- RV32M units, then CSR / trap / `mret` serialization at the ROB head (D-075).
+- All 48 co-simulation tests pass against Spike and RSD.
+
+### 2026-12-14 to 12-18: matching RSD's structure
+- Back end split into RSD's stages, five issue lanes, RSD's front-end stages, interleaved select, issue-queue free list, valid-bit replay, devices, caches (I$ NRU, D$ tree-LRU with MSHRs), `fence.i`.
+- Latencies measured on both cores with one probe program: ALU, load, multiply and `jal` equal.
+- RSD's QuickDivider copied (D-096).
+
+### 2026-12-19: the comparison harness and the gaps
+- Embench gap traced: nsichneu is layout, ud is RSD's scheduler, slre is partly return-stack restore.
+- Measurement speed: one Embench pass of MyCPU took about 9 hours in ChiselSim. A C++ Verilator harness is 15 to 20 times faster, with identical timed cycle counts on four programs (CoreMark, Dhrystone, ud, slre; D-102), and it starts every program from clean memory, which removed a 0.5 % run-order effect on slre.
+
+### 2026-12-20: M7 results and the LSQ error
+- Sweeps run on three layouts each. Best configuration chosen on CoreMark alone: `TageWidth4Alu4Slot` (+34.1 % on CoreMark).
+- huffbench exposed the LSQ tag-reuse error (section 7). All configurations rebuilt and rechecked.
+- Cycle accounting, event counters and Kanata samples (RSD, `RsdMatched`, the best configuration) for the same point of CoreMark.
+- M8: four more core errors fixed; golden model, random programs, ACT4, rv32emu and lint scripts added.
+
+### 2026-12-21: area and timing
+- Caches into block RAM, register file, queues and predictor tables into LUT RAM, with the same cycles in the timed regions.
+- First place and route on the xc7z020: RSD 63.6 MHz or more, `RsdMatched` 41.6 MHz, `TageWidth3Alu3Slot` 35.6 MHz. The 4-wide core does not fit the chip, so the best configuration becomes 3 wide (D-119).
+- IPC × Fmax puts the best configuration 28 % behind RSD: the clock, not the IPC, is the problem now. D-120 starts cutting the long single-cycle chains: freed registers usable a cycle later, I$ replacement bits written a cycle later, a load's wait on an older store from the last cycle's state, branch results training the predictor a cycle later. Each cut is being measured in IPC and Fmax; results will be added here.
+- This log was started on HackMD.
