@@ -145,6 +145,9 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       dut.io.storeDone(1).valid.expect(true.B)
       dut.io.loadResp.valid.expect(false.B)
       dut.clock.step()
+      // the wait on stores without address is from the last cycle's state (D-120): one cycle more
+      dut.io.loadResp.valid.expect(false.B)
+      dut.clock.step()
 
       dut.io.loadResp.valid.expect(true.B)
       dut.io.loadResp.bits.robTag.expect(3.U)

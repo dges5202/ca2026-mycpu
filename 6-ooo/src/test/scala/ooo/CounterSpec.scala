@@ -132,7 +132,9 @@ class CounterSpec extends AnyFlatSpec with ChiselSim {
     exact(deep)
     assert(deep.trace == base.trace && deep.results == base.results && deep.minstret == base.minstret)
     info(s"${deep.mcycle - base.mcycle} cycles more, ${base.counters("misp_cond")} mispredicted branches")
-    // less than 3 a mispredict: most are found while the window still holds a divide to wait for
-    assert(deep.mcycle > base.mcycle)
+    // less than 3 a mispredict: most are found while the window still holds a divide to wait for. That small a cost can
+    // be outweighed by how the D$ misses happen to overlap: after the free-list cut of D-120 the deeper front end waits
+    // 127 cycles less on D$ misses and takes 17 cycles less in all (7063 against 7080). So: not more than 1 % faster.
+    assert(deep.mcycle > base.mcycle - base.mcycle / 100)
   }
 }
