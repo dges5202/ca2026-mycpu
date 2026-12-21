@@ -22,11 +22,13 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
     val loadResp    = Output(Valid(new LoadResp))
     val loadData    = Output(UInt(32.W)) // in the cycle after loadResp
     val violation   = Output(Valid(new LsqViolation))
+    val violationInfo = Output(new LsqViolationInfo)
     val commit      = Input(Vec(c.commitWidth, Valid(new ooo.common.CommitRecord)))
     val flushTag    = Input(Valid(UInt(c.robTagBits.W)))
   })
   lsq.io.storeEnq    := io.storeEnq
   lsq.io.loadEnq     := io.loadEnq
+  lsq.io.enqGo       := true.B // the tests enqueue only with room
   lsq.io.storeExec   := io.storeExec
   io.storeDone       := lsq.io.storeDone
   lsq.io.loadExec    := io.loadExec
@@ -34,6 +36,7 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
   io.loadResp        := lsq.io.loadResp
   io.loadData        := lsq.io.loadData
   io.violation       := lsq.io.violation
+  io.violationInfo   := lsq.io.violationInfo
   lsq.io.commit      := io.commit
   lsq.io.flushTag    := io.flushTag
   dmem.io.read       <> lsq.io.dmemRead
@@ -205,7 +208,8 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       idle(dut)
       dut.io.violation.valid.expect(true.B)
       dut.io.violation.bits.robTag.expect(2.U)
-      dut.io.violation.bits.pc.expect(0x80000010L.U)
+      dut.clock.step()
+      dut.io.violationInfo.pc.expect(0x80000010L.U) // a cycle later (D-120)
     }
   }
 
@@ -321,6 +325,7 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       io.loadExec.foreach { e => e.valid.poke(false.B); e.bits.poke(0.U.asTypeOf(new LoadExecReq)) }
       io.commit.foreach { e => e.valid.poke(false.B); e.bits.poke(0.U.asTypeOf(new ooo.common.CommitRecord)) }
       io.respHold.poke(false.B); io.flushTag.valid.poke(false.B); io.flushTag.bits.poke(0.U); io.robHeadTag.poke(0.U)
+      io.enqGo.poke(true.B)
       io.dmemRead.respValid.poke(false.B); io.dmemRead.data.poke(0.U)
       io.dev.req.ready.poke(false.B); io.dev.resp.valid.poke(false.B); io.dev.resp.bits.poke(0.U)
       val d = io.dcLoad

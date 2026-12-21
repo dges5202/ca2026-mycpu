@@ -235,7 +235,9 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   for (m <- 0 until nMshr) {
     lineAge(m) := Mux(hasLine(mshr(m)), Mux(lineAge(m) === 7.U, 7.U, lineAge(m) + 1.U), 0.U)
     io.load.mshrValid(m)   := mshr(m).valid
-    io.load.mshrHasLine(m) := hasLine(mshr(m)) && lineAge(m) >= 4.U
+    // From the register alone (D-120): an age of 4 or more means the MSHR has had the line for 4 cycles; it can since have
+    // gone from `Complete` to `Invalid`, but then it is not valid, and every use is with `mshrValid`.
+    io.load.mshrHasLine(m) := lineAge(m)(2)
   }
 
   // ---- store port ----

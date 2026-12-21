@@ -76,6 +76,12 @@ class LsqViolation(implicit c: CoreConfig) extends Bundle {
   val ghSnap  = UInt(c.historyBits.W)
 }
 
+/** What a load needs to be fetched again: its pc and history. */
+class LsqViolationInfo(implicit c: CoreConfig) extends Bundle {
+  val pc     = UInt(32.W)
+  val ghSnap = UInt(c.historyBits.W)
+}
+
 /** Same-cycle peek of a committed store's mem payload (for commitTrace). */
 class CommitStorePeek extends Bundle {
   val addr  = UInt(32.W)
@@ -117,6 +123,8 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
 
   val io = IO(new Bundle {
     val storeEnq    = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
+    /** The rename group of `storeEnq` and `loadEnq` is dispatched in this cycle. */
+    val enqGo       = Input(Bool())
     val sqReady     = Output(Bool())
     val sqEmpty     = Output(Bool()) // no store, committed or not (D-090)
     val loadEnq     = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
@@ -142,6 +150,9 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     val dev         = new DevPort
     val robHeadTag  = Input(UInt(c.robTagBits.W))
     /** History and RAS snapshot of the load at the ROB head, for a device-load refetch (D-092). */
+    /** pc and history of the load of the violation reported in the last cycle (D-120: read a cycle later, the search for
+      * the violating load and this read were one of the slowest paths). */
+    val violationInfo = Output(new LsqViolationInfo)
     val headGh      = Output(UInt(c.historyBits.W))
     /** For the cycle accounting: the load at the ROB head missed the D$ / is a device load, and has no data yet. */
     val headMiss    = Output(Bool())
@@ -193,12 +204,17 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   val sqTail = RegInit(0.U(sqIdxBits.W))
 
   val sqCount = PopCount(VecInit(sq.map(_.valid)).asUInt)
-  io.sqReady := (sqCount <= (c.sqEntries - c.renameWidth).U) && !io.flushTag.valid
+  // Room for a whole rename group. The core dispatches only with room and without a flush (`enqGo`).
+  io.sqReady := sqCount <= (c.sqEntries - c.renameWidth).U
   io.sqEmpty := sqCount === 0.U
+  // The places of the group's entries do not depend on whether it is dispatched in this cycle; only the writes do
+  // (D-120: the dispatch decision waits on the recovery signals, which were before the allocation on a slowest path).
+  val enqGo = io.enqGo && !io.flushTag.valid
 
   var sTail = sqTail
   for (i <- 0 until c.renameWidth) {
-    val doEnq = io.storeEnq(i).valid && io.sqReady
+    val want  = io.storeEnq(i).valid
+    val doEnq = want && enqGo
     when(doEnq) {
       val e = Wire(new SqEntry)
       e := 0.U.asTypeOf(new SqEntry)
@@ -206,9 +222,9 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
       e.robTag := io.storeEnq(i).bits
       sq(sTail) := e
     }
-    sTail = Mux(doEnq, sTail + 1.U, sTail)
+    sTail = Mux(want, sTail + 1.U, sTail)
   }
-  sqTail := sTail
+  when(enqGo)(sqTail := sTail)
 
   // The entry of a store that has not committed. A committed store can wait for the D$ until the ROB has gone round twice
   // and its tag belongs to a younger instruction, so a committed entry must not match.
@@ -305,7 +321,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   // ---- Load Queue (allocated at dispatch, freed at commit) ----
   val lq = RegInit(VecInit(Seq.fill(c.lqEntries)(0.U.asTypeOf(new LqEntry))))
   val lqCount = PopCount(VecInit(lq.map(_.valid)).asUInt)
-  io.lqReady := (lqCount <= (c.lqEntries - c.renameWidth).U) && !io.flushTag.valid
+  io.lqReady := lqCount <= (c.lqEntries - c.renameWidth).U
 
   val waitValid = RegInit(false.B)
   val waitDead  = RegInit(false.B) // in-flight read whose load was flushed: drop its response
@@ -472,7 +488,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
       w.bits.data := r.asUInt
       w
     }
-    val raddr = Seq(OHToUInt(headOh), violIdx)
+    val raddr = Seq(OHToUInt(headOh), RegNext(violIdx)) // the violation of the last cycle (D-120)
     if (ports.size == 1) LutRam(c.lqEntries, (new LoadRestart).getWidth, raddr, ports.head, clock).map(_.asTypeOf(new LoadRestart))
     else { // only in tests
       val m = Reg(Vec(c.lqEntries, UInt((new LoadRestart).getWidth.W)))
@@ -512,22 +528,24 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   violIdx := viol._2
   io.violation.valid        := viol._1
   io.violation.bits.robTag  := viol._3
-  io.violation.bits.pc      := restart(1).pc
-  io.violation.bits.ghSnap  := restart(1).ghSnap
+  io.violation.bits.pc      := DontCare // in `violationInfo`, a cycle later
+  io.violation.bits.ghSnap  := DontCare
+  io.violationInfo.pc       := restart(1).pc
+  io.violationInfo.ghSnap   := restart(1).ghSnap
 
   // ---- LQ entry updates (later `when`s win) ----
   val allocMask = Wire(Vec(c.renameWidth, UInt(c.lqEntries.W)))
   var lqFree    = ~VecInit(lq.map(_.valid)).asUInt
   for (k <- 0 until c.renameWidth) {
-    val doEnq = io.loadEnq(k).valid && io.lqReady
+    val want  = io.loadEnq(k).valid
     val oh    = UIntToOH(PriorityEncoder(lqFree), c.lqEntries)
-    allocMask(k) := Mux(doEnq, oh, 0.U(c.lqEntries.W))
+    allocMask(k) := Mux(want, oh, 0.U(c.lqEntries.W))
     lqFree        = lqFree & ~allocMask(k)
   }
 
   for (i <- 0 until c.lqEntries) {
     val allocHits = VecInit((0 until c.renameWidth).map(k => allocMask(k)(i)))
-    when(allocHits.asUInt.orR) {
+    when(allocHits.asUInt.orR && enqGo) {
       val e = Wire(new LqEntry)
       e := 0.U.asTypeOf(new LqEntry)
       e.valid  := true.B

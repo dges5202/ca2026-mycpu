@@ -61,6 +61,9 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val rnFence    = Output(Bool())
     /** The group in RN needs more physical registers than are free. */
     val rnNoReg    = Output(Bool())
+    /** Slots in RN, whether or not they leave it in this cycle, and whether rename has the registers for them. */
+    val rnValid    = Output(Vec(c.renameWidth, Bool()))
+    val rnReady    = Output(Bool())
     /** The predictor's tables are set after reset. */
     val bpReady    = Output(Bool())
   })
@@ -89,6 +92,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
   val clear    = io.redirect.valid
   val rnAny    = rnU.map(_.valid).reduce(_ || _)
   io.rnNoReg  := rnAny && !rename.io.ready
+  io.rnValid  := VecInit(rnU.map(_.valid))
+  io.rnReady  := rename.io.ready
   val stall    = rnAny && (!rename.io.ready || io.stall)
   val decFire  = rnRedir.valid && !stall // waits with its group, as RSD: an RN stall wins over the flush
   val clearUp  = clear || decFire        // empties IF, PD and ID

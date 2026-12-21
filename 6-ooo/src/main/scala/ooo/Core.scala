@@ -282,7 +282,7 @@ class Core(
   val violMaV   = RegNext(lsq.io.violation.valid && !killed(lsq.io.violation.bits.robTag), false.B)
   val violMa    = RegNext(lsq.io.violation.bits)
   val violWbV   = RegNext(violMaV && !killed(violMa.robTag), false.B)
-  val violWb    = RegNext(violMa)
+  val violWb    = RegNext({ val v = WireInit(violMa); v.pc := lsq.io.violationInfo.pc; v.ghSnap := lsq.io.violationInfo.ghSnap; v })
   val violReg   = RegNext(violWbV && !killed(violWb.robTag), false.B)
   val violInfo  = RegNext(violWb)
   val violValid =
@@ -362,8 +362,8 @@ class Core(
     Mux(fiValid, fiInfo.robTag, Mux(violValid, violInfo.robTag, Mux(takeRefetch, rob.io.headTag, exMispTag))), c.robTagBits)
 
   val dispReady =
-    !serStall && !recovery.io.busy && !exMispValid && !violValid && !takeTrap && !takeRefetch && !mretRedir &&
-      !fiValid &&
+    !serStall && !recovery.io.busy && !recovery.io.redirect.valid && !exMispValid && !violValid && !takeTrap &&
+      !takeRefetch && !mretRedir && !fiValid &&
       rob.io.enqReady && iqRoom && !iq.io.renameHold && lsq.io.sqReady && lsq.io.lqReady
 
   // Memory dependence predictor (RSD MemoryDependencyPredictor): one sticky bit per PC[11:2],
@@ -391,6 +391,8 @@ class Core(
   io.brDecodePc     := frontend.io.decodeInfoPc
   io.brDecodeKind   := frontend.io.decodeInfoKind
 
+  // the group leaves RN (`frontend.io.out` valid) exactly when this holds as well as `dispReady`
+  lsq.io.enqGo := dispReady && frontend.io.rnReady && !io.stall && !io.redirect.valid
   for (i <- 0 until c.renameWidth) {
     val u = frontend.io.out(i)
     val isTrapUop = u.exception // ecall/ebreak / fetch fault
@@ -417,9 +419,9 @@ class Core(
     iq.io.enq(i).valid := dsV(i) && !killed(dsU(i).robTag)
     iq.io.enq(i).bits  := dsU(i)
 
-    lsq.io.storeEnq(i).valid := v && u.isStore && !isTrapUop
+    lsq.io.storeEnq(i).valid := frontend.io.rnValid(i) && u.isStore && !isTrapUop // dispatched with `enqGo`
     lsq.io.storeEnq(i).bits  := rob.io.enqTags(i)
-    lsq.io.loadEnq(i).valid  := v && u.isLoad && !isTrapUop
+    lsq.io.loadEnq(i).valid  := frontend.io.rnValid(i) && u.isLoad && !isTrapUop
     lsq.io.loadEnq(i).bits   := rob.io.enqTags(i)
 
     prf.io.allocClear(i).valid := v && u.hasRd

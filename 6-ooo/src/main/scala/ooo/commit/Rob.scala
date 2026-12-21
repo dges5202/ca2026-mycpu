@@ -194,17 +194,19 @@ class Rob(implicit c: CoreConfig) extends Module {
   val fault  = Reg(new RobFault)
   val faultV = RegInit(false.B)
   private def live(tag: UInt): Bool = !(io.flushTag.valid && AgeTag.isOlder(io.flushTag.bits, tag, c.robTagBits)) && !io.trapDrop
-  private val faults = (faultV && live(fault.tag), fault) +: io.complete.map { p =>
+  // The flush is applied to the oldest one only (D-120: it was on the slowest path before the age comparisons). The same:
+  // a flush removes an instruction with everything younger, so if the oldest is removed, so are the others.
+  private val faults = (faultV, fault) +: io.complete.map { p =>
     val f = Wire(new RobFault)
     f.tag   := p.bits.robTag
     f.cause := p.bits.cause
     f.tval  := p.bits.tval
-    (p.valid && p.bits.exception && entries(AgeTag.index(p.bits.robTag, c.robTagBits)).valid && live(p.bits.robTag), f)
+    (p.valid && p.bits.exception && entries(AgeTag.index(p.bits.robTag, c.robTagBits)).valid, f)
   }
   private val oldestFault = faults.reduceLeft[(Bool, RobFault)] { case ((av, a), (bv, b)) =>
     (av || bv, Mux(bv && !(av && AgeTag.isOlder(a.tag, b.tag, c.robTagBits)), b, a))
   }
-  faultV := oldestFault._1
+  faultV := oldestFault._1 && live(oldestFault._2.tag)
   fault  := oldestFault._2
 
   when(io.mispTag.valid)(entries(AgeTag.index(io.mispTag.bits, c.robTagBits)).misp := true.B)
