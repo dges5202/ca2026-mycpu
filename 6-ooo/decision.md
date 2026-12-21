@@ -1794,3 +1794,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - To be stated in the report: the 3-wide configuration was measured on all 19 programs (Dhrystone and Embench included) in the same run as CoreMark, and the choice was made after seeing the area; D-103/D-105 choose on CoreMark alone, and the reason here is the chip's size.
 - Proposed by / decided by: question by the student, measurement by Claude Code; decided by the student.
 - Affects: `config/CoreConfig` (`TageWidth3Alu3Slot`), `sim/bench_main.cpp` (3 commit slots), `docs/ooo-configs.md`, `PROGRESS.md`; supersedes the choice of the best configuration in D-115 (and D-112/D-114 for the best configuration; `TageWidth4Alu4Slot` stays as a comparison).
+
+## D-120: start cutting the long single-cycle chains for a higher clock now, as exploration
+
+- Date: 2026-12-21
+- Status: Decided
+- Area: RTL / timing
+- Context: after place and route (comparison/results/m9-vivado.md) RSD runs at 63.6 MHz or more, `RsdMatched` at 41.6 MHz and `TageWidth3Alu3Slot` at 35.6 MHz, so the best configuration is behind RSD in IPC × Fmax (42.4 against 59.0). The student asked whether to split the pipeline further ("14 stages or more"). Of the 3000 worst paths almost all are chains through several modules in one cycle: ROB commit and flush → freed registers → free list → rename ready → fetch stall and next PC → I$ tag and hit → I$ replacement bits; ROB → LSQ; LSQ load pick → D$ address → MSHR line check → replay → violation record. More stages leave these chains in one cycle; a register has to cut each chain. Proposed cuts (Claude Code): (1) registers freed at commit reach the free list a cycle later; (2) a queue between fetch and rename (idea I-18); (3) I$ replacement bits a cycle later; (4) LSQ load pick and D$ conflict check from the previous cycle's state. Each may cost cycles, so each is measured in IPC and Fmax and kept by IPC × Fmax.
+- Options considered: start the cuts now; or wait for 12/28-1/4 as in D-117.
+- Decision: start now (student: 「開始切 不然現在也不確定要做啥 就當探索方向」), as exploration.
+- Proposed by / decided by: proposal by Claude Code; decided by the student.
+- Affects: `rename/FreeList`, `frontend/*`, `cache/ICache`, `lsu/Lsq`, `cache/DCache`; changes are kept only by measurement.
