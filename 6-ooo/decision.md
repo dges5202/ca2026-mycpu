@@ -1839,3 +1839,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Decision: C, then A (student: 「先C再A?」).
 - Proposed by / decided by: proposal by Claude Code; decided by the student.
 - Affects: `mem/DCache`, `mem/Lsq`, `Core` (dispatch), then the memory pipeline; each change measured and checked as in D-122.
+
+## D-124: build the real one-stage-deeper load pipeline, as exploration
+
+- Date: 2026-12-22
+- Status: Decided
+- Area: RTL / timing (D-120, D-122, D-123)
+- Context: the cycle-keeping cuts of D-123 C are in (`361b9b2`); `TageWidth3Alu3Slot` is at best 20.1 ns, 49.7 MHz (timing directives, 20 ns target), IPC × Fmax 59.5 against RSD's 71.1 (84%). Smaller load-path cuts (a fresh load asking the D$ directly; late loads waking a cycle later) changed the timing by less than the run-to-run spread of place and route (up to 0.8 ns) and were dropped. The slowest path is fixed: the load's address against the 16 SQ entries, the decision that every byte is forwarded, and the wakeup, in one cycle. Cutting it means the data of every load comes a cycle later (load-to-use latency +1); simply setting the wake latency to 4 breaks programs, because the bypass is built for 3, so the LSQ, bypass and replay need changing, with an IPC cost.
+- Options considered (Claude Code): (1) stop here, report the path and its cost (recommended); (2) build the real deeper load pipeline, a day or two, then measure.
+- Decision: (2) (student: 「試試看做真的load多一級 反正目前還有時間 而且目前的也可以使用 就嘗試看看新的方向」). The current design stays usable; the new one is kept only if IPC × Fmax is better, measured and checked as in D-122.
+- Proposed by / decided by: options by Claude Code; decided by the student.
+- Affects: `mem/Lsq`, `Core` (load pipeline, wakeup, bypass, replay, violation timing), `exec/WakeLatency`.
