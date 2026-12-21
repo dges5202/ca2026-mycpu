@@ -124,13 +124,18 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   io.fetch.resp.bits.fault := outside
 
   // NRU (RSD UpdateNRUState): set the way's bit; when all would be set, keep only it.
+  // Written in the cycle after the hit (D-120: the lookup and this update were the slowest path). The state is read
+  // only for a miss, which starts a cycle after its request at the earliest and evicts cycles later, and by a flush,
+  // which is taken a cycle after a request at the earliest and clears the sets after that; so the cycles do not change.
   def nruUpdate(s: UInt, w: UInt): UInt = {
     val set = s | UIntToOH(w, ways)
     Mux(set.andR, UIntToOH(w, ways), set)
   }
-  when(req.fire && !outside) {
-    nru(rSet) := nruUpdate(nru(rSet), hitWay)
+  def nruLater(v: Bool, set: UInt, way: UInt): Unit = {
+    val (lv, ls, lw) = (RegNext(v, false.B), RegNext(set), RegNext(way))
+    when(lv)(nru(ls) := nruUpdate(nru(ls), lw))
   }
+  nruLater(req.fire && !outside, rSet, hitWay)
 
   // ---- the lines after it, for a fetch that crosses (`fetchMaxLines` > 1, not RSD) ----
   // Each one is a second read port, always of another set. It comes along if it hits and the ones before it do;
@@ -145,9 +150,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
     before = before && need && hitK.asUInt.orR && inRange(a)
     io.fetch.more(k - 1)     := before
     io.fetch.moreData(k - 1) := Mux1H(RegNext(hitK), rams.map(_.b.rdata))
-    when(req.fire && before) {
-      nru(setOf(a)) := nruUpdate(nru(setOf(a)), PriorityEncoder(hitK))
-    }
+    nruLater(req.fire && before, setOf(a), PriorityEncoder(hitK))
   }
 
   // ---- miss handling (RSD phases) ----

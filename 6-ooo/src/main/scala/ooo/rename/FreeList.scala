@@ -12,8 +12,8 @@ import ooo.config.CoreConfig
   * The queue is `banks` LUT RAMs side by side, so that the `renameWidth` entries after the head and the `commitWidth`
   * entries after the tail are in different ones. After a reset it is filled one row a cycle (the caches take longer).
   *
-  * A register that a commit frees can be taken in the same cycle: it goes in at the tail, and the head passes it when
-  * the queue held too few. An undo walk gives back the registers that rename took last, in the reverse order, so it moves
+  * A register that a commit frees goes in at the tail and can be taken from the next cycle on, so that rename does not
+  * wait on this cycle's commit (D-120: that chain was the slowest path after routing). An undo walk gives back the registers that rename took last, in the reverse order, so it moves
   * the head back over them; they are still in the queue's memory, since the tail reaches them only when every register
   * is free. Rename waits during an undo walk.
   */
@@ -75,13 +75,9 @@ class FreeList(implicit c: CoreConfig) extends Module {
   for (k <- 0 until banks) atHead(k) := Mux1H(bankRd.map { case (kb, rd) => (kb === k.U) -> rd })
 
   val need = PopCount(io.allocReq.asUInt)
-  io.allocOk := !init && count +& nFreed +& nRestored >= need
+  io.allocOk := !init && count >= need
 
-  for (i <- 0 until c.renameWidth) {
-    val rank = PopCount(io.allocReq.take(i)) // allocations before this one
-    val old  = count > rank
-    io.allocPrd(i) := Mux(old, atHead(rank), freedPrd((rank - count)(log2Ceil(c.commitWidth max 2) - 1, 0)))
-  }
+  for (i <- 0 until c.renameWidth) io.allocPrd(i) := atHead(PopCount(io.allocReq.take(i))) // after the allocations before it
   private val popped = Mux(io.commit, need, 0.U)
   assert(!(io.commit && need =/= 0.U && restored.reduce(_ || _)), "rename during an undo walk")
   assert(!(init && (io.commit || freed.reduce(_ || _))), "the free list is used while it is filled")
