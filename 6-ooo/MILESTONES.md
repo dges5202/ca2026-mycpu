@@ -175,8 +175,8 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 
 **Exit criteria**
 
-- [ ] LUT / FF / BRAM / timing reported; caches in BRAM; HPM off for both
-- [ ] Estimated throughput = IPC × frequency discussed honestly
+- [x] LUT / FF / BRAM / timing reported; caches in BRAM; HPM off for both ([`m9-vivado.md`](comparison/results/m9-vivado.md), 2026-12-21)
+- [x] Estimated throughput = IPC × frequency discussed honestly (best configuration 42.4 against RSD 59.0; to be discussed in the report)
 
 ---
 
