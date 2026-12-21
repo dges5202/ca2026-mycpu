@@ -36,17 +36,21 @@ class ICacheSpec extends AnyFlatSpec with ChiselSim {
       // after reset the cache makes one set a cycle invalid before it takes a request
       dut.reset.poke(true.B); dut.clock.step(); dut.reset.poke(false.B)
       while (!dut.ready.peek().litToBoolean) dut.clock.step()
-      /** Ask for `addr` every cycle until it is taken; the number of cycles it waited. */
+      /** Ask for `addr` until a request for it hits (found in the cycle after it is taken, D-120); the cycles before. */
       def fetch(addr: Int): Int = {
         dut.io.req.valid.poke(true.B)
         dut.io.req.bits.addr.poke(addr.U)
-        var n = 0
-        while (!dut.io.req.ready.peek().litToBoolean) {
-          dut.clock.step(); n += 1
-          assert(n < 100, s"0x$addr%x never taken")
+        var n    = 0
+        var done = false
+        while (!done) {
+          while (!dut.io.req.ready.peek().litToBoolean) {
+            dut.clock.step(); n += 1
+            assert(n < 100, s"0x$addr%x never taken")
+          }
+          assert(dut.io.resp.valid.peek().litToBoolean)
+          dut.clock.step()
+          if (dut.io.hit.peek().litToBoolean) done = true else n += 1
         }
-        assert(dut.io.resp.valid.peek().litToBoolean)
-        dut.clock.step()
         assert(dut.io.resp.bits.data.peek().litValue == ((BigInt(addr & ~7) << 32) | (addr & ~7)), s"data of 0x$addr%x")
         dut.io.req.valid.poke(false.B)
         n

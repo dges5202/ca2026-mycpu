@@ -38,6 +38,10 @@ class LineMemResp(lineBytes: Int) extends Bundle {
 class LineMemPort(val lineBytes: Int, val lines: Int = 1) extends Bundle {
   val req      = Decoupled(new LineMemReq)
   val resp     = Flipped(Valid(new LineMemResp(lineBytes)))
+  /** In the cycle after `resp`: the line is there. If not (an I$ miss, found then as in RSD's Fetch stage), the request
+    * has to be made again (D-120). */
+  val hit      = Input(Bool())
+  /** In the cycle after `resp`, as the data: line k + 1 comes along. */
   val more     = Input(Vec(lines - 1, Bool()))
   val moreData = Input(Vec(lines - 1, UInt((lineBytes * 8).W)))
 }

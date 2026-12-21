@@ -233,6 +233,9 @@ class Core(
       frontend.io.imem.resp.valid      := false.B
       frontend.io.imem.resp.bits.data  := 0.U
       frontend.io.imem.resp.bits.fault := false.B
+      frontend.io.imem.hit             := true.B
+      frontend.io.imem.more.foreach(_ := false.B)
+      frontend.io.imem.moreData.foreach(_ := 0.U)
     }
   }
   if (!realMem) Lsq.tieOffDCache(lsq)
@@ -437,7 +440,8 @@ class Core(
   takeExcTrap := rob.io.trapValid
   // Interrupt: when no instruction is left from IF to the ROB (RSD `wholePipelineEmpty`). Every redirect
   // has then reached fetch, so its PC is the next instruction in program order, whatever retired last.
-  takeIrq := csr.io.irq.valid && frontend.io.occupied === 0.U && !rob.io.headValid &&
+  // (the front end's occupancy from registers: D-120, the I$ hit of the line buffer was on the slowest path)
+  takeIrq := csr.io.irq.valid && frontend.io.occupiedR === 0.U && !rob.io.headValid &&
     !rob.io.walkBusy && !recovery.io.busy
 
   // A device load that was not serialized, at the ROB head: flushed like a trap, without the trap (D-092).

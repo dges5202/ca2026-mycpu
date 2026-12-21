@@ -47,9 +47,10 @@ class IdealICache(words: Seq[BigInt], base: BigInt = 0x1000, loadWords: Int = 0)
   io.resp.valid      := io.req.fire
   io.resp.bits.data  := RegNext(lineBits)
   io.resp.bits.fault := io.req.fire && !inRange
+  io.hit             := true.B
   for (k <- 0 until c.fetchMaxLines - 1) {
     val first = baseWord + ((k + 1) * wpl).U
-    io.more(k)     := inRange && (first + (wpl - 1).U) < len
+    io.more(k)     := RegNext(inRange && (first + (wpl - 1).U) < len)
     io.moreData(k) := RegNext(VecInit((0 until wpl).map(i => rom((first + i.U)(idxBits - 1, 0)))).asUInt)
   }
 }

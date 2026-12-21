@@ -30,6 +30,8 @@ class Fetch(implicit c: CoreConfig) extends Module {
     val lineValid  = Output(Vec(c.fetchWidth, Bool()))
     /** PC of the group that leaves the line buffer next (RSD `NextPCStageIF.pcOut`). */
     val nextPc     = Output(UInt(32.W))
+    /** The line buffer holds a line, or a line that turns out to have missed (from a register, for the interrupt check). */
+    val held       = Output(Bool())
   })
 
   val countBits   = log2Ceil(depth + 1)
@@ -52,28 +54,28 @@ class Fetch(implicit c: CoreConfig) extends Module {
   val respOld = resp.valid && outstanding =/= 0.U
   val keep    = resp.valid && dropping === 0.U && !(flush && respOld)
 
-  val bufValid = RegInit(false.B)
+  val bufValidR = RegInit(false.B)
   // The lines come in the cycle after the answer. They are kept from then on, for as long as the group cannot leave.
   val bufNew   = RegNext(keep, false.B)
-  def held(line: UInt): UInt = Mux(bufNew, line, RegEnable(line, bufNew))
+  // An I$ miss is found in that cycle (D-120): then the buffer stays empty and the line is asked for again.
+  val bufMiss  = bufNew && !io.imem.hit
+  val bufValid = bufValidR && !bufMiss
+  def held[T <: Data](line: T): T = Mux(bufNew, line, RegEnable(line, bufNew))
   val bufData  = held(resp.bits.data)
   val bufFault = RegInit(false.B)
-  val bufMore  = Seq.fill(lines - 1)(RegInit(false.B))
-  val bufMoreD = io.imem.moreData.map(held)
+  val bufMore  = io.imem.more.map(held(_))
+  val bufMoreD = io.imem.moreData.map(held(_))
   val bufPc    = RegInit(c.resetPc.U(32.W))
   val serFirst = RegInit(false.B) // the next group out starts at a target to serialize (D-092)
 
   req.valid := io.active && outstanding < depth.U && (!bufValid || io.deq.fire || flush)
 
   when(keep) {
-    bufValid := true.B
-    bufFault := resp.bits.fault
-    for (k <- 0 until lines - 1) {
-      bufMore(k)  := io.imem.more(k)
-    }
-    bufPc    := fetchPc
-  }.elsewhen(io.deq.fire || flush) {
-    bufValid := false.B
+    bufValidR := true.B
+    bufFault  := resp.bits.fault
+    bufPc     := fetchPc
+  }.elsewhen(io.deq.fire || flush || bufMiss) {
+    bufValidR := false.B
   }
   when(flush) {
     pc       := io.redirect.target
@@ -121,6 +123,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
   }
 
   io.nextPc    := pc
+  io.held      := bufValidR
   io.lineValid := VecInit(group.map(_.valid))
   io.deq.valid := bufValid
   io.deq.bits  := outGroup

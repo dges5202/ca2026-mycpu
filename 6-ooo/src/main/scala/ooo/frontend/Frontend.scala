@@ -50,6 +50,8 @@ class Frontend(implicit c: CoreConfig) extends Module {
     val rasRestore = Input(Valid(new RasSnapshot))
     /** IF, PD (with the extra stages before it), ID, RN hold an instruction (bit 0 = IF). */
     val occupied   = Output(UInt(4.W))
+    /** `occupied`, with bit 0 from a register: a line that missed in the I$ counts until it is found to have missed. */
+    val occupiedR  = Output(UInt(4.W))
     /** With no instruction in IF to RN and none in the ROB: the pc of the next instruction to execute. */
     val nextPc     = Output(UInt(32.W))
     /** Instructions that leave IF in this cycle (0: no group leaves). */
@@ -91,6 +93,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
   val decFire  = rnRedir.valid && !stall // waits with its group, as RSD: an RN stall wins over the flush
   val clearUp  = clear || decFire        // empties IF, PD and ID
   io.occupied := Cat(rnAny, idU.map(_.valid).reduce(_ || _), (pdV +: extraV).map(_.asUInt.orR).reduce(_ || _), fetch.io.deq.valid)
+  io.occupiedR := Cat(io.occupied(3, 1), fetch.io.held)
 
   val fetchRedir = Wire(new Redirect)
   fetchRedir.valid  := clearUp

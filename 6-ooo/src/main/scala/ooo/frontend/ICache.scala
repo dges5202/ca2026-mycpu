@@ -71,12 +71,18 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   io.flush.complete := phase === Phase.FlushComplete
 
   // ---- lookup of the request (RSD: read in NextPC, compared in Fetch) ----
+  // As RSD, the tags are compared in the cycle after the request (D-120: comparing them in the cycle of the request put
+  // the next-PC choice and the tag read in one path). A request is taken whenever RSD would read; if it misses, `Fetch`
+  // learns it in the next cycle (`hit`), finds its buffer empty and asks again, so the cycles are the same as before.
   val req     = io.fetch.req
   val rSet    = setOf(req.bits.addr)
-  val rTag    = tagOf(req.bits.addr)
   // Line k of the request, k < `fetchMaxLines`: port k of the block RAMs
   require(c.fetchMaxLines <= 2)
   val lineA   = (0 until c.fetchMaxLines).map(k => req.bits.addr + (k * c.icacheLineBytes).U)
+  // the request taken in the last cycle, compared now
+  val lastA   = RegNext(req.bits.addr)
+  val lastV   = RegNext(req.fire && inRange(req.bits.addr), false.B)
+  val lastLA  = (0 until c.fetchMaxLines).map(k => lastA + (k * c.icacheLineBytes).U)
   val fill    = Wire(Vec(ways, Bool())) // `missTag` and the line from memory go into `missSet`
   // The valid bit is the top bit of the tag memory (as RSD's tag array).
   val tagW    = Wire(new LutRamWrite(sets, tagBits + 1))
@@ -86,8 +92,8 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
     val wr = Wire(Valid(new LutRamWrite(sets, tagBits + 1)))
     wr.valid := fill(w) || sweep
     wr.bits  := tagW
-    val tags = LutRam(sets, tagBits + 1, lineA.map(setOf), wr, clock)
-    VecInit(lineA.zip(tags).map { case (a, t) => t === Cat(1.U(1.W), tagOf(a)) })
+    val tags = LutRam(sets, tagBits + 1, lastLA.map(setOf), wr, clock)
+    VecInit(lastLA.zip(tags).map { case (a, t) => t === Cat(1.U(1.W), tagOf(a)) })
   })
   val rams = (0 until ways).map { w =>
     val m = Module(new BlockRam(sets, 8))
@@ -108,9 +114,9 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   val arrHit  = hitVec.asUInt.orR
   val outside = !inRange(req.bits.addr)
 
-  // RSD's Fetch stage in this cycle: the request of the last cycle, if it was not taken.
-  val ifMiss   = RegNext(req.valid && !req.ready && !outside && phase =/= Phase.Reset, false.B)
-  val ifAddr   = RegNext(req.bits.addr)
+  // RSD's Fetch stage in this cycle: the request of the last cycle, if it missed.
+  val ifMiss   = lastV && !arrHit
+  val ifAddr   = lastA
   val newMiss  = phase === Phase.Read && ifMiss && !io.flush.req // a flush request comes first
   io.missStart := newMiss
   io.missBusy  := newMiss || phase.isOneOf(Phase.MissReq, Phase.MissRecv, Phase.MissWrite)
@@ -118,39 +124,35 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   val nextRead = (phase === Phase.Read && !newMiss && !io.flush.req) || phase === Phase.MissWrite ||
     (phase === Phase.FlushComplete && io.flush.allDone)
 
-  req.ready := outside || (arrHit && nextRead)
+  req.ready := outside || nextRead
   io.fetch.resp.valid      := req.fire
-  io.fetch.resp.bits.data  := Mux1H(RegNext(hitVec), rams.map(_.a.rdata)) // in the next cycle
+  io.fetch.resp.bits.data  := Mux1H(hitVec, rams.map(_.a.rdata)) // in the next cycle
   io.fetch.resp.bits.fault := outside
+  io.fetch.hit             := !lastV || arrHit
 
   // NRU (RSD UpdateNRUState): set the way's bit; when all would be set, keep only it.
-  // Written in the cycle after the hit (D-120: the lookup and this update were the slowest path). The state is read
-  // only for a miss, which starts a cycle after its request at the earliest and evicts cycles later, and by a flush,
-  // which is taken a cycle after a request at the earliest and clears the sets after that; so the cycles do not change.
+  // Written in the cycle of the compare, the one after the request (D-120). The state is read only for a miss, which
+  // evicts cycles later, and by a flush, which clears the sets after that; so the cycles do not change.
   def nruUpdate(s: UInt, w: UInt): UInt = {
     val set = s | UIntToOH(w, ways)
     Mux(set.andR, UIntToOH(w, ways), set)
   }
-  def nruLater(v: Bool, set: UInt, way: UInt): Unit = {
-    val (lv, ls, lw) = (RegNext(v, false.B), RegNext(set), RegNext(way))
-    when(lv)(nru(ls) := nruUpdate(nru(ls), lw))
-  }
-  nruLater(req.fire && !outside, rSet, hitWay)
+  when(lastV && arrHit)(nru(setOf(lastA)) := nruUpdate(nru(setOf(lastA)), hitWay))
 
   // ---- the lines after it, for a fetch that crosses (`fetchMaxLines` > 1, not RSD) ----
   // Each one is a second read port, always of another set. It comes along if it hits and the ones before it do;
   // if not, `Fetch` asks for it as the first line of the next request, and only then is it a miss.
   require(c.fetchMaxLines <= sets)
-  val offWord = req.bits.addr(offBits - 1, 2)
-  var before: Bool = !outside && arrHit
+  val offWord = lastA(offBits - 1, 2)
+  var before: Bool = lastV && arrHit
   for (k <- 1 until c.fetchMaxLines) {
-    val a    = lineA(k)
+    val a    = lastLA(k)
     val hitK = VecInit(hits.map(_(k)))
     val need = offWord +& c.fetchWidth.U > (k * c.wordsPerLine).U
     before = before && need && hitK.asUInt.orR && inRange(a)
     io.fetch.more(k - 1)     := before
-    io.fetch.moreData(k - 1) := Mux1H(RegNext(hitK), rams.map(_.b.rdata))
-    nruLater(req.fire && before, setOf(a), PriorityEncoder(hitK))
+    io.fetch.moreData(k - 1) := Mux1H(hitK, rams.map(_.b.rdata))
+    when(before)(nru(setOf(a)) := nruUpdate(nru(setOf(a)), PriorityEncoder(hitK)))
   }
 
   // ---- miss handling (RSD phases) ----
