@@ -279,8 +279,13 @@ class Core(
   // Ordering violation (D-015): found in MT, carried through MA and WB, acted on in the cycle after WB
   // (RSD reports it from MemoryRegisterWriteStage and recovers in the next cycle) by re-fetching
   // from the violating load. An older mispredict / trap / mret in that cycle wins (it kills the load).
-  val violMaV   = RegNext(lsq.io.violation.valid && !killed(lsq.io.violation.bits.robTag), false.B)
+  // The flush of the cycle it was found in is checked in MA, against that flush kept in registers (D-123: the
+  // violation search was on the slowest path, before this check).
+  val violMtFlV = RegNext(flushValid, false.B)
+  val violMtFl  = RegNext(flushTag)
+  val violMaV0  = RegNext(lsq.io.violation.valid, false.B)
   val violMa    = RegNext(lsq.io.violation.bits)
+  val violMaV   = violMaV0 && !(violMtFlV && AgeTag.isOlder(violMtFl, violMa.robTag, c.robTagBits))
   val violWbV   = RegNext(violMaV && !killed(violMa.robTag), false.B)
   val violWb    = RegNext({ val v = WireInit(violMa); v.pc := lsq.io.violationInfo.pc; v.ghSnap := lsq.io.violationInfo.ghSnap; v })
   val violReg   = RegNext(violWbV && !killed(violWb.robTag), false.B)
