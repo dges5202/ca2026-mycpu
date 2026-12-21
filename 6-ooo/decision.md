@@ -1850,3 +1850,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Decision: (2) (student: 「試試看做真的load多一級 反正目前還有時間 而且目前的也可以使用 就嘗試看看新的方向」). The current design stays usable; the new one is kept only if IPC × Fmax is better, measured and checked as in D-122.
 - Proposed by / decided by: options by Claude Code; decided by the student.
 - Affects: `mem/Lsq`, `Core` (load pipeline, wakeup, bypass, replay, violation timing), `exec/WakeLatency`.
+
+## D-125: try two architecture ideas of our own: a two-speed load and a decoupled front end (FTQ)
+
+- Date: 2026-12-22
+- Status: Decided (exploration)
+- Area: microarchitecture / timing (D-122, D-124)
+- Context: the deeper load pipeline of D-124 (`TageWidth3Alu3SlotDL`, not committed) runs every program correctly but costs 7.5% CoreMark IPC; best 19.4 ns, 51.6 MHz, IPC × Fmax 57.1, below the committed design's 60.7 (19.74 ns, 50.7 MHz, 85% of RSD). The slowest paths are now the I$ hit → branch predictor tables → next PC, and the LQ pick → SQ compare / D$ request. The student asked for ideas of our own rather than known structures; Claude Code proposed four directions (decoupled front end, a separate memory pipeline, clusters, predicted forwarding) and three ideas drawn from our own measurements (a two-speed load, an adaptive replay state machine, FPGA-specific synchronous-read structures), noting that "never done before" cannot be guaranteed, so the report names the closest related work. Measured: loads that take every byte from the SQ are 6–8 per 1,000 instructions on CoreMark and Dhrystone (crc32 43, most Embench under 4), a few percent of loads.
+- Decision: try both the decoupled front end (FTQ) and the two-speed load (student: 「我感覺可以嘗試上面的FTQ與下面的雙速LOAD 這兩個都可以說」). Two-speed load first: a predictor says whether a load may take bytes from a store; the others answer a cycle after EX without the SQ check on their path (checked a cycle later, a wrong guess is recovered like an ordering violation and trains the predictor); the predicted ones take the deep path of D-124.
+- Kept only if IPC × Fmax is better, measured and checked as in D-122; the committed design stays usable.
+- Proposed by / decided by: ideas by Claude Code; decided by the student.
+- Affects: `mem/Lsq`, `Core` (load lane, wakeup), the dependence predictor; then `frontend/` for the FTQ.
