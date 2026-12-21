@@ -125,7 +125,9 @@ class Frontend(implicit c: CoreConfig) extends Module {
 
   bp.io.ghRestore  := io.ghRestore
   bp.io.rasRestore := io.rasRestore
-  bp.io.upd        := io.bpUpd
+  // branch results train the predictor a cycle after WB (D-120: the kill check from the ROB's flush and the update queues
+  // were one of the slowest paths)
+  bp.io.upd        := RegNext(VecInit(io.bpUpd.map { u => val r = WireInit(u); r }), 0.U.asTypeOf(io.bpUpd))
 
   val ifV = Wire(Vec(c.fetchWidth, Bool()))
   val ifI = Wire(Vec(c.fetchWidth, new PredictedInst))
