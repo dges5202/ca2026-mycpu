@@ -60,12 +60,16 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
   val sinceOut = RegInit(maxInterval.U(ivBits.W)) // cycles since the last pop
 
   val doPush = io.push.map(_.valid).reduce(_ || _)
+  // The head group is read from the RAM a cycle ahead, at the head of the next cycle, into registers, so the checks on it
+  // start from registers. A group pushed into that entry in this cycle is taken from the push.
+  val nextHead = Wire(UInt(idxBits.W))
   val headUops = io.push.map { p =>
     val w = Wire(Valid(new LutRamWrite(1 << idxBits, p.bits.getWidth)))
     w.valid     := doPush
     w.bits.addr := tail
     w.bits.data := p.bits.asUInt
-    LutRam(1 << idxBits, p.bits.getWidth, Seq(head), w, clock).head.asTypeOf(new MicroOp)
+    val rd = LutRam(1 << idxBits, p.bits.getWidth, Seq(nextHead), w, clock).head
+    RegNext(Mux(doPush && tail === nextHead, p.bits.asUInt, rd)).asTypeOf(new MicroOp)
   }
 
   def waits(u: MicroOp): Bool =
@@ -95,10 +99,11 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
       uopV(i)(k) := false.B
     }
   }
+  nextHead := Mux(remove, inc(head), head)
   when(remove) {
     uopV(head).foreach(_ := false.B)
-    head := inc(head)
   }
+  head := nextHead
 
   when(doPush) {
     for (k <- 0 until lanes) {
