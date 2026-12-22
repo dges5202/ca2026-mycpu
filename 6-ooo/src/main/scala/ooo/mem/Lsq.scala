@@ -45,6 +45,7 @@ class LoadRestart(implicit c: CoreConfig) extends Bundle {
 
 class StoreExecReq(implicit c: CoreConfig) extends Bundle {
   val robTag = UInt(c.robTagBits.W)
+  val idx    = UInt(c.lsqIdxBits.W) // its SQ entry (D-135)
   val addr   = UInt(32.W)
   val data   = UInt(32.W)
   val size   = UInt(2.W)
@@ -52,6 +53,7 @@ class StoreExecReq(implicit c: CoreConfig) extends Bundle {
 
 class LoadExecReq(implicit c: CoreConfig) extends Bundle {
   val robTag   = UInt(c.robTagBits.W)
+  val idx      = UInt(c.lsqIdxBits.W) // its LQ entry (D-135)
   val prd      = UInt(c.prfIdxBits.W)
   val hasRd    = Bool()
   val addr     = UInt(32.W)
@@ -128,6 +130,9 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     val sqReady     = Output(Bool())
     val sqEmpty     = Output(Bool()) // no store, committed or not (D-090)
     val loadEnq     = Input(Vec(c.renameWidth, Valid(UInt(c.robTagBits.W))))
+    /** The SQ / LQ entry that each slot of `storeEnq` / `loadEnq` gets: the op carries it to EX and the ROB (D-135). */
+    val storeEnqIdx = Output(Vec(c.renameWidth, UInt(c.lsqIdxBits.W)))
+    val loadEnqIdx  = Output(Vec(c.renameWidth, UInt(c.lsqIdxBits.W)))
     val lqReady     = Output(Bool())
     val storeExec   = Input(Vec(c.storeIssueWidth, Valid(new StoreExecReq)))
     val storeDone   = Output(Vec(c.storeIssueWidth, Valid(UInt(c.robTagBits.W))))
@@ -151,6 +156,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     /** Device accesses (UART, CLINT, SimCtrl): never speculative, in program order (spec "Devices"). */
     val dev         = new DevPort
     val robHeadTag  = Input(UInt(c.robTagBits.W))
+    val robHeadIdx  = Input(UInt(c.lsqIdxBits.W)) // `lsqIdx` of the ROB head
     /** History and RAS snapshot of the load at the ROB head, for a device-load refetch (D-092). */
     /** pc and history of the load of the violation reported in the last cycle (D-120: read a cycle later, the search for
       * the violating load and this read were one of the slowest paths). */
@@ -164,6 +170,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     val forwarded   = Output(Bool())
     /** The load with tag `askTag` has no data yet because of a D$ miss (its own, or it waits for an MSHR). */
     val askTag      = Input(UInt(c.robTagBits.W))
+    val askIdx      = Input(UInt(c.lsqIdxBits.W))
     val askMissed   = Output(Bool())
     val sqFull      = Output(Bool())
   })
@@ -217,6 +224,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   for (i <- 0 until c.renameWidth) {
     val want  = io.storeEnq(i).valid
     val doEnq = want && enqGo
+    io.storeEnqIdx(i) := sTail
     when(doEnq) {
       val e = Wire(new SqEntry)
       e := 0.U.asTypeOf(new SqEntry)
@@ -245,43 +253,29 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   for (p <- 0 until c.storeIssueWidth) {
     io.storeDone(p).valid := applyV(p)
     io.storeDone(p).bits  := stg(p).robTag
+    // the store's own entry, carried with it (D-135: was a search by ROB tag)
+    val si = stg(p).idx(sqIdxBits - 1, 0)
+    assert(!applyV(p) || isStoreOf(sq(si), stg(p).robTag), "a store applied to an SQ entry that is not its own")
     when(applyV(p)) {
-      for (i <- 0 until c.sqEntries) {
-        when(isStoreOf(sq(i), stg(p).robTag)) {
-          sq(i).addrValid := true.B
-          sq(i).addr      := stg(p).addr
-          sq(i).data      := stg(p).data
-          sq(i).size      := stg(p).size
-        }
-      }
+      sq(si).addrValid := true.B
+      sq(si).addr      := stg(p).addr
+      sq(si).data      := stg(p).data
+      sq(si).size      := stg(p).size
     }
   }
 
   for (s <- 0 until c.commitWidth) {
     val cm = io.commit(s)
-    val hit = Wire(Vec(c.sqEntries, Bool()))
-    val hitAddr = Wire(Vec(c.sqEntries, UInt(32.W)))
-    val hitData = Wire(Vec(c.sqEntries, UInt(32.W)))
-    val hitBytes = Wire(Vec(c.sqEntries, UInt(3.W)))
-    for (i <- 0 until c.sqEntries) {
-      val matchTag = isStoreOf(sq(i), cm.bits.robTag) && sq(i).addrValid
-      hit(i) := matchTag
-      hitAddr(i) := sq(i).addr
-      hitData(i) := sq(i).data
-      hitBytes(i) := nBytes(sq(i).size)
-    }
-    val anyHit = hit.asUInt.orR
-    io.commitStore(s).valid      := cm.valid && anyHit
-    io.commitStore(s).bits.addr  := Mux1H(hit, hitAddr)
-    io.commitStore(s).bits.data  := Mux1H(hit, hitData)
-    io.commitStore(s).bits.bytes := Mux1H(hit, hitBytes)
-
-    when(cm.valid) {
-      for (i <- 0 until c.sqEntries) {
-        when(isStoreOf(sq(i), cm.bits.robTag)) {
-          sq(i).committed := true.B
-        }
-      }
+    // the store's own entry, from the ROB (D-135: was a search by ROB tag)
+    val isSt = cm.valid && cm.bits.inst(6, 0) === "b0100011".U
+    val ce   = sq(cm.bits.lsqIdx(sqIdxBits - 1, 0))
+    assert(!isSt || isStoreOf(ce, cm.bits.robTag), "a committed store whose SQ entry is not its own")
+    io.commitStore(s).valid      := isSt && ce.addrValid
+    io.commitStore(s).bits.addr  := ce.addr
+    io.commitStore(s).bits.data  := ce.data
+    io.commitStore(s).bits.bytes := nBytes(ce.size)
+    when(isSt) {
+      sq(cm.bits.lsqIdx(sqIdxBits - 1, 0)).committed := true.B
     }
   }
 
@@ -536,7 +530,9 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   io.loadData             := extData
 
   // What a load needs to be fetched again: written when it executes, read for the ROB head and for a violation.
-  val headOh  = VecInit(lq.map(e => e.valid && e.robTag === io.robHeadTag))
+  // the load at the ROB head: its entry from the ROB, checked with one tag (D-135: was a search by ROB tag)
+  val headIdx = io.robHeadIdx(lqIdxBits - 1, 0)
+  val headIs  = lq(headIdx).valid && lq(headIdx).robTag === io.robHeadTag
   val violIdx = Wire(UInt(lqIdxBits.W))
   val restart: Seq[LoadRestart] = {
     val ports = io.loadExec.map { le =>
@@ -544,13 +540,12 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
       val r = Wire(new LoadRestart)
       r.pc      := le.bits.pc
       r.ghSnap  := le.bits.ghSnap
-      val hit = VecInit(lq.map(e => e.valid && e.robTag === le.bits.robTag))
-      w.valid     := le.valid && hit.asUInt.orR
-      w.bits.addr := OHToUInt(hit)
+      w.valid     := le.valid
+      w.bits.addr := le.bits.idx(lqIdxBits - 1, 0)
       w.bits.data := r.asUInt
       w
     }
-    val raddr = Seq(OHToUInt(headOh), RegNext(violIdx)) // the violation of the last cycle (D-120)
+    val raddr = Seq(headIdx, RegNext(violIdx)) // the violation of the last cycle (D-120)
     if (ports.size == 1) LutRam(c.lqEntries, (new LoadRestart).getWidth, raddr, ports.head, clock).map(_.asTypeOf(new LoadRestart))
     else { // only in tests
       val m = Reg(Vec(c.lqEntries, UInt((new LoadRestart).getWidth.W)))
@@ -560,9 +555,9 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   }
   io.headGh  := restart(0).ghSnap
   private def headLoad(p: LqEntry => Bool): Bool =
-    VecInit(lq.zip(headOh).map { case (e, h) => h && e.addrValid && !e.done && p(e) }).asUInt.orR
+    { val e = lq(headIdx); headIs && e.addrValid && !e.done && p(e) }
   io.forwarded := respFire && (if (deep) mt1Fwd && !waitValid else if (fh) lateV && !waitValid else allFwd)
-  io.askMissed := VecInit(lq.map(e => e.valid && e.robTag === io.askTag && (e.own || e.wConf || e.wFull))).asUInt.orR
+  io.askMissed := { val e = lq(io.askIdx(lqIdxBits - 1, 0)); e.valid && e.robTag === io.askTag && (e.own || e.wConf || e.wFull) }
   io.headMiss := headLoad(e => !DevPort.isDevice(e.addr) && (e.own || e.wConf || e.wFull))
   io.headDev  := headLoad(e => DevPort.isDevice(e.addr))
   io.lqFull   := lqCount > (c.lqEntries - c.renameWidth).U
@@ -601,7 +596,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   if (pa) {
     val le = io.loadExec(0)
     freshV     := le.valid && !killedNow(le.bits.robTag)
-    fresh.idx  := OHToUInt(VecInit(lq.map(e => e.valid && e.robTag === le.bits.robTag)))
+    fresh.idx  := le.bits.idx(lqIdxBits - 1, 0)
     fresh.addr := le.bits.addr
     fresh.tag  := le.bits.robTag
     fresh.size := le.bits.size
@@ -624,6 +619,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     val want  = io.loadEnq(k).valid
     val oh    = UIntToOH(PriorityEncoder(lqFree), c.lqEntries)
     allocMask(k) := Mux(want, oh, 0.U(c.lqEntries.W))
+    io.loadEnqIdx(k) := OHToUInt(oh)
     lqFree        = lqFree & ~allocMask(k)
   }
 
@@ -638,7 +634,11 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     }
     for (p <- 0 until c.loadIssueWidth) {
       val le = io.loadExec(p)
-      when(le.valid && !killedNow(le.bits.robTag) && lq(i).valid && lq(i).robTag === le.bits.robTag) {
+      // the load's own entry, carried with it (D-135: was a search by ROB tag)
+      val mine = le.bits.idx(lqIdxBits - 1, 0) === i.U
+      assert(!(le.valid && mine && !killedNow(le.bits.robTag)) || (lq(i).valid && lq(i).robTag === le.bits.robTag),
+        "a load that executes with an LQ entry that is not its own")
+      when(le.valid && !killedNow(le.bits.robTag) && mine) {
         lq(i).addrValid := true.B
         lq(i).done      := false.B
         lq(i).mdpWait   := le.bits.mdpWait
@@ -667,7 +667,11 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
       }
     }
     for (s <- 0 until c.commitWidth) {
-      when(io.commit(s).valid && lq(i).valid && lq(i).robTag === io.commit(s).bits.robTag) {
+      val cm = io.commit(s)
+      // the load's own entry, from the ROB (D-135: was a search by ROB tag)
+      val isLd = cm.valid && cm.bits.inst(6, 0) === "b0000011".U && cm.bits.lsqIdx(lqIdxBits - 1, 0) === i.U
+      assert(!isLd || (lq(i).valid && lq(i).robTag === cm.bits.robTag), "a committed load whose LQ entry is not its own")
+      when(isLd) {
         lq(i).valid := false.B
       }
     }

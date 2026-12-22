@@ -414,11 +414,13 @@ class Core(
     rob.io.enq(i).bits.exception := u.exception
     rob.io.enq(i).bits.cause     := u.cause
     rob.io.enq(i).bits.btbMisp   := u.btbMisp
+    rob.io.enq(i).bits.lsqIdx    := Mux(u.isStore, lsq.io.storeEnqIdx(i), lsq.io.loadEnqIdx(i))
 
     val iqOp = Wire(new MicroOp)
     iqOp := u
     iqOp.robTag := rob.io.enqTags(i)
     iqOp.mdpWait := mdpRd(i).asBool // read in RN, used in DS, as RSD
+    iqOp.lsqIdx  := Mux(u.isStore, lsq.io.storeEnqIdx(i), lsq.io.loadEnqIdx(i)) // D-135
     dsV(i) := v && !isTrapUop
     dsU(i) := iqOp
     iq.io.enq(i).valid := dsV(i) && !killed(dsU(i).robTag)
@@ -486,6 +488,7 @@ class Core(
   dmem.io.write      <> lsq.io.dmemWrite
   io.dev             <> lsq.io.dev
   lsq.io.robHeadTag  := rob.io.headTag
+  lsq.io.robHeadIdx  := rob.io.headLsqIdx
 
   for (i <- 0 until rob.io.complete.length) {
     rob.io.complete(i).valid := false.B
@@ -622,6 +625,7 @@ class Core(
   val ldFlt  = ldGo && ldU.isLoad && accessFault(ldAddr, ldU.inst(13, 12)) // goes on as a fault, without the LSQ
   lsq.io.loadExec(0).valid         := ldGo && ldU.isLoad && !ldFlt
   lsq.io.loadExec(0).bits.robTag   := ldU.robTag
+  lsq.io.loadExec(0).bits.idx      := ldU.lsqIdx
   lsq.io.loadExec(0).bits.prd      := ldU.prd
   lsq.io.loadExec(0).bits.hasRd    := ldU.hasRd
   lsq.io.loadExec(0).bits.addr     := ldAddr
@@ -667,6 +671,7 @@ class Core(
   val stFlt  = exV(ST) && exOk(ST) && accessFault(stAddr, stU.inst(13, 12)) // not written to the SQ
   lsq.io.storeExec(0).valid       := exV(ST) && exOk(ST) && !stFlt
   lsq.io.storeExec(0).bits.robTag := stU.robTag
+  lsq.io.storeExec(0).bits.idx    := stU.lsqIdx
   lsq.io.storeExec(0).bits.addr   := stAddr
   lsq.io.storeExec(0).bits.data   := exB(ST)
   lsq.io.storeExec(0).bits.size   := stU.inst(13, 12)
@@ -815,6 +820,7 @@ class Core(
   val noData = RegNext(pendSet =/= 0.U, false.B)
   val noPrd  = RegNext(mtLdU.prd)
   lsq.io.askTag := RegNext(mtLdU.robTag)
+  lsq.io.askIdx := RegNext(mtLdU.lsqIdx)
   val setMiss  = prdBit(noData && lsq.io.askMissed, noPrd)
   val setLate  = prdBit(noData && !lsq.io.askMissed, noPrd)
   val setChain = (0 until nLanes).map(p => prdBit(recV(p) && recU(p).hasRd, recU(p).prd)).reduce(_ | _)

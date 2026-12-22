@@ -115,6 +115,8 @@ case class CoreConfig(
   def lqTagBits: Int  = log2Ceil(lqEntries) + 1
   def sqTagBits: Int  = log2Ceil(sqEntries) + 1
   def prfIdxBits: Int = log2Ceil(physRegs)
+  /** The entry of a load in the LQ or of a store in the SQ, carried with the op (D-135). */
+  def lsqIdxBits: Int = log2Ceil(lqEntries max sqEntries)
   def phtIdxBits: Int = log2Ceil(phtEntries)
   /** Bits of the direction predictor's tables (spec: counters, tags, useful bits; TAGE's valid bits count too). */
   def directionBits: Int =

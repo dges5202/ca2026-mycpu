@@ -17,6 +17,7 @@ class RobEnq(implicit c: CoreConfig) extends Bundle {
   val exception = Bool()
   val cause     = UInt(5.W)
   val btbMisp   = Bool() // decode corrected its prediction
+  val lsqIdx    = UInt(c.lsqIdxBits.W) // its LQ or SQ entry (D-135)
 }
 
 class RobComplete(implicit c: CoreConfig) extends Bundle {
@@ -72,6 +73,8 @@ class Rob(implicit c: CoreConfig) extends Module {
     val commitBtbMisp = Output(Vec(c.commitWidth, Bool())) // this slot commits one that decode corrected
     val commit    = Output(Vec(c.commitWidth, Valid(new CommitRecord)))
     val headTag   = Output(UInt(c.robTagBits.W))
+    /** The LQ entry of the instruction at the head, if it is a load (D-135). */
+    val headLsqIdx = Output(UInt(c.lsqIdxBits.W))
     val headValid = Output(Bool())
     val headPc    = Output(UInt(32.W))
     val headBusy  = Output(Bool())
@@ -270,6 +273,7 @@ class Rob(implicit c: CoreConfig) extends Module {
   val headReady = headE.valid && !headE.busy
 
   io.headTag   := headTag
+  io.headLsqIdx := headP.lsqIdx
   io.headValid := headE.valid
   io.headPc    := headP.pc
   io.headBusy  := headE.valid && headE.busy
@@ -302,6 +306,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     commitB(slot).prd       := e.prd
     commitB(slot).freeStale := e.hasRd
     commitB(slot).stalePrd  := e.stalePrd
+    commitB(slot).lsqIdx    := e.lsqIdx
   }
 
   val s0 = headReady && !headE.exception && !headE.refetch && !io.flushTag.valid && !io.trapDrop

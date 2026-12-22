@@ -30,15 +30,29 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
   lsq.io.loadEnq     := io.loadEnq
   lsq.io.enqGo       := true.B
   lsq.io.respHoldNext := false.B // the tests enqueue only with room
+  // The tests name ops by ROB tag; the LSQ wants each op's entry (D-135), as the core carries it: kept here per tag.
+  val idxOf = Reg(Vec(1 << c.robTagBits, UInt(c.lsqIdxBits.W)))
+  val kindOf = RegInit(VecInit(Seq.fill(1 << c.robTagBits)(0.U(2.W)))) // 1 store, 2 load, as the ROB's instruction says
+  for (i <- 0 until c.renameWidth) {
+    when(io.storeEnq(i).valid) { idxOf(io.storeEnq(i).bits) := lsq.io.storeEnqIdx(i); kindOf(io.storeEnq(i).bits) := 1.U }
+    when(io.loadEnq(i).valid) { idxOf(io.loadEnq(i).bits) := lsq.io.loadEnqIdx(i); kindOf(io.loadEnq(i).bits) := 2.U }
+  }
   lsq.io.storeExec   := io.storeExec
+  for (p <- 0 until c.storeIssueWidth) lsq.io.storeExec(p).bits.idx := idxOf(io.storeExec(p).bits.robTag)
   io.storeDone       := lsq.io.storeDone
   lsq.io.loadExec    := io.loadExec
+  for (p <- 0 until c.loadIssueWidth) lsq.io.loadExec(p).bits.idx := idxOf(io.loadExec(p).bits.robTag)
   lsq.io.respHold    := io.respHold
   io.loadResp        := lsq.io.loadResp
   io.loadData        := lsq.io.loadData
   io.violation       := lsq.io.violation
   io.violationInfo   := lsq.io.violationInfo
   lsq.io.commit      := io.commit
+  for (s <- 0 until c.commitWidth) {
+    val k = kindOf(io.commit(s).bits.robTag)
+    lsq.io.commit(s).bits.lsqIdx := idxOf(io.commit(s).bits.robTag)
+    lsq.io.commit(s).bits.inst   := Mux(k === 1.U, "b0100011".U(32.W), Mux(k === 2.U, "b0000011".U(32.W), 0.U))
+  }
   lsq.io.flushTag    := io.flushTag
   dmem.io.read       <> lsq.io.dmemRead
   dmem.io.write      <> lsq.io.dmemWrite
@@ -48,7 +62,9 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
   lsq.io.dev.resp.valid := false.B
   lsq.io.dev.resp.bits  := 0.U
   lsq.io.robHeadTag     := 0.U
+  lsq.io.robHeadIdx     := idxOf(0)
   lsq.io.askTag         := 0.U // for the counters only
+  lsq.io.askIdx         := 0.U
 }
 
 class LsqSpec extends AnyFlatSpec with ChiselSim {
@@ -335,15 +351,18 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       d.mshrValid.foreach(_.poke(false.B)); d.mshrHasLine.foreach(_.poke(false.B))
       io.dcStore.done.poke(false.B) // the D$ does not take the store
 
+      var nextIdx = 0 // the SQ entry the store gets (D-135: the core carries it with the op)
       def store(addr: Int, data: Int): Unit = { // both stores get tag 5
         io.storeEnq(0).valid.poke(true.B); dut.clock.step(); io.storeEnq(0).valid.poke(false.B)
         io.storeExec(0).valid.poke(true.B)
-        io.storeExec(0).bits.robTag.poke(5.U); io.storeExec(0).bits.size.poke(2.U)
+        io.storeExec(0).bits.robTag.poke(5.U); io.storeExec(0).bits.size.poke(2.U); io.storeExec(0).bits.idx.poke(nextIdx.U)
+        nextIdx += 1
         io.storeExec(0).bits.addr.poke(addr.U); io.storeExec(0).bits.data.poke(data.U)
         dut.clock.step(); io.storeExec(0).valid.poke(false.B); dut.clock.step()
       }
       def commitTag5(isStore: Boolean): Unit = {
         io.commit(0).valid.poke(true.B); io.commit(0).bits.robTag.poke(5.U)
+        io.commit(0).bits.inst.poke((if (isStore) 0x23 else 0x13).U); io.commit(0).bits.lsqIdx.poke(1.U)
         io.commitStore(0).valid.expect(isStore.B)
         if (isStore) io.commitStore(0).bits.addr.expect(0x2000.U)
         dut.clock.step(); io.commit(0).valid.poke(false.B)
@@ -352,6 +371,7 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
 
       store(0x1000, 11)
       io.commit(0).valid.poke(true.B); io.commit(0).bits.robTag.poke(5.U)
+      io.commit(0).bits.inst.poke(0x23.U); io.commit(0).bits.lsqIdx.poke(0.U)
       io.commitStore(0).bits.addr.expect(0x1000.U)
       dut.clock.step(); io.commit(0).valid.poke(false.B)
       atDCache(0x1000)

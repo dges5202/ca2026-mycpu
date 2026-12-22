@@ -55,6 +55,7 @@ class MicroOp(implicit c: CoreConfig) extends Bundle {
   val isComplex = Bool() // RV32M (mul/div): issues only on the complex lane
   val isDivOp   = Bool() // RV32M div/rem
   val mdpWait   = Bool() // dependence predictor: load waits for all older store addresses (D-015)
+  val lsqIdx    = UInt(c.lsqIdxBits.W) // its LQ entry (a load) or SQ entry (a store), set at dispatch (D-135)
 
   // Issue class (D-079 slice 00c). Serialize ops (CSR, mret, wfi, fence) use the load lane, as in RSD.
   def isLoad: Bool     = inst(6, 0) === "b0000011".U
@@ -85,6 +86,7 @@ class CommitRecord(implicit c: CoreConfig) extends Bundle {
   val prd       = UInt(c.prfIdxBits.W)
   val freeStale = Bool()
   val stalePrd  = UInt(c.prfIdxBits.W)
+  val lsqIdx    = UInt(c.lsqIdxBits.W) // its LQ or SQ entry, for a load or a store (D-135)
 }
 
 class RasSnapshot(implicit c: CoreConfig) extends Bundle {
