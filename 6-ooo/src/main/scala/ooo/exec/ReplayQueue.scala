@@ -88,16 +88,21 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
     need && (setR.valid && setR.bits === r || pend && !(clrR.valid && clrR.bits === r))
   }.reduce(_ || _)
 
-  val headLive = uopV(head).asUInt.orR
+  // The valid bits and the spacing of the head group are kept in registers too, written with the next
+  // value of the entry that is the head in the next cycle, so `remove` starts from registers.
+  val uopVNext = Wire(Vec(n, Vec(lanes, Bool())))
+  val headV    = RegInit(VecInit(Seq.fill(lanes)(false.B)))
+  val headIv   = Reg(UInt(ivBits.W))
+  val headLive = headV.asUInt.orR
   def isFenceI(u: MicroOp): Bool = u.isFence && u.inst(12)
   val headWait = (0 until lanes)
-    .map(k => uopV(head)(k) && (headSrcWait(k) || (isFenceI(headUops(k)) && io.fenceIWait)))
+    .map(k => headV(k) && (headSrcWait(k) || (isFenceI(headUops(k)) && io.fenceIWait)))
     .reduce(_ || _)
-  val remove   = count =/= 0.U && (!headLive || (sinceOut >= interval(head) && !headWait))
+  val remove   = count =/= 0.U && (!headLive || (sinceOut >= headIv && !headWait))
 
   io.popFire := remove && headLive
   for (k <- 0 until lanes) {
-    io.pop(k).valid := io.popFire && uopV(head)(k)
+    io.pop(k).valid := io.popFire && headV(k)
     io.pop(k).bits  := headUops(k)
   }
   io.almostFull := count >= (n - inflight).U
@@ -107,21 +112,20 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
   io.count := count
 
   for (i <- 0 until n; k <- 0 until lanes) {
-    when(killed(tags(i)(k))) {
-      uopV(i)(k) := false.B
-    }
+    val pushed = doPush && tail === i.U
+    uopVNext(i)(k) := Mux(pushed, io.push(k).valid, !(remove && head === i.U) && !killed(tags(i)(k)) && uopV(i)(k))
+    uopV(i)(k)     := uopVNext(i)(k)
   }
   nextHead := Mux(remove, inc(head), head)
-  when(remove) {
-    uopV(head).foreach(_ := false.B)
-  }
-  head := nextHead
+  head     := nextHead
+  headV    := uopVNext(nextHead)
+  headIv   := Mux(doPush && tail === nextHead, sinceIn, interval(nextHead))
+  assert(headV.asUInt === uopV(head).asUInt && (count === 0.U || headIv === interval(head)), "ReplayQueue head copy")
 
   when(doPush) {
     for (k <- 0 until lanes) {
       tags(tail)(k)  := io.push(k).bits.robTag
       isDiv(tail)(k) := io.push(k).bits.isDivOp
-      uopV(tail)(k) := io.push(k).valid
     }
     interval(tail) := sinceIn
     tail           := inc(tail)
