@@ -3,7 +3,7 @@ package ooo.mem
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{AgeTag, BlockRam, LutRam, LutRamWrite}
+import ooo.common.{AgeTag, BlockRam, LutRam, LutRamWrite, XorRam}
 import ooo.config.CoreConfig
 
 /** RSD's D-cache (`DCache.sv`): `dcacheWays` ways of `dcacheBytes / dcacheWays` bytes, one 64-bit memory
@@ -73,11 +73,16 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   def killed(tag: UInt): Bool = io.flushTag.valid && AgeTag.isOlder(io.flushTag.bits, tag, c.robTagBits)
 
   // ---- arrays ----
-  val dirty = Seq.fill(ways)(RegInit(VecInit(Seq.fill(sets)(false.B))))
-  // Each writer decodes its set once for all of these bits.
-  def writeBit(bits: Vec[Bool], en: Bool, setOh: UInt, value: Bool): Unit =
-    for (s <- 0 until sets) when(en && setOh(s))(bits(s) := value)
-  val lru   = RegInit(VecInit(Seq.fill(sets)(false.B))) // tree-LRU state: the way used last (RSD TreeLRU_*)
+  // The dirty bits (one table for each way) and the tree-LRU state (the way used last, RSD TreeLRU_*), in LUT RAM with a
+  // bank for each writer (D-137: in flip-flops each was a write decoder and a read multiplexer over every set). They are
+  // read by the MSHRs: at the set of each, and at the set that MSHR 0 flushes.
+  def bitWrite(en: Bool, set: UInt, value: Bool): Valid[LutRamWrite] = {
+    val w = Wire(Valid(new LutRamWrite(sets, 1)))
+    w.valid := en; w.bits.addr := set; w.bits.data := value.asUInt
+    w
+  }
+  val dirtyW = Seq.fill(ways)(Wire(Vec(2, Valid(new LutRamWrite(sets, 1))))) // the store, then the fill
+  val lruW   = Wire(Vec(3, Valid(new LutRamWrite(sets, 1))))                 // the store, the load, then the fill
 
   // ---- MSHRs (RSD MissStatusHandlingRegister) ----
   object Ph extends ChiselEnum {
@@ -261,23 +266,25 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
     stWaitId := stAllocId
   }
   when(stMshrDone)(stWaitV := false.B)
-  val stSetOh = UIntToOH(setOf(st.bits.addr), sets)
   for (w <- 0 until ways) {
     stWrite(w) := stHitDone && stWay === w.U
-    writeBit(dirty(w), stWrite(w), stSetOh, true.B)
+    dirtyW(w)(0) := bitWrite(stWrite(w), setOf(st.bits.addr), true.B)
   }
 
   // ---- replacement update (RSD: hit way on a hit, evicted way on a fill; one update per set and cycle) ----
   // (the load's write is the later one, so it counts if both are to one set)
-  writeBit(lru, stHitDone, stSetOh, stWay(0))
-  writeBit(lru, io.load.hit && ldHit, UIntToOH(setOf(ld.bits.addr), sets), ldWay(0))
+  lruW(0) := bitWrite(stHitDone, setOf(st.bits.addr), stWay(0))
+  lruW(1) := bitWrite(io.load.hit && ldHit, setOf(ld.bits.addr), ldWay(0))
   // The fill writes the dirty bit and the replacement state along with its tag, MSHR 1 one cycle late if both fill
   // (nothing hits in its set until it is free). An invalid line's dirty bit is never used, so a flush leaves it.
-  val fillSetOh = UIntToOH(setOf(mshr(fillId).addr), sets)
   val fillW     = fill.asUInt.orR || fillLate
   for (w <- 0 until ways)
-    writeBit(dirty(w), fillW && mshr(fillId).evictWay === w.U, fillSetOh, mshr(fillId).byStore)
-  writeBit(lru, fillW, fillSetOh, mshr(fillId).evictWay(0))
+    dirtyW(w)(1) := bitWrite(fillW && mshr(fillId).evictWay === w.U, setOf(mshr(fillId).addr), mshr(fillId).byStore)
+  lruW(2) := bitWrite(fillW, setOf(mshr(fillId).addr), mshr(fillId).evictWay(0))
+  // (after a reset every entry is cleared with the tags; nothing else writes then)
+  private val mshrRd = mshr.map(m => setOf(m.addr)) :+ mshr(0).flushIndex
+  private val dirtyRd = (0 until ways).map(w => XorRam(sets, 1, mshrRd, dirtyW(w), clock, Some((rstV, rstIdx))).map(_.asBool))
+  private val lruRd   = XorRam(sets, 1, mshrRd.take(nMshr), lruW, clock, Some((rstV, rstIdx))).map(_.asBool)
 
   // ---- memory requests: the first MSHR that asks (RSD DCacheMemoryReqPortArbiter) ----
   val memReqV = Wire(Vec(nMshr, Bool()))
@@ -354,14 +361,14 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
           e.tagOut(w)   := tagAt(w, 2 + m)
           e.validOut(w) := validAt(w, 2 + m)
         }
-        e.line  := lineIn(!lru(s)) // the way evicted below; nothing hits in the set, so it stays the same
+        e.line  := lineIn(!lruRd(m)) // the way evicted below; nothing hits in the set, so it stays the same
         e.phase := Ph.VictimData
       }
       is(Ph.VictimData) {
         val s     = setOf(e.addr)
-        val evict = (!lru(s)).asUInt // RSD TreeLRU_CalcEvictedWay for 2 ways
+        val evict = (!lruRd(m)).asUInt // RSD TreeLRU_CalcEvictedWay for 2 ways
         val vV    = e.validOut(evict)
-        val vD    = Mux(evict === 1.U, dirty(1)(s), dirty(0)(s))
+        val vD    = Mux(evict === 1.U, dirtyRd(1)(m), dirtyRd(0)(m))
         e.evictWay    := evict
         e.victimAddr  := lineAddr(e.tagOut(evict), s)
         e.victimDirty := vV && vD
@@ -424,7 +431,7 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
             when(e.evictWay === w.U) {
               e.validOut(0) := validAt(w, 2 + m)
               e.tagOut(0)   := tagAt(w, 2 + m)
-              e.victimDirty := dirty(w)(s)
+              e.victimDirty := dirtyRd(w)(nMshr) // at the set that MSHR 0 flushes
             }
           }
           flushInv := true.B

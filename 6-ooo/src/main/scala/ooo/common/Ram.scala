@@ -100,6 +100,41 @@ object MultiWriteRam {
   }
 }
 
+/** LUT RAM with several write ports without a table in flip-flops: one bank for each port, and the data is the XOR of the
+  * banks at the address. A port writes its data XOR the other banks at its address (read in the same cycle), so the XOR
+  * of all banks is its data after the write. Of two writes to one address in a cycle the later port counts (the earlier is
+  * dropped). With `clear` valid, every bank writes 0 at its address (no other write may come then). For tables deeper than
+  * the flip-flops of a live value table would be cheap (D-137).
+  */
+object XorRam {
+  def apply(depth: Int, width: Int, raddr: Seq[UInt], writes: Seq[Valid[LutRamWrite]], clock: Clock,
+      clear: Option[(Bool, UInt)] = None): Seq[UInt] = {
+    val n  = writes.size
+    val aw = log2Ceil(depth)
+    val ww = writes.map(w => Wire(Valid(new LutRamWrite(depth, width))))
+    // bank k reads `raddr`, then the address of every other port in order
+    def pos(k: Int, b: Int): Int = raddr.size + (if (b < k) b else b - 1)
+    val banks = (0 until n).map { k =>
+      LutRam(depth, width, raddr ++ (0 until n).filter(_ != k).map(writes(_).bits.addr), ww(k), clock)
+    }
+    for (b <- 0 until n) {
+      val later = (b + 1 until n).map(j => writes(j).valid && writes(j).bits.addr === writes(b).bits.addr)
+      val others = (0 until n).filter(_ != b).map(k => banks(k)(pos(k, b))).foldLeft(0.U(width.W))(_ ^ _)
+      ww(b).valid     := writes(b).valid && !later.foldLeft(false.B)(_ || _)
+      ww(b).bits.addr := writes(b).bits.addr
+      ww(b).bits.data := writes(b).bits.data ^ others
+      clear.foreach { case (v, idx) =>
+        when(v) {
+          ww(b).valid     := true.B
+          ww(b).bits.addr := idx.pad(aw)(aw - 1, 0)
+          ww(b).bits.data := 0.U
+        }
+      }
+    }
+    raddr.indices.map(r => banks.map(_(r)).reduce(_ ^ _))
+  }
+}
+
 class LutRamWrite(depth: Int, width: Int) extends Bundle {
   val addr = UInt(log2Ceil(depth).W)
   val data = UInt(width.W)
