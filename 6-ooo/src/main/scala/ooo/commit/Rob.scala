@@ -200,9 +200,21 @@ class Rob(implicit c: CoreConfig) extends Module {
     f.tval  := p.bits.tval
     (p.valid && p.bits.exception && used(AgeTag.index(p.bits.robTag, c.robTagBits)), f)
   }
-  private val oldestFault = faults.reduceLeft[(Bool, RobFault)] { case ((av, a), (bv, b)) =>
-    (av || bv, Mux(bv && !(av && AgeTag.isOlder(a.tag, b.tag, c.robTagBits)), b, a))
+  // The oldest of a few candidates with every pair compared at once, instead of a chain of compares: the same answer
+  // as reducing from the left (on equal tags the later one wins), with one compare on the path instead of one for each.
+  private def oldest[T <: Data](cs: Seq[(Bool, T)], tag: T => UInt): (Bool, T) = {
+    val n   = cs.size
+    val win = VecInit((0 until n).map { i =>
+      val (vi, xi) = cs(i)
+      vi && (0 until n).filter(_ != i).map { j =>
+        val (vj, xj) = cs(j)
+        if (j < i) !(vj && AgeTag.isOlder(tag(xj), tag(xi), c.robTagBits))
+        else !(vj && !AgeTag.isOlder(tag(xi), tag(xj), c.robTagBits))
+      }.foldLeft(true.B)(_ && _)
+    })
+    (VecInit(cs.map(_._1)).asUInt.orR, Mux1H(win, cs.map(_._2)))
   }
+  private val oldestFault = oldest[RobFault](faults, _.tag)
   faultV := oldestFault._1 && live(oldestFault._2.tag)
   fault  := oldestFault._2
   // The same for the oldest device load to fetch again (D-092). Only the oldest one matters: commit stops at it.
@@ -210,9 +222,7 @@ class Rob(implicit c: CoreConfig) extends Module {
   val refTag = Reg(UInt(c.robTagBits.W))
   private val refs = (refV, refTag) +: io.complete.map(p =>
     (p.valid && p.bits.refetch && used(AgeTag.index(p.bits.robTag, c.robTagBits)), p.bits.robTag))
-  private val oldestRef = refs.reduceLeft[(Bool, UInt)] { case ((av, a), (bv, b)) =>
-    (av || bv, Mux(bv && !(av && AgeTag.isOlder(a, b, c.robTagBits)), b, a))
-  }
+  private val oldestRef = oldest[UInt](refs, x => x)
   refV   := oldestRef._1 && live(oldestRef._2)
   refTag := oldestRef._2
   // An entry with an exception (from decode, or the oldest from execute) or to fetch again
