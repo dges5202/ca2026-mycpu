@@ -1,162 +1,162 @@
-# 分支預測（討論用）
+# Branch Prediction (for discussion)
 
-> 狀態：**討論稿**，2026-12-08 由 Claude Code 整理。RSD 的行為是讀 `third_party/rsd` v1.2.0 原始碼確認的，
-> 標「待確認」的是還沒讀到的細節。本文的「建議」是 Claude 的提案；學生決定後寫成 `decision.md` 的 D-NNN。
-> 目標（學生，2026-12-08）：分支預測**最低限度要和 RSD 打平，最好能贏**。
+> Status: **discussion draft**, compiled by Claude Code on 2026-12-08. RSD's behavior was confirmed by reading the `third_party/rsd` v1.2.0 source code;
+> items marked "to be confirmed" are details not yet read. The "recommendations" in this document are Claude's proposals; once the student decides, they are written up as D-NNN in `decision.md`.
+> Goal (student, 2026-12-08): 分支預測**最低限度要和 RSD 打平，最好能贏**。 (student: "Branch prediction should **at minimum tie RSD, and ideally beat it**.")
 
-## 1. 為什麼它是核心
+## 1. Why it is central
 
-- 管線照 RSD 切（D-016），分支在 Writeback 才知道猜錯，前端要整個重抓。每次猜錯大約損失「前端深度 + 恢復時間」個週期，乘上寬度 2，就是浪費的指令槽。
-- RSD-matched 的 commit 上限是每週期 2 條，同寬度下要贏，就得讓「沒 commit 的週期」變少，而猜錯通常是前幾名的原因（實際比例要在 M6 用 RSD 的計數器量）。
-- spec 要求的計數器：條件分支、BTB、RAS 三種猜錯各自的 MPKI（每千條退休指令的猜錯次數），以及猜錯懲罰週期數。
+- The pipeline is split the same way as RSD (D-016), so a branch only learns it was mispredicted in Writeback, and the front end has to refetch everything. Each misprediction costs roughly "front-end depth + recovery time" cycles; multiplied by the width of 2, that is the number of wasted instruction slots.
+- RSD-matched's commit limit is 2 instructions per cycle, so to win at the same width we must reduce the number of "cycles with no commit," and mispredictions are usually among the top causes (the actual share must be measured with RSD's counters in M6).
+- Counters required by the spec: the MPKI (mispredictions per thousand retired instructions) for each of the three kinds of misprediction (conditional branch, BTB, RAS), plus the misprediction penalty in cycles.
 
-## 2. RSD v1.2.0 實際怎麼做（讀原始碼確認）
+## 2. What RSD v1.2.0 actually does (confirmed by reading the source)
 
-### 2.1 Fetch 階段：BTB + gshare（`FetchUnit/`）
+### 2.1 Fetch stage: BTB + gshare (`FetchUnit/`)
 
-| 項目 | RSD 的做法 | 出處 |
+| Item | RSD's approach | Source |
 |------|-----------|------|
-| BTB 大小 | 1024 格，index = `PC[11:2]` | `FetchUnitTypes.sv` `ToBTB_Index` |
-| BTB tag | **只有 4 bit**（partial tag），會誤判命中 | `BTB_TAG_WIDTH = 4` |
-| BTB 存的目標 | 只存目標位址低 13 bit，高位元借用目前 PC | `BTB_CONTENTS_ADDR_WIDTH = 13`、`ToRawAddrFromBTB_Addr` |
-| BTB 何時寫入 | 只有分支**實際 taken** 時才建立 | `BTB.sv`「Make BTB entry when branch is Taken」 |
-| 一格的大小 | 1 + 4 + 13 = 18 bit，剛好塞進一個 18 bit 寬的 BRAM | 註解 |
-| PHT | 2048 個 2 bit 飽和計數器，重置成「弱 taken」（2） | `Gshare.sv` |
-| 索引 | `PC` 取 11 bit，**global history（10 bit）XOR 到索引的高 10 bit** | `ToPHT_Index_Global` |
-| history 何時推進 | 只有 **BTB 命中且是條件分支** 時才推測地左移並填入預測方向 | `Gshare.sv` 151–158 行 |
-| 猜錯時 history | 用分支帶著的 history 快照還原，再補上實際方向 | 208–215 行 |
-| PHT 何時更新 | 由執行完的分支結果更新（經一個 32 格佇列），不是 commit 時；**錯誤路徑的分支也會更新**（見 8.1） | `brResult`、`phtQueue` |
-| 方向預測需要 BTB 命中 | 是：條件分支不在 BTB 裡就當作不跳 | `updateHistory = btbHit && isCondBr` |
+| BTB size | 1024 entries, index = `PC[11:2]` | `FetchUnitTypes.sv` `ToBTB_Index` |
+| BTB tag | **Only 4 bits** (partial tag), so false hits occur | `BTB_TAG_WIDTH = 4` |
+| BTB stored target | Only the low 13 bits of the target address are stored; the upper bits are borrowed from the current PC | `BTB_CONTENTS_ADDR_WIDTH = 13`, `ToRawAddrFromBTB_Addr` |
+| When the BTB is written | An entry is created only when the branch is **actually taken** | `BTB.sv` "Make BTB entry when branch is Taken" |
+| Entry size | 1 + 4 + 13 = 18 bits, which fits exactly into one 18-bit-wide BRAM | Comment |
+| PHT | 2048 2-bit saturating counters, reset to "weakly taken" (2) | `Gshare.sv` |
+| Index | 11 bits taken from `PC`, with the **global history (10 bits) XORed into the upper 10 bits of the index** | `ToPHT_Index_Global` |
+| When the history advances | Only on a **BTB hit that is a conditional branch** is it speculatively shifted left and filled with the predicted direction | `Gshare.sv` lines 151–158 |
+| History on a misprediction | Restored from the history snapshot carried by the branch, then the actual direction is appended | Lines 208–215 |
+| When the PHT is updated | Updated by the results of executed branches (through a 32-entry queue), not at commit; **wrong-path branches also update it** (see 8.1) | `brResult`, `phtQueue` |
+| Direction prediction requires a BTB hit | Yes: a conditional branch not in the BTB is treated as not taken | `updateHistory = btbHit && isCondBr` |
 
-### 2.2 Decode 階段：修正與 RAS（`Decoder/DecodedBranchResolver.sv`）
+### 2.2 Decode stage: correction and RAS (`Decoder/DecodedBranchResolver.sv`)
 
-- **非分支卻被預測成 taken**（4 bit tag 誤判造成）：在 decode 發現，flush 後面的指令、改回正確 PC。
-- **`jal`**：decode 算出目標；如果 fetch 階段沒有猜對，在 decode 重導。
-- **RAS 在 decode，不在 fetch**：4 格；`jal`/`jalr` 的 call 推入下一個 PC，`jalr` 的 return 彈出並在 decode 重導到該位址。所以 fetch 階段如果沒有從 BTB 猜到 return 的目標，每個 return 都會在 decode 多花幾個週期的空泡。
-- **RAS 完全沒有還原**（已確認，見 8.2）：錯誤路徑上的 call/return 會把 RAS 弄亂。
-- 序列化指令也在 decode 觸發後續 flush。
+- **A non-branch predicted as taken** (caused by a 4-bit tag false hit): detected in decode, which flushes the following instructions and restores the correct PC.
+- **`jal`**: decode computes the target; if the fetch stage did not predict it correctly, it redirects in decode.
+- **The RAS is in decode, not fetch**: 4 entries; a `jal`/`jalr` call pushes the next PC, and a `jalr` return pops it and redirects to that address in decode. So if the fetch stage did not predict the return target from the BTB, every return costs a few extra bubble cycles in decode.
+- **The RAS is never restored at all** (confirmed, see 8.2): calls/returns on the wrong path corrupt the RAS.
+- Serializing instructions also trigger a flush of the following instructions in decode.
 
-## 3. spec 對我們的要求
+## 3. What the spec requires of us
 
-- gshare：**照 RSD 的索引方式**與表大小（RSD-matched 用）。
-- TAGE：bimodal 基底表 + 數個 tagged 表，history 長度呈幾何級數；用參數和 gshare 切換。
-- BTB（1024、partial tag）與 RAS（4 格）。
-- 猜錯時還原 rename map、free list、**global history、RAS**（我們的 RAS 用整個快照，D-012）。
-- 儲存量的定義：方向預測器各表的 bit 數（計數器、tag、useful bit），**逐表報告**。
-- 歸因實驗：「TAGE 取代 gshare，相同儲存量」。選做：4 / 16 / 64 Kbit 下比較 TAGE 與 gshare。
-- RSD gshare 的儲存量：2048 × 2 bit = **4 Kbit**。所以「相同儲存量的 TAGE」只有 4 Kbit，很小。
+- gshare: **use RSD's indexing scheme** and table size (for RSD-matched).
+- TAGE: a bimodal base table + several tagged tables, with history lengths in a geometric series; switchable with gshare via a parameter.
+- BTB (1024, partial tag) and RAS (4 entries).
+- On a misprediction, restore the rename map, free list, **global history, and RAS** (our RAS uses a full snapshot, D-012).
+- Definition of storage: the bit count of each table in the direction predictor (counters, tags, useful bits), **reported per table**.
+- Attribution experiment: "TAGE replacing gshare, same storage." Optional: compare TAGE and gshare at 4 / 16 / 64 Kbit.
+- Storage of RSD's gshare: 2048 × 2 bits = **4 Kbit**. So "TAGE with the same storage" is only 4 Kbit, which is very small.
 
-## 4. 可以贏 RSD 的地方（同樣 2-wide）
+## 4. Where we can beat RSD (same 2-wide)
 
-依「我推估的影響 / 成本」排，實際排序要等 M6 量過 RSD 的猜錯原因再定。
+Ranked by "my estimated impact / cost"; the actual ranking will be set after M6 measures the causes of RSD's mispredictions.
 
-| # | RSD 的弱點 | 我們的改法 | 預估效益 | 成本 | 屬於 |
+| # | RSD's weakness | Our fix | Estimated benefit | Cost | Category |
 |---|-----------|-----------|---------|------|------|
-| 1 | RAS 不還原，錯誤路徑會弄亂 | 整個快照還原（D-012，spec 本來就要求） | 中：遞迴、深呼叫鏈的 return 更準 | 低 | spec 要求，RSD-matched 也有 |
-| 2 | return 要到 decode 才從 RAS 拿目標 | BTB 標記「這是 return」，在 **fetch** 就用 RAS 預測 | 中：每個 return 省幾個週期 | 低–中 | 改進項目 |
-| 3 | 方向預測只用 10 bit history | TAGE（相同 4 Kbit，再試更大） | 視程式而定，CoreMark 類型通常有感 | 高 | spec 歸因項目 |
-| 4 | 不在 BTB 的條件分支一律當不跳 | 在 decode 對 BTB miss 的條件分支再查一次 PHT，猜 taken 就在 decode 重導 | 低–中 | 中 | 改進項目 |
-| 5 | BTB tag 只有 4 bit，誤命中 | tag 加寬（花 BRAM 寬度） | 低：誤命中在 decode 就被修正，代價小 | 低 | 改進項目 |
-| 6 | 猜錯恢復要等 walk | checkpoint 一週期還原（D-008 之後的改進） | 中：每次猜錯省幾個週期 | 中–高 | 改進項目 |
-| 7 | PHT 在執行時更新，可能被錯誤路徑汙染（待確認） | 改成 commit 時更新，或只用正確路徑的結果 | 低 | 低 | 改進項目 |
-| 8 | 間接跳躍（非 return 的 `jalr`，如 switch 表、函式指標）只靠 BTB 上一次的目標 | ITTAGE 或用 history 索引的間接預測器 | 程式相關；Embench 部分可能有感 | 高 | spec 沒要求，選做 |
-| 9 | 跨 line 抓取受限，taken 分支在第一格時第二格浪費 | 跨 line 抓取 | 與預測互相影響 | 中 | spec 歸因項目（取指） |
+| 1 | RAS not restored; the wrong path corrupts it | Full snapshot restore (D-012, already required by the spec) | Medium: more accurate returns for recursion and deep call chains | Low | Required by spec; RSD-matched has it too |
+| 2 | Returns only get their target from the RAS in decode | BTB marks "this is a return," and the RAS is used for prediction already in **fetch** | Medium: saves a few cycles per return | Low–medium | Improvement item |
+| 3 | Direction prediction uses only 10 bits of history | TAGE (same 4 Kbit, then try larger) | Program-dependent; usually noticeable for CoreMark-type workloads | High | Spec attribution item |
+| 4 | Conditional branches not in the BTB are always treated as not taken | In decode, look up the PHT again for conditional branches that missed in the BTB; if predicted taken, redirect in decode | Low–medium | Medium | Improvement item |
+| 5 | BTB tag is only 4 bits, causing false hits | Widen the tag (costs BRAM width) | Low: false hits are corrected in decode, so the penalty is small | Low | Improvement item |
+| 6 | Misprediction recovery has to wait for a walk | Single-cycle checkpoint restore (an improvement after D-008) | Medium: saves a few cycles per misprediction | Medium–high | Improvement item |
+| 7 | The PHT is updated at execute and may be polluted by the wrong path (to be confirmed) | Update at commit instead, or use only correct-path results | Low | Low | Improvement item |
+| 8 | Indirect jumps (non-return `jalr`, e.g. switch tables, function pointers) rely only on the BTB's last target | ITTAGE or a history-indexed indirect predictor | Program-dependent; may be noticeable for some of Embench | High | Not required by spec; optional |
+| 9 | Cross-line fetch is limited; when a taken branch is in the first slot, the second slot is wasted | Cross-line fetch | Interacts with prediction | Medium | Spec attribution item (fetch) |
 
-## 5. 策略建議：先打平，再贏
+## 5. Strategy recommendation: tie first, then win
 
-1. **RSD-matched 先做到和 RSD 同樣的預測行為**：相同的 BTB（4 bit tag、只在 taken 時寫入）、相同的 gshare 索引和 history 規則、相同的 PHT 初值。唯一刻意不同的是 RAS 會還原（spec 要求）。這樣 MPKI 應該接近 RSD，算是「打平」的基準。
-2. 用計數器量出兩邊的條件分支、BTB、RAS 的 MPKI，確認真的打平；不平就是我們做錯了，先修。
-3. 再一次開一個改進項目（上表 2、3、4、6…），每個都相對 RSD-matched 報 IPC 變化（歸因）。
-4. TAGE 依 spec 先比相同 4 Kbit；有時間再比 16 / 64 Kbit。
+1. **First make RSD-matched achieve the same prediction behavior as RSD**: the same BTB (4-bit tag, written only when taken), the same gshare indexing and history rules, and the same PHT initial values. The only deliberate difference is that the RAS is restored (required by the spec). That way the MPKI should be close to RSD's, serving as the "tie" baseline.
+2. Use the counters to measure both sides' conditional-branch, BTB, and RAS MPKI and confirm they really tie; if they do not, we did something wrong and must fix that first.
+3. Then enable one improvement item at a time (items 2, 3, 4, 6, … in the table above), and report the IPC change of each relative to RSD-matched (attribution).
+4. Per the spec, first compare TAGE at the same 4 Kbit; if there is time, also compare at 16 / 64 Kbit.
 
-## 6. TAGE 的設計重點（之後要決定的）
+## 6. Key TAGE design points (to be decided later)
 
-- 結構：一個 bimodal 基底表（不用 history）+ N 個 tagged 表，history 長度呈幾何級數（例如 5、15、44、130）。每格有：預測計數器（3 bit）、partial tag、useful bit。
-- 預測：用「history 最長且 tag 命中」的那張表；都沒命中就用基底表。
-- 更新：猜錯時在更長 history 的表配置新格（找 useful = 0 的）；useful bit 定期清除。
-- 長 history 的推測更新與還原：用環形 history buffer + 「折疊 history」（把長 history 壓成索引寬度），猜錯時只要還原 buffer 指標。
-- 4 Kbit 很小：要決定表的數量、每張大小、tag 寬度，讓總 bit 數 ≤ 4096，並逐表列出。
+- Structure: one bimodal base table (no history) + N tagged tables, with history lengths in a geometric series (e.g. 5, 15, 44, 130). Each entry has: a prediction counter (3 bits), a partial tag, and a useful bit.
+- Prediction: use the table with "the longest history and a tag hit"; if none hit, use the base table.
+- Update: on a misprediction, allocate a new entry in a table with longer history (looking for one with useful = 0); useful bits are cleared periodically.
+- Speculative update and restore of long histories: use a circular history buffer + "folded history" (compressing the long history to the index width), so that on a misprediction only the buffer pointer needs to be restored.
+- 4 Kbit is very small: we need to decide the number of tables, the size of each, and the tag width so that the total bit count is ≤ 4096, and list them per table.
 
-**2026-12-19：已經做進核心（`CoreConfig.Tage`，剛好 4096 bit）。** 配置、逐表的 bit 數和 CoreMark 結果在 [`m7-attribution.md`](../comparison/results/m7-attribution.md)。history 是直接帶著 44 bit 走、猜錯就整個還原，沒有用環形 buffer；假設一拍查完，時序還沒驗。
+**2026-12-19: Already built into the core (`CoreConfig.Tage`, exactly 4096 bits).** The configuration, per-table bit counts, and CoreMark results are in [`m7-attribution.md`](../comparison/results/m7-attribution.md). The history is carried directly as 44 bits and fully restored on a misprediction, without a circular buffer; a single-cycle lookup is assumed, and timing has not been verified yet.
 
-## 7. 要學生決定的（建議順序）
+## 7. For the student to decide (recommended order)
 
-| # | 題目 | 選項 | Claude 建議 | **學生決定** |
+| # | Topic | Options | Claude's recommendation | **Student's decision** |
 |---|------|------|-------------|--------------|
-| BP-1 | RSD-matched 的預測行為是否完全照 RSD（包含 4 bit tag、只在 taken 寫 BTB、decode 階段 RAS） | 完全照抄 / 部分改良 | 完全照抄，只有 RAS 還原例外（spec 要求） | 照抄（D-027） |
-| BP-2 | 改進項目的優先順序 | 依上表 | 先量 RSD 的 MPKI（M6）再排 | 先量再排（D-028） |
-| BP-3 | PHT 更新時機 | 執行時 / commit 時 | RSD-matched 照 RSD；改進設定先試 commit 時 | 先跟 RSD 相同，之後再說（D-029） |
-| BP-4 | TAGE 的表數與 history 長度 | 4 Kbit 預算內配置 | 等 BP-1、BP-2 定了再細談 | **已定 4 Kbit 配置並在 RSD 試過（D-041）**：CM −14% / Dhry +2%；見 leaderboard |
-| BP-5 | 間接跳躍預測 | 不做 / 做 | 先不做，選做 | 列為預計目標，但預期做不到（D-031） |
+| BP-1 | Whether RSD-matched's prediction behavior follows RSD exactly (including the 4-bit tag, writing the BTB only when taken, and the decode-stage RAS) | Copy exactly / partially improve | Copy exactly, with RAS restore as the only exception (required by spec) | Copy (D-027) |
+| BP-2 | Priority order of improvement items | Per the table above | First measure RSD's MPKI (M6), then rank | Measure first, then rank (D-028) |
+| BP-3 | PHT update timing | At execute / at commit | RSD-matched follows RSD; improved configurations try commit first | Same as RSD for now, revisit later (D-029) |
+| BP-4 | Number of TAGE tables and history lengths | Configure within the 4 Kbit budget | Discuss in detail once BP-1 and BP-2 are settled | **4 Kbit configuration decided and tried on RSD (D-041)**: CM −14% / Dhry +2%; see leaderboard |
+| BP-5 | Indirect jump prediction | Don't do / do | Don't do for now; optional | Listed as an intended goal, but expected not to get done (D-031) |
 
-## 8. 已確認的 RSD 細節（2026-12-08 讀原始碼）
+## 8. Confirmed RSD details (source read on 2026-12-08)
 
-### 8.1 PHT / BTB 在「執行完」就更新，錯誤路徑的分支也會更新
+### 8.1 The PHT / BTB are updated as soon as a branch "finishes executing," and wrong-path branches also update them
 
-- 更新來源是 `brResult`，由整數管線的 Writeback 級（`IntegerRegisterWriteStage.sv` 109–110 行）送出：只要分支**執行完、還沒被 flush**，就算有效。不等 commit。
-- 所以：較老的分支還沒算出「我猜錯了」之前，錯誤路徑上已經執行完的較年輕分支，也會更新 PHT 和 BTB（汙染）。
-- 另一個細節：寫回 PHT 的新值是「fetch 當時讀到的舊計數器值 ± 1」（`phtPrevValue` 跟著指令走），不是更新當下重新讀一次。同一個計數器短時間內被兩條分支更新時，後寫的會蓋掉前一次。
-- 同時更新超過 1 個時，多的先排進 32 格佇列，之後空閒時再寫。
-- 猜錯時 history 還原：條件分支 → 「該分支的 history 快照左移一位，補上實際方向」；跳躍指令 → 直接用快照。
+- The update source is `brResult`, sent from the Writeback stage of the integer pipeline (`IntegerRegisterWriteStage.sv` lines 109–110): as long as a branch has **finished executing and has not been flushed**, it counts as valid. It does not wait for commit.
+- Therefore: before an older branch has computed "I was mispredicted," younger branches on the wrong path that have already finished executing also update the PHT and BTB (pollution).
+- Another detail: the new value written back to the PHT is "the old counter value read at fetch time ± 1" (`phtPrevValue` travels with the instruction), not a fresh read at update time. When the same counter is updated by two branches in quick succession, the later write overwrites the earlier one.
+- When more than one update happens at the same time, the extras are queued in a 32-entry queue and written later when idle.
+- History restore on a misprediction: conditional branch → "that branch's history snapshot shifted left by one, with the actual direction appended"; jump instruction → the snapshot is used directly.
 
-### 8.2 RAS 完全沒有還原
+### 8.2 The RAS is never restored at all
 
-- RAS（`Decoder/DecodedBranchResolver.sv` 35–60 行）只在 reset 時清空，平常只在 decode 完成時推入/彈出。模組沒有接任何 recovery 訊號。
-- 所以錯誤路徑上被 decode 的 call / return 會永久改動 RAS，猜錯後也不會回復。
-- 我們依 spec 必須還原（D-012 整個快照），這是 RSD-matched 和 RSD 唯一刻意不同的地方（D-027）。
+- The RAS (`Decoder/DecodedBranchResolver.sv` lines 35–60) is cleared only on reset, and otherwise only pushes/pops when decode completes. The module is not connected to any recovery signal.
+- So calls / returns decoded on the wrong path permanently modify the RAS, and it is not recovered after a misprediction.
+- Per the spec we must restore it (D-012 full snapshot); this is the only deliberate difference between RSD-matched and RSD (D-027).
 
-### 8.3 `jal` / `jalr` 也會進 BTB
+### 8.3 `jal` / `jalr` also go into the BTB
 
-- BTB 在任何分支 **taken** 時寫入；`jal`、`jalr` 永遠 taken，所以都會進 BTB，存的是「上一次跳到哪」（目標低 13 bit）。
-- 所以 fetch 階段對 return 的預測，其實是 BTB 記住的「上一次 return 回去的位址」。同一個函式被不同地方呼叫時，這個猜測常常錯，要等 decode 用 RAS 修正（多幾個週期空泡），而 RAS 本身又可能被錯誤路徑弄亂。
-- 非 return 的 `jalr`（函式指標、switch 表）同樣只靠 BTB 的上一次目標，decode 不修正，要等執行完才知道對不對。
+- The BTB is written whenever any branch is **taken**; `jal` and `jalr` are always taken, so they all go into the BTB, which stores "where it jumped last time" (the low 13 bits of the target).
+- So the fetch stage's prediction for a return is really the BTB's memory of "the address the return went back to last time." When the same function is called from different places, this guess is often wrong and has to wait for decode to correct it using the RAS (a few extra bubble cycles), and the RAS itself may have been corrupted by the wrong path.
+- Non-return `jalr` (function pointers, switch tables) likewise relies only on the BTB's last target; decode does not correct it, and whether it was right is only known after execution.
 
-### 8.4 其他
+### 8.4 Other
 
-- `Bimodal.sv` 只在未定義 `USE_GSHARE` 時使用；預設是 gshare（`BranchPredictor.sv`）。
+- `Bimodal.sv` is used only when `USE_GSHARE` is not defined; the default is gshare (`BranchPredictor.sv`).
 
-### 8.5 對 D-027「照抄」的意思
+### 8.5 What "copy" means for D-027
 
-照抄代表 RSD-matched 也要（每項對應第 9 節的弱點編號）：執行完就更新 PHT/BTB（含錯誤路徑汙染）、用 fetch 時的舊計數器值 ±1、`jal`/`jalr` 進 BTB、return 在 decode 由 RAS 修正。唯一例外是 RAS 在猜錯時還原。
-上面每一個弱點都可以是之後的改進項目（第 4 節第 2、7 項），依 D-028 先量再排。
+Copying means RSD-matched must also (each item maps to a weakness number in Section 9): update the PHT/BTB as soon as a branch finishes executing (including wrong-path pollution), use the old counter value from fetch time ± 1, put `jal`/`jalr` into the BTB, and have returns corrected by the RAS in decode. The only exception is that the RAS is restored on a misprediction.
+Each of the weaknesses above can become a later improvement item (Section 4, items 2 and 7), ranked per D-028 after measuring first.
 
-## 9. RSD 分支預測弱點清單（改進候選）
+## 9. RSD branch-prediction weakness list (improvement candidates)
 
-> 每項都是「RSD 的現況 = RSD-matched 照抄的行為（D-027）」。之後要改哪一項，先量（D-028），再記成新的 D-NNN，
-> 並在下表「狀態」欄填上 D 編號。改進只放在非 RSD-matched 的設定，用參數開關，才能做歸因。
-> 「量測方式」是判斷這項值不值得改的計數器（spec 要求的事件計數器多數已涵蓋）。
+> Each item is "RSD's current behavior = the behavior RSD-matched copies (D-027)." Before changing any item later, measure first (D-028), then record it as a new D-NNN,
+> and fill in the D number in the "Status" column of the table below. Improvements go only in non-RSD-matched configurations, behind a parameter switch, so that attribution is possible.
+> "Measurement" is the counter used to judge whether the item is worth changing (most are already covered by the event counters required by the spec).
 
-| 編號 | 弱點（RSD 現況） | 為什麼會掉效能 | 可能的改法 | 量測方式 | 狀態 |
+| ID | Weakness (RSD's current behavior) | Why it costs performance | Possible fix | Measurement | Status |
 |------|-----------------|---------------|-----------|---------|------|
-| BPW-1 | PHT / BTB 在**執行完**就更新，錯誤路徑的分支也會更新 | 預測表被錯誤路徑教壞 | 改在 commit 時更新，或只接受正確路徑的結果 | 條件分支 MPKI：RSD-matched vs 改後 | **已試近似（D-037）**：猜錯當輪只讓 mispred 更新 + 丟佇列；CM **+1.1%**、Dhry ≈0。**勿預設疊在 BPW-6+7 上（D-038）**：疊加後 CM 掉到 +0.4%。見 `comparison/results/rsd-bpw1-no-wrongpath-update.md`、`rsd-bpw6-7-1-stack.md` |
-| BPW-2 | PHT 寫回「fetch 時的舊值 ±1」，不重讀 | 同一格連續更新時互相覆蓋，計數器變化不正確 | 更新時重讀計數器（read-modify-write） | 條件分支 MPKI | **已試（D-039）**：CM **+0.72%**、Dhry ≈0；次於 BPW-6+7 / BPW-1。見 `comparison/results/rsd-bpw2-pht-rmw.md` |
-| BPW-3 | BTB tag 只有 4 bit | 誤判命中，把非分支當成分支，要在 decode flush | tag 加寬 | decode 階段 flush 次數（新增計數器） | **已在 RSD 上試 tag 4→8（D-033）**：CoreMark/Dhrystone **無增益**；MyCPU 低優先。見 `comparison/results/rsd-bpw3-btb-tag8.md` |
-| BPW-4 | BTB 只在 taken 時寫入；不在 BTB 的條件分支一律猜不跳 | 第一次跳之前都會猜錯；被擠出 BTB 後又要重新學 | decode 再查 PHT／或 not-taken 也配置 BTB | 「BTB miss 且實際 taken」次數 | **已試 BTB alloc-on-NT（D-036）**：**CM −4.7%**（弱 taken 初值）；勿單獨用。見 `comparison/results/rsd-bpw4-btb-alloc-nt.md` |
-| BPW-5 | BTB 只存目標低 13 bit，高位借用目前 PC | 跳超過 8 KiB 範圍會猜錯目標（小程式通常不會發生） | 存完整目標 | BTB 目標錯誤次數 | 待量（照抄），預期影響小 |
-| BPW-6 | return 在 fetch 只能用 BTB 的「上一次目標」，要到 **decode** 才用 RAS 修正 | 同一函式被多處呼叫時，每個 return 多幾個週期空泡 | BTB 標記「這是 return」，在 **fetch** 就用 RAS 預測 | RAS 相關的 decode 重導次數、return MPKI | **已與 BPW-7 合測（D-035）**：CoreMark +1.2%、Dhrystone +1.9%、Dhry br@decode −38%；MyCPU 高優先改進。見 `comparison/results/rsd-bpw6-7-fetch-ras.md` |
-| BPW-7 | RAS 猜錯時**不還原** | 錯誤路徑的 call/return 永久弄亂 RAS | 快照還原 | return MPKI | **RSD-matched 仍要做**（spec，D-012、D-027）。已在 RSD 上實驗（D-034）：CoreMark **+0.8%**、Dhrystone **−4%** — 還原不是免費 IPC；見 `comparison/results/rsd-bpw7-ras-restore.md` |
-| BPW-8 | 只有 10 bit global history 的 gshare | 長距離相關的分支猜不準 | TAGE（相同 4 Kbit，再試更大） | 條件分支 MPKI | **已試 4 Kbit TinyTAGE（D-041）**：CM **−14%**、Dhry +2%；同容量打不過 gshare。見 `comparison/results/rsd-bpw8-tage4k.md` |
-| BPW-9 | 非 return 的 `jalr`（函式指標、switch）只靠 BTB 上一次目標 | 多目標的間接跳躍常猜錯，要等執行完才發現 | 間接預測器（ITTAGE 等） | 間接跳躍 MPKI（新增計數器） | 預計目標，預期做不到（D-031） |
-| BPW-10 | 猜錯恢復要做 ROB walk | 每次猜錯多等 walk 的週期 | rename map checkpoint | 猜錯懲罰週期（spec 要求量） | 改進項目（D-008 先 walk） |
+| BPW-1 | The PHT / BTB are updated as soon as a branch **finishes executing**, and wrong-path branches also update them | The prediction tables are mistrained by the wrong path | Update at commit instead, or accept only correct-path results | Conditional-branch MPKI: RSD-matched vs. modified | **Approximation tried (D-037)**: in the misprediction cycle, only the mispredicted branch is allowed to update + the queue is dropped; CM **+1.1%**, Dhry ≈0. **Do not stack it on BPW-6+7 by default (D-038)**: when stacked, CM drops to +0.4%. See `comparison/results/rsd-bpw1-no-wrongpath-update.md`, `rsd-bpw6-7-1-stack.md` |
+| BPW-2 | The PHT writes back "the old value from fetch ± 1" without rereading | Consecutive updates to the same entry overwrite each other, so the counter changes incorrectly | Reread the counter at update time (read-modify-write) | Conditional-branch MPKI | **Tried (D-039)**: CM **+0.72%**, Dhry ≈0; behind BPW-6+7 / BPW-1. See `comparison/results/rsd-bpw2-pht-rmw.md` |
+| BPW-3 | The BTB tag is only 4 bits | False hits treat non-branches as branches, requiring a flush in decode | Widen the tag | Number of decode-stage flushes (new counter) | **Tag 4→8 tried on RSD (D-033)**: **no gain** on CoreMark/Dhrystone; low priority for MyCPU. See `comparison/results/rsd-bpw3-btb-tag8.md` |
+| BPW-4 | The BTB is written only when taken; conditional branches not in the BTB are always predicted not taken | Mispredicted every time before the first taken; must be relearned after being evicted from the BTB | Look up the PHT again in decode / or also allocate BTB entries on not-taken | Count of "BTB miss and actually taken" | **BTB alloc-on-NT tried (D-036)**: **CM −4.7%** (weakly-taken initial value); do not use on its own. See `comparison/results/rsd-bpw4-btb-alloc-nt.md` |
+| BPW-5 | The BTB stores only the low 13 bits of the target; the upper bits are borrowed from the current PC | Jumps beyond an 8 KiB range get the wrong target (usually does not happen in small programs) | Store the full target | Number of BTB target errors | To be measured (copied); expected impact is small |
+| BPW-6 | In fetch, a return can only use the BTB's "last target"; it is corrected by the RAS only in **decode** | When the same function is called from multiple places, each return costs a few extra bubble cycles | BTB marks "this is a return," and the RAS is used for prediction already in **fetch** | Number of RAS-related decode redirects, return MPKI | **Tested together with BPW-7 (D-035)**: CoreMark +1.2%, Dhrystone +1.9%, Dhry br@decode −38%; high-priority improvement for MyCPU. See `comparison/results/rsd-bpw6-7-fetch-ras.md` |
+| BPW-7 | The RAS is **not restored** on a misprediction | Wrong-path calls/returns permanently corrupt the RAS | Snapshot restore | Return MPKI | **RSD-matched must still do it** (spec, D-012, D-027). Experimented on RSD (D-034): CoreMark **+0.8%**, Dhrystone **−4%** — restoring is not free IPC; see `comparison/results/rsd-bpw7-ras-restore.md` |
+| BPW-8 | gshare with only 10 bits of global history | Branches with long-distance correlation are predicted poorly | TAGE (same 4 Kbit, then try larger) | Conditional-branch MPKI | **4 Kbit TinyTAGE tried (D-041)**: CM **−14%**, Dhry +2%; cannot beat gshare at the same capacity. See `comparison/results/rsd-bpw8-tage4k.md` |
+| BPW-9 | Non-return `jalr` (function pointers, switch) relies only on the BTB's last target | Indirect jumps with multiple targets are often mispredicted, and this is only discovered after execution | Indirect predictor (ITTAGE, etc.) | Indirect-jump MPKI (new counter) | Intended goal, expected not to get done (D-031) |
+| BPW-10 | Misprediction recovery requires a ROB walk | Each misprediction waits extra cycles for the walk | Rename map checkpoint | Misprediction penalty cycles (measurement required by spec) | Improvement item (D-008 uses walk first) |
 
-**之後修改的流程**：挑一個 BPW 編號 → 確認量測結果 → 在學生同意後記 D-NNN → 加參數實作 → 相對 RSD-matched 報 IPC 與 MPKI 變化。
+**Process for later changes**: pick a BPW ID → confirm the measurement results → record a D-NNN after the student agrees → implement behind a parameter → report the IPC and MPKI change relative to RSD-matched.
 
-## 10. MyCPU 改進優先序（已收斂，D-042 固定延遲）
+## 10. MyCPU improvement priority (converged, D-042 fixed latency)
 
-> 來源：[`comparison/results/rsd-bp-experiments-leaderboard.md`](../comparison/results/rsd-bp-experiments-leaderboard.md)。  
-> 在 RSD 上改 RTL 當 proxy；MyCPU 實作時用參數開關做歸因，不要預設全開。
+> Source: [`comparison/results/rsd-bp-experiments-leaderboard.md`](../comparison/results/rsd-bp-experiments-leaderboard.md).\
+> RTL changes on RSD serve as a proxy; when implementing in MyCPU, use parameter switches for attribution, and do not enable everything by default.
 
-| 優先 | 做什麼 | 依據 |
+| Priority | What to do | Basis |
 |------|--------|------|
-| **P0（RSD-matched）** | gshare/BTB 行為照抄 RSD；**RAS 猜錯還原**（spec / D-012） | D-027；BPW-7 單獨近乎持平 |
-| **P1（第一個贏分項）** | **fetch-time RAS + restore**（BPW-6+7） | fixed-lat #1：CM **+0.74%** / Dhry **+2.10%**；CM×10 **+0.73%** |
-| **P2（可選）** | 正確路徑才更新 PHT/BTB（BPW-1） | 單獨小幅正；**不要**預設疊在 P1 上（D-038） |
-| **不做為 IPC 贏分** | BPW-2 RMW、BPW-3 tag8、BPW-4 alloc-NT、BPW-8 4 Kbit TAGE | 零增益或明顯退步（D-042） |
-| **spec 歸因仍要做** | 同儲存量 TAGE vs gshare（可另開更大預算） | D-041 4 Kbit 已輸；報告用，不是預設開啟 |
-| **低優先 / 選做** | BPW-5 完整目標、BPW-9 間接預測、BPW-10 checkpoint 恢復 | 先量 MPKI 再動 |
+| **P0 (RSD-matched)** | Copy RSD's gshare/BTB behavior; **restore the RAS on a misprediction** (spec / D-012) | D-027; BPW-7 alone is nearly flat |
+| **P1 (first winning item)** | **fetch-time RAS + restore** (BPW-6+7) | fixed-lat #1: CM **+0.74%** / Dhry **+2.10%**; CM×10 **+0.73%** |
+| **P2 (optional)** | Update the PHT/BTB only on the correct path (BPW-1) | Slightly positive on its own; **do not** stack it on P1 by default (D-038) |
+| **Not pursued as an IPC win** | BPW-2 RMW, BPW-3 tag8, BPW-4 alloc-NT, BPW-8 4 Kbit TAGE | Zero gain or clear regression (D-042) |
+| **Spec attribution still required** | TAGE vs. gshare at the same storage (a larger budget can be tried separately) | D-041 already lost at 4 Kbit; for the report, not enabled by default |
+| **Low priority / optional** | BPW-5 full target, BPW-9 indirect prediction, BPW-10 checkpoint recovery | Measure MPKI before touching them |
 
-**一句話：** matched 打平 → 開 fetch RAS+restore → 可選 solo BPW-1 → TAGE 只為歸因 / 再調參，不當預設贏分路徑。
+**In one sentence:** tie with matched → enable fetch RAS+restore → optionally solo BPW-1 → TAGE only for attribution / further tuning, not as the default winning path.
 
-> **D-045：** CM×10 後 TinyTAGE 仍 **−15.3%**（比 1-iter 更差）→ 不當 IPC 贏分，但 **spec 歸因仍要做** / 可再調參。  
-> **D-044：** 宣稱 IPC 贏分前，差異須大於 layout pad-noise floor（~±2%）。  
-> **D-046：** Embench 已有 freeze 基準（int geo 0.825 / soft 0.587）；BPW-6+7 Embench A/B geo **+1.6%**（未過雜訊檻），但 **slre +11%** → 方向仍值得做。
+> **D-045:** After CM×10, TinyTAGE is still **−15.3%** (worse than 1-iter) → not an IPC win, but **spec attribution is still required** / can be tuned further.\
+> **D-044:** Before claiming an IPC win, the difference must exceed the layout pad-noise floor (~±2%).\
+> **D-046:** Embench now has a freeze baseline (int geo 0.825 / soft 0.587); BPW-6+7 Embench A/B geo **+1.6%** (below the noise threshold), but **slre +11%** → the direction is still worth pursuing.
