@@ -31,12 +31,9 @@ class RobComplete(implicit c: CoreConfig) extends Bundle {
 
 /** The part of an entry that changes after rename, or that many entries show at once: flip-flops. */
 class RobEntry(implicit c: CoreConfig) extends Bundle {
-  val valid     = Bool()
   val busy      = Bool()
-  val exception = Bool()
-  val refetch   = Bool() // device load to fetch again, serialized (D-092)
+  val decExc    = Bool() // decode found an exception (written by rename only)
   val misp      = Bool() // a branch or jump that execute found mispredicted (counted at commit)
-  val wrap      = Bool()
 }
 
 /** The exception of the oldest instruction that an execution unit found one for. */
@@ -109,6 +106,9 @@ class Rob(implicit c: CoreConfig) extends Module {
     Mux(headWrap === tailWrap, tailIdx - headIdx, (c.robEntries.U - headIdx) + tailIdx)
 
   io.count := usedCount
+  // An entry is in use when it is between the head and the tail (D-137, as RSD's active list: there is no valid bit in each
+  // entry, so a flush moves the tail and touches no entry).
+  private def used(i: UInt): Bool = (i - headIdx)(idxBits - 1, 0) < usedCount
   io.empty := headIdx === tailIdx && headWrap === tailWrap // without the subtraction of `usedCount` (D-136)
 
   // ---- What rename wrote, in banks by the low index bits ----
@@ -153,11 +153,9 @@ class Rob(implicit c: CoreConfig) extends Module {
     when(io.enq(i).valid && io.enqReady) {
       val e = Wire(new RobEntry)
       e := 0.U.asTypeOf(new RobEntry)
-      e.valid     := true.B
       // Decode-time traps (ecall/ebreak) are already "complete" and wait at head (D-075).
       e.busy      := !io.enq(i).bits.exception
-      e.exception := io.enq(i).bits.exception
-      e.wrap      := aWrap
+      e.decExc    := io.enq(i).bits.exception
       entries(aIdx) := e
     }
     val step = io.enq(i).valid && io.enqReady
@@ -183,14 +181,8 @@ class Rob(implicit c: CoreConfig) extends Module {
   for (p <- 0 until nCmp) {
     when(io.complete(p).valid) {
       val idx = AgeTag.index(io.complete(p).bits.robTag, c.robTagBits)
-      when(entries(idx).valid) {
+      when(used(idx)) {
         entries(idx).busy := false.B
-        when(io.complete(p).bits.refetch) {
-          entries(idx).refetch := true.B
-        }
-        when(io.complete(p).bits.exception) {
-          entries(idx).exception := true.B
-        }
       }
     }
   }
@@ -206,13 +198,26 @@ class Rob(implicit c: CoreConfig) extends Module {
     f.tag   := p.bits.robTag
     f.cause := p.bits.cause
     f.tval  := p.bits.tval
-    (p.valid && p.bits.exception && entries(AgeTag.index(p.bits.robTag, c.robTagBits)).valid, f)
+    (p.valid && p.bits.exception && used(AgeTag.index(p.bits.robTag, c.robTagBits)), f)
   }
   private val oldestFault = faults.reduceLeft[(Bool, RobFault)] { case ((av, a), (bv, b)) =>
     (av || bv, Mux(bv && !(av && AgeTag.isOlder(a.tag, b.tag, c.robTagBits)), b, a))
   }
   faultV := oldestFault._1 && live(oldestFault._2.tag)
   fault  := oldestFault._2
+  // The same for the oldest device load to fetch again (D-092). Only the oldest one matters: commit stops at it.
+  val refV   = RegInit(false.B)
+  val refTag = Reg(UInt(c.robTagBits.W))
+  private val refs = (refV, refTag) +: io.complete.map(p =>
+    (p.valid && p.bits.refetch && used(AgeTag.index(p.bits.robTag, c.robTagBits)), p.bits.robTag))
+  private val oldestRef = refs.reduceLeft[(Bool, UInt)] { case ((av, a), (bv, b)) =>
+    (av || bv, Mux(bv && !(av && AgeTag.isOlder(a, b, c.robTagBits)), b, a))
+  }
+  refV   := oldestRef._1 && live(oldestRef._2)
+  refTag := oldestRef._2
+  // An entry with an exception (from decode, or the oldest from execute) or to fetch again
+  private def excAt(e: RobEntry, tag: UInt): Bool = e.decExc || faultV && fault.tag === tag
+  private def refAt(tag: UInt): Bool = refV && refTag === tag
 
   when(io.mispTag.valid)(entries(AgeTag.index(io.mispTag.bits, c.robTagBits)).misp := true.B)
 
@@ -226,12 +231,6 @@ class Rob(implicit c: CoreConfig) extends Module {
   when(io.flushTag.valid) {
     val fIdx  = AgeTag.index(io.flushTag.bits, c.robTagBits)
     val fWrap = AgeTag.wrapBit(io.flushTag.bits, c.robTagBits)
-    for (i <- 0 until c.robEntries) {
-      val t = mkTag(entries(i).wrap, i.U)
-      when(entries(i).valid && AgeTag.isOlder(io.flushTag.bits, t, c.robTagBits)) {
-        entries(i).valid := false.B
-      }
-    }
     val nTail     = fIdx + 1.U
     val nTailWrap = Mux(nTail === 0.U, !fWrap, fWrap)
     tailIdx  := nTail
@@ -272,13 +271,16 @@ class Rob(implicit c: CoreConfig) extends Module {
   // ---- Commit ----
   val headE     = entries(headIdx)
   val headP     = headBanks(bankOf(headIdx))
-  val headReady = headE.valid && !headE.busy
+  val headV     = !io.empty
+  val headExc   = excAt(headE, headTag)
+  val headRef   = refAt(headTag)
+  val headReady = headV && !headE.busy
 
   io.headTag   := headTag
   io.headLsqIdx := headP.lsqIdx
-  io.headValid := headE.valid
+  io.headValid := headV
   io.headPc    := headP.pc
-  io.headBusy  := headE.valid && headE.busy
+  io.headBusy  := headV && headE.busy
   io.headSerialize := headP.serialize
 
   // Do not gate on flushTag: Core drives flush from trapValid (would comb-loop).
@@ -286,8 +288,8 @@ class Rob(implicit c: CoreConfig) extends Module {
   // the head index, the entry and its exception bit were before the age compare in every entry of every queue. The
   // entry stays at the head until it is dropped (it does not commit), so the decision of the last cycle still holds; one
   // that is not taken (refetch behind a recovery) is seen again.
-  private val trapNow = headReady && headE.exception
-  private val refNow  = headReady && headE.refetch && !headE.exception
+  private val trapNow = headReady && headExc
+  private val refNow  = headReady && headRef && !headExc
   io.trapValid    := (if (c.lateTrap) RegNext(trapNow && !io.trapDrop, false.B) else trapNow)
   io.refetchValid := (if (c.lateTrap) RegNext(refNow && !io.trapDrop, false.B) else refNow)
   io.trapPc    := headP.pc
@@ -317,7 +319,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     commitB(slot).lsqIdx    := e.lsqIdx
   }
 
-  val s0 = headReady && !headE.exception && !headE.refetch && !io.flushTag.valid && !io.trapDrop
+  val s0 = headReady && !headExc && !headRef && !io.flushTag.valid && !io.trapDrop
   when(s0) {
     fillCommit(0, headP, headTag)
   }
@@ -332,7 +334,8 @@ class Rob(implicit c: CoreConfig) extends Module {
     val wrap = Mux(idx === 0.U, !lastWrap, lastWrap)
     val e    = entries(idx)
     val p    = headBanks(bankOf(idx))
-    val v    = lastV && !lastP.serialize && e.valid && !e.busy && !e.exception && !e.refetch
+    val t    = mkTag(wrap, idx)
+    val v    = lastV && !lastP.serialize && used(idx) && !e.busy && !excAt(e, t) && !refAt(t)
     when(v) {
       fillCommit(i, p, mkTag(wrap, idx))
     }
@@ -349,15 +352,13 @@ class Rob(implicit c: CoreConfig) extends Module {
     io.commitBtbMisp(i) := commitV(i) && headBanks(bankOf(headIdx + i.U)).btbMisp
   }
 
-  private val afterE = entries(headIdx + c.commitWidth.U)
-  io.retireMore := commitV.asUInt.andR && afterE.valid && !afterE.busy && !afterE.exception && !afterE.refetch
+  private val afterI = headIdx + c.commitWidth.U
+  private val afterT = headTag + c.commitWidth.U
+  private val afterE = entries(afterI)
+  io.retireMore := commitV.asUInt.andR && used(afterI) && !afterE.busy &&
+    !excAt(afterE, afterT) && !refAt(afterT)
   val nCommit = PopCount(commitV.asUInt)
   when(nCommit =/= 0.U && !io.flushTag.valid && !io.trapDrop) {
-    for (i <- 0 until c.commitWidth) {
-      when(commitV(i)) {
-        entries(AgeTag.index(commitB(i).robTag, c.robTagBits)).valid := false.B
-      }
-    }
     val nh = headIdx + nCommit
     headIdx  := nh
     headWrap := Mux(nh < headIdx, !headWrap, headWrap)
@@ -366,8 +367,7 @@ class Rob(implicit c: CoreConfig) extends Module {
   // Drop the trapping head without retiring it. It comes with the flush of everything younger, whose walk undoes its
   // rename last.
   assert(!io.trapDrop || (io.flushTag.valid && io.flushTag.bits === headTag), "a trap that does not flush from the head")
-  when(io.trapDrop && headE.valid) {
-    entries(headIdx).valid := false.B
+  when(io.trapDrop && headV) {
     val nh = headIdx + 1.U
     headIdx  := nh
     headWrap := Mux(nh === 0.U, !headWrap, headWrap)
