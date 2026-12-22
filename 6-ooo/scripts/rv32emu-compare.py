@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Console output and exit code of Lab 3's programs on this core against rv32emu.
 
-  scripts/rv32emu-compare.py <bench-sim> [-j N]      LAB3: the Lab 3 repository, with rv32emu and the programs built
+  scripts/rv32emu-compare.py <bench-sim> [-j N]      LAB3: the Lab 3 repository, with rv32emu and the programs built (default: the parent of 6-ooo)
 
 The programs are those of class `user` in Lab 3's software/programs/MANIFEST, `jit` among them, built by Lab 3 for either
 platform (build/sw/{mycpu,rv32emu}/rv32im_zicsr). Not compared: lines that begin with `perf:` (cycle counts), and q3-minstret,
@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-LAB3 = pathlib.Path(os.environ.get("LAB3", ROOT.parent / "ca2026-mycpu")).resolve()
+LAB3 = pathlib.Path(os.environ.get("LAB3", ROOT.parent)).resolve()
 a = argparse.ArgumentParser()
 a.add_argument("sim")
 a.add_argument("-j", type=int, default=4)

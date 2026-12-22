@@ -16,7 +16,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 a = argparse.ArgumentParser()
 a.add_argument("sim")
-a.add_argument("elfs", nargs="?", default=pathlib.Path(os.environ.get("LAB3", ROOT.parent / "ca2026-mycpu")) / "build/act4/mycpu-t3/elfs")
+a.add_argument("elfs", nargs="?", default=pathlib.Path(os.environ.get("LAB3", ROOT.parent)) / "build/act4/mycpu-t3/elfs")
 a.add_argument("-j", type=int, default=6)
 a = a.parse_args()
 elfs = sorted(pathlib.Path(a.elfs).rglob("*.elf"))
