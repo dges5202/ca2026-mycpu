@@ -49,3 +49,13 @@ third_party/konata/
 .DS_Store
 *.swp
 .idea/
+
+# Working notes kept locally, out of the public history (D-127)
+/PROGRESS.md
+/docs/00-requirements.md
+/docs/07-implementation-outline.md
+/docs/07-lab3-reuse-by-milestone.md
+/docs/papers.md
+/notes/learning/
+/.cursor/
+/notes/hackmd/state.json

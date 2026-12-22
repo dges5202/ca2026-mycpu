@@ -15,7 +15,7 @@ Upstream: `../ca2026-mycpu` (sibling). Do **not** edit Lab 3 blanks from here.
 
 ## Milestone assignment (M1–M6)
 
-Full map: [`docs/07-lab3-reuse-by-milestone.md`](../../docs/07-lab3-reuse-by-milestone.md).
+Full map: `docs/07-lab3-reuse-by-milestone.md` (a working note kept locally, D-127).
 
 | Milestone | Vendor seeds |
 |-----------|----------------|

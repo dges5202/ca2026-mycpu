@@ -22,6 +22,7 @@ AI may assist; the student’s contribution must remain central; disclose tool u
 - The fork's own [`../AGENTS.md`](../AGENTS.md) still governs `1-`…`5-` and the quizzes: never write graded blanks or quiz answers there.
 - Commits go through the fork's hooks ([`../CONTRIBUTING.md`](../CONTRIBUTING.md), "Git Commit Style"): subject at most 50 characters, imperative, capitalized, no final period, no `type:` prefix, no parentheses, and spell-checked, so keep names such as RSD, TAGE, LSQ, CoreMark and D-numbers in the body; body wrapped at 72 columns, no Chinese. The hook adds the `Change-Id` that continues the hash chain. Write the message to a file and use `git commit -F <file>`: the hook cannot ask for confirmation without a terminal.
 - Keep the history linear, never rewrite a commit that was pushed, and never push without the student.
+- Some files stay local and out of git (D-127): `PROGRESS.md`, `docs/00-requirements.md`, `docs/07-implementation-outline.md`, `docs/07-lab3-reuse-by-milestone.md`, `docs/papers.md`, `notes/learning/baseline-mycpu.md`, `.cursor/rules/ooo-mycpu.mdc`, `notes/hackmd/state.json`. Keep using and updating them, but never `git add -f` them and never link to them from a file in git. Everything else in git becomes public when the branch is pushed, and must be in English (D-127: the Chinese design notes are to be translated).
 
 ## Decision log (required)
 
@@ -58,9 +59,9 @@ Its mirror is [`notes/hackmd/arch2026-term-project.md`](notes/hackmd/arch2026-te
 
 ## Please do
 
-- Read [`PROGRESS.md`](PROGRESS.md), [`MILESTONES.md`](MILESTONES.md) and [`decision.md`](decision.md) before large changes.
+- Read `PROGRESS.md`, [`MILESTONES.md`](MILESTONES.md) and [`decision.md`](decision.md) before large changes.
 - **Commit whenever there is implementation** (RTL, tests, harness, scripts that land in-tree): do not leave working-tree-only code waiting for the student to ask. Prefer **incremental, reviewable commits** — one subsystem or one green test slice at a time. Docs-only / decision-log updates may ride with the related code commit.
-- After each such commit: update [`PROGRESS.md`](PROGRESS.md) (and `decision.md` / ADR when required).
+- After each such commit: update `PROGRESS.md` (and `decision.md` / ADR when required).
 - Whenever adding or modifying an RTL module under `src/main/scala/ooo/`, update [`docs/09-module-spec.md`](docs/09-module-spec.md) (architecture, I/O, cycle/latency) in the same commit (D-057).
 - Keep every structure size a **Scala parameter**; name the **RSD-matched** config explicitly.
 - Preserve fair comparison rules: same ISA flags, same cache/memory timing story, same workloads.

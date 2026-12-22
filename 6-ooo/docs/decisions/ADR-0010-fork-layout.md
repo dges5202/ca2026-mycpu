@@ -36,3 +36,8 @@ submitted. Lab 3 was submitted on 2026-12-22; the fork has a branch `ooo` for th
   passes `scripts/commit-msg.hook --stored`, and `scripts/chain.sh verify` accepts the chain.
 - Build outputs and clones that git ignores (`build/`, `comparison/raw/`, `third_party/rsd`, `third_party/riscv-isa-sim`,
   `third_party/embench-iot`, `third_party/konata`) were moved into `6-ooo/`; the old paths are symbolic links to them.
+- Working notes that stay local (D-127) were then taken out of every commit after `08e310b` with
+  [`scripts/drop-local-files.py`](../../scripts/drop-local-files.py), before anything was pushed: `PROGRESS.md`,
+  `docs/00-requirements.md`, `docs/07-implementation-outline.md`, `docs/07-lab3-reuse-by-milestone.md`, `docs/papers.md`,
+  `notes/learning/baseline-mycpu.md`, `.cursor/rules/ooo-mycpu.mdc`, `notes/hackmd/state.json`. The 8 replayed commits that had
+  changed only `PROGRESS.md` were left out, so 183 of the 191 remain; the standalone repository keeps all of them.

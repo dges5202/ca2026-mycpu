@@ -16,9 +16,9 @@ Rearchitect MyCPU as an **out-of-order superscalar** core in **Chisel 7** and **
 |------|------|
 | [`AGENTS.md`](AGENTS.md) | Rules for AI collaborators (unlike Lab 3) |
 | [`decision.md`](decision.md) | Log of every decision the student makes (for the dev log and defense) |
-| [`PROGRESS.md`](PROGRESS.md) | Living status — update every work session |
+| `PROGRESS.md` | Living status for the agents — kept locally, not in git (D-127) |
 | [`MILESTONES.md`](MILESTONES.md) | Phased plan with exit criteria |
-| [`docs/`](docs/) | Requirements, architecture, verification, comparison, [toolchain](docs/05-toolchain.md), [Vivado](docs/06-vivado-install.md), [Lab3→M1–M6 map](docs/07-lab3-reuse-by-milestone.md) |
+| [`docs/`](docs/) | Requirements, architecture, verification, comparison, [toolchain](docs/05-toolchain.md), [Vivado](docs/06-vivado-install.md) |
 | [`docs/decisions/`](docs/decisions/) | Architecture Decision Records (ADRs) |
 | [`notes/weekly/`](notes/weekly/) | Weekly log drafts → paste to HackMD |
 | [`notes/learning/`](notes/learning/) | OoO / paper study notes |
@@ -31,7 +31,6 @@ Rearchitect MyCPU as an **out-of-order superscalar** core in **Chisel 7** and **
 | [`scripts/`](scripts/) | Automation for sim, counters, tables |
 | [`vendor/mycpu-lab3/`](vendor/mycpu-lab3/) | Copied finished Lab 3 T1–T3 modules (not sbt yet) |
 | [`comparison/rsd-patches/`](comparison/rsd-patches/) | RSD comparison-freeze patch |
-| [`.cursor/rules/`](.cursor/rules/) | Cursor project rules |
 
 ## Related trees (do not mix Lab blanks into this project)
 
@@ -54,7 +53,7 @@ Term-project RTL lives **here**, in `6-ooo/` of the Lab fork on branch `ooo` (D-
 ## How to work day-to-day
 
 1. Open this directory as the Cursor workspace root when coding the term project (or keep multi-root, but prefer agents reading **this** `AGENTS.md`).
-2. Start from [`PROGRESS.md`](PROGRESS.md) — what’s current, blocked, next.
+2. Start from `PROGRESS.md` (local) — what’s current, blocked, next.
 3. Log every student choice in [`decision.md`](decision.md); microarch ADRs under `docs/decisions/`.
 4. End session: update `PROGRESS.md` + a line in `notes/weekly/YYYY-MM-DD.md`.
 5. Periodically append the polished log to the HackMD page.
@@ -62,4 +61,4 @@ Term-project RTL lives **here**, in `6-ooo/` of the Lab fork on branch `ooo` (D-
 
 ## Status
 
-Scaffolding only — see [`PROGRESS.md`](PROGRESS.md).
+See the development log on HackMD: https://hackmd.io/@dges5202/arch2026-term-project

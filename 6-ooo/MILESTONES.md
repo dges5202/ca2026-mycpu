@@ -16,7 +16,7 @@ No improvement from phase 2 goes into `RsdMatched`.
 Legend: **P0** must ship · **P1** strongly expected · **P2** optional extension in spec
 
 **Lab 3 seeds:** finished T1–T3 copies live in [`vendor/mycpu-lab3/`](vendor/mycpu-lab3/).  
-Which file feeds which milestone: [`docs/07-lab3-reuse-by-milestone.md`](docs/07-lab3-reuse-by-milestone.md).  
+Which file feeds which milestone: `docs/07-lab3-reuse-by-milestone.md` (a working note kept locally, D-127).\
 Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-0001.
 
 ---
@@ -28,7 +28,7 @@ Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-00
 **Exit criteria**
 
 - [x] This repo documented (`README`, `AGENTS`, `PROGRESS`, docs stubs)
-- [x] Note Lab MyCPU task status (T1–T3 done; T4/T5 todo) — [`notes/learning/baseline-mycpu.md`](notes/learning/baseline-mycpu.md)
+- [x] Note Lab MyCPU task status (T1–T3 done; T4/T5 todo) — `notes/learning/baseline-mycpu.md` (kept locally)
 - [x] Toolchain / test-environment plan: [`docs/05-toolchain.md`](docs/05-toolchain.md)
 - [x] RSD v1.2.0 cloned; smoke + patch in `third_party/README.md` / `comparison/rsd-patches/`
 - [x] Microarch A–I decisions in `decision.md` (D-007..D-016) + architecture draft §6
