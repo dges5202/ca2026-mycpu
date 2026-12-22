@@ -1920,3 +1920,13 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Decision (student, in the question form): widen to 8 bits.
 - Proposed by / decided by: options by Cursor; decided by the student. Reason: not stated.
 - Affects: `ooo.csr.Counters.eventBits`, `CsrFile`, `verif/act4/mycpu-ooo` (yaml, `sail.json`), `docs/09-module-spec.md`, `docs/03-verification.md`; the whole verification list runs again for every configuration after the RTL freeze.
+## D-129: try the decoupled front end (FTQ) as an experiment, on a local branch, with the load experiments beside it
+
+- Date: 2026-12-22
+- Status: Decided (exploration)
+- Area: microarchitecture / timing (D-122, D-125)
+- Context: the two-speed load of D-125 (answer only on a D$ hit; a miss with every byte in the SQ answers a cycle later) costs almost no cycles (+0.01% on `TageWidth3Alu3Slot`) but did not raise Fmax: best 20.0 to 20.3 ns against the committed 19.74 ns, IPC × Fmax about 59 against 60.7. Several kinds of path sit at 19.5 to 20.5 ns: I$ hit to fetch, replay queue to PRF ready, LQ pick to D$ tag. A decoupled front end cuts only the first, so Claude Code proposed trying it for a day or two as an experiment, or stopping the timing work.
+- Decision: try the FTQ, as an experiment (student: 「LOAD這邊呢 試試看FTQ 繼續 反正就當作嘗試」). The load experiments (deep load, two-speed load) come along as configurations, so that the FTQ can be measured with them.
+- Work on a local branch `ftq` of the fork, not on `ooo`; nothing is pushed. Kept only if IPC × Fmax is better, measured and checked as in D-122.
+- Proposed by / decided by: proposal by Claude Code; decided by the student.
+- Affects: `frontend/` (fetch, branch predictor), `mem/Lsq`, `Core`, `config/CoreConfig`.
