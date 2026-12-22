@@ -60,8 +60,13 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
   // lanes, so a slot after a predicted-taken jump shifts too.
   private def shifts(i: Int): Bool =
     (if (c.ghShiftAfterJump) io.lineValid(i) && tables.io.rawHit(i) else tables.io.hit(i)) && tables.io.isCond(i)
+  // For the history of slot i the slots before it are taken as valid: when slot i is valid they are all valid (a group
+  // has no holes), and when it is not, its prediction is not used. So the I$ hit of a second line is not on the path
+  // from the history to the table index and back to the next fetch address.
+  private def shiftsIfValid(i: Int): Bool =
+    (if (c.ghShiftAfterJump) tables.io.rawHit(i) else tables.io.hit(i)) && tables.io.isCond(i)
   for (i <- 0 until n)
-    tables.io.earlier(i) := (if (c.ghPerSlot && i > 0) PopCount(VecInit((0 until i).map(shifts))) else 0.U)
+    tables.io.earlier(i) := (if (c.ghPerSlot && i > 0) PopCount(VecInit((0 until i).map(shiftsIfValid))) else 0.U)
   def shifted(from: UInt): (UInt, Bool) = {
     var g    = from
     var any  = false.B
