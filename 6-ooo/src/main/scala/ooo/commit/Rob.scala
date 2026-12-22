@@ -73,6 +73,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     val commitBtbMisp = Output(Vec(c.commitWidth, Bool())) // this slot commits one that decode corrected
     val commit    = Output(Vec(c.commitWidth, Valid(new CommitRecord)))
     val headTag   = Output(UInt(c.robTagBits.W))
+    val empty     = Output(Bool())
     /** The LQ entry of the instruction at the head, if it is a load (D-135). */
     val headLsqIdx = Output(UInt(c.lsqIdxBits.W))
     val headValid = Output(Bool())
@@ -108,6 +109,7 @@ class Rob(implicit c: CoreConfig) extends Module {
     Mux(headWrap === tailWrap, tailIdx - headIdx, (c.robEntries.U - headIdx) + tailIdx)
 
   io.count := usedCount
+  io.empty := headIdx === tailIdx && headWrap === tailWrap // without the subtraction of `usedCount` (D-136)
 
   // ---- What rename wrote, in banks by the low index bits ----
   private val nBanks   = 1 << log2Ceil(c.renameWidth max c.commitWidth)
@@ -280,8 +282,14 @@ class Rob(implicit c: CoreConfig) extends Module {
   io.headSerialize := headP.serialize
 
   // Do not gate on flushTag: Core drives flush from trapValid (would comb-loop).
-  io.trapValid := headReady && headE.exception
-  io.refetchValid := headReady && headE.refetch && !headE.exception
+  // A trap or refetch at the head flushes a cycle after it is seen (D-136, `lateTrap`; RSD recovers a cycle after commit):
+  // the head index, the entry and its exception bit were before the age compare in every entry of every queue. The
+  // entry stays at the head until it is dropped (it does not commit), so the decision of the last cycle still holds; one
+  // that is not taken (refetch behind a recovery) is seen again.
+  private val trapNow = headReady && headE.exception
+  private val refNow  = headReady && headE.refetch && !headE.exception
+  io.trapValid    := (if (c.lateTrap) RegNext(trapNow && !io.trapDrop, false.B) else trapNow)
+  io.refetchValid := (if (c.lateTrap) RegNext(refNow && !io.trapDrop, false.B) else refNow)
   io.trapPc    := headP.pc
   io.trapInst  := headP.inst
   private val fromExec = faultV && fault.tag === headTag // else decode found it

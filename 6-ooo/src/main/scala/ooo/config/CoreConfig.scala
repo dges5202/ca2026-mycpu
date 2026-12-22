@@ -35,7 +35,7 @@ case class CoreConfig(
     // start, else the one picked in the last cycle from those that could start then, with their addresses in registers.
     pickAhead: Boolean = false,
     // A register between the core's device port and the devices (one more cycle for a device access).
-    devReqRegister: Boolean = false,
+    devReqRegister: Boolean = true, // D-136: on by default (a device access takes a cycle more)
     // Front end
     // Stages from next-PC to rename: NP, IF, PD, ID, RN as RSD (ADR-0008). Each one more is an empty stage between IF and
     // PD, and adds one cycle to every refill of the front end.
@@ -56,6 +56,8 @@ case class CoreConfig(
     rasEntries: Int = 4,
     rasRestore: Boolean = true, // D-012 / D-027 intentional vs RSD
     gateUncondByPht: Boolean = true, // jal/jalr/ret with a BTB hit are predicted taken only if the PHT says taken, as RSD (D-098)
+    /** A trap or refetch at the ROB head flushes a cycle after it is seen (D-136). */
+    lateTrap: Boolean = true,
     // RSD `Gshare`: the history restored at an EX mispredict is shifted again by the group in IF in the
     // recovery cycle (RSD restores at WB and redirects fetch one cycle later) (D-098)
     ghShiftOnRestore: Boolean = true,

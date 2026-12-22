@@ -329,7 +329,7 @@ class Core(
   // until the SQ is empty); once it is renamed, RN waits until it has retired and the SQ is empty, so no
   // younger instruction executes before it. Unlike RSD, a serialized op that comes just as that wait ends
   // starts a wait of its own.
-  val robEmpty = rob.io.count === 0.U
+  val robEmpty = rob.io.empty
   val serWait  = RegInit(false.B)
   val serStall = Mux(
     serWait,
@@ -450,8 +450,14 @@ class Core(
   // Interrupt: when no instruction is left from IF to the ROB (RSD `wholePipelineEmpty`). Every redirect
   // has then reached fetch, so its PC is the next instruction in program order, whatever retired last.
   // (the front end's occupancy from registers: D-120, the I$ hit of the line buffer was on the slowest path)
-  takeIrq := csr.io.irq.valid && frontend.io.occupiedR === 0.U && !rob.io.headValid &&
-    !rob.io.walkBusy && !recovery.io.busy
+  // Taken a cycle after the pipeline is seen empty (D-136: the ROB's count, a subtraction of its pointers, was before the
+  // flush and the dispatch decision on a slowest path). Nothing can enter the ROB in between: rename was empty too.
+  val irqSeen = RegNext(csr.io.irq.valid && frontend.io.occupiedR === 0.U && robEmpty && !rob.io.walkBusy && !recovery.io.busy &&
+    !takeIrq, false.B)
+  // the interrupt seen then is the one taken (the CSRs cannot change with the pipeline empty; a device line may drop)
+  val irqCause  = RegNext(csr.io.irq.cause)
+  val irqMcause = RegNext(csr.io.irq.mcause)
+  takeIrq := irqSeen && frontend.io.occupiedR === 0.U
 
   // A device load that was not serialized, at the ROB head: flushed like a trap, without the trap (D-092).
   takeRefetch := rob.io.refetchValid && !recovery.io.redirect.valid
@@ -952,7 +958,7 @@ class Core(
 
   csr.io.trap.exception := takeExcTrap
   csr.io.trap.interrupt := takeIrq
-  csr.io.trap.cause     := Mux(takeIrq, csr.io.irq.cause, rob.io.trapCause)
+  csr.io.trap.cause     := Mux(takeIrq, irqCause, rob.io.trapCause)
   csr.io.trap.epc       := trapEpc
   csr.io.trap.tval      := trapTval
 
@@ -1072,7 +1078,7 @@ class Core(
   io.trapTrace.bits.pc         := trapEpc
   io.trapTrace.bits.inst       := Mux(takeIrq, 0.U, rob.io.trapInst)
   io.trapTrace.bits.nextPc     := csr.io.trap.handler_pc
-  io.trapTrace.bits.cause := Mux(takeIrq, csr.io.irq.mcause, rob.io.trapCause.pad(32))
+  io.trapTrace.bits.cause := Mux(takeIrq, irqMcause, rob.io.trapCause.pad(32))
   io.trapTrace.bits.tval       := trapTval
   io.trapTrace.bits.interrupt  := takeIrq
 }

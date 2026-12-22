@@ -178,6 +178,7 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
       dut.io.commit(0).bits.pc.expect(0x2000.U)
       dut.io.commit(1).valid.expect(false.B)
       dut.clock.step(1)
+      dut.clock.step(1) // the trap is reported a cycle after it reaches the head (lateTrap, D-136)
       dut.io.trapValid.expect(true.B)
       dut.io.commit(0).valid.expect(false.B)
     }
@@ -195,6 +196,7 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
       pokeEnq(dut, 1, 0x4004)
       dut.clock.step(1)
       clearEnq(dut)
+      dut.clock.step(1) // the trap is reported a cycle after it reaches the head (lateTrap, D-136)
 
       dut.io.trapValid.expect(true.B)
       dut.io.trapPc.expect(0x4000.U)
@@ -231,6 +233,7 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
           dut.clock.step(1)
         }
         clearEnq(dut)
+        dut.clock.step(1) // the trap is reported a cycle after it reaches the head (lateTrap, D-136)
         dut.io.trapValid.expect(true.B)
         dut.io.flushTag.valid.poke(true.B)
         dut.io.flushTag.bits.poke(ht.U)
