@@ -119,6 +119,18 @@ itself (issue queue and scheduling) is about the same size; the difference is in
 it. Order of the next changes (D-137): the D$ dirty and LRU bits, the multiplier, the ROB status, all without changing cycles; then
 measure before deciding on the LSQ.
 
+### Loads start at the D$ from registers (D-138, commit 292568d)
+
+The load that reads the D$ comes only from registers: the load that executed in the last cycle, or one chosen from the LQ in the last cycle (`loadFromReg`). A retried load is chosen from this cycle's store state, and a load that waits for a miss can be chosen a cycle before its line is ready, so it starts in the same cycle as before in most cases. Spec flow (10 ns, default strategies), single run each:
+
+| | period | MHz | LUT | CoreMark IPC | IPC x MHz | of RSD (67.4) |
+|---|---:|---:|---:|---:|---:|---:|
+| `RsdMatched` | 17.13 ns | 58.4 | 30,205 | 0.9646 (was 0.9677) | 56.3 | 84 % |
+| `Tage` | 17.23 ns | 58.0 | 32,609 | 1.0978 | 63.7 | 94 % |
+| `TageWidth3Alu3Slot` | 20.36 ns | 49.1 | 41,692 | 1.1864 (was 1.1976) | 58.3 | 86 % |
+
+Worst paths now: `TageWidth3Alu3Slot` the I$ last address to the line RAM address (20.36 ns). `RsdMatched`: SQ valid bits to the choice of the retried load (16.99 ns, 20 levels), ROB head to the oldest fault by age (16.58 ns, 19 levels), the load in MA through the store-forward check to `pendingLd` (16.70 ns, 18 levels), IQ to wakeup and PRF (16.4 to 16.8 ns), front end (16.0 ns).
+
 ## After the timing work (D-122 to D-125, D-130)
 
 The table above is the first run, with the default flow. Since then every run uses the timing directives
