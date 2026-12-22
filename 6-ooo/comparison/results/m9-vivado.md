@@ -26,6 +26,53 @@ counters (`SYNTH=1`; `RSD_DISABLE_PERFORMANCE_COUNTER`) and without the main mem
 - The IPC goal of the spec is met (CoreMark +28.5 %, Dhrystone +41.4 %, Embench geo-mean +20.2 % against RSD); in IPC × Fmax the best
   configuration is about 28 % behind RSD because of its clock.
 
+## After the timing work (D-122 to D-125, D-130)
+
+The table above is the first run, with the default flow. Since then every run uses the timing directives
+(`opt_design -directive ExploreWithRemap`, `place_design -directive ExtraTimingOpt`, `phys_opt_design -directive AggressiveExplore`,
+`route_design -directive AggressiveExplore`) at several targets, and RSD is pushed to a target it misses, so that its Fmax is no
+longer a lower bound. Place and route varies by up to 0.8 ns between runs or targets; the best run is given.
+
+| | RSD | `TageWidth3Alu3Slot` (committed) | `TageCrossLineSlot` (2 wide, D-130) |
+|---|---:|---:|---:|
+| Slice LUTs after place and route | | 45,121 (85 %) | 35,693 (67 %) |
+| Best clock period | 13.0 ns | 19.74 ns | 18.67 ns |
+| Fmax | 76.7 MHz | 50.7 MHz | 53.6 MHz |
+| CoreMark IPC (three layouts) | 0.927 | 1.198 | 1.122 |
+| IPC × Fmax | 71.1 | 60.7 (85 %) | 60.1 (85 %) |
+
+- The changes since the first run keep every cycle (D-122, D-123 C): the I$ replacement bits a cycle later, the violation's pc read
+  a cycle later and its flush check from registers, the D$ miss state a cycle ahead, the LSQ entries placed independently of dispatch.
+- With the IPC ratios against RSD of the first run and the clock ratio 50.7 / 76.7, IPC × Fmax of `TageWidth3Alu3Slot` is about
+  85 % of RSD's on CoreMark, 93 % on Dhrystone and 79 % on the Embench geo-mean.
+- Tried and not kept, as they gave no better IPC × Fmax: a load pipeline one stage deeper (D-124: 7.5 % fewer instructions a cycle on
+  CoreMark, 19.4 ns), a load that answers only on a D$ hit (D-125: 20.0 ns), the branch predictor not waiting for the I$ hit (D-129:
+  0.3 % fewer instructions a cycle on CoreMark, 20.2 ns).
+- The 2-wide configuration ties on CoreMark but loses on the others: 20.8 % more cycles on Dhrystone, 0.6 % to 18 % more on 14 of
+  the 15 Embench programs. Its slowest path is the store queue to the PRF ready bits.
+
+### Area against RSD, module by module (synthesis, D-130)
+
+RSD's modules are grouped to match ours. Synthesis LUTs (logic and LUT RAM), out of context.
+
+| Part | RSD modules | RSD | `RsdMatched` | Difference |
+|---|---|---:|---:|---:|
+| Load/store queue | `loadQueue`, `storeQueue`, `storeCommitter`, `loadStoreUnit`, `memoryDependencyPredictor` | 1,074 | 5,705 | +4,631 |
+| Reorder buffer and recovery | `activeList`, `recoveryManager` | 1,507 | 4,665 | +3,158 |
+| D$ | `dCache` | 1,414 | 4,013 | +2,599 |
+| Multiplier and divider | `mulDivUnit` | 582 | 2,248 | +1,666 |
+| PRF and bypass | `registerFile`, `bypassNetwork`, `bypassController` | 3,444 | 4,770 | +1,326 |
+| Front end to rename | `ifStage` to `rnStage`, `brPred`, `btb`, `renameLogic*`, `rmt_wat` | 2,339 | 3,640 | +1,301 |
+| I$ | `iCache` | 158 | 1,432 | +1,274 |
+| Issue queue, wakeup, replay | `issueQueue`, `wakeupLogic`, `scheduler`, `wakeupPipelineRegister`, `destinationRAM`, `replayQueue` | 4,335 | 4,281 | -54 |
+| Everything else (pipeline stages, ALUs, CSR, dispatch) | | 5,562 | 3,005 | -2,557 |
+| Core | | 20,415 | 33,759 | +13,344 |
+
+- The LSQ is the largest difference, and it is also where the slowest paths are now (load pick, store queue to the PRF ready bits).
+  Why it is five times RSD's is not yet broken down.
+- Ours places its pipeline registers and ALUs in `Core` itself, so "everything else" is smaller on our side.
+
+
 ## How to repeat
 
 ```sh
