@@ -415,6 +415,10 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   val retryOk  = if (lfr) retryV else retryV && lqStartVec(retry.idx)
   // with loadFromReg the older of the two starts (decided when they were chosen); the other starts later from the LQ
   val retryFirst = RegInit(false.B)
+  // with loadFromReg: which stores are older than each of the two, found when they were chosen. A store allocated since
+  // then is younger; its bit is cleared.
+  val olderRowF = Reg(UInt(c.sqEntries.W))
+  val olderRowR = Reg(UInt(c.sqEntries.W))
   val useFresh   = if (lfr) freshOk && !(retryOk && retryFirst) else freshOk
   val pickE    = WireInit(lq(PriorityEncoder(lqStartVec)))
   val pickIdx  = if (pa) Mux(useFresh, fresh.idx, retry.idx) else PriorityEncoder(lqStartVec)
@@ -465,9 +469,12 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   )
   val respIdx  = if (deep) Mux(waitValid, waitIdx, mt1Idx) else if (fh) Mux(waitValid, waitIdx, Mux(lateV, lateIdx, pickIdx)) else activeIdx
   val respLoad = WireInit(lq(respIdx))
-  if (lfr) { // the load that starts and answers now: from the registers. The waiting one is read with its own index, so
-    // which of the two registers starts does not choose an LQ entry on the way to the SQ compares.
-    val w = lq(waitIdx)
+  if (lfr) { // the load that starts and answers now: from the registers. The waiting one (a device read) is kept in
+    // registers too when it starts, so no LQ entry is chosen on the way to the SQ compares.
+    val w = RegEnable(pickE, devStart)
+    assert(!(waitValid && waitDev && !waitDead) || (w.robTag === lq(waitIdx).robTag && w.addr === lq(waitIdx).addr &&
+      w.prd === lq(waitIdx).prd && w.hasRd === lq(waitIdx).hasRd && w.size === lq(waitIdx).size &&
+      w.unsigned === lq(waitIdx).unsigned), "LSQ wait copy")
     respLoad.robTag   := Mux(waitValid, w.robTag, pickE.robTag)
     respLoad.prd      := Mux(waitValid, w.prd, pickE.prd)
     respLoad.hasRd    := Mux(waitValid, w.hasRd, pickE.hasRd)
@@ -512,9 +519,19 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   }
 
   // Per byte lane of the word, the youngest older store that writes it
-  val sqOlder = VecInit(sq.map { e =>
-    e.valid && e.addrValid && wordOf(e.addr) === wordOf(cmpLoad.addr) &&
-      (e.committed || AgeTag.isOlder(e.robTag, cmpLoad.robTag, c.robTagBits))
+  val ageNow   = VecInit(sq.map(e => AgeTag.isOlder(e.robTag, cmpLoad.robTag, c.robTagBits))).asUInt
+  val cmpOlder = if (!lfr) ageNow else {
+    val enqM      = storeEnqMask.reduce(_ | _)
+    val pickOlder = Mux(useFresh, olderRowF, olderRowR)
+    val waitOlder = Reg(UInt(c.sqEntries.W)) // the device read in flight, kept as `w` is
+    waitOlder := Mux(devStart, pickOlder, waitOlder) & ~enqM
+    val r     = Mux(waitValid, waitOlder, pickOlder)
+    val check = VecInit(sq.map(e => e.valid && e.addrValid && !e.committed)).asUInt
+    assert(!(canStart || waitValid && !waitDead) || ((r ^ ageNow) & check) === 0.U, "LSQ older store row")
+    r
+  }
+  val sqOlder = VecInit(sq.zipWithIndex.map { case (e, i) =>
+    e.valid && e.addrValid && wordOf(e.addr) === wordOf(cmpLoad.addr) && (e.committed || cmpOlder(i))
   }).asUInt
   val sqLanes  = sq.map(e => lanes(e.addr, e.size))
   val laneHits = VecInit((0 until 4).map(l => sqOlder & VecInit(sqLanes.map(_(l))).asUInt))
@@ -675,6 +692,12 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     retry.tag  := lq(ri).robTag
     retry.size := lq(ri).size
     retry.dev  := DevPort.isDevice(lq(ri).addr)
+    if (lfr) {
+      val enqM = storeEnqMask.reduce(_ | _)
+      def olderRow(tag: UInt): UInt = VecInit(sq.map(e => AgeTag.isOlder(e.robTag, tag, c.robTagBits))).asUInt & ~enqM
+      olderRowF := olderRow(le.bits.robTag)
+      olderRowR := olderRow(lq(ri).robTag)
+    }
   }
 
   // ---- LQ entry updates (later `when`s win) ----
