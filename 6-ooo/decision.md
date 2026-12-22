@@ -1861,3 +1861,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Kept only if IPC × Fmax is better, measured and checked as in D-122; the committed design stays usable.
 - Proposed by / decided by: ideas by Claude Code; decided by the student.
 - Affects: `mem/Lsq`, `Core` (load lane, wakeup), the dependence predictor; then `frontend/` for the FTQ.
+
+## D-126: the project moves into the Lab fork as `6-ooo/` on branch `ooo`, with its history replayed
+
+- Date: 2026-12-22
+- Status: Decided
+- Area: repository layout / process
+- Context: the spec places the core in a task directory `6-ooo/` of the MyCPU tree (start commit `cac8a96`, an ancestor of the fork's `main`), and names `docs/ooo-harness.md`, `docs/ooo-configs.md` and `results/...` beside it. ADR-0001 (D-025) chose a standalone repository instead. Lab 3 was submitted on 2026-12-22 (fork `main` at `08e310b`, tags `assignment3-submitted` and `defense-2026-12-20`), and the student opened a branch `ooo` there. The fork's hooks and CI require a linear history in which every commit continues the hash chain of Change-Ids, and check every commit message (subject at most 50 characters, capitalized, imperative, no parentheses or `type:` prefix, body wrapped at 72, American spelling, no Chinese). This repository has 190 linear commits whose subjects run up to 207 characters.
+- Options considered (Claude Code's list; the first of each was recommended): history: one import commit naming the source hash, keeping this repository as the evidence of development / every commit replayed with a message rewritten to the hook's rules, original author dates kept / every commit replayed as it is (CI fails on the messages). After the move: develop only in the fork / keep developing here and sync. Layout: the files the spec names at the fork's root `docs/` and `results/`, the rest under `6-ooo/` / everything under `6-ooo/`. Push: later / after the move is verified.
+- Decision (student, by choosing in the question form): every commit is replayed with a rewritten message, the original author date kept; development continues only in the fork's `6-ooo/` and this repository is frozen; the files the spec names go to the fork's root `docs/` and `results/`, everything else under `6-ooo/`; nothing is pushed until the student decides.
+- Rules of the replay, so that the history stays true: each replayed commit has the tree of its original under `6-ooo/` and nothing else; its body quotes the original subject and names the original commit (`Imported-from: <hash>`); author name, e-mail and date are the original's, the committer date is the day of the import. This repository stays as it is, as the evidence of the original messages. The move of the spec's files to the root and the changes it needs come after the replayed commits, as commits of their own.
+- Proposed by / decided by: options by Claude Code; decided by the student. Reason: not stated.
+- Affects: supersedes ADR-0001 (D-025) by ADR-0010; `AGENTS.md`, `PROGRESS.md`, the HackMD log (the source-code line).

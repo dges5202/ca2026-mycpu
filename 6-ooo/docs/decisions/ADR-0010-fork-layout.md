@@ -1,0 +1,25 @@
+# ADR-0010: the project lives in the Lab fork as `6-ooo/`
+
+- Status: Accepted (2026-12-22, [D-126](../../decision.md)); supersedes [ADR-0001](ADR-0001-rtl-layout.md)
+- Date: 2026-12-22
+
+## Context
+
+The spec puts the core in a task directory `6-ooo/` of the MyCPU tree, with `docs/ooo-harness.md`, `docs/ooo-configs.md` and
+`results/...` beside it. ADR-0001 kept the project in a repository of its own so that Lab 3's graded tree stayed untouched until it was
+submitted. Lab 3 was submitted on 2026-12-22; the fork has a branch `ooo` for this work, and its `main` stays as submitted.
+
+## Decision
+
+- Branch `ooo` of the fork `ca2026-mycpu`. The project's own tree goes under `6-ooo/`; the files the spec names go to the fork's root
+  `docs/` and `results/`.
+- The 190 commits of the standalone repository are replayed in order, each with its original tree under `6-ooo/`, a message rewritten
+  to the fork's commit rules, the original author date, and an `Imported-from:` trailer. The standalone repository is frozen as the
+  record of the original messages.
+- The fork's root `AGENTS.md` (Lab 3) keeps governing `1-` to `5-` and the quizzes; `6-ooo/AGENTS.md` governs this project.
+
+## Consequences
+
+- One repository to build, test and publish; the spec's paths hold.
+- The sbt project stays a build of its own inside `6-ooo/` until it is joined to the fork's root build (a later decision).
+- Every new commit follows the fork's hooks: hash chain, message rules.
