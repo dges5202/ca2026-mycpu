@@ -2005,3 +2005,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Unlike D-137 this changes cycles; kept if CoreMark IPC stays within about 1 % and the area and the slowest paths improve; checked as in D-122, measured with the spec's flow as in D-136.
 - Proposed by / decided by: proposal by Claude Code; decided by the student.
 - Affects: `mem/Lsq`, `exec/ReplayQueue`, `mem/DCache`, `Core`, `LsqSpec`.
+
+## D-139: the goal is stated for each kind of configuration, not only for the best one
+
+- Date: 2026-12-22
+- Status: Decided
+- Area: goal / evaluation (D-136)
+- Context: with the spec's flow (D-134) the 3-wide best configuration was at 82 % of RSD's throughput (CoreMark IPC x frequency) and `RsdMatched` at 68 %; D-136 aims the timing work at `RsdMatched` first. While the load change of D-138 was measured, the student stated what the work is for.
+- Decision (student): not only the 3-wide beating RSD; the 2-wide `RsdMatched` close to RSD, the 3-wide stably above RSD, and the TAGE configurations above RSD (student: 「我沒有打算只做到三寬贏過RSD 我是希望做到雙寬接近RSD 三寬穩定超過RSD TAGE超過RSD這種東西」).
+- Consequence: each configuration is judged by the spec's throughput (CoreMark IPC x frequency, the spec's Vivado flow), not only by IPC; the timing work continues until the 2-wide is close to RSD, and the 3-wide and the TAGE configurations are measured with the same flow after each step.
+- Proposed by / decided by: the student.
+- Affects: `results/synth.csv`, `comparison/results/m9-vivado.md`, the report.
