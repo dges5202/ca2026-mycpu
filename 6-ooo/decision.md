@@ -1951,3 +1951,13 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Decision: look at the LSQ first (student: 「好 先查詢」).
 - Proposed by / decided by: proposal by Claude Code; decided by the student.
 - Affects: `mem/Lsq`; `comparison/results/m9-vivado.md`.
+
+## D-134: measure the three designs with the spec's Vivado flow before deciding on more LSQ work
+
+- Date: 2026-12-22
+- Status: Decided
+- Area: evaluation (D-122, D-131)
+- Context: the spec of 2026-12-22 fixes the cost step: a 10 ns target with default strategies, frequency 1 / (10 - WNS), throughput from CoreMark IPC, for RSD's default, `RsdMatched` and the best configuration. The timing work so far used timing directives at 19 to 20 ns (RSD at 13 ns). The same spec requires byte-by-byte forwarding from the youngest older store, including partial overlaps, so forwarding from one store only (option A of D-131) is dropped; carrying each op's SQ and LQ position instead of ROB-tag searches (option B) is still allowed. Claude Code proposed running the spec's flow on the three designs first (about an hour) and deciding on option B after.
+- Decision: run the spec's flow first (student: 「可以 GOGO」).
+- Proposed by / decided by: proposal by Claude Code; decided by the student.
+- Affects: `results/synth.csv`, `comparison/results/m9-vivado.md`.
