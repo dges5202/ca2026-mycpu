@@ -66,6 +66,9 @@ class Fetch(implicit c: CoreConfig) extends Module {
   val bufMore  = io.imem.more.map(held(_))
   val bufMoreD = io.imem.moreData.map(held(_))
   val bufPc    = RegInit(c.resetPc.U(32.W))
+  // With more than one line, the PC of each slot is set with the line: the predictor's lookups start from registers,
+  // not from an adder. With one line the slot PC is the line base and the word offset, with no carry.
+  val bufSlotPc = RegInit(VecInit((0 until c.fetchWidth).map(i => (c.resetPc + 4 * i).U(32.W))))
   val serFirst = RegInit(false.B) // the next group out starts at a target to serialize (D-092)
 
   req.valid := io.active && outstanding < depth.U && (!bufValid || io.deq.fire || flush)
@@ -74,6 +77,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
     bufValidR := true.B
     bufFault  := resp.bits.fault
     bufPc     := fetchPc
+    for (i <- 0 until c.fetchWidth) bufSlotPc(i) := fetchPc + (4 * i).U
   }.elsewhen(io.deq.fire || flush || bufMiss) {
     bufValidR := false.B
   }
@@ -101,7 +105,8 @@ class Fetch(implicit c: CoreConfig) extends Module {
     val ok      = bufValid && wordIdx < nWords
     val lineBase = bufPc & lineMask
     group(i).valid      := ok
-    group(i).bits.pc    := lineBase + (wordIdx << 2)
+    group(i).bits.pc    := (if (lines > 1) bufSlotPc(i) else lineBase + (wordIdx << 2))
+    if (lines > 1) assert(!bufValid || bufSlotPc(i) === lineBase + (wordIdx << 2), "slot PC register")
     group(i).bits.inst  := Mux(ok, words(wordIdx(log2Ceil(wpl * lines) - 1, 0)), 0.U)
     group(i).bits.fault := bufFault
     group(i).bits.serial := (i == 0).B && serFirst

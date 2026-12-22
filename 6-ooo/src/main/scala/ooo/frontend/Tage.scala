@@ -50,12 +50,19 @@ class Tage(implicit c: CoreConfig) extends Module {
   val u      = io.upd.bits
   val slotGh = (0 until n).map(i => if (c.ghPerSlot) (io.gh << io.earlier(i))(c.historyBits - 1, 0) else io.gh)
   val pcs    = io.lookupPc :+ u.pc
-  val ghs    = slotGh :+ u.gh
   val baseWr = Wire(Valid(new LutRamWrite(c.tageBaseEntries, 2)))
   val base   = LutRam(c.tageBaseEntries, 2, pcs.map(baseIndex), ResetSweep.write(baseWr, swp, swpIdx, 2), clock, init = 2)
   val tabWr  = c.tageEntries.map(e => Wire(Valid(new LutRamWrite(e, (new TageEntry).getWidth))))
+  // The index of slot i for each number of earlier branches, chosen by that number: the history is folded before the
+  // BTB answers, so only the choice is between the BTB and the table address.
+  def slotPick(i: Int, f: UInt => UInt): UInt =
+    if (c.ghPerSlot && i > 0) {
+      val opt = (0 to i).map(e => f((io.gh << e)(c.historyBits - 1, 0)))
+      MuxLookup(io.earlier(i), opt.head)((1 to i).map(e => e.U -> opt(e)))
+    }
+    else f(slotGh(i))
   val tables = (0 until nT).map { t =>
-    val addr = pcs.zip(ghs).map { case (p, g) => index(t, p, g) }
+    val addr = (0 until n).map(i => slotPick(i, g => index(t, io.lookupPc(i), g))) :+ index(t, u.pc, u.gh)
     LutRam(c.tageEntries(t), (new TageEntry).getWidth, addr, ResetSweep.write(tabWr(t), swp, swpIdx), clock)
       .map(_.asTypeOf(new TageEntry))
   }
@@ -65,7 +72,7 @@ class Tage(implicit c: CoreConfig) extends Module {
     var prov: UInt  = 0.U(2.W)
     for (t <- 0 until nT) {
       val e   = tables(t)(i)
-      val hit = e.valid && e.tag === tag(t, io.lookupPc(i), slotGh(i))
+      val hit = e.valid && e.tag === slotPick(i, g => tag(t, io.lookupPc(i), g))
       taken = Mux(hit, e.ctr(2), taken)
       prov = Mux(hit, (t + 1).U(2.W), prov)
     }
