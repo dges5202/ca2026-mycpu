@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(realpath -m "$1")"
 ACT_DIR="$(realpath "${ACT_DIR:?a copy of riscv-arch-test}")"
 cd "$ROOT"; source scripts/ooo-env.sh > /dev/null
-LAB3="$(realpath "${LAB3:-$ROOT/../ca2026-mycpu}")"
+LAB3="$(realpath "${LAB3:-$ROOT/..}")"
 [[ "$(git -C "$ACT_DIR" rev-parse HEAD)" == "$(tr ' ' '\n' < "$LAB3/tests/act4/VERSION" | grep . | tail -1)" ]] || { echo "ACT_DIR is at another commit"; exit 1; }
 export PATH="$LAB3/externals/sail-riscv/bin:$PATH"
 N="$ROOT/verif/act4/mycpu-ooo"

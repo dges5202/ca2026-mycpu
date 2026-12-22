@@ -45,9 +45,9 @@ git -C "$RSD" apply "$BPW"
 (cd "$SRC" && make -j"$(nproc)")
 run_label "ab-bpw67"
 
-python3 - <<'PY'
-import math, pathlib, re
-root = pathlib.Path("/home/dges5202/Computer_architecture/homework/ca2026-ooo-mycpu")
+ROOT="$ROOT" python3 - <<'PY'
+import math, os, pathlib, re
+root = pathlib.Path(os.environ["ROOT"])
 # union of all benches present under ab-freeze
 freeze_dir = root / "comparison/raw/rsd-embench-ab-freeze"
 bpw_dir = root / "comparison/raw/rsd-embench-ab-bpw67"

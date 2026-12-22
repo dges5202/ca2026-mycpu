@@ -2,7 +2,7 @@
 # Build official CoreMark (RSD External rev) for MyCPU link.ld → build/bench-sw/.../coremark.elf
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-LAB3="${LAB3:-$ROOT/../ca2026-mycpu}"
+LAB3="${LAB3:-$ROOT/..}"
 ITERATIONS="${ITERATIONS:-1}"
 # PAD (bytes, D-097 layout A/B): a zero-filled .text object between core_matrix.o and core_state.o; output coremark-pad<PAD>.elf
 PAD="${PAD:-}"

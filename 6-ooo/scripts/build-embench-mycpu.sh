@@ -5,7 +5,7 @@
 # OUT: output directory
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-LAB3="${LAB3:-$ROOT/../ca2026-mycpu}"
+LAB3="${LAB3:-$ROOT/..}"
 EMB="${EMB:-$ROOT/third_party/embench-iot}"
 BOARD="$ROOT/bench/embench-mycpu"
 LAB_RT="$LAB3/software/runtime"

@@ -5,7 +5,7 @@
 # D-006 / D-069 (Vivado ML 2024.2 under ~/Xilinx).
 #
 # Usage:
-#   source /path/to/ca2026-ooo-mycpu/scripts/ooo-env.sh
+#   source /path/to/ca2026-mycpu/6-ooo/scripts/ooo-env.sh
 #
 # Lab 3 tools (JDK, Verilator, xPack) still come from ~/t1-tidy/lab3-env.sh;
 # comparison GCC is Ubuntu's, not xPack.

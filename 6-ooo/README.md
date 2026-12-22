@@ -37,10 +37,11 @@ Rearchitect MyCPU as an **out-of-order superscalar** core in **Chisel 7** and **
 
 | Path | Role |
 |------|------|
-| [`../ca2026-mycpu/`](../ca2026-mycpu/) | Lab 3 MyCPU (T1–T5). **Baseline reference** — keep graded blanks intact |
+| [`..`](../) | The Lab fork that holds this directory: Lab 3 MyCPU (T1–T5 in `1-`…`5-`). **Baseline reference** — keep graded blanks intact |
+| [`../docs/ooo-harness.md`](../docs/ooo-harness.md), [`../docs/ooo-configs.md`](../docs/ooo-configs.md), [`../results/`](../results/) | Files the spec names, at the top of the fork |
 | Bootcamp Module 5 | Building blocks already used by MyCPU |
 
-Term-project RTL lives **here** (or in a dedicated git remote). Lab repo stays for course tasks and as a behavioral / peripheral reference (UART, CLINT, HPM partition ideas, ACT4, linker scripts).
+Term-project RTL lives **here**, in `6-ooo/` of the Lab fork on branch `ooo` (D-126). The Lab tasks stay as a behavioral / peripheral reference (UART, CLINT, HPM partition ideas, ACT4, linker scripts).
 
 ## Success criteria (from spec)
 

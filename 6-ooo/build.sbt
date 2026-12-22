@@ -37,7 +37,7 @@ lazy val golden = (project in file("tools/golden"))
   .settings(chiselSettings)
   .settings(
     Compile / unmanagedJars ++= {
-      val lab3 = file(sys.env.getOrElse("LAB3", "../ca2026-mycpu"))
+      val lab3 = file(sys.env.getOrElse("LAB3", ".."))
       Seq("bootcamp", "common", "1-single-cycle", "2-rv32im", "3-csr-trap")
         .map(d => Attributed.blank((lab3 / d / "target" / "scala-2.13" / "classes").getAbsoluteFile))
     }

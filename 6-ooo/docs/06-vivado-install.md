@@ -20,7 +20,7 @@ Status: **installed and verified** (2026-12-11) — `vivado -version` reports `v
 3. Verified with `vivado -version`, batch Tcl smoke test, and GUI launch.
 
 ```bash
-source ~/Computer_architecture/homework/ca2026-ooo-mycpu/scripts/ooo-env.sh
+source ~/Computer_architecture/homework/ca2026-mycpu/6-ooo/scripts/ooo-env.sh
 vivado -version    # expect 2024.2
 # batch smoke:
 # vivado -mode batch -source scripts/vivado-smoke.tcl

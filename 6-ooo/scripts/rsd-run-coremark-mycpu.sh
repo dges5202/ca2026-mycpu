@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck disable=SC1091
 source "$ROOT/scripts/ooo-env.sh" >/dev/null
 
-LAB3="${LAB3:-$ROOT/../ca2026-mycpu}"
+LAB3="${LAB3:-$ROOT/..}"
 TC="$RSD_ROOT/Processor/Src/Verification/TestCode"
 SRC="$RSD_ROOT/Processor/Src"
 CM_EXT="$TC/Coremark/External"

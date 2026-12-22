@@ -20,11 +20,11 @@ Source the Lab 3 environment first in non-interactive shells: `source ~/t1-tidy/
 | Verilator | 5.054 (`~/.local/opt/verilator`; Lab 3 needs ≥ 5.042) | ChiselSim, RTL sim, lint | have |
 | RISC-V GCC (Lab 3) | xPack `riscv-none-elf-gcc` 15.2.0 (`~/riscv/toolchain`) | Lab 3 only; **not** the term-project comparison freeze | have |
 | RISC-V GCC (comparison) | Ubuntu `riscv64-unknown-elf-gcc` **13.2.0** + `picolibc-riscv64-unknown-elf` **1.8.6** | MyCPU OoO + RSD software ([D-005](../decision.md)) | **have** (installed 2026-12-08) |
-| rv32emu | v1.3 (`../ca2026-mycpu/externals/rv32emu/build/rv32emu`) | golden outputs, `jit` check, instruction counts | have |
-| Sail RISC-V | prebuilt `sail_riscv_sim` (`../ca2026-mycpu/externals/sail-riscv`) | ACT4 reference | have |
-| riscv-arch-test (ACT4) | pinned commit in `../ca2026-mycpu/tests/act4/VERSION` | ACT4, `mycpu-t3` expected count | have |
+| rv32emu | v1.3 (`../externals/rv32emu/build/rv32emu`) | golden outputs, `jit` check, instruction counts | have |
+| Sail RISC-V | prebuilt `sail_riscv_sim` (`../externals/sail-riscv`) | ACT4 reference | have |
+| riscv-arch-test (ACT4) | pinned commit in `../tests/act4/VERSION` | ACT4, `mycpu-t3` expected count | have |
 | mise + Ruby 3.4 + uv | `~/.local/bin/mise` | ACT4 UDB config generation | have (via mise) |
-| riscv-tests | `../ca2026-mycpu/tests/riscv-tests` has `rv32um` | `rv32ui` / `rv32um` | **get**: locate the `rv32ui` source Lab 3 uses |
+| riscv-tests | `../tests/riscv-tests` has `rv32um` | `rv32ui` / `rv32um` | **get**: locate the `rv32ui` source Lab 3 uses |
 | Python | 3.15.2 | scripts, RSD config generator (needs ≥ 3.11) | have |
 | GNU Make / CMake / host gcc | 4.4.1 / 3.28.3 / 13.3.0 | builds | have |
 | lz4 headers | `/usr/include/lz4.h` + shim | Verilator FST traces | have |

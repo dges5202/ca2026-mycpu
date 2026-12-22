@@ -15,6 +15,14 @@ Student owns the design, trade-offs, defense, and HackMD development log.
 Course AI policy: https://hackmd.io/@sysprog/arch2026-ai-guidelines  
 AI may assist; the student’s contribution must remain central; disclose tool use.
 
+## Where this lives (D-126, ADR-0010)
+
+- This directory is `6-ooo/` of the student's Lab fork (`ca2026-mycpu`), branch `ooo`. Work and commit only here. The old standalone repository `ca2026-ooo-mycpu` is frozen: never commit to it.
+- The files the spec names sit at the top of the fork: [`../docs/ooo-harness.md`](../docs/ooo-harness.md), [`../docs/ooo-configs.md`](../docs/ooo-configs.md), [`../results/`](../results/) (`toolchain.txt`, `tests/`). Everything else stays in `6-ooo/`.
+- The fork's own [`../AGENTS.md`](../AGENTS.md) still governs `1-`…`5-` and the quizzes: never write graded blanks or quiz answers there.
+- Commits go through the fork's hooks ([`../CONTRIBUTING.md`](../CONTRIBUTING.md), "Git Commit Style"): subject at most 50 characters, imperative, capitalized, no final period, no `type:` prefix, no parentheses, and spell-checked, so keep names such as RSD, TAGE, LSQ, CoreMark and D-numbers in the body; body wrapped at 72 columns, no Chinese. The hook adds the `Change-Id` that continues the hash chain. Write the message to a file and use `git commit -F <file>`: the hook cannot ask for confirmation without a terminal.
+- Keep the history linear, never rewrite a commit that was pushed, and never push without the student.
+
 ## Decision log (required)
 
 Every decision the student makes goes into [`decision.md`](decision.md), in the same turn it is made.
@@ -64,7 +72,7 @@ Its mirror is [`notes/hackmd/arch2026-term-project.md`](notes/hackmd/arch2026-te
 
 ## Please do not
 
-- Do **not** edit Lab 3 graded blanks in `../ca2026-mycpu/` to “finish” this project. Fork or copy what you need into **this** tree.
+- Do **not** edit Lab 3 graded blanks in `../1-*` … `../5-*` to “finish” this project. Copy what you need into **this** tree.
 - Do **not** change the HackMD **requirements** text; only append the development log (instructor approval required for requirement changes).
 - Do **not** weaken checks to make green: no skipped tests, no silent lint waivers beyond an agreed `lint.vlt`, no cooked IPC.
 - Do **not** claim “beats RSD” without the method in the spec (same sources/flags/timing, `mcycle`/`minstret` protocol, geo-mean).
@@ -83,7 +91,7 @@ Its mirror is [`notes/hackmd/arch2026-term-project.md`](notes/hackmd/arch2026-te
 
 ## Hard technical invariants (from spec)
 
-- Chisel 7 line compatible with course MyCPU (pin **7.16.0**, same as `../ca2026-mycpu/build.sbt` and the spec, unless instructor agrees otherwise).
+- Chisel 7 line compatible with course MyCPU (pin **7.16.0**, same as `../build.sbt` and the spec, unless instructor agrees otherwise).
 - ISA for comparison: RV32IM + Zicsr / Zicntr / Zihpm / Zifencei as in MyCPU T-series; RSD build disables FP and listed extensions.
 - Commit in program order; precise exceptions between commit slots; devices **not** speculative; `fence.i` semantics as specified.
 - Speculative load wakeup needs a **stated** replay scheme; LSQ forwarding byte-wise including partial overlap.

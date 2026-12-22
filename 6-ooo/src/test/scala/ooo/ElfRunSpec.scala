@@ -12,7 +12,7 @@ import java.nio.{ByteBuffer, ByteOrder}
 
 /** Whole programs (ELF files) on the core with T5's devices: the `fence.i` paths of the spec, Lab MyCPU's
   * `jit` program and ACT4's Zifencei test (M5). The ELF files are the ones Lab MyCPU builds
-  * (`make` in `software/`, `make -C tests/act4 elfs TASK=3`), from `$LAB3` or the sibling `../ca2026-mycpu`;
+  * (`make` in `software/`, `make -C tests/act4 elfs TASK=3`), from `$LAB3` or the Lab repository that holds `6-ooo/` (`..`);
   * a test whose file is not there is canceled.
   *
   * One compiled model (D-095): RAM at 0x8000_0000, 4 MiB as Lab MyCPU's `link.ld`; each run resets the
@@ -25,7 +25,7 @@ class ElfRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem] {
 
   protected def sharedModel(variant: Int) = new CoreSystem(c, memImage = Some((Base, 4 << 20)))
 
-  private val lab3: Path = Paths.get(sys.env.getOrElse("LAB3", "../ca2026-mycpu")).toAbsolutePath.normalize
+  private val lab3: Path = Paths.get(sys.env.getOrElse("LAB3", "..")).toAbsolutePath.normalize
 
   /** The loadable segments of a 32-bit little-endian ELF: (address, bytes), with the zeros of `.bss`. */
   private def segments(elf: Path): Seq[(BigInt, Array[Byte])] = {

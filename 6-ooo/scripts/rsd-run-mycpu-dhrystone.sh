@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/ooo-env.sh" >/dev/null
 
 LOOPS="${1:-2000}"
-LAB3="${LAB3:-$ROOT/../ca2026-mycpu}"
+LAB3="${LAB3:-$ROOT/..}"
 SRC_C="$LAB3/software/benchmarks/dhrystone/dhrystone.c"
 LAB_RT="$LAB3/software/runtime"
 BOARD="$ROOT/bench/mycpu-dhrystone-rsd"

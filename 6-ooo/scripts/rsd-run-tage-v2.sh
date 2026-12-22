@@ -73,10 +73,11 @@ echo "=== BPW-8 v2 CoreMark ×10 ==="
 echo "=== BPW-8 v2 benches ==="
 "$ROOT/scripts/rsd-run-benches.sh" rsd-bpw8-tage4k-v2
 
-python3 - <<'PY'
+ROOT="$ROOT" python3 - <<'PY'
+import os
 from pathlib import Path
 import re
-root = Path("/home/dges5202/Computer_architecture/homework/ca2026-ooo-mycpu")
+root = Path(os.environ["ROOT"])
 raw = root / "comparison/raw"
 
 def score(path):

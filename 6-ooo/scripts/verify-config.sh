@@ -8,7 +8,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-export LAB3="$(realpath "${LAB3:-$ROOT/../ca2026-mycpu}")"
+export LAB3="$(realpath "${LAB3:-$ROOT/..}")"
 source scripts/ooo-env.sh > /dev/null
 c="$1"; d="$(realpath -m "$2")"; L="$(realpath -m "${LOGS:-$ROOT/../results/tests}")"; mkdir -p "$d" "$L"
 ACT_ELFS="${ACT_ELFS:-build/act4/mycpu-ooo/elfs}"; J="${JOBS:-4}"

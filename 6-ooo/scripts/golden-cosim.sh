@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Every commit and trap of a run against Lab 3's golden model of T3 (tools/golden).
-# Usage: scripts/golden-cosim.sh <bench-sim> <program.elf>...     LAB3: the Lab 3 repository, built (default ../ca2026-mycpu)
+# Usage: scripts/golden-cosim.sh <bench-sim> <program.elf>...     LAB3: the Lab 3 repository, built (default: the parent of 6-ooo)
 # KEEP=<dir> keeps the logs (about 80 bytes a record).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 sim="$(realpath "$1")"; shift
-export LAB3="$(realpath "${LAB3:-$ROOT/../ca2026-mycpu}")"
+export LAB3="$(realpath "${LAB3:-$ROOT/..}")"
 dir="${KEEP:-$(mktemp -d)}"; mkdir -p "$dir"
 [[ -n "${KEEP:-}" ]] || trap 'rm -rf "$dir"' EXIT
 pairs=()

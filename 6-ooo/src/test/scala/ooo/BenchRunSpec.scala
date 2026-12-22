@@ -23,7 +23,7 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
   protected def sharedModel(variant: Int) = new CoreSystem(c, memImage = Some((Base, 4 << 20)))
 
   private val root: Path = Paths.get(".").toAbsolutePath.normalize
-  private val lab3: Path = Paths.get(sys.env.getOrElse("LAB3", "../ca2026-mycpu")).toAbsolutePath.normalize
+  private val lab3: Path = Paths.get(sys.env.getOrElse("LAB3", "..")).toAbsolutePath.normalize
   private val freezeSw: Path = root.resolve("build/bench-sw/sw/mycpu/rv32im_zicsr")
   private val labSw: Path    = lab3.resolve("build/sw/mycpu/rv32im_zicsr")
 
@@ -102,7 +102,7 @@ class BenchRunSpec extends AnyFlatSpec with ChiselSim with SharedSim[CoreSystem]
     assume(
       p.isDefined,
       s"$name.elf not found under $freezeSw or $labSw — build freeze: " +
-        s"`make -C ../ca2026-mycpu/software PLATFORM=mycpu ARCH=rv32im_zicsr LOOPS=2000 dhrystone RISCV=/usr CROSS=riscv64-unknown-elf- BUILD=$$PWD/build/bench-sw`"
+        s"`make -C ../software PLATFORM=mycpu ARCH=rv32im_zicsr LOOPS=2000 dhrystone RISCV=/usr CROSS=riscv64-unknown-elf- BUILD=$$PWD/build/bench-sw`"
     )
     p.get
   }

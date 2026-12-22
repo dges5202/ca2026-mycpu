@@ -78,4 +78,4 @@ scripts/fetch-embench.sh
 | Embench-IoT | `embench-1.0` @ `0466a18` | suite | size probe OK (15 int); timed TBD |
 | Konata | v1.2.0 release zip | Kanata viewer | in `konata/` (git-ignored); `docs/05-toolchain.md` 7.2 |
 
-Lab MyCPU stays at `../../ca2026-mycpu` (sibling), not under `third_party/`.
+Lab MyCPU is the repository that holds `6-ooo/` (`../..` from here), not under `third_party/`.

@@ -4,7 +4,7 @@
 # --no-relax-gp (D-097): Lab link.ld defines gp, RSD's does not; gp relaxation would drop instructions only on MyCPU.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-LAB3="${LAB3:-$ROOT/../ca2026-mycpu}"
+LAB3="${LAB3:-$ROOT/..}"
 OUT="${OUT:-$ROOT/build/bench-sw}"
 LOOPS="${LOOPS:-2000}"
 ITERATIONS="${ITERATIONS:-20}"
