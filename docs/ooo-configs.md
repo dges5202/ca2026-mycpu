@@ -59,6 +59,11 @@ Full comparison, row by row: [`02-rsd-matched-params.md`](../6-ooo/docs/02-rsd-m
 
 ## Choice of the best configuration
 
+**Difference from the spec's rule (decided 2026-12-22, [D-132](../6-ooo/decision.md)).** The spec of 2026-12-22 takes the candidate with the highest CoreMark IPC, with no other criterion.
+By that rule the best would be `TageWidth4Alu4SlotWindow` (1.2476; it keeps RsdMatched's caches, MSHRs and memory timing). It does not fit the xc7z020, and neither does `TageWidth4Alu4Slot` (1.2429, 55,524 LUTs). This project keeps `TageWidth3Alu3Slot` (1.1907) as
+the best configuration ([D-119](../6-ooo/decision.md)): it is the largest design that can be built on the board, and the timing work of D-120 to D-125 is done on it. The choice was made after the area was known, so it does not follow the rule. For the improvement target
+(1.10 times RSD) the report gives the three ratios for `TageWidth3Alu3Slot` and, next to them, for `TageWidth4Alu4SlotWindow`, the configuration that the rule selects.
+
 **Best configuration since 2026-12-21: `TageWidth3Alu3Slot`** ([D-119](../6-ooo/decision.md)): `TageWidth4Alu4Slot` 3 wide from fetch to commit with 3 int ALUs, a trade-off for the xc7z020. Mean CoreMark IPC 1.1907; 45,461 LUTs and 35.6 MHz after place and route ([`m9-vivado.md`](../6-ooo/comparison/results/m9-vivado.md)).
 
 **Chosen on 2026-12-20: `TageWidth4Alu4Slot`** ([D-115](../6-ooo/decision.md)): TAGE, a fetch spans 2 lines, 4 wide, 4 int ALUs, per-slot history, the window of `RsdMatched`. Mean CoreMark IPC 1.2429. It does not fit the xc7z020 (55,524 LUTs after synthesis) and stays as a comparison.

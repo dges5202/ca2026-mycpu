@@ -1897,3 +1897,26 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Done, and one deviation: the 22 result files are **not** merged. Ten scripts (`rsd-embench-bpw67-ab.sh`, `rsd-run-tage-v2.sh`, `rsd-run-embench.sh` and others) write them, so a merged file would be overwritten on a rerun and the scripts would have to change; 24 lines of `decision.md`, which is not edited after the fact, mention them. An index with the files grouped ([`comparison/results/README.md`](comparison/results/README.md)) gives the same map and keeps the scripts as they are. Also done: `README.md` rewritten (results, organization, map, build); `docs/03-verification.md` status table, with the best configuration marked as not yet rerun; `docs/04-comparison.md` filled; `AGENTS.md` "where code goes"; `rtl/README.md` and `verif/README.md` removed; `notes/weekly/2026-12-19.md`; `docs/01-architecture.md`, `docs/08-branch-prediction.md` and `docs/10-ideas.md` translated to English (the student's Chinese quotes are kept with an English translation after them); two broken links fixed.
 - Proposed by / decided by: options by Cursor; the deviation by Cursor, to be confirmed by the student. Decided by the student. Reason: not stated.
 - Affects: `README.md`, `AGENTS.md`, `MILESTONES.md`, `docs/01`, `docs/03`, `docs/04`, `docs/08`, `docs/10`, `comparison/`, `notes/weekly/`.
+
+## D-132: the best configuration stays the 3-wide `TageWidth3Alu3Slot`, against the new spec rule; the difference is stated
+
+- Date: 2026-12-22
+- Status: Decided
+- Area: method / success rule (D-115, D-119)
+- Context: the spec of 2026-12-22 fixes the choice: the best configuration is the one with the highest CoreMark IPC alone among candidates that keep RSD-matched's caches and memory timing, committed in `docs/ooo-configs.md` before Dhrystone and Embench run. By the letter of that rule it is `TageWidth4Alu4SlotWindow` (CoreMark 1.2476, mean of three layouts): the larger window changes no cache, no MSHR and no memory timing, so it is a candidate. D-115 left it out because its gain over `TageWidth4Alu4Slot` (1.2429) is inside the layout noise. `TageWidth4Alu4Slot` does not fit the xc7z020 (55,524 LUTs, 104 %); D-119 made the 3-wide `TageWidth3Alu3Slot` (CoreMark 1.191) the best configuration after the area was known, and it is the one the timing work (D-120 to D-125) improves.
+- Options considered (Cursor): (1) follow the rule: the best is `TageWidth4Alu4SlotWindow`, Vivado still runs it and reports that it does not fit, the 3-wide design is listed as a further trade-off design; (2) keep D-119 and state the difference from the rule and the reason in `docs/ooo-configs.md` (risk: judged as not following a fixed rule); (3) ask the instructor first and change nothing until the answer.
+- Decision (student, in the question form): (2) keep the 3-wide configuration as the best one.
+- Consequence to carry out: `docs/ooo-configs.md` and the report say plainly that the spec's rule picks `TageWidth4Alu4Slot`, give its IPC against RSD next to the 3-wide one, and give the reason (area; the 3-wide design is the one that can be built on the chip). The three ratios of the improvement target are reported for both. The student may still ask the instructor.
+- Proposed by / decided by: options by Cursor; decided by the student. Reason: not stated.
+- Affects: `docs/ooo-configs.md`, `comparison/results/m9-vivado.md`, the report, `results/synth.csv`.
+
+## D-133: `mhpmevent` becomes 8 bits, as the new spec says
+
+- Date: 2026-12-22
+- Status: Decided
+- Area: RTL / counters (supersedes the width in D-116)
+- Context: D-116 widened `mhpmevent` from 4 to 5 bits for 29 counters. The spec of 2026-12-22 says: widen `mhpmevent` to 8 bits and implement `mhpmcounter3` to `mhpmcounter31` in `6-ooo/` only.
+- Options considered (Cursor): widen to 8 bits as the spec says (the ACT4 expectations for this core and the verification are run again); keep 5 bits and record the difference (risk: contradicts the spec's wording).
+- Decision (student, in the question form): widen to 8 bits.
+- Proposed by / decided by: options by Cursor; decided by the student. Reason: not stated.
+- Affects: `ooo.csr.Counters.eventBits`, `CsrFile`, `verif/act4/mycpu-ooo` (yaml, `sail.json`), `docs/09-module-spec.md`, `docs/03-verification.md`; the whole verification list runs again for every configuration after the RTL freeze.
