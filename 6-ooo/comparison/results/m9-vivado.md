@@ -109,7 +109,7 @@ RSD's modules are pipeline stages; they are summed here by function. LUTs (logic
 | D$ | 1,387 | 4,111 | +2,724 | ours: dirty (2 x 256) and LRU (256) bits in flip-flops, each read through a 256-way multiplexer; tags in LUT RAM with four read ports. RSD: tags and data in BRAM (21 RAMB18) |
 | front end and rename | 3,170 | 5,042 | +1,872 | ours: predictor tables in LUT RAM (1,118); I$ tags in LUT RAM. RSD: in BRAM, the address a cycle earlier |
 | PRF and ready bits | 2,883 | 4,443 | +1,560 | ours: ready, valid and zero bits per register in flip-flops, every write port compared with every register; write bypass in the read. RSD: one ready bit in LUT RAM, a separate bypass network |
-| multiplier and divider | 603 | 1,874 | +1,271 | not the multiplier: of the 1,149 LUTs under `mul`, 723 choose the writeback data of the core, 339 are the live value table of the PRF, 86 the ROB busy bits; the multiplier is about 130 LUTs and 4 DSPs (RSD: 47 LUTs and 3 DSPs) |
+| multiplier and divider | 603 | 1,874 | +1,271 | not the multiplier: of the 1,149 LUTs under `mul`, 723 are the two ALUs (the logic before the writeback data registers), 339 are the live value table of the PRF, 86 the ROB busy bits; the multiplier is about 130 LUTs and 4 DSPs (RSD: 47 LUTs and 3 DSPs) |
 | issue queue, scheduler, replay | 3,736 | 4,362 | +626 | about the same |
 | total | 20,425 | 32,951 | +12,526 | |
 
