@@ -23,7 +23,7 @@ configurations of [`ooo-configs.md`](../../docs/ooo-configs.md) have not been ru
 ## ISA / compliance
 
 - [x] riscv-tests `rv32ui`, `rv32um` (the Spike co-simulation below runs all 40 + 8)
-- [x] ACT4: 101 tests, the same number per suite as Lab 3's `mycpu-t3`. The tests are generated for [`verif/act4/mycpu-ooo`](../verif/act4/mycpu-ooo), which is `mycpu-t3` with 29 counters and 5-bit `mhpmevent` (D-116); expected values from Sail (`scripts/act4-build.sh`)
+- [x] ACT4: 101 tests, the same number per suite as Lab 3's `mycpu-t3`. The tests are generated for [`verif/act4/mycpu-ooo`](../verif/act4/mycpu-ooo), which is `mycpu-t3` with 29 counters and 8-bit `mhpmevent` (D-116, D-133); expected values from Sail (`scripts/act4-build.sh`)
 - [x] Workload outputs + MyCPU `jit` match rv32emu (`scripts/rv32emu-compare.py`: the 18 programs that run on both; `q3-minstret` prints absolute counts and is not comparable)
 
 ## Co-simulation
@@ -57,7 +57,7 @@ Ordered commit records vs golden model, up to commit width per cycle:
 
 - [x] Kanata logs → Konata for MyCPU and RSD  
 - [x] Partition events: non-commit cycle ↔ exactly one event; identity holds (`CounterSpec`, and the harness on every run)  
-- [x] Extra event counters (`mhpmevent` widened to 5 bits, 29 counters, D-116)  
+- [x] Extra event counters (`mhpmevent` widened to 8 bits, 29 counters, D-116 and D-133)\
 - [x] RSD counters mapped; unavailable ones n/a: [`m7-counters.md`](../comparison/results/m7-counters.md)  
 
 ## Regression command

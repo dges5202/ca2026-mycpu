@@ -9,7 +9,7 @@
 // change the two files together.
 //
 // What differs from that file, and why (tests/act4/README.md has the details):
-//   base.hpmevent_width_bits 5         mhpmevent3..31 are plain 5-bit fields (D-116)
+//   base.hpmevent_width_bits 8         mhpmevent3..31 are plain 8-bit fields (D-116, D-133)
 //   base.writable_hpm_counters 0xFFFFFFF8  mhpmcounter3..31 exist (D-116)
 //   base.mcountinhibit                 implemented, writable bits 0xFFFFFFFD
 //   base.*counteren, medeleg, mideleg  0: there is no S or U mode
@@ -44,7 +44,7 @@
     "E": false,
     "hpmcounter_increments_in_self_hpmevent_write": false,
     "hpmcounter_width_bits": 64,
-    "hpmevent_width_bits": 5,
+    "hpmevent_width_bits": 8,
     "mcountinhibit": {
       "supported": true,
       "writable_bits": {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Generate the ACT4 tests for this core: verif/act4/mycpu-ooo, which is Lab 3's mycpu-t3 with 29 counters and 5-bit mhpmevent
+# Generate the ACT4 tests for this core: verif/act4/mycpu-ooo, which is Lab 3's mycpu-t3 with 29 counters and 8-bit mhpmevent
 # (D-116). The expected values come from Sail. Same framework commit, Sail and EXCLUDED as Lab 3.
 # Usage: scripts/act4-build.sh <output directory>     -> <output>/mycpu-ooo/elfs
 # ACT_DIR: a checkout of riscv-arch-test at the commit in $LAB3/tests/act4/VERSION. It is written to, so give a copy of Lab 3's.

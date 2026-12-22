@@ -120,8 +120,8 @@ params:
   HPM_COUNTER29_WIDTH: 64
   HPM_COUNTER30_WIDTH: 64
   HPM_COUNTER31_WIDTH: 64
-  # mhpmevent3..31 are plain 5-bit fields: every value 0..31 reads back as
-  # written. 0 to 23 select an event (csr/CoreEvents.scala); 24 to 31 select none.
+  # mhpmevent3..31 are plain 8-bit fields (D-133): every value 0..255 reads back as
+  # written. 0 to 23 select an event (csr/CoreEvents.scala); the others select none.
   HPM_EVENTS: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
   # mcountinhibit: CY, IR and HPM3..HPM31 are writable (mask 0xFFFFFFFD).
   MCOUNTINHIBIT_IMPLEMENTED: true

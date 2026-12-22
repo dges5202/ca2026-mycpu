@@ -87,8 +87,11 @@ class CsrFileSpec extends AnyFlatSpec with ChiselSim {
       val all = (BigInt(1) << 32) - 1
       csrrw(Csr.Mcountinhibit, all)
       assert(csrrw(Csr.Mcountinhibit, all) == all - 2, "every counter can stop")
-      val event = Seq.tabulate(29)(i => if (i < 8) 24 + i else rnd.nextInt(CoreEvents.count)) // 24 to 31: no such event
-      for (i <- 0 until 29) csrrw(Csr.mhpmevent(3 + i), event(i) + 32) // bits above the field are ignored
+      // 24 to 31: no such event; 33, 65, 129 and 255 are 1 + 32 k and 31 + 224: they must not alias event 1 (D-133: 8-bit field)
+      val event = Seq.tabulate(29) { i =>
+        if (i < 8) 24 + i else if (i < 12) Seq(33, 65, 129, 255)(i - 8) else rnd.nextInt(CoreEvents.count)
+      }
+      for (i <- 0 until 29) csrrw(Csr.mhpmevent(3 + i), event(i) + 256) // bits above the field are ignored
       val sum = Array.fill(32)(0)
       csrrw(Csr.Mcountinhibit, 0)
       for (_ <- 0 until 300) {
@@ -101,7 +104,7 @@ class CsrFileSpec extends AnyFlatSpec with ChiselSim {
       }
       dut.io.events.foreach(_.poke(0.U))
       for (i <- 0 until 29) {
-        assert(csrrw(Csr.mhpmcounter(3 + i), 0) == sum(event(i)), s"mhpmcounter${3 + i}, event ${event(i)}")
+        assert(csrrw(Csr.mhpmcounter(3 + i), 0) == (if (event(i) < CoreEvents.count) sum(event(i)) else 0), s"mhpmcounter${3 + i}, event ${event(i)}")
         assert(csrrw(Csr.mhpmevent(3 + i), 0) == event(i))
       }
     }

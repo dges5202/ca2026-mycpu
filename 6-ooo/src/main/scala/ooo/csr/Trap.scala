@@ -45,8 +45,10 @@ object Trap {
 object Counters {
   val firstHpm        = 3
   val maxProgrammable = 29
-  val eventBits       = 5
-  require(CoreEvents.count <= (1 << eventBits))
+  /** `mhpmevent3..31` are 8-bit fields (D-133, the spec). Only the low `selectBits` select an event, and only when the value is below the event count. */
+  val eventBits       = 8
+  val selectBits      = chisel3.util.log2Ceil(CoreEvents.count)
+  require(CoreEvents.count <= (1 << selectBits) && selectBits <= eventBits)
 
   /** The bits of `mcountinhibit` that exist with `n` programmable counters: CY, IR and theirs (bit 1 is hardwired 0). */
   def inhibitMask(n: Int): Long = 5L | (((1L << n) - 1) << firstHpm)

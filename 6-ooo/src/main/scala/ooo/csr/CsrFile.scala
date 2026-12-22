@@ -144,8 +144,8 @@ class InterruptRequest extends Bundle {
   *     ([[Counters.inhibitMask]]);
   *   - `mcycle[h]`, `minstret[h]` and the programmable counters of `Counters`
   *     (`mhpmcounter3..31[h]`): 64-bit counters, each half writable;
-  *     `mhpmevent3..31`: 5 bits, an event ID of [[CoreEvents]] (0 and the IDs that no event has
-  *     select no event) (D-116; T3 has 8 counters and 4 bits);
+  *     `mhpmevent3..31`: 8 bits, an event ID of [[CoreEvents]] (0 and the IDs that no event has
+  *     select no event) (D-116, D-133; T3 has 8 counters and 4 bits);
   *   - `cycle[h]`, `time[h]`, `instret[h]`, `hpmcounter3..31[h]`: the read-only user shadows of
   *     the counters, and `time` from the CLINT.
   * Every writable CSR resets to 0, except `mtvec`.
@@ -332,7 +332,7 @@ class CsrFile(mtvecReset: Long = 0x80000000L, programmable: Int = Counters.maxPr
 
   // ---- counters (T3-04)
   // what each event ID that `mhpmevent` can hold adds in this cycle; ID 0 and the IDs that no event has add nothing
-  val event_counts = VecInit((0.U(3.W) +: io.events.tail).padTo(1 << Counters.eventBits, 0.U(3.W)))
+  val event_counts = VecInit((0.U(3.W) +: io.events.tail).padTo(1 << Counters.selectBits, 0.U(3.W)))
   // Retires this cycle: a trap wins over `retired` / `retireCount`
   val instruction_retired = io.retired && !trap_taken
   // An OoO core writes a CSR before the instruction retires (RSD `CSR_Unit` `minstretWritePending`):
@@ -363,7 +363,7 @@ class CsrFile(mtvecReset: Long = 0x80000000L, programmable: Int = Counters.maxPr
     val add =
       if (n == 0) 1.U(3.W)
       else if (n == 2) minstretDelta
-      else event_counts(hpm_events(n - firstHpm))
+      else Mux(hpm_events(n - firstHpm) < CoreEvents.count.U, event_counts(hpm_events(n - firstHpm)(Counters.selectBits - 1, 0)), 0.U(3.W))
 
     when(writes_to(addr)) {
       reg := Cat(reg(63, 32), wdata(31, 0))
