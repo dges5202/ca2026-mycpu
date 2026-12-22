@@ -541,7 +541,7 @@ class Core(
   // dependence predictor holds, or that returns late, wakes them when the data returns.
   val issLd = iq.io.issue(LD)
   prf.io.wake(nInt) := wakeAfter(
-    WakeLatency.Mem,
+    WakeLatency.Mem + (if (c.deepLoad) 1 else 0),
     issLd.valid && (issLd.bits.serialize || !issLd.bits.mdpWait),
     issLd.bits
   )
@@ -704,24 +704,30 @@ class Core(
   // ==== Load lane after EX: MT (LSQ read), MA, WB ====
   // A serialize op takes the same stages, so the LSQ returns no load in the cycle it is in MT. Younger
   // loads may be running then: only the serialize op itself waits for the ROB head.
-  val mtLdV    = RegNext(ldGo && ldU.isLoad && !ldFlt && !ldDevRef && !killed(ldU.robTag), false.B) // to detect a miss
-  val mtLdU    = RegNext(ldU)
-  val mtSerV   = RegNext(ser && !fiHold, false.B)
+  // With deepLoad the load answers a cycle later (D-124): everything of the lane goes through one more stage (XT) first.
+  def xt[T <: Data](x: T): T = if (c.deepLoad) RegNext(x) else x
+  def xtV(v: Bool, kill: Boolean): Bool =
+    if (c.deepLoad) RegNext(if (kill) v && !killed(ldU.robTag) else v, false.B) else v
+  val xtU      = xt(ldU)
+  val mtLdV    = RegNext(xtV(ldGo && ldU.isLoad && !ldFlt && !ldDevRef, true) && !killed(xtU.robTag), false.B) // to detect a miss
+  val mtLdU    = RegNext(xtU)
+  val mtSerV   = RegNext(xtV(ser && !fiHold, false), false.B)
   // fence.i to fetch again from pc + 4 (above): MT, MA, WB, then the cycle after
-  val mtFiV = RegNext(isFenceI && !fiHold, false.B)
+  val mtFiV = RegNext(xtV(isFenceI && !fiHold, false), false.B)
   val maFiV = RegNext(mtFiV && !killed(mtLdU.robTag), false.B)
   val maFiU = RegNext(mtLdU)
   val wbFiV = RegNext(maFiV && !killed(maFiU.robTag), false.B)
   val wbFiU = RegNext(maFiU)
   fiReg  := wbFiV && !killed(wbFiU.robTag)
   fiInfo := wbFiU
-  val mtSerBad = RegNext(doCsr && csr.io.csr.illegal)
-  val mtSerVal = RegNext(csr.io.csr.rdata)
-  val mtFltV   = RegNext(ldFlt && !killed(ldU.robTag), false.B) // faulting load: takes the slot like a CSR op
-  val mtFltAdr = RegNext(ldAddr)
-  val mtFltMis = RegNext(misaligned(ldAddr, ldU.inst(13, 12)))
-  val mtRefV   = RegNext(ldDevRef && !killed(ldU.robTag), false.B) // takes the slot like a CSR op, no data
+  val mtSerBad = RegNext(xt(doCsr && csr.io.csr.illegal))
+  val mtSerVal = RegNext(xt(csr.io.csr.rdata))
+  val mtFltV   = RegNext(xtV(ldFlt, true) && !killed(xtU.robTag), false.B) // faulting load: takes the slot like a CSR op
+  val mtFltAdr = RegNext(xt(ldAddr))
+  val mtFltMis = RegNext(xt(misaligned(ldAddr, ldU.inst(13, 12))))
+  val mtRefV   = RegNext(xtV(ldDevRef, true) && !killed(xtU.robTag), false.B) // takes the slot like a CSR op, no data
   lsq.io.respHold := mtSerV || mtFltV || mtRefV
+  lsq.io.respHoldNext := (if (c.deepLoad) xtV(ser && !fiHold, false) || xtV(ldFlt, true) || xtV(ldDevRef, true) else false.B)
 
   val mtR = Wire(new LoadResp)
   mtR := ldResp.bits

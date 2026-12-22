@@ -28,7 +28,8 @@ class LsqHarness(readLatency: Int = 0)(implicit c: CoreConfig) extends Module {
   })
   lsq.io.storeEnq    := io.storeEnq
   lsq.io.loadEnq     := io.loadEnq
-  lsq.io.enqGo       := true.B // the tests enqueue only with room
+  lsq.io.enqGo       := true.B
+  lsq.io.respHoldNext := false.B // the tests enqueue only with room
   lsq.io.storeExec   := io.storeExec
   io.storeDone       := lsq.io.storeDone
   lsq.io.loadExec    := io.loadExec

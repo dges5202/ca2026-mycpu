@@ -61,7 +61,10 @@ class CoreSystem(
   val uart    = Module(new Uart(uartDivider))
   val simCtrl = Module(new SimCtrl)
 
-  bus.io.core <> core.io.dev
+  if (conf.devReqRegister) {
+    bus.io.core.req <> Queue(core.io.dev.req, 1, pipe = true)
+    core.io.dev.resp := bus.io.core.resp
+  } else bus.io.core <> core.io.dev
   clint.io.port <> bus.io.clint
   uart.io.port <> bus.io.uart
   simCtrl.io.port <> bus.io.simCtrl

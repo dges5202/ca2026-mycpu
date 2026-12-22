@@ -135,6 +135,8 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     /** A CSR op is in MT on the load pipe: return no load this cycle (register-driven). A read that
       * ends in this cycle is not taken, and its load reads again. */
     val respHold    = Input(Bool())
+    /** With `deepLoad`: `respHold` of the next cycle, so that no load starts that would answer then. */
+    val respHoldNext = Input(Bool())
     val loadResp    = Output(Valid(new LoadResp))
     val loadData    = Output(UInt(32.W)) // the data of the load that `loadResp` returned in the last cycle
     val violation   = Output(Valid(new LsqViolation))
@@ -330,6 +332,22 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   val devHave   = RegInit(false.B) // its answer, held until the load can return it (respHold)
   val devData   = Reg(UInt(32.W))
 
+  // deepLoad (D-124): a load starts in MT1 (pick, D$ lookup, SQ forwarding check) and answers in MT2 from registers.
+  val deep = c.deepLoad
+  require(!deep || dcache, "deepLoad needs the D$")
+  val mt1V   = RegInit(false.B) // a load started on the D$ in the last cycle
+  val mt1Idx = RegInit(0.U(lqIdxBits.W))
+  val mt1Rd  = RegInit(false.B) // it had its data: the D$ hit, or the SQ had every byte
+  val mt1Fwd = RegInit(false.B) // the SQ had every byte
+  val mt1Ord = RegInit(false.B) // a store that it did not see was applied in that cycle
+
+  // fwdOnHit (D-125): the load that missed the D$ in the last cycle but had every byte in the SQ answers now (`late`).
+  val fh = c.fwdOnHit
+  require(!fh || (dcache && !deep), "fwdOnHit needs the D$ and not deepLoad")
+  val lateV   = RegInit(false.B)
+  val lateIdx = RegInit(0.U(lqIdxBits.W))
+  val lateOrd = RegInit(false.B) // a store that it did not see was applied in that cycle
+
   // The oldest store without an address: a load waits for one of those exactly if it is younger than this one.
   val unknownV   = VecInit(sq.map(e => e.valid && !e.addrValid)).asUInt
   val anyUnknown = unknownV.orR
@@ -357,54 +375,84 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
       (le.wFull && d.mshrValid.asUInt.andR)
     }
     le.valid && le.addrValid && !le.done && !(le.mdpWait && blockedByStore) && !mshrWait &&
-      !(DevPort.isDevice(le.addr) && !(le.serial && devOk)) && !(waitValid && waitIdx === li.U)
+      !(DevPort.isDevice(le.addr) && !(le.serial && devOk)) && !(waitValid && waitIdx === li.U) &&
+      !(if (deep) mt1V && mt1Idx === li.U else false.B)
   })
 
-  val pickIdx  = PriorityEncoder(lqStartVec)
-  val canStart = lqStartVec.asUInt.orR && !waitValid && !io.respHold
+  // pickAhead (D-125): which load asks, and its address, tag and size, from registers.
+  val pa = c.pickAhead
+  require(!pa || (dcache && !deep && c.loadIssueWidth == 1), "pickAhead needs the D$, one load lane and not deepLoad")
+  class Pick extends Bundle {
+    val idx  = UInt(lqIdxBits.W)
+    val addr = UInt(32.W)
+    val tag  = UInt(c.robTagBits.W)
+    val size = UInt(2.W)
+    val dev  = Bool()
+  }
+  val freshV = RegInit(false.B) // the load whose address came in the last cycle
+  val fresh  = Reg(new Pick)
+  val retryV = RegInit(false.B) // picked in the last cycle from the others that could start
+  val retry  = Reg(new Pick)
+  val freshOk  = freshV && lqStartVec(fresh.idx)
+  val retryOk  = retryV && lqStartVec(retry.idx)
+  val pickE    = WireInit(lq(PriorityEncoder(lqStartVec)))
+  val pickIdx  = if (pa) Mux(freshOk, fresh.idx, retry.idx) else PriorityEncoder(lqStartVec)
+  if (pa) {
+    val p = Mux(freshOk, fresh, retry)
+    pickE.addr   := p.addr
+    pickE.robTag := p.tag
+    pickE.size   := p.size
+  }
+  val pickDevR = Mux(freshOk, fresh.dev, retry.dev)
+  val canStart = (if (pa) freshOk || retryOk else lqStartVec.asUInt.orR) && !waitValid && !(if (deep) io.respHoldNext else io.respHold) &&
+    !(if (fh) lateV else false.B) // the answer of this cycle is the late load's
 
   val activeIdx  = Mux(waitValid, waitIdx, pickIdx)
   val activeLoad = lq(activeIdx)
 
-  val pickDev  = DevPort.isDevice(lq(pickIdx).addr)
+  val pickDev  = if (pa) pickDevR else DevPort.isDevice(pickE.addr)
   val devLoadV = canStart && pickDev && !drainDevV
   val devStart = devLoadV && io.dev.req.ready
 
   io.dmemRead.addr     := activeLoad.addr
   io.dmemRead.reqValid := ((canStart && !pickDev) || (waitValid && !waitDev)) && (!dcache).B
   io.dcLoad.req.valid       := canStart && !pickDev && dcache.B
-  io.dcLoad.req.bits.addr   := lq(pickIdx).addr
-  io.dcLoad.req.bits.robTag := lq(pickIdx).robTag
+  io.dcLoad.req.bits.addr   := pickE.addr
+  io.dcLoad.req.bits.robTag := pickE.robTag
   val allFwd   = Wire(Bool()) // every byte of the load comes from the SQ (RSD storeLoadForwarded)
   // the read answered in this cycle (latency 0): the D$ hit, or the SQ has every byte (RSD returns those too)
-  val rdNow    = if (dcache) io.dcLoad.hit || allFwd else io.dmemRead.respValid
+  val rdNow    = if (fh) io.dcLoad.hit else if (dcache) io.dcLoad.hit || allFwd else io.dmemRead.respValid
 
   io.dev.req.valid      := drainDevV || devLoadV
-  io.dev.req.bits.addr  := Mux(drainDevV, headStore.addr, lq(pickIdx).addr)
+  io.dev.req.bits.addr  := Mux(drainDevV, headStore.addr, pickE.addr)
   io.dev.req.bits.write := drainDevV
   io.dev.req.bits.data  := headStore.data
-  io.dev.req.bits.size  := Mux(drainDevV, headStore.size, lq(pickIdx).size)
+  io.dev.req.bits.size  := Mux(drainDevV, headStore.size, pickE.size)
 
   // Latency 0: respValid same cycle as canStart. Latency N: after waitValid. A device read always waits.
   val respFire = !io.respHold && Mux(
     waitValid,
     Mux(waitDev, devHave, io.dmemRead.respValid) && !waitDead,
-    canStart && !pickDev && rdNow
+    if (deep) mt1V && lq(mt1Idx).valid && mt1Rd
+    else if (fh) Mux(lateV, lq(lateIdx).valid, canStart && !pickDev && rdNow)
+    else canStart && !pickDev && rdNow
   )
-  val respIdx  = activeIdx
-  val respLoad = activeLoad
+  val respIdx  = if (deep) Mux(waitValid, waitIdx, mt1Idx) else if (fh) Mux(waitValid, waitIdx, Mux(lateV, lateIdx, pickIdx)) else activeIdx
+  val respLoad = lq(respIdx)
+  // the load whose bytes are looked for in the SQ: the one that answers, or with deepLoad or fwdOnHit the one that starts
+  val cmpLoad  = if (deep || fh) pickE else respLoad
 
   when(canStart && !pickDev && !io.dmemRead.respValid && (!dcache).B) {
     waitValid := true.B
     waitDev   := false.B
     waitIdx   := pickIdx
-    waitDead  := killedNow(lq(pickIdx).robTag)
+    waitDead  := killedNow(pickE.robTag)
   }
   when(devStart) {
     waitValid := true.B
     waitDev   := true.B
     waitIdx   := pickIdx
-    waitDead  := killedNow(lq(pickIdx).robTag)
+    waitDead  := killedNow(pickE.robTag)
   }
   when(waitValid && waitDev && !devHave && io.dev.resp.valid) {
     devHave := true.B
@@ -429,8 +477,8 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
 
   // Per byte lane of the word, the youngest older store that writes it
   val sqOlder = VecInit(sq.map { e =>
-    e.valid && e.addrValid && wordOf(e.addr) === wordOf(respLoad.addr) &&
-      (e.committed || AgeTag.isOlder(e.robTag, respLoad.robTag, c.robTagBits))
+    e.valid && e.addrValid && wordOf(e.addr) === wordOf(cmpLoad.addr) &&
+      (e.committed || AgeTag.isOlder(e.robTag, cmpLoad.robTag, c.robTagBits))
   }).asUInt
   val sqLanes  = sq.map(e => lanes(e.addr, e.size))
   val laneHits = VecInit((0 until 4).map(l => sqOlder & VecInit(sqLanes.map(_(l))).asUInt))
@@ -441,7 +489,17 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
       MuxLookup(e.size, b(0))(Seq(1.U -> b(l % 2), 2.U -> b(l)))
     })
   })
-  allFwd := (lanes(respLoad.addr, respLoad.size) & ~fwdHits.asUInt) === 0.U
+  allFwd := (lanes(cmpLoad.addr, cmpLoad.size) & ~fwdHits.asUInt) === 0.U
+  if (deep) {
+    mt1V   := canStart && !pickDev
+    mt1Idx := pickIdx
+    mt1Rd  := io.dcLoad.hit || allFwd
+    mt1Fwd := allFwd
+  }
+  if (fh) {
+    lateV   := canStart && !pickDev && !io.dcLoad.hit && allFwd
+    lateIdx := pickIdx
+  }
 
   // ---- the next cycle (MA): the line comes out of the D$'s block RAM, and the bytes from the SQ are put over it ----
   val maUnsigned = RegNext(respLoad.unsigned)
@@ -449,9 +507,13 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   val maFromDc   = RegNext(!(waitValid && waitDev)) && dcache.B
   val maOff      = RegNext(respLoad.addr(2, 0))
   // the word with its bytes in their lanes; the other ports give the bytes from the address on
-  val maWord     = Mux(maFromDc, Mux(maOff(2), io.dcLoad.data(63, 32), io.dcLoad.data(31, 0)), (maOther << (maOff(1, 0) << 3))(31, 0))
-  val maFwdHits  = RegNext(fwdHits)
-  val maFwdBytes = RegNext(fwdBytes)
+  val dcData     = if (deep) RegNext(io.dcLoad.data) else io.dcLoad.data // with deepLoad the line came in MT2
+  val maWord     = Mux(maFromDc, Mux(maOff(2), dcData(63, 32), dcData(31, 0)), (maOther << (maOff(1, 0) << 3))(31, 0))
+  val maFwdHits  = RegNext(
+    if (deep) Mux(waitValid, 0.U.asTypeOf(fwdHits), RegNext(fwdHits))
+    else if (fh) Mux(waitValid, 0.U.asTypeOf(fwdHits), Mux(lateV, RegNext(fwdHits), fwdHits))
+    else fwdHits)
+  val maFwdBytes = RegNext(if (deep) RegNext(fwdBytes) else if (fh) Mux(lateV, RegNext(fwdBytes), fwdBytes) else fwdBytes)
   val maMerged   = VecInit((0 until 4).map(b => Mux(maFwdHits(b), maFwdBytes(b), maWord(8 * b + 7, 8 * b)))).asUInt
   val rawWord    = (maMerged >> (maOff(1, 0) << 3))(31, 0)
   val extData = MuxLookup(RegNext(respLoad.size), rawWord)(
@@ -464,7 +526,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
 
   // the load that got an MSHR got its data: the MSHR may be freed (two cycles later, RSD RW stage)
   // (also one it got in this very lookup, when the SQ had every byte: RSD frees it the same way)
-  val allocNow = canStart && !pickDev && io.dcLoad.alloc
+  val allocNow = if (deep) false.B else canStart && !pickDev && io.dcLoad.alloc // with deepLoad it is `own` by MT2
   io.dcLoad.release.valid := respFire && (respLoad.own || allocNow) && dcache.B
   io.dcLoad.release.bits  := Mux(respLoad.own, respLoad.ownId, io.dcLoad.allocId)
   io.loadResp.valid       := respFire
@@ -499,7 +561,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   io.headGh  := restart(0).ghSnap
   private def headLoad(p: LqEntry => Bool): Bool =
     VecInit(lq.zip(headOh).map { case (e, h) => h && e.addrValid && !e.done && p(e) }).asUInt.orR
-  io.forwarded := respFire && allFwd
+  io.forwarded := respFire && (if (deep) mt1Fwd && !waitValid else if (fh) lateV && !waitValid else allFwd)
   io.askMissed := VecInit(lq.map(e => e.valid && e.robTag === io.askTag && (e.own || e.wConf || e.wFull))).asUInt.orR
   io.headMiss := headLoad(e => !DevPort.isDevice(e.addr) && (e.own || e.wConf || e.wFull))
   io.headDev  := headLoad(e => DevPort.isDevice(e.addr))
@@ -524,7 +586,10 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     if (x.size == 1) x.head else older(oldest(x.take(x.size / 2)), oldest(x.drop(x.size / 2)))
   // The load that gets its data in this cycle is known late, so it is compared last.
   val violDone = oldest(lq.zipWithIndex.map { case (le, i) => (ordHit(i) && le.done, i.U(lqIdxBits.W), le.robTag) })
-  val viol     = older(violDone, (respFire && ordHit(respIdx) && !respLoad.done, respIdx, respLoad.robTag))
+  if (deep) mt1Ord := ordHit(pickIdx)
+  if (fh) lateOrd := ordHit(pickIdx)
+  val respOrd  = ordHit(respIdx) || (if (deep) mt1Ord && !waitValid else if (fh) lateV && lateOrd && !waitValid else false.B)
+  val viol     = older(violDone, (respFire && respOrd && !respLoad.done, respIdx, respLoad.robTag))
   violIdx := viol._2
   io.violation.valid        := viol._1
   io.violation.bits.robTag  := viol._3
@@ -532,6 +597,25 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   io.violation.bits.ghSnap  := DontCare
   io.violationInfo.pc       := restart(1).pc
   io.violationInfo.ghSnap   := restart(1).ghSnap
+
+  if (pa) {
+    val le = io.loadExec(0)
+    freshV     := le.valid && !killedNow(le.bits.robTag)
+    fresh.idx  := OHToUInt(VecInit(lq.map(e => e.valid && e.robTag === le.bits.robTag)))
+    fresh.addr := le.bits.addr
+    fresh.tag  := le.bits.robTag
+    fresh.size := le.bits.size
+    fresh.dev  := DevPort.isDevice(le.bits.addr)
+    // the others that could start and did not (the fresh one of this cycle is not in the LQ yet)
+    val rest = lqStartVec.asUInt & ~Mux(canStart, UIntToOH(pickIdx, c.lqEntries), 0.U)
+    val ri   = PriorityEncoder(rest)
+    retryV     := rest.orR
+    retry.idx  := ri
+    retry.addr := lq(ri).addr
+    retry.tag  := lq(ri).robTag
+    retry.size := lq(ri).size
+    retry.dev  := DevPort.isDevice(lq(ri).addr)
+  }
 
   // ---- LQ entry updates (later `when`s win) ----
   val allocMask = Wire(Vec(c.renameWidth, UInt(c.lqEntries.W)))
@@ -571,7 +655,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
       lq(i).own  := false.B
     }
     // D$ lookup of this entry without data: what to wait for
-    if (dcache) when(canStart && !pickDev && pickIdx === i.U && !respFire) {
+    if (dcache) when(canStart && !pickDev && pickIdx === i.U && !(if (deep) io.dcLoad.hit else respFire)) {
       val d = io.dcLoad
       lq(i).wConf     := d.conflict
       lq(i).wConfId   := d.conflictId

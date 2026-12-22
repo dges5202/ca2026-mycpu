@@ -24,6 +24,18 @@ case class CoreConfig(
     physRegs: Int = 64,
     archRegs: Int = 32,
     replayEntries: Int = 20,
+    // A load answers two cycles after EX instead of one: the SQ forwarding check and the D$ hit are registered before the
+    // answer (D-124). Every load's data comes a cycle later. Needs the D$.
+    deepLoad: Boolean = false,
+    // Two speeds for a load (D-125): it answers in MT only on a D$ hit (the SQ bytes are put over the line in MA, as
+    // before); one that missed but found every byte in the SQ answers a cycle later. So the SQ check is not on the path
+    // of the answer. Needs the D$.
+    fwdOnHit: Boolean = false,
+    // The load that asks the D$ is chosen a cycle ahead (D-125): the one whose address came in the last cycle if it may
+    // start, else the one picked in the last cycle from those that could start then, with their addresses in registers.
+    pickAhead: Boolean = false,
+    // A register between the core's device port and the devices (one more cycle for a device access).
+    devReqRegister: Boolean = false,
     // Front end
     // Stages from next-PC to rename: NP, IF, PD, ID, RN as RSD (ADR-0008). Each one more is an empty stage between IF and
     // PD, and adds one cycle to every refill of the front end.
@@ -170,6 +182,13 @@ object CoreConfig {
   /** Experiment: the best configuration 3 wide from fetch to commit, with 3 int ALUs (to fit the xc7z020). */
   val TageWidth3Alu3Slot: CoreConfig =
     TageWidth4Alu4.copy(name = "TageWidth3Alu3Slot", fetchWidth = 3, renameWidth = 3, commitWidth = 3, intIssueWidth = 3, ghPerSlot = true)
+  /** With the deeper load pipeline (D-124). */
+  val TageWidth3Alu3SlotDL: CoreConfig = TageWidth3Alu3Slot.copy(name = "TageWidth3Alu3SlotDL", deepLoad = true)
+  val RsdMatchedDL: CoreConfig         = RsdMatched.copy(name = "RsdMatchedDL", deepLoad = true)
+  /** With the two-speed load (D-125). */
+  val TageWidth3Alu3SlotFH: CoreConfig =
+    TageWidth3Alu3Slot.copy(name = "TageWidth3Alu3SlotFH", fwdOnHit = true, pickAhead = true, devReqRegister = true)
+  val RsdMatchedFH: CoreConfig = RsdMatched.copy(name = "RsdMatchedFH", fwdOnHit = true, pickAhead = true, devReqRegister = true)
 
   /** Experiment: `Width4` with `phtTrainCurrent`, and with both. */
   val trainCurrent: Seq[CoreConfig] = Seq(
@@ -179,5 +198,5 @@ object CoreConfig {
   /** Configurations that can be built by name (`scripts/build-bench-sim.sh`). */
   val named: Map[String, CoreConfig] =
     Seq(RsdMatched, Tage, TageTag8, TageNoGate, CrossLine, TageCrossLine, Window, WindowRet4, TageCrossWindow, TageCrossWindowRet4,
-      Width4, TageWidth4, TageWidth4Alu4, TageWidth4Window).concat(perSlot).concat(trainCurrent).concat(Seq(TageWidth4Alu4SlotWindow, TageWidth3Alu3Slot)).map(c => c.name -> c).toMap
+      Width4, TageWidth4, TageWidth4Alu4, TageWidth4Window).concat(perSlot).concat(trainCurrent).concat(Seq(TageWidth4Alu4SlotWindow, TageWidth3Alu3Slot, TageWidth3Alu3SlotDL, RsdMatchedDL, TageWidth3Alu3SlotFH, RsdMatchedFH)).map(c => c.name -> c).toMap
 }
