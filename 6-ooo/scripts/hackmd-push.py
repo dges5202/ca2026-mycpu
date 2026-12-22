@@ -91,7 +91,7 @@ def main():
     if sha(local) == state.get("sha") and sha(remote) == sha(local):
         print("nothing to push")
         return
-    call("PUT", "/notes/" + state["id"], {"content": local})
+    call("PATCH", "/notes/" + state["id"], {"content": local})
     state["sha"] = sha(local)
     STATE.write_text(json.dumps(state, indent=1) + "\n")
     print("updated", state.get("url"))

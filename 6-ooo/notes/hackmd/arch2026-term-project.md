@@ -3,7 +3,7 @@
 - Student: 吳東岳 (`dges5202`), individual project
 - Course listing: https://hackmd.io/@sysprog/arch2026-projects
 - Detailed spec: https://hackmd.io/@sysprog/HJUp6qVx7l
-- Source code: not public yet (the repository location is still to be decided; it will be linked here before the deadline)
+- Source code: in the student's MyCPU fork, branch `ooo`, directory `6-ooo/` (D-126); not pushed yet, it will be linked here before the deadline
 - Deadline: materials and demonstration before 2027-01-19
 - This page is a running log: new entries are added at the end of [Development log](#Development-log), earlier text is only corrected, not replaced.
 
@@ -202,3 +202,12 @@ Entries are in date order; the newest is at the end.
 - First place and route on the xc7z020: RSD 63.6 MHz or more, `RsdMatched` 41.6 MHz, `TageWidth3Alu3Slot` 35.6 MHz. The 4-wide core does not fit the chip, so the best configuration becomes 3 wide (D-119).
 - IPC × Fmax puts the best configuration 28 % behind RSD: the clock, not the IPC, is the problem now. D-120 starts cutting the long single-cycle chains: freed registers usable a cycle later, I$ replacement bits written a cycle later, a load's wait on an older store from the last cycle's state, branch results training the predictor a cycle later. Each cut is being measured in IPC and Fmax; results will be added here.
 - This log was started on HackMD.
+
+### 2026-12-22: more timing cuts, a deeper load pipeline, and the move into the MyCPU fork
+- RSD's Fmax is now measured at tighter clock targets too (D-122), so the comparison is no longer against a lower bound: RSD's IPC × Fmax is 71.1.
+- More cuts that keep every cycle (D-123): the D$ miss state taken from an age register, the violating load's PC and history read a cycle later, the flush applied to the oldest fault only after the age comparisons, the LSQ entries of a rename group placed without waiting for this cycle's dispatch, and the flush of a violation checked a cycle later from registers. All 19 programs take the same cycles as before; Spike, the 49 co-simulation tests and the unit tests pass. `TageWidth3Alu3Slot`: 19.74 ns, 50.7 MHz (19 ns target), IPC × Fmax 60.7, **85 % of RSD**.
+- Tried a load pipeline one stage deeper (D-124): every program runs correctly, but CoreMark IPC drops 7.5 % and the best clock is 19.4 ns, 51.6 MHz, so IPC × Fmax falls to 57.1. **Worse than the committed design; not kept.** The slowest paths are now the I$ hit through the predictor tables to the next PC, and the load pick through the store-queue compare to the D$ request.
+- Next (D-125): two ideas of our own. A two-speed load: a predictor says which loads may take bytes from a store; the others skip the store-queue check on their path and are checked a cycle later, and a wrong guess recovers like an ordering violation. Then a front end decoupled by a fetch target queue. Each is kept only if IPC × Fmax improves.
+- The project moved into the student's MyCPU fork as `6-ooo/`, on a branch `ooo` (D-126). All 191 commits were replayed with messages that follow the fork's commit rules; each names its original commit and quotes its message, and the original co-author lines (which AI tool took part) were kept. The files the task names (`docs/ooo-harness.md`, `docs/ooo-configs.md`, `results/`) are at the top of the fork. The course's hash-chain and commit-message checks pass locally; nothing is pushed yet.
+- Before the first push, the student sorted the notes into public and local ones (D-127). Eight working notes (the agents' progress page, two early drafts, the reading list and similar) stay local and were taken out of the history, which had not been pushed; the 8 replayed commits that had changed only the progress page were left out. Three design notes that are still mostly in Chinese (architecture, branch prediction, ideas) will be translated to English.
+- The table in section 6 still shows the first run of 12-21; it will be updated when the results file has the new runs.
