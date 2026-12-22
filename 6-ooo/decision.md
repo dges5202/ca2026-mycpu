@@ -1941,3 +1941,13 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Decision: do both (student: 「可以」).
 - Proposed by / decided by: proposal by Claude Code; decided by the student.
 - Affects: `comparison/results/m9-vivado.md`; possibly the choice of the best configuration (D-119), which would be a new decision.
+
+## D-131: find out why the LSQ is five times the size of RSD's before going on with the FTQ
+
+- Date: 2026-12-22
+- Status: Decided
+- Area: evaluation / microarchitecture (D-129, D-130)
+- Context: the module-by-module area comparison of D-130 (`comparison/results/m9-vivado.md`) gives `RsdMatched` 13,344 LUTs more than RSD after synthesis; the LSQ is the largest part of it (5,705 against 1,074), and the slowest paths of `TageWidth3Alu3Slot` are now in the LSQ (load pick, store queue to the PRF ready bits). The first FTQ cut of D-129 (the branch predictor not waiting for the I$ hit) cost 0.3 % CoreMark IPC and gave 20.2 ns, no better. Claude Code proposed looking at the LSQ first, as it helps both area and clock, and asked whether to do that or go on with the full FTQ.
+- Decision: look at the LSQ first (student: 「好 先查詢」).
+- Proposed by / decided by: proposal by Claude Code; decided by the student.
+- Affects: `mem/Lsq`; `comparison/results/m9-vivado.md`.
