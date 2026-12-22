@@ -815,7 +815,12 @@ class Core(
   val mtHit   = ldResp.valid && ldResp.bits.robTag === mtLdU.robTag
   val pendSet = prdBit(mtLdV && mtLdU.hasRd && !mtHit && !killed(mtLdU.robTag), mtLdU.prd)
   pendingLd              := (pendingLd & ~pendClr) | pendSet
-  replayQ.io.pendingMask := pendingLd
+  // The replay queue takes the next mask without the load data return and the new miss, which come late.
+  replayQ.io.pendingNext := pendingLd & ~prf.io.allocClear.map(a => prdBit(a.valid, a.bits)).reduce(_ | _)
+  replayQ.io.pendSet.valid := mtLdV && mtLdU.hasRd && !mtHit && !killed(mtLdU.robTag)
+  replayQ.io.pendSet.bits  := mtLdU.prd
+  replayQ.io.pendClr.valid := ldResp.valid && ldResp.bits.hasRd
+  replayQ.io.pendClr.bits  := ldResp.bits.prd
   replayQ.io.fenceIWait  := !flushMgr.io.complete
 
   val replayCount = RegInit(0.U(32.W))

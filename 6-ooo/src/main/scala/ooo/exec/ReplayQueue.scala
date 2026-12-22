@@ -14,7 +14,7 @@ import ooo.config.CoreConfig
   *   - the spacing between groups is kept (`interval`, saturating at `maxInterval`), so a replayed
   *     consumer stays at least its producer's latency behind it;
   *   - the head waits while one of its sources is the destination of a load that is still waiting for
-  *     its data (`pendingMask`); everything behind it waits too.
+  *     its data (the pending mask); everything behind it waits too.
   * Flushed uops are dropped in place; a group with none left is removed without using an issue slot.
   * A uop is replayed on the lane it was recorded from, so its class still fits.
   *
@@ -29,8 +29,14 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
   val io = IO(new Bundle {
     val push        = Input(Vec(lanes, Valid(new MicroOp)))
     val flush       = Input(Valid(UInt(c.robTagBits.W)))
-    /** Physical registers whose load missed and has not returned data yet. */
-    val pendingMask = Input(UInt(c.physRegs.W))
+    /** Physical registers whose load missed and has not returned data yet, as they will be in the next
+      * cycle, without `pendSet` and `pendClr`: the wait of the head is looked up a cycle ahead, so it
+      * comes from a register. */
+    val pendingNext = Input(UInt(c.physRegs.W))
+    /** A register becomes pending in the next cycle (it wins over `pendClr`). */
+    val pendSet = Input(Valid(UInt(c.prfIdxBits.W)))
+    /** A load returns its data: its register is not pending in the next cycle. */
+    val pendClr = Input(Valid(UInt(c.prfIdxBits.W)))
     /** The caches are not flushed yet: a `fence.i` at the head waits (RSD `cacheFlushComplete`). */
     val fenceIWait  = Input(Bool())
     val pop         = Output(Vec(lanes, Valid(new MicroOp)))
@@ -63,23 +69,29 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
   // The head group is read from the RAM a cycle ahead, at the head of the next cycle, into registers, so the checks on it
   // start from registers. A group pushed into that entry in this cycle is taken from the push.
   val nextHead = Wire(UInt(idxBits.W))
-  val headUops = io.push.map { p =>
+  // A source of the head is the destination of a load still waiting for its data. The mask is looked
+  // up a cycle ahead and kept; the set and the clear of that cycle come late, so they are kept as
+  // register numbers and compared with the source when it is needed.
+  val setR = RegNext(io.pendSet)
+  val clrR = RegNext(io.pendClr)
+  def srcs(u: MicroOp): Seq[(Bool, UInt)] = Seq((u.hasRs1 && u.prs1 =/= 0.U, u.prs1), (u.hasRs2 && u.prs2 =/= 0.U, u.prs2))
+  val (headUops, headSrcPend) = io.push.map { p =>
     val w = Wire(Valid(new LutRamWrite(1 << idxBits, p.bits.getWidth)))
     w.valid     := doPush
     w.bits.addr := tail
     w.bits.data := p.bits.asUInt
     val rd = LutRam(1 << idxBits, p.bits.getWidth, Seq(nextHead), w, clock).head
-    RegNext(Mux(doPush && tail === nextHead, p.bits.asUInt, rd)).asTypeOf(new MicroOp)
-  }
-
-  def waits(u: MicroOp): Bool =
-    (u.hasRs1 && u.prs1 =/= 0.U && io.pendingMask(u.prs1)) ||
-      (u.hasRs2 && u.prs2 =/= 0.U && io.pendingMask(u.prs2))
+    val next = Mux(doPush && tail === nextHead, p.bits.asUInt, rd).asTypeOf(new MicroOp)
+    (RegNext(next), srcs(next).map { case (_, r) => RegNext(io.pendingNext(r)) })
+  }.unzip
+  def headSrcWait(k: Int): Bool = srcs(headUops(k)).zip(headSrcPend(k)).map { case ((need, r), pend) =>
+    need && (setR.valid && setR.bits === r || pend && !(clrR.valid && clrR.bits === r))
+  }.reduce(_ || _)
 
   val headLive = uopV(head).asUInt.orR
   def isFenceI(u: MicroOp): Bool = u.isFence && u.inst(12)
   val headWait = (0 until lanes)
-    .map(k => uopV(head)(k) && (waits(headUops(k)) || (isFenceI(headUops(k)) && io.fenceIWait)))
+    .map(k => uopV(head)(k) && (headSrcWait(k) || (isFenceI(headUops(k)) && io.fenceIWait)))
     .reduce(_ || _)
   val remove   = count =/= 0.U && (!headLive || (sinceOut >= interval(head) && !headWait))
 

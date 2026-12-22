@@ -13,7 +13,11 @@ class ReplayQueueSpec extends AnyFlatSpec with ChiselSim {
   private def idle(dut: ReplayQueue): Unit = {
     dut.io.flush.valid.poke(false.B)
     dut.io.flush.bits.poke(0.U)
-    dut.io.pendingMask.poke(0.U)
+    dut.io.pendingNext.poke(0.U)
+    dut.io.pendSet.valid.poke(false.B)
+    dut.io.pendSet.bits.poke(0.U)
+    dut.io.pendClr.valid.poke(false.B)
+    dut.io.pendClr.bits.poke(0.U)
     for (p <- 0 until 2) {
       dut.io.push(p).valid.poke(false.B)
       dut.io.push(p).bits.poke(0.U.asTypeOf(new MicroOp))
@@ -45,21 +49,22 @@ class ReplayQueueSpec extends AnyFlatSpec with ChiselSim {
       // Group A (tags 3, 4) reads p40; group B (tag 5) comes 3 cycles after it.
       push(dut, 0, 3, prs1 = 40)
       push(dut, 1, 4)
-      dut.io.pendingMask.poke(pend.U)
+      dut.io.pendingNext.poke(pend.U)
       dut.clock.step()
       idle(dut)
-      dut.io.pendingMask.poke(pend.U)
+      dut.io.pendingNext.poke(pend.U)
       expectPop(dut, None, None)
       dut.clock.step(2)
       push(dut, 1, 5)
       dut.clock.step()
       idle(dut)
-      dut.io.pendingMask.poke(pend.U)
-      for (_ <- 0 until 4) {
+      dut.io.pendingNext.poke(pend.U)
+      // The mask is given a cycle ahead: it is clear from the fourth of these cycles on.
+      for (i <- 0 until 4) {
+        if (i == 3) dut.io.pendingNext.poke(0.U)
         expectPop(dut, None, None) // B has no pending source but stays behind A
         dut.clock.step()
       }
-      dut.io.pendingMask.poke(0.U)
       expectPop(dut, Some(3), Some(4))
       dut.clock.step()
       expectPop(dut, None, None)
@@ -80,13 +85,12 @@ class ReplayQueueSpec extends AnyFlatSpec with ChiselSim {
       val pend = BigInt(1) << 40
       push(dut, 0, 2, prs1 = 40)
       push(dut, 1, 6)
-      dut.io.pendingMask.poke(pend.U)
+      dut.io.pendingNext.poke(pend.U)
       dut.clock.step()
       push(dut, 0, 7, div = true)
       dut.io.push(1).valid.poke(false.B)
       dut.clock.step()
-      idle(dut)
-      dut.io.pendingMask.poke(pend.U)
+      idle(dut) // the load returns: the mask is clear in the next cycle
       dut.io.hasDiv.expect(true.B)
       dut.io.flush.valid.poke(true.B)
       dut.io.flush.bits.poke(3.U)
@@ -108,7 +112,7 @@ class ReplayQueueSpec extends AnyFlatSpec with ChiselSim {
       for (i <- 0 until 8) {
         dut.io.almostFull.expect((i >= 8 - 4).B)
         push(dut, 0, i + 1, prs1 = 40)
-        dut.io.pendingMask.poke((BigInt(1) << 40).U)
+        dut.io.pendingNext.poke((BigInt(1) << 40).U)
         dut.clock.step()
       }
       dut.io.count.expect(8.U)
