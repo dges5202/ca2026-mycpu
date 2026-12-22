@@ -1994,3 +1994,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Kept only if every cycle stays the same; checked as in D-122, measured with the spec's flow as in D-136.
 - Proposed by / decided by: comparison and order by Claude Code; decided by the student.
 - Affects: `mem/DCache`, `exec/MulUnit`, `commit/Rob`, `Core`, `comparison/results/m9-vivado.md`.
+
+## D-138: a load that misses the D$ is replayed instead of waiting in the LQ (RSD's way)
+
+- Date: 2026-12-22
+- Status: Decided (exploration)
+- Area: microarchitecture / timing (D-093, D-136, D-137)
+- Context: after D-137 (the D$ dirty and LRU bits in LUT RAM, the ROB entries in use from its pointers; every cycle the same, 32,951 to 31,159 LUTs) the slowest family of `RsdMatched` is still the load: in one cycle the LQ chooses one of its 16 entries that may start, the D$ tag is read and compared, the SQ is searched byte by byte, and the wakeup of the dependents is decided (20.4 ns, 23 levels; RSD 13.2 ns). It comes from D-093: a load that missed waits in the LQ for its MSHR, so every load starts from the LQ. The dependents are already replayed as in RSD (replay queue, `pendingMask`); only the load itself waits in the LQ. Claude Code proposed in a draft: the load goes from the pipeline register to the D$ without a choice from the LQ; the byte-by-byte forwarding (required by the spec) is split into the address compare (MT) and the data choice (MA); a load that misses goes into the replay queue with the MSHR it waits for and starts again when that MSHR has the line; device loads stay as they are. Estimate: the same cycles for a hit, a small change for a miss (within about 1 % on CoreMark), 1,000 to 2,000 LUTs less, about 18.5 ns (the front end and the issue queue next), 2 to 4 days.
+- Decision: try it (student: 「可以 我們其實還有時間可以嘗試」).
+- Unlike D-137 this changes cycles; kept if CoreMark IPC stays within about 1 % and the area and the slowest paths improve; checked as in D-122, measured with the spec's flow as in D-136.
+- Proposed by / decided by: proposal by Claude Code; decided by the student.
+- Affects: `mem/Lsq`, `exec/ReplayQueue`, `mem/DCache`, `Core`, `LsqSpec`.
