@@ -1,6 +1,6 @@
 # Comparison harness notes
 
-Harness how-to: [`ooo-harness.md`](ooo-harness.md). Seed IPC table: [`../comparison/results/ipc.csv`](../comparison/results/ipc.csv).
+Harness how-to: [`ooo-harness.md`](../../docs/ooo-harness.md). Seed IPC table: [`../comparison/results/ipc.csv`](../comparison/results/ipc.csv).
 
 ## Cores
 

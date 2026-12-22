@@ -49,7 +49,7 @@ scripts/act4-build.sh build/act4                                   # once; ACT_D
 scripts/verify-config.sh TageWidth4Alu4Slot build/verify/best      # everything above for one configuration
 ```
 
-Logs: `results/tests/<configuration>-<test>.log`; the last line is the exit code.
+Logs: `results/tests/<configuration>-<test>.log` at the top of the repository; the last line is the exit code.
 
 ## Bugs that this list found in the core
 
@@ -63,4 +63,4 @@ All four were in every configuration. The co-simulation against Spike had passed
 | Instructions that read the result of a faulting load went round in the replay queue and blocked older ones, and the core hung | Random program 4 | Faulting instructions write their register |
 
 Effect on the M7 results: of 19 programs on `RsdMatched` and `TageWidth4Alu4Slot`, three cycle counts changed (`sglib-combined` +0.5 % and +0.4 %, `RsdMatched` CoreMark pad 1280 -0.05 %).
-The tables have the new values. The other configurations in [`ooo-configs.md`](ooo-configs.md) were measured before the fixes.
+The tables have the new values. The other configurations in [`ooo-configs.md`](../../docs/ooo-configs.md) were measured before the fixes.

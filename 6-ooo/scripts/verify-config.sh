@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # The whole verification list (docs/03-verification.md) for one configuration.
-# Usage: scripts/verify-config.sh <configuration> <build directory>     logs: results/tests/<configuration>-<test>.log
+# Usage: scripts/verify-config.sh <configuration> <build directory>     logs: ../results/tests/<configuration>-<test>.log
 # LOGS: another directory for the logs. ACT_ELFS: the output of scripts/act4-build.sh (<output>/mycpu-ooo/elfs).
 # STEPS: some of "lint act4 golden random rv32emu cosim unit" (default: all). An existing bench-sim in the build directory is used.
 # JOBS: simulations at a time (default 4). Two configurations at once need two copies of the repository, as sbt locks one.
@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 export LAB3="$(realpath "${LAB3:-$ROOT/../ca2026-mycpu}")"
 source scripts/ooo-env.sh > /dev/null
-c="$1"; d="$(realpath -m "$2")"; L="$(realpath -m "${LOGS:-results/tests}")"; mkdir -p "$d" "$L"
+c="$1"; d="$(realpath -m "$2")"; L="$(realpath -m "${LOGS:-$ROOT/../results/tests}")"; mkdir -p "$d" "$L"
 ACT_ELFS="${ACT_ELFS:-build/act4/mycpu-ooo/elfs}"; J="${JOBS:-4}"
 DHRY="${DHRY:-build/bench-sw/sw/mycpu/rv32im_zicsr/dhrystone.elf}"
 steps="${STEPS:-lint act4 golden random rv32emu cosim unit}"

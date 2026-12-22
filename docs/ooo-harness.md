@@ -9,13 +9,13 @@ How MyCPU OoO and RSD are run for fair IPC. Fill gaps as the harness grows; do n
 | Side | Tree | Config | How it runs |
 |------|------|--------|-------------|
 | MyCPU OoO | this repo | `CoreConfig.RsdMatched` | `CoreSystem` (64-bit main memory + I$/D$ + device port: UART / CLINT / SimCtrl). Programs load through `io.memInit` (D-094). |
-| RSD | `third_party/rsd` @ `v1.2.0` + freeze patches | default, FP/Z* off, `FLUCTUATION_RANGE=1` ([D-042](../decision.md)) | Verilator; `scripts/rsd-run-benches.sh`, `scripts/rsd-run-embench.sh` |
+| RSD | `third_party/rsd` @ `v1.2.0` + freeze patches | default, FP/Z* off, `FLUCTUATION_RANGE=1` ([D-042](../6-ooo/decision.md)) | Verilator; `scripts/rsd-run-benches.sh`, `scripts/rsd-run-embench.sh` |
 
-Memory timing both sides: 64-bit entries; RSD process latency (busy 2, read data 7 after accept); miss cost measured in [`docs/02-rsd-matched-params.md`](02-rsd-matched-params.md) (`icmiss` 11, `dcmiss` 21).
+Memory timing both sides: 64-bit entries; RSD process latency (busy 2, read data 7 after accept); miss cost measured in [`docs/02-rsd-matched-params.md`](../6-ooo/docs/02-rsd-matched-params.md) (`icmiss` 11, `dcmiss` 21).
 
 ## Toolchain freeze
 
-See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../decision.md):
+See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../6-ooo/decision.md):
 
 - GCC: Ubuntu `riscv64-unknown-elf-gcc` **13.2.0** + picolibc **1.8.6**
 - Flags: `-march=rv32im_zicsr_zifencei -mabi=ilp32` + the suite's opt level
@@ -26,15 +26,15 @@ See [`results/toolchain.txt`](../results/toolchain.txt) and [D-005](../decision.
 | Suite | MyCPU source / binary | RSD | Notes |
 |-------|----------------------|-----|--------|
 | Dhrystone | Lab MyCPU `software/benchmarks/dhrystone/dhrystone.c` (same file on both cores) | `scripts/rsd-run-mycpu-dhrystone.sh` (`bench/mycpu-dhrystone-rsd/`) | LOOPS=2000; MyCPU IPC **1.407** vs RSD **1.362** (+3.3%, within 5%) |
-| CoreMark | `scripts/build-coremark-mycpu.sh` (`bench/coremark-mycpu/`, External rev `d5fad6bd`) | RSD `Verification/TestCode/Coremark` + [0002](../comparison/rsd-patches/0002-ca2026-bench-minstret.patch) | ITER=1, `-O3 -fno-builtin`; same source on both cores (D-097); MyCPU IPC **0.959** vs RSD **0.922** (+4.0%, within 5%) |
-| Embench-IoT | `scripts/build-embench-mycpu.sh` (at RSD's code addresses, D-100) + the C++ harness (D-102) ([`bench/embench-mycpu/`](../bench/embench-mycpu/)) | `scripts/rsd-run-embench.sh` | Integer set; soft-float separate ([D-046](../decision.md)) |
+| CoreMark | `scripts/build-coremark-mycpu.sh` (`bench/coremark-mycpu/`, External rev `d5fad6bd`) | RSD `Verification/TestCode/Coremark` + [0002](../6-ooo/comparison/rsd-patches/0002-ca2026-bench-minstret.patch) | ITER=1, `-O3 -fno-builtin`; same source on both cores (D-097); MyCPU IPC **0.959** vs RSD **0.922** (+4.0%, within 5%) |
+| Embench-IoT | `scripts/build-embench-mycpu.sh` (at RSD's code addresses, D-100) + the C++ harness (D-102) ([`bench/embench-mycpu/`](../6-ooo/bench/embench-mycpu/)) | `scripts/rsd-run-embench.sh` | Integer set; soft-float separate ([D-046](../6-ooo/decision.md)) |
 
 ## IPC protocol
 
 1. Timed region marked in software (`perf:` lines from Lab runtime, or RSD `Fair IPC`).
 2. IPC = Δ`minstret` / Δ`mcycle` (64-bit high/low/high on MyCPU; 32-bit unsigned wrap on RSD per D-043).
-3. Same instruction stream in the timed region: checked on the commit PCs of both cores, all 15 programs equal ([`pc-stream.csv`](../comparison/results/pc-stream.csv)). The PCs come from the commit stages directly, not from Kanata files; MyCPU has no Kanata output yet.
-4. M7 changes: the same binaries before and after, on 3 code layouts (CoreMark with `PAD` 0, 644, 1280, D-108; starting point in [`m7-baseline.csv`](../comparison/results/m7-baseline.csv)); CoreMark only until the best configuration is committed, then Dhrystone and Embench ([D-103, D-105](../decision.md)).
+3. Same instruction stream in the timed region: checked on the commit PCs of both cores, all 15 programs equal ([`pc-stream.csv`](../6-ooo/comparison/results/pc-stream.csv)). The PCs come from the commit stages directly, not from Kanata files; MyCPU has no Kanata output yet.
+4. M7 changes: the same binaries before and after, on 3 code layouts (CoreMark with `PAD` 0, 644, 1280, D-108; starting point in [`m7-baseline.csv`](../6-ooo/comparison/results/m7-baseline.csv)); CoreMark only until the best configuration is committed, then Dhrystone and Embench ([D-103, D-105](../6-ooo/decision.md)).
 
 ## How to run (MyCPU)
 
@@ -64,7 +64,7 @@ source scripts/ooo-env.sh && scripts/rsd-run-mycpu-dhrystone.sh 2000
 
 On ChiselSim: one compiled `CoreSystem` model (D-095); each test resets and loads the ELF. Prefers
 `build/bench-sw/...`, else Lab `build/sw/...`. Asserts `check: PASS` / checksum + `perf:` IPC.
-Numbers go into [`comparison/results/ipc.csv`](../comparison/results/ipc.csv).
+Numbers go into [`comparison/results/ipc.csv`](../6-ooo/comparison/results/ipc.csv).
 
 ## Checking the instruction streams
 

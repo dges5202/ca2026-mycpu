@@ -36,32 +36,32 @@ All measured configurations are in one table under [Choice of the best configura
 
 ## What does not match RSD, and why
 
-Full comparison, row by row: [`02-rsd-matched-params.md`](02-rsd-matched-params.md).
+Full comparison, row by row: [`02-rsd-matched-params.md`](../6-ooo/docs/02-rsd-matched-params.md).
 
 | Item | RSD | `RsdMatched` | Why |
 |---|---|---|---|
-| Issue queue wakeup | dependency matrix | tag comparison | [D-009](../decision.md); same wakeup timing |
-| Return-address stack after a mispredict | not restored | restored from a snapshot | [D-012](../decision.md); the spec requires it |
-| Memory ordering violation | refetch after the store, when the store commits | refetch from the load, the next cycle | [D-015](../decision.md), [ADR-0005](decisions/ADR-0005-true-spec-wakeup-and-ordering.md) |
-| Load that misses | replayed itself, waits on its MSHR | waits in the load queue; only its dependents are replayed | [ADR-0006](decisions/ADR-0006-backend-stages-valid-bit-replay.md); same miss latency (21 cycles) |
-| Load predicted to depend on a store | stays in the issue queue until older stores have issued | issues, then waits in the load queue | [D-106](../decision.md): RSD's rule is an M7 candidate |
+| Issue queue wakeup | dependency matrix | tag comparison | [D-009](../6-ooo/decision.md); same wakeup timing |
+| Return-address stack after a mispredict | not restored | restored from a snapshot | [D-012](../6-ooo/decision.md); the spec requires it |
+| Memory ordering violation | refetch after the store, when the store commits | refetch from the load, the next cycle | [D-015](../6-ooo/decision.md), [ADR-0005](../6-ooo/docs/decisions/ADR-0005-true-spec-wakeup-and-ordering.md) |
+| Load that misses | replayed itself, waits on its MSHR | waits in the load queue; only its dependents are replayed | [ADR-0006](../6-ooo/docs/decisions/ADR-0006-backend-stages-valid-bit-replay.md); same miss latency (21 cycles) |
+| Load predicted to depend on a store | stays in the issue queue until older stores have issued | issues, then waits in the load queue | [D-106](../6-ooo/decision.md): RSD's rule is an M7 candidate |
 
 ## Mechanisms the spec asks to state
 
 - **Replay:** only instructions that read invalid data are issued again. Their own result is invalid too, so dependents of dependents are covered.
   The spec describes RSD as squashing everything issued after the load; RSD v1.2.0's source replays only uops with an invalid operand
-  ([D-087](../decision.md)), and this core follows the source. Replays are counted by cause ([`m7-counters.md`](../comparison/results/m7-counters.md)).
+  ([D-087](../6-ooo/decision.md)), and this core follows the source. Replays are counted by cause ([`m7-counters.md`](../6-ooo/comparison/results/m7-counters.md)).
 - **Fetch:** a fetch may span 1 line in `RsdMatched` and 2 in `CrossLine` and all 4-wide configurations; 1.77, 1.86 and 3.1 instructions per fetch cycle on CoreMark.
-- **Recovery:** reorder-buffer walk, as many instructions per cycle as the rename width (2 or 4), no checkpoints ([D-008](../decision.md)). Global history and return-address stack come back from
+- **Recovery:** reorder-buffer walk, as many instructions per cycle as the rename width (2 or 4), no checkpoints ([D-008](../6-ooo/decision.md)). Global history and return-address stack come back from
   the snapshot that the branch carries.
 - **Execution at the head of the reorder buffer only:** CSR instructions, `mret`, `wfi`, `fence.i`, and loads from the UART, CLINT and SimCtrl
-  ([D-092](../decision.md)). Stores to them leave the store queue in order after they commit.
+  ([D-092](../6-ooo/decision.md)). Stores to them leave the store queue in order after they commit.
 
 ## Choice of the best configuration
 
-**Best configuration since 2026-12-21: `TageWidth3Alu3Slot`** ([D-119](../decision.md)): `TageWidth4Alu4Slot` 3 wide from fetch to commit with 3 int ALUs, a trade-off for the xc7z020. Mean CoreMark IPC 1.1907; 45,461 LUTs and 35.6 MHz after place and route ([`m9-vivado.md`](../comparison/results/m9-vivado.md)).
+**Best configuration since 2026-12-21: `TageWidth3Alu3Slot`** ([D-119](../6-ooo/decision.md)): `TageWidth4Alu4Slot` 3 wide from fetch to commit with 3 int ALUs, a trade-off for the xc7z020. Mean CoreMark IPC 1.1907; 45,461 LUTs and 35.6 MHz after place and route ([`m9-vivado.md`](../6-ooo/comparison/results/m9-vivado.md)).
 
-**Chosen on 2026-12-20: `TageWidth4Alu4Slot`** ([D-115](../decision.md)): TAGE, a fetch spans 2 lines, 4 wide, 4 int ALUs, per-slot history, the window of `RsdMatched`. Mean CoreMark IPC 1.2429. It does not fit the xc7z020 (55,524 LUTs after synthesis) and stays as a comparison.
+**Chosen on 2026-12-20: `TageWidth4Alu4Slot`** ([D-115](../6-ooo/decision.md)): TAGE, a fetch spans 2 lines, 4 wide, 4 int ALUs, per-slot history, the window of `RsdMatched`. Mean CoreMark IPC 1.2429. It does not fit the xc7z020 (55,524 LUTs after synthesis) and stays as a comparison.
 Committed before Dhrystone or Embench ran for IPC on any M7 configuration.
 
 The larger window is not a candidate. With it (`TageWidth4Alu4SlotWindow`) the mean is 0.4 % higher, but two of three layouts are slower, so the difference is inside the layout noise, and it doubles
@@ -70,7 +70,7 @@ ROB, IQ, LSQ and registers. This was decided after its CoreMark result was seen.
 Rule (spec, D-103, D-105): the highest CoreMark IPC, mean of the three layouts of D-108; a tie goes to the first name in ASCII order.
 The choice is written here and committed before Dhrystone or Embench run for IPC.
 
-All configurations measured so far (mean of the three layouts; the single values are in [`m7-coremark.csv`](../comparison/results/m7-coremark.csv)):
+All configurations measured so far (mean of the three layouts; the single values are in [`m7-coremark.csv`](../6-ooo/comparison/results/m7-coremark.csv)):
 
 | Configuration | Predictor | Lines per fetch | Width | Int ALUs | Window | Per-slot history | CoreMark IPC | vs `RsdMatched` | vs RSD | 3 programs = Spike | 49 tests = Spike |
 |---|---|---|---|---|---|---|---:|---:|---:|---|---|
