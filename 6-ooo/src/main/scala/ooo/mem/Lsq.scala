@@ -359,9 +359,20 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   // With loadFromReg the choice for the next cycle is made from this cycle's state, so a load starts in the same cycle as
   // without it (it ends in a register, not at the D$).
   val lfrEarly = c.loadFromReg && dcache && !deep && !c.fwdOnHit && c.loadIssueWidth == 1
+  // The same as `blockedNow`, kept as a matrix instead of searched from the SQ head: bit (l, s) says that store s is older
+  // than load l and has no address. A load's row is written when it is allocated (the stores without an address then,
+  // and those of its own group before it); a store's column is cleared when it is allocated (it is younger than every
+  // load there) and when it gets its address. A flushed store is younger than every load that survives the flush.
+  val olderUnknown = RegInit(VecInit(Seq.fill(c.lqEntries)(0.U(c.sqEntries.W))))
+  val storeApplied = (0 until c.sqEntries).map(si => (0 until c.storeIssueWidth).map(p =>
+    applyV(p) && stg(p).idx(sqIdxBits - 1, 0) === si.U).foldLeft(false.B)(_ || _))
+  val appliedMask  = VecInit(storeApplied).asUInt
+  val storeEnqMask = (0 until c.renameWidth).map(k => Mux(io.storeEnq(k).valid && enqGo, UIntToOH(io.storeEnqIdx(k), c.sqEntries), 0.U))
+  val blockedM     = VecInit(olderUnknown.map(_.orR))
   val lqStartVec = VecInit((0 until c.lqEntries).map { li =>
     val le = lq(li)
-    val blockedByStore = if (lfrEarly) blockedNow(li) else blockedByStoreR(li)
+    val blockedByStore = if (lfrEarly) blockedM(li) else blockedByStoreR(li)
+    if (lfrEarly) assert(!(le.valid && le.addrValid && !le.done) || blockedM(li) === blockedNow(li), "the store matrix differs from the search")
     // A device load starts only when it was renamed serialized (D-092: one that was not is fetched again
     // from the ROB head), as the ROB head, with no older store left, so it is never on a wrong path and
     // sees every older device store done. The stores older than the ROB head are the committed ones, at the SQ's head.
@@ -665,6 +676,15 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
 
   for (i <- 0 until c.lqEntries) {
     val allocHits = VecInit((0 until c.renameWidth).map(k => allocMask(k)(i)))
+    if (lfrEarly) {
+      val newStores = storeEnqMask.reduce(_ | _)
+      val kept      = olderUnknown(i) & ~appliedMask & ~newStores
+      // a load in slot k of the group sees the group's stores in slots before k
+      val rowNew = (0 until c.renameWidth).map { k =>
+        Mux(allocMask(k)(i), (unknownV & ~appliedMask) | (0 until k).map(storeEnqMask(_)).foldLeft(0.U(c.sqEntries.W))(_ | _), 0.U)
+      }.reduce(_ | _)
+      olderUnknown(i) := Mux(allocHits.asUInt.orR && enqGo, rowNew, kept)
+    }
     when(allocHits.asUInt.orR && enqGo) {
       val e = Wire(new LqEntry)
       e := 0.U.asTypeOf(new LqEntry)
