@@ -47,6 +47,28 @@ The spec of 2026-12-22 fixes the cost step: a 10 ns target with default strategi
 - With the default strategies our clock is about 2 ns slower than with the timing directives (21.8 against 19.74 ns); RSD's
   about 0.75 ns slower (13.75 against 13.0 ns).
 
+### Where the clock is lost against RSD (spec flow, every endpoint's worst path)
+
+The worst path to every endpoint after routing, grouped by the function at each end (front end, rename, dispatch, issue queue
+and replay, register read, execute and bypass, memory: LSQ and D$, ROB and recovery). Data path delay of the worst path in each
+group; "> 12 ns" counts the endpoints whose worst path is longer than 12 ns.
+
+| Group (from -> to) | RSD | `RsdMatched` | `TageWidth3Alu3Slot` | What it is in ours |
+|---|---:|---:|---:|---|
+| ROB -> issue queue, ROB, LSQ, rename, front end, PRF | 11.0 to 12.3 ns, 5 endpoints | 17.3 to 19.3 ns, 18,500 endpoints | 17.6 to 20.0 ns, 29,000 endpoints | a trap or refetch at the ROB head (head index, LUT RAM read, exception bit) flushes in the same cycle: the age compare in every entry of every queue |
+| LSQ -> D$ | 13.4 ns (bypass to the tag array) | 19.6 ns, 9,400 endpoints | 20.6 ns, 10,300 endpoints | the committed store at the SQ head asks the D$, which decides LRU, MSHR and RAM writes in the same cycle |
+| LSQ -> PRF ready, `pendingLd` | 13.2 ns | 20.9 ns | 21.6 ns | the load's answer (SQ search, D$ hit) decides the wakeup of its dependents |
+| replay queue -> issue | 12.9 ns | 19.3 ns | 19.7 ns | the replay queue head chooses the ops of the IS stage |
+| front end -> front end | 13.3 ns | 16.4 ns | 21.1 ns, 7,700 endpoints | RAS pointer to the stack; I$ `lastA` to the I$ address and the fetch PC (3 wide: worse) |
+
+- RSD has one wall at 12 to 13.4 ns. Ours has five separate families at 17 to 21 ns, each with thousands of endpoints, so cutting
+  one of them does not move the clock until the others are cut too. This is why single cuts gave little (D-122 to D-125, D-135).
+- Per path, ours has about 23 logic levels against RSD's 16, and 0.73 ns of routing per level against 0.63 ns. With RSD's routing per
+  level our worst path would be about 18.7 ns instead of 20.9 ns: about 2 ns comes from longer wires (85 % against 38 % of the
+  LUTs), about 5 ns from the deeper logic in one cycle.
+- The broadest family is the flush from the ROB head: RSD's recovery takes a cycle after commit detects a trap; ours flushes in the
+  cycle the head is seen.
+
 ## After the timing work (D-122 to D-125, D-130)
 
 The table above is the first run, with the default flow. Since then every run uses the timing directives
