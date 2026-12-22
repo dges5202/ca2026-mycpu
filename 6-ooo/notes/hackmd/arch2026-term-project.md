@@ -239,3 +239,18 @@ Entries are in date order; the newest is at the end.
 - Tried and not kept: computing the next fetch address for both cases of the second line's hit (four fewer logic levels, but that run was 2 ns slower everywhere on the chip).
 - Spec flow on the other two designs with these cuts: `Tage` 16.76 ns, 59.7 MHz, throughput 65.5, **97 % of RSD**; `TageWidth3Alu3Slot` 19.09 ns, 52.4 MHz, 62.2, 92 % (its front end is now the slowest part).
 - One more cut that keeps every cycle: the replay queue's head group is read from its RAM a cycle ahead into registers. `RsdMatched` 16.33 ns, **61.2 MHz**, throughput 59.0, 88 % of RSD. The slowest path now starts at the register of loads still waiting for data and goes through the replay queue's wait check to the register ready bits.
+
+### 2026-12-23: three more cuts in the replay queue and the LSQ; `Tage` passes RSD
+- Three cuts that keep every cycle on all 19 programs; Spike, the unit tests and co-simulation pass on `RsdMatched` and `TageWidth3Alu3Slot`:
+  - Replay queue: whether a source of the head group still waits for a load is looked up a cycle ahead. The register of waiting loads gives next cycle's value, and the load that sets or clears a register in this cycle is kept as its register number and compared when used. A first try that read the whole next value was also cycle-exact but slower (17.07 ns), because the load reply then drove a 64-to-1 select.
+  - Replay queue: the valid bits of the head group and its wait interval are kept in registers, written from next cycle's head, with an assertion that they equal the entry they copy.
+  - LSQ: the older stores of a load are found when the load is chosen and kept as a row of bits, instead of comparing ages when it reads the D$; an assertion checks the row against the age compare.
+- Spec flow (RSD 67.4):
+
+| | period | MHz | LUT | CoreMark IPC | throughput | of RSD |
+|---|---:|---:|---:|---:|---:|---:|
+| `RsdMatched` | 15.91 ns | 62.8 | 30,973 | 0.9646 | 60.6 | 90 % |
+| `Tage` | 16.07 ns | 62.2 | 33,261 | 1.0978 | 68.3 | **101 %** |
+| `TageWidth3Alu3Slot` | 19.64 ns | 50.9 | 43,860 | 1.1864 | 60.4 | 90 % |
+
+- `Tage` is above RSD for the first time. The 3-wide is 0.55 ns slower than yesterday without a change in its front end; place and route varies by about 1 ns, so this is likely noise. Its slowest path is the fetch PC register to the I$ address, which is the next cut. In `RsdMatched` the slowest families are now the front end (15.6 ns), the replay queue wait check through issue to the register ready bits (15.5 ns) and the front end to the issue queue (15.4 ns); the store-queue path of the load is no longer among the ten slowest.
