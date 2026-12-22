@@ -7,7 +7,10 @@ and stores its id in notes/hackmd/state.json. Later runs update it.
 
 Safety: an update replaces the whole note, so it stops if the note on HackMD is not the text
 that was pushed last time (someone edited it there). Use --pull to take the HackMD text into
-the local file first, or --force to overwrite.
+the local file first, or --force to overwrite. The development log is append-only: it also
+stops if the log in the mirror does not start with the log on HackMD (an older copy pushed
+from another branch, or earlier text changed; --force for a correction). It does not create a
+second note when state.json is missing (use --create for that).
 
   scripts/hackmd-push.py            create or update
   scripts/hackmd-push.py --check    show whether local, last push and HackMD agree
@@ -73,6 +76,8 @@ def main():
         return
 
     if "id" not in state:
+        if "--create" not in args:
+            sys.exit("notes/hackmd/state.json is missing (it is local, not in git): copy it from the main work tree, or use --create to make a new note")
         n = call("POST", "/notes", {
             "content": local,
             "readPermission": "guest",
@@ -88,6 +93,12 @@ def main():
     remote = call("GET", "/notes/" + state["id"])["content"]
     if sha(remote) != state.get("sha") and "--force" not in args:
         sys.exit("the note on HackMD was edited since the last push; run --pull first (or --force)")
+    # the development log is append-only: the new text must start with the log on HackMD
+    def log(t):
+        return t.split("\n## Development log", 1)[-1].rstrip()
+    if not log(local).startswith(log(remote)) and "--force" not in args:
+        sys.exit("the development log in the mirror does not start with the one on HackMD: it was changed, or it is an older copy.\n"
+                 "take the newest mirror first (git checkout ooo -- 6-ooo/notes/hackmd/arch2026-term-project.md); use --force to correct earlier text")
     if sha(local) == state.get("sha") and sha(remote) == sha(local):
         print("nothing to push")
         return
