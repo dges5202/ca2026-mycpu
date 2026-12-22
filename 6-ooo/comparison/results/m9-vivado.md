@@ -69,6 +69,54 @@ group; "> 12 ns" counts the endpoints whose worst path is longer than 12 ns.
 - The broadest family is the flush from the ROB head: RSD's recovery takes a cycle after commit detects a trap; ours flushes in the
   cycle the head is seen.
 
+### After the flush is a cycle later (D-136, commit 0548167)
+
+A trap or a fetch again at the ROB head, and an interrupt, start the flush a cycle after they are seen; the ROB is empty when its
+pointers are equal; device requests go through a register. Every cycle of the 19 programs is the same on both configurations.
+
+| Step | What changed | `RsdMatched` | Where the flush family started |
+|---|---|---:|---|
+| before | | 21.12 ns | the exception bit of the head entry |
+| 1 | trap and fetch again a cycle later | 20.87 ns | the valid bit of the head entry (the interrupt check) |
+| 2 | interrupt from the ROB count | 20.72 ns | the ROB tail (the count subtracts the pointers) |
+| 3 | interrupt a cycle later, empty from equal pointers | 19.76 ns | the CSRs (the interrupt cause) |
+| 4 | registered interrupt cause, registered device requests | 20.56 ns | the front end's empty register |
+
+Steps 3 and 4 differ by less than the spread of place and route; the worst path moved to the LSQ. After step 4 the flush starts at a
+register but still reaches about 12,000 endpoints at 17 to 18 ns (priority of 7 flush sources, the age compare in every entry,
+80 % routing): its fan-out, not its depth. RSD's recovery reaches the issue queue in 2 levels (8.7 ns) because it is a state machine
+over several cycles.
+
+Remaining families after step 4 (RSD: none above 13.4 ns):
+
+| Group | Worst | Endpoints > 12 ns |
+|---|---:|---:|
+| choose a load -> D$ -> wakeup (LSQ -> PRF, `pendingLd`) | 20.4 ns | about 200 |
+| inside the LSQ | 19.4 ns | 9,414 |
+| inside the front end (I$, RAS, BTB) | 18.9 ns | 1,821 |
+| issue queue select -> wakeup | 18.4 ns | about 340 |
+| flush broadcast (front end -> ROB, issue queue) | 18.0 ns | about 12,000 |
+| issue queue -> execute, execute -> ROB | 17.5 ns | about 250 |
+
+### Area against RSD by function (place and route, after step 4; D-137)
+
+RSD's modules are pipeline stages; they are summed here by function. LUTs (logic and LUT RAM together).
+
+| Function | RSD | `RsdMatched` | Difference | What differs |
+|---|---:|---:|---:|---|
+| ROB and recovery | 1,562 | 4,797 | +3,235 | ours: 6 status bits per entry (valid, busy, exception, refetch, misp, wrap) in flip-flops, written by rename, every execution unit, the flush and commit; a flush compares the age of all 64 entries. RSD's active list: one "finished" bit per entry in multi-port LUT RAM, valid from the head and tail pointers, a flush moves the tail only, one register for the oldest event |
+| LSQ and memory pipeline | 2,736 | 5,506 | +2,770 | ours: about 70 bits per LQ entry with the MSHR wait state (a load that missed waits in the LQ, D-093); SQ data in flip-flops. RSD: an LQ entry is the address, mask and PC, a miss replays; SQ data in LUT RAM, read once after one store is chosen (forwarding from one store, not allowed by the spec) |
+| D$ | 1,387 | 4,111 | +2,724 | ours: dirty (2 x 256) and LRU (256) bits in flip-flops, each read through a 256-way multiplexer; tags in LUT RAM with four read ports. RSD: tags and data in BRAM (21 RAMB18) |
+| front end and rename | 3,170 | 5,042 | +1,872 | ours: predictor tables in LUT RAM (1,118); I$ tags in LUT RAM. RSD: in BRAM, the address a cycle earlier |
+| PRF and ready bits | 2,883 | 4,443 | +1,560 | ours: ready, valid and zero bits per register in flip-flops, every write port compared with every register; write bypass in the read. RSD: one ready bit in LUT RAM, a separate bypass network |
+| multiplier and divider | 603 | 1,874 | +1,271 | ours: 1,149 LUTs and 4 DSPs for the multiplier (one register stage around the 33 x 33 product, so the DSP pipeline registers are not used). RSD: 47 LUTs and 3 DSPs |
+| issue queue, scheduler, replay | 3,736 | 4,362 | +626 | about the same |
+| total | 20,425 | 32,951 | +12,526 | |
+
+The out-of-order core itself (issue queue and scheduling) is about the same size; the difference is in how state is stored around
+it. Order of the next changes (D-137): the D$ dirty and LRU bits, the multiplier, the ROB status, all without changing cycles; then
+measure before deciding on the LSQ.
+
 ## After the timing work (D-122 to D-125, D-130)
 
 The table above is the first run, with the default flow. Since then every run uses the timing directives
