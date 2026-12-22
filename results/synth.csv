@@ -1,0 +1,4 @@
+core,config,lut,ff,bram,wns,throughput
+rsd,default,20425,10916,15.5,-3.754,67.4
+mycpu,RsdMatched,34283,12251,8,-11.122,45.8
+mycpu,TageWidth3Alu3Slot,45124,14862,8,-11.784,55.0

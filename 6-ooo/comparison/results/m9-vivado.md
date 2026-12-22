@@ -26,6 +26,27 @@ counters (`SYNTH=1`; `RSD_DISABLE_PERFORMANCE_COUNTER`) and without the main mem
 - The IPC goal of the spec is met (CoreMark +28.5 %, Dhrystone +41.4 %, Embench geo-mean +20.2 % against RSD); in IPC × Fmax the best
   configuration is about 28 % behind RSD because of its clock.
 
+## The flow of the spec (D-134)
+
+The spec of 2026-12-22 fixes the cost step: a 10 ns target with default strategies (`synth.tcl`, `impl.tcl` as they are;
+`rsd.tcl` for RSD), frequency 1 / (10 ns - WNS), throughput CoreMark IPC times frequency. These are the numbers of
+[`results/synth.csv`](../../../results/synth.csv); the directive runs below are extra.
+
+| | RSD | `RsdMatched` | `TageWidth3Alu3Slot` |
+|---|---:|---:|---:|
+| Slice LUTs | 20,425 | 34,283 | 45,124 |
+| Flip-flops | 10,916 | 12,251 | 14,862 |
+| Block RAM tiles | 15.5 | 8 | 8 |
+| WNS at 10 ns | -3.754 ns | -11.122 ns | -11.784 ns |
+| Frequency | 72.7 MHz | 47.3 MHz | 45.9 MHz |
+| CoreMark IPC | 0.927 | 0.968 | 1.198 |
+| Throughput (million instructions a second) | 67.4 | 45.8 | 55.0 (82 % of RSD) |
+
+- Slowest paths, about 80 % routing delay: RSD the integer bypass to the D$ tag array write enable; both of ours an LSQ entry
+  (store-queue committed bit, load-queue address) to the PRF ready bits.
+- With the default strategies our clock is about 2 ns slower than with the timing directives (21.8 against 19.74 ns); RSD's
+  about 0.75 ns slower (13.75 against 13.0 ns).
+
 ## After the timing work (D-122 to D-125, D-130)
 
 The table above is the first run, with the default flow. Since then every run uses the timing directives
