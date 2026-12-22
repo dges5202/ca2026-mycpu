@@ -1961,3 +1961,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Decision: run the spec's flow first (student: 「可以 GOGO」).
 - Proposed by / decided by: proposal by Claude Code; decided by the student.
 - Affects: `results/synth.csv`, `comparison/results/m9-vivado.md`.
+
+## D-135: each load and store carries its own LQ / SQ entry instead of being found by ROB tag
+
+- Date: 2026-12-22
+- Status: Decided (exploration)
+- Area: microarchitecture / area and timing (D-131, D-134)
+- Context: with the spec's flow (D-134) `TageWidth3Alu3Slot` reaches 82 % of RSD's throughput (55.0 against 67.4); the slowest path of both our designs goes from an LSQ entry to the PRF ready bits. The LSQ is 5,705 LUTs against RSD's 1,074 (D-130); about 950 of them search all 16 entries by ROB tag (store write, load address, commit, the load at the ROB head) where RSD carries the queue position with the op. Claude Code proposed carrying the positions (option B of D-131), about one or two days, and said that it may lift the 82 % by a few points but will not close the gap (21.8 against 13.75 ns).
+- Decision: try it (student: 「可以 嘗試看看 反正我們還有時間」).
+- Kept only if every cycle stays the same and the area or the clock improves; checked as in D-122.
+- Proposed by / decided by: proposal by Claude Code; decided by the student.
+- Affects: `mem/Lsq`, `commit/Rob`, `common/Bundles` (`MicroOp`, `CommitRecord`), `Core`, `LsqSpec`.
