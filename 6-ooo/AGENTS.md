@@ -99,10 +99,10 @@ Its mirror is [`notes/hackmd/arch2026-term-project.md`](notes/hackmd/arch2026-te
 - Partition events: every non-commit cycle exactly one event; identity with `mcycle` must hold.
 - Emit **Kanata** logs viewable in Konata for both cores.
 
-## Where code should go (until sbt layout is finalized)
+## Where code goes (ADR-0001, ADR-0010)
 
-- RTL / Chisel: `rtl/` (later may become a standard `src/main/scala` sbt project — record the move in an ADR).
-- Tests: `verif/`
-- RSD + comparison glue: `comparison/` + `third_party/rsd` (clone, do not rewrite RSD history).
-- Benchmarks: `bench/`
-- Automation: `scripts/`
+- RTL: `src/main/scala/ooo/` (sbt project in this directory, `build.sbt`). Unit and system tests: `src/test/scala/ooo/`.
+- Test programs, ACT4 setup and probes: `verif/`. Verilator harness: `sim/`. Golden model: `tools/golden/`.
+- RSD and the comparison: `comparison/` (tables, patches, Kanata samples) and `third_party/rsd` (clone; do not rewrite RSD history).
+- Benchmarks: `bench/`. Vivado scripts and constraints: `synth/`. Automation: `scripts/`.
+- Spec-named files at the top of the fork: `../docs/ooo-harness.md`, `../docs/ooo-configs.md`, `../results/`.

@@ -17,7 +17,7 @@ Legend: **P0** must ship · **P1** strongly expected · **P2** optional extensio
 
 **Lab 3 seeds:** finished T1–T3 copies live in [`vendor/mycpu-lab3/`](vendor/mycpu-lab3/).  
 Which file feeds which milestone: `docs/07-lab3-reuse-by-milestone.md` (a working note kept locally, D-127).\
-Seeds ≠ exit criteria; sbt wiring still waits on [D-018](decision.md) / ADR-0001.
+Seeds ≠ exit criteria.
 
 ---
 

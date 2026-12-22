@@ -1885,3 +1885,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Done: `scripts/drop-local-files.py` took the eight paths out of every commit after `08e310b` and computed the Change-Ids again; 8 replayed commits that had changed only `PROGRESS.md` were left out (they remain in the frozen standalone repository). The files stay on disk, listed in `.gitignore`; public files no longer link to them.
 - Proposed by / decided by: options by Cursor; decided by the student. Reason: not stated.
 - Affects: `.gitignore`, `AGENTS.md`, `README.md`, `MILESTONES.md`, `vendor/mycpu-lab3/README.md`, ADR-0010; the translation of `docs/01-architecture.md`, `docs/08-branch-prediction.md`, `docs/10-ideas.md` (to do before the deadline).
+
+## D-128: tidy the Markdown before the first push: one entry point, a results index, the Chinese design notes translated
+
+- Date: 2026-12-22
+- Status: Decided
+- Area: documentation / publication (D-126, D-127)
+- Context: after D-127 the student asked to tidy the Markdown and combine the important parts, after which the branch could be pushed (「我們先整理這邊的MD吧 把重要的整合一下 整合完應該就可以PUSH了?」). Found: the readme described a scaffold that no longer exists; `docs/03` and `docs/04` had unticked boxes and "fill versions" although the runs were done; `rtl/README.md` and `verif/README.md` were pointers; the 22 small `comparison/results/rsd-*.md` files had no map; the weekly notes stopped at 2026-12-16; three design notes were mostly Chinese (D-127 said to translate them later).
+- Options considered (Cursor): which of the five tidying steps to do (rewrite the readme; index of the results; update stale documents; merge the 22 small result files; fill the weekly notes), and when to translate (before the push / after).
+- Decision (student, in the question form): all five steps, and translate before the push.
+- Done, and one deviation: the 22 result files are **not** merged. Ten scripts (`rsd-embench-bpw67-ab.sh`, `rsd-run-tage-v2.sh`, `rsd-run-embench.sh` and others) write them, so a merged file would be overwritten on a rerun and the scripts would have to change; 24 lines of `decision.md`, which is not edited after the fact, mention them. An index with the files grouped ([`comparison/results/README.md`](comparison/results/README.md)) gives the same map and keeps the scripts as they are. Also done: `README.md` rewritten (results, organization, map, build); `docs/03-verification.md` status table, with the best configuration marked as not yet rerun; `docs/04-comparison.md` filled; `AGENTS.md` "where code goes"; `rtl/README.md` and `verif/README.md` removed; `notes/weekly/2026-12-19.md`; `docs/01-architecture.md`, `docs/08-branch-prediction.md` and `docs/10-ideas.md` translated to English (the student's Chinese quotes are kept with an English translation after them); two broken links fixed.
+- Proposed by / decided by: options by Cursor; the deviation by Cursor, to be confirmed by the student. Decided by the student. Reason: not stated.
+- Affects: `README.md`, `AGENTS.md`, `MILESTONES.md`, `docs/01`, `docs/03`, `docs/04`, `docs/08`, `docs/10`, `comparison/`, `notes/weekly/`.

@@ -1,64 +1,64 @@
-# CA2026 Term Project: OoO Superscalar MyCPU vs RSD
+# An out-of-order superscalar MyCPU that surpasses RSD in IPC
 
-> **Student:** 吳東岳 (Q36141105)  
-> **Course listing:** [arch2026-projects](https://hackmd.io/@sysprog/arch2026-projects) — *Rearchitecting MyCPU as an Out-of-Order Superscalar Core That Surpasses RSD in IPC*  
-> **Spec (source of truth):** [HJUp6qVx7l](https://hackmd.io/@sysprog/HJUp6qVx7l)  
-> **Deadline:** demonstrate / materials before **Jan 19, 2027**  
-> Do not change requirements without instructor approval. Append the development log on the spec HackMD.
+Term project of CA2026 (student: 吳東岳, `dges5202`, individual). This directory, `6-ooo/` of the MyCPU fork, holds a parameterized
+out-of-order core in Chisel 7 (RV32IM + Zicsr / Zicntr / Zihpm / Zifencei) and everything needed to compare it with
+[RSD](https://github.com/rsd-devel/rsd) v1.2.0 under the same ISA, compiler, caches and memory timing.
 
-## Goal (one line)
+- Course listing: <https://hackmd.io/@sysprog/arch2026-projects>; detailed spec: <https://hackmd.io/@sysprog/HJUp6qVx7l>
+- **Development log (the running record, read this first): <https://hackmd.io/@dges5202/arch2026-term-project>**; its source is
+  [`notes/hackmd/arch2026-term-project.md`](notes/hackmd/arch2026-term-project.md).
+- Deadline: materials and demonstration before 2027-01-19.
 
-Rearchitect MyCPU as an **out-of-order superscalar** core in **Chisel 7** and **surpass RSD in IPC** on the same workloads, under the same ISA, compiler, cache configuration, and memory timing (plus area/timing on Zynq-7020 per the detailed spec).
+## Where the results are
 
-## Repo map
+| Question | Answer | Where |
+|----------|--------|-------|
+| Does the core match RSD when it is built like RSD (`RsdMatched`)? | Yes: Dhrystone +3.3 %, CoreMark +4.0 %, Embench geo-mean +4.7 % (13 programs) | log section 4, [`comparison/results/ipc.csv`](comparison/results/ipc.csv) |
+| Does a better configuration beat RSD in IPC? | Yes: with `TageWidth3Alu3Slot` CoreMark +28.5 %, Dhrystone +41.4 %, Embench geo-mean +20.2 % | [`../docs/ooo-configs.md`](../docs/ooo-configs.md), [`comparison/results/`](comparison/results/README.md) |
+| What gives the gain? | TAGE the most; width helps only on top of it; a larger window hurts CoreMark | [`comparison/results/m7-attribution.md`](comparison/results/m7-attribution.md) |
+| What does it cost on the xc7z020? | 45,461 LUTs (85 %); the clock is slower than RSD's, so IPC × Fmax is behind: about 85 % of RSD's after the timing cuts of D-120 to D-123 | [`comparison/results/m9-vivado.md`](comparison/results/m9-vivado.md), log section 6 and the entry of 2026-12-22 |
+| Is it correct? | Spike co-simulation, ACT4 (101 tests), golden model, rv32emu, lint: all passed for `RsdMatched` and `TageWidth4Alu4Slot`; the best configuration is still to be rerun | [`docs/03-verification.md`](docs/03-verification.md), [`../results/tests/`](../results/tests/) |
 
-| Path | Role |
-|------|------|
-| [`AGENTS.md`](AGENTS.md) | Rules for AI collaborators (unlike Lab 3) |
-| [`decision.md`](decision.md) | Log of every decision the student makes (for the dev log and defense) |
-| `PROGRESS.md` | Living status for the agents — kept locally, not in git (D-127) |
-| [`MILESTONES.md`](MILESTONES.md) | Phased plan with exit criteria |
-| [`docs/`](docs/) | Requirements, architecture, verification, comparison, [toolchain](docs/05-toolchain.md), [Vivado](docs/06-vivado-install.md) |
-| [`docs/decisions/`](docs/decisions/) | Architecture Decision Records (ADRs) |
-| [`notes/weekly/`](notes/weekly/) | Weekly log drafts → paste to HackMD |
-| [`notes/learning/`](notes/learning/) | OoO / paper study notes |
-| [`notes/papers/`](notes/papers/) | Reading checklist |
-| [`rtl/`](rtl/) | Chisel sources (grow later; may start as sbt project) |
-| [`verif/`](verif/) | Tests, co-sim, lint notes |
-| [`comparison/`](comparison/) | RSD harness, IPC tables, Kanata traces |
-| [`bench/`](bench/) | CoreMark / Dhrystone / Embench ports |
-| [`third_party/`](third_party/) | Vendored/cloned deps (RSD, etc.) — see its README |
-| [`scripts/`](scripts/) | Automation for sim, counters, tables |
-| [`vendor/mycpu-lab3/`](vendor/mycpu-lab3/) | Copied finished Lab 3 T1–T3 modules (not sbt yet) |
-| [`comparison/rsd-patches/`](comparison/rsd-patches/) | RSD comparison-freeze patch |
+The numbers above were copied from those files on 2026-12-22; the files and the log are the source.
 
-## Related trees (do not mix Lab blanks into this project)
+## How the work is organized
 
-| Path | Role |
-|------|------|
-| [`..`](../) | The Lab fork that holds this directory: Lab 3 MyCPU (T1–T5 in `1-`…`5-`). **Baseline reference** — keep graded blanks intact |
-| [`../docs/ooo-harness.md`](../docs/ooo-harness.md), [`../docs/ooo-configs.md`](../docs/ooo-configs.md), [`../results/`](../results/) | Files the spec names, at the top of the fork |
-| Bootcamp Module 5 | Building blocks already used by MyCPU |
+- **Files the spec names**, at the top of the fork: [`../docs/ooo-harness.md`](../docs/ooo-harness.md) (how both cores are run and measured),
+  [`../docs/ooo-configs.md`](../docs/ooo-configs.md) (every configuration and the choice of the best one),
+  [`../results/`](../results/) (`toolchain.txt`, `tests/` logs).
+- [`MILESTONES.md`](MILESTONES.md): M0 to M10 with exit criteria. [`decision.md`](decision.md): every decision the student made, with the
+  options that were considered and who proposed them. [`docs/decisions/`](docs/decisions/): architecture decision records.
+- **AI use.** The RTL, tests and scripts were written with AI coding agents (Cursor and Claude Code) under the student's decisions.
+  Each commit that an agent helped with keeps its `Co-authored-by` line; `decision.md` records who proposed and who decided; the rules the
+  agents follow are in [`AGENTS.md`](AGENTS.md); [`notes/weekly/`](notes/weekly/) holds the disclosure notes.
+- **History.** The project began in a repository of its own and moved here on 2026-12-22 (D-126, [ADR-0010](docs/decisions/ADR-0010-fork-layout.md)).
+  Every commit was replayed with a message in the fork's style that names the original commit and quotes its message.
 
-Term-project RTL lives **here**, in `6-ooo/` of the Lab fork on branch `ooo` (D-126). The Lab tasks stay as a behavioral / peripheral reference (UART, CLINT, HPM partition ideas, ACT4, linker scripts).
+## Map of this directory
 
-## Success criteria (from spec)
+| Path | Holds |
+|------|-------|
+| `src/main/scala/ooo/` | The core: `frontend/`, `rename/`, `exec/`, `mem/`, `commit/`, `csr/`, `dev/`, `config/` (`CoreConfig`: every size is a parameter), `Core.scala` |
+| `src/test/scala/ooo/` | Unit and system tests (ChiselSim), the Spike co-simulation, program runs |
+| `sim/`, `tools/golden/` | Verilator C++ harness for fast IPC runs; the golden model |
+| `verif/` | Test programs, ACT4 setup for this core, probes |
+| `bench/` | CoreMark, Dhrystone and Embench ports for both cores; [`bench/embench.md`](bench/embench.md) |
+| `comparison/` | RSD patches, result tables ([index](comparison/results/README.md)), Kanata samples |
+| `synth/` | Vivado scripts for area and timing |
+| `scripts/` | Build, run, compare and report scripts ([`scripts/README.md`](scripts/README.md)) |
+| `third_party/` | RSD, Embench-IoT, Spike, Konata (clones, not in git; [`third_party/README.md`](third_party/README.md)) |
+| `vendor/mycpu-lab3/` | Copies of finished Lab 3 modules that the core reuses |
+| `docs/` | Design: [`01-architecture`](docs/01-architecture.md), [`02-rsd-matched-params`](docs/02-rsd-matched-params.md), [`08-branch-prediction`](docs/08-branch-prediction.md), [`09-module-spec`](docs/09-module-spec.md), [`10-ideas`](docs/10-ideas.md). Method: [`03-verification`](docs/03-verification.md), [`04-comparison`](docs/04-comparison.md), [`05-toolchain`](docs/05-toolchain.md), [`06-vivado-install`](docs/06-vivado-install.md) |
 
-1. Every configuration in the sweep passes the verification list (riscv-tests, ACT4, co-sim, OoO ChiselSim cases, workloads vs rv32emu, verilator lint).
-2. Best MyCPU config has **higher IPC than RSD default** on geo-mean of each suite.
-3. Report RSD-matched vs RSD per workload (win or lose) with explanation.
-4. Attribution: TAGE / fetch-across-lines / width / window (and combination).
-5. Vivado Zynq-7020 area + post-impl timing for RSD default, MyCPU RSD-matched, best MyCPU; throughput ≈ IPC × Fmax.
+## Build and run
 
-## How to work day-to-day
+```bash
+source scripts/ooo-env.sh                 # JDK, Verilator, RISC-V toolchain, RSD paths (WSL, see docs/05-toolchain.md)
+sbt compile "testOnly ooo.ElaborateSpec"  # elaborate the configurations
+scripts/build-bench-sim.sh                # fast C++ harness; then scripts/run-bench-sim.py <program.elf>
+scripts/verify-config.sh TageWidth3Alu3Slot build/verify/best   # the whole verification list for one configuration
+```
 
-1. Open this directory as the Cursor workspace root when coding the term project (or keep multi-root, but prefer agents reading **this** `AGENTS.md`).
-2. Start from `PROGRESS.md` (local) — what’s current, blocked, next.
-3. Log every student choice in [`decision.md`](decision.md); microarch ADRs under `docs/decisions/`.
-4. End session: update `PROGRESS.md` + a line in `notes/weekly/YYYY-MM-DD.md`.
-5. Periodically append the polished log to the HackMD page.
-6. For tools: `source scripts/ooo-env.sh` (Lab 3 + RSD `MySetEnv`).
+The commands for the comparison with RSD are in [`../docs/ooo-harness.md`](../docs/ooo-harness.md).
 
-## Status
-
-See the development log on HackMD: https://hackmd.io/@dges5202/arch2026-term-project
+The Lab 3 tasks in `../1-single-cycle` to `../5-soc` are the course's graded work and are not touched by this project.

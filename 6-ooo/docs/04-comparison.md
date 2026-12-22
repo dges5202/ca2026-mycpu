@@ -1,20 +1,20 @@
 # Comparison harness notes
 
-Harness how-to: [`ooo-harness.md`](../../docs/ooo-harness.md). Seed IPC table: [`../comparison/results/ipc.csv`](../comparison/results/ipc.csv).
+Harness how-to: [`ooo-harness.md`](../../docs/ooo-harness.md). IPC table: [`../comparison/results/ipc.csv`](../comparison/results/ipc.csv); all tables: [`../comparison/results/README.md`](../comparison/results/README.md).
 
 ## Cores
 
 | Core | Tree | Config |
 |------|------|--------|
 | RSD | `third_party/rsd` @ tag `v1.2.0` | default, FP off |
-| MyCPU OoO | this repo | `RsdMatched`, then sweep |
+| MyCPU OoO | this directory | `RsdMatched`, then the sweep; best: `TageWidth3Alu3Slot` |
 
-## Software freeze (fill versions)
+## Software freeze
 
 | Item | Value |
 |------|--------|
 | GCC | Ubuntu `riscv64-unknown-elf-gcc` **13.2.0** + picolibc **1.8.6** ([D-005](../decision.md); not xPack) |
-| Flags | `-march=rv32im_zicsr_zifencei -mabi=ilp32` + opt: |
+| Flags | `-march=rv32im_zicsr_zifencei -mabi=ilp32`; CoreMark and Embench `-O3 -fno-builtin` (`scripts/build-coremark-mycpu.sh`, `scripts/build-embench-mycpu.sh`); Dhrystone is Lab 3's `dhrystone.c`, `LOOPS=2000` |
 | CoreMark rev | `d5fad6bd0948` (RV32IM variant) |
 | Embench | `embench-1.0`, `CPU_MHZ=1` |
 | Libgcc multilib | `rv32im/ilp32` |
@@ -24,7 +24,7 @@ Harness how-to: [`ooo-harness.md`](../../docs/ooo-harness.md). Seed IPC table: [
 | Item | Value |
 |------|--------|
 | Entry width | 64 bit |
-| Busy / queueing | (match both) |
+| Busy / queueing | RSD's memory process on both cores: busy 2, read data 7 cycles after accept ([`ooo-harness.md`](../../docs/ooo-harness.md)) |
 | Extra delay | fixed (RSD range=1) |
 | Resulting miss latency (cycles) | I$ 11, D$ 21 (both cores; `icmiss` / `dcmiss` probes, see `docs/02`) |
 
