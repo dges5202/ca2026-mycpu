@@ -1983,3 +1983,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Consequence: each cut is measured on `RsdMatched` with the spec's flow against RSD's 72.7 MHz, and may change cycles only in rare cases; the 3-wide configuration inherits the cuts. Order by breadth: the flush from the ROB head a cycle later first, then the SQ head to the D$, the load answer to the wakeup, the replay queue to issue, the front end. The carried queue positions of D-135 are kept as part of this.
 - Proposed by / decided by: the analysis and order by Claude Code; the aim decided by the student.
 - Affects: `commit/Rob`, `Core`, `mem/Lsq`, `mem/DCache`, `issue/`, `frontend/`.
+
+## D-137: shrink the modules that RSD stores in LUT RAM or BRAM first, without changing cycles
+
+- Date: 2026-12-22
+- Status: Decided
+- Area: area and timing (D-136)
+- Context: after the flush from the ROB head was moved a cycle later (commit 0548167, every cycle the same, `RsdMatched` 21.12 to 19.76 to 20.56 ns with the spec's flow), six families of paths stay at 17.5 to 20.4 ns, so cutting only the load path would leave the front end and the issue queue at about 18.5 to 19 ns. Module by module after place and route, `RsdMatched` has 32,951 LUTs against RSD's 20,425; the issue queue, scheduler and replay are about the same (+626), the rest is in the ROB (+3,235), the LSQ (+2,770), the D$ (+2,724), the front end and rename (+1,872), the PRF (+1,560) and the multiplier (+1,271). Asked whether `RsdMatched` has too much in it (student: 「RsdMatched目前有點書太多了? 對吧」), Claude Code compared the code: RSD keeps state in LUT RAM or BRAM and leaves only the logic that computes; ours keeps the ROB status bits, the D$ dirty and LRU bits and the PRF status bits in flip-flops, each with a write decoder and a wide read multiplexer, and the multiplier does not use the DSP pipeline registers. Making loads replay instead of waiting in the LQ (D-093) would change cycles and is the largest change; the byte-by-byte forwarding of the spec keeps the SQ data out of LUT RAM in any case. The comparison is in `comparison/results/m9-vivado.md`.
+- Decision: first the three changes that keep every cycle: the D$ dirty and LRU bits in LUT RAM, the multiplier on the DSP pipeline registers, the ROB status in LUT RAM with the valid bits from the pointers as in RSD's active list; then measure again before deciding on the LSQ (student: 「可以 GOGOGO 你可以先把這個 紀錄在MD檔案裏面」).
+- Kept only if every cycle stays the same; checked as in D-122, measured with the spec's flow as in D-136.
+- Proposed by / decided by: comparison and order by Claude Code; decided by the student.
+- Affects: `mem/DCache`, `exec/MulUnit`, `commit/Rob`, `Core`, `comparison/results/m9-vivado.md`.
