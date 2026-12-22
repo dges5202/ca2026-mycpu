@@ -131,6 +131,18 @@ The load that reads the D$ comes only from registers: the load that executed in 
 
 Worst paths now: `TageWidth3Alu3Slot` the I$ last address to the line RAM address (20.36 ns). `RsdMatched`: SQ valid bits to the choice of the retried load (16.99 ns, 20 levels), ROB head to the oldest fault by age (16.58 ns, 19 levels), the load in MA through the store-forward check to `pendingLd` (16.70 ns, 18 levels), IQ to wakeup and PRF (16.4 to 16.8 ns), front end (16.0 ns).
 
+### Cuts that keep every cycle, the evening of 12-22 (commits e2a9549, 0afac03, 5ee2556, fc02179)
+
+The slot history takes earlier slots as valid (3-wide only), the oldest ROB fault by comparing every pair at once, the wait on older stores as a load by store matrix, and the ordering violation reported from MA. Every cycle is the same on all 19 programs. Spec flow, single run each:
+
+| | period | MHz | LUT | CoreMark IPC | IPC x MHz | of RSD (67.4) |
+|---|---:|---:|---:|---:|---:|---:|
+| `RsdMatched` | 16.61 ns | 60.2 | 31,661 | 0.9646 | 58.1 | 86 % |
+| `Tage` | 16.76 ns | 59.7 | 32,402 | 1.0978 | 65.5 | 97 % |
+| `TageWidth3Alu3Slot` | 19.09 ns | 52.4 | 42,383 | 1.1864 | 62.2 | 92 % |
+
+The 3-wide measured 18.64 ns (53.7 MHz) after the slot history change alone; the difference is within the run to run spread. Worst paths now: `RsdMatched` and `Tage` the replay queue head to the register ready bits (16.5 ns); `TageWidth3Alu3Slot` the fetch buffer address to the count of requests in flight (front end).
+
 ## After the timing work (D-122 to D-125, D-130)
 
 The table above is the first run, with the default flow. Since then every run uses the timing directives
