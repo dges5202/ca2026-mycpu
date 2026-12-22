@@ -283,13 +283,18 @@ class Core(
   // violation search was on the slowest path, before this check).
   val violMtFlV = RegNext(flushValid, false.B)
   val violMtFl  = RegNext(flushTag)
-  val violMaV0  = RegNext(lsq.io.violation.valid, false.B)
-  val violMa    = RegNext(lsq.io.violation.bits)
-  val violMaV   = violMaV0 && !(violMtFlV && AgeTag.isOlder(violMtFl, violMa.robTag, c.robTagBits))
-  val violWbV   = RegNext(violMaV && !killed(violMa.robTag), false.B)
-  val violWb    = RegNext({ val v = WireInit(violMa); v.pc := lsq.io.violationInfo.pc; v.ghSnap := lsq.io.violationInfo.ghSnap; v })
+  // violLate: the LSQ reports it from MA already
+  val violMaV0  = if (c.violLate) lsq.io.violation.valid else RegNext(lsq.io.violation.valid, false.B)
+  val violMa    = if (c.violLate) lsq.io.violation.bits else RegNext(lsq.io.violation.bits)
+  // with violLate the flush of MT is checked by the LSQ (the entry is no longer valid), and the flush of MA here in WB, kept
+  // in registers, so that the search for the oldest violating load is not followed by a compare in the same cycle
+  val violMaV   = if (c.violLate) violMaV0 else violMaV0 && !(violMtFlV && AgeTag.isOlder(violMtFl, violMa.robTag, c.robTagBits))
+  val violWbV0  = RegNext(violMaV && (if (c.violLate) true.B else !killed(violMa.robTag)), false.B)
+  // the pc and history come a cycle after the LSQ reports it: in MA, or with violLate in WB
+  val violWb    = RegNext(if (c.violLate) violMa else { val v = WireInit(violMa); v.pc := lsq.io.violationInfo.pc; v.ghSnap := lsq.io.violationInfo.ghSnap; v })
+  val violWbV   = if (c.violLate) violWbV0 && !(violMtFlV && AgeTag.isOlder(violMtFl, violWb.robTag, c.robTagBits)) else violWbV0
   val violReg   = RegNext(violWbV && !killed(violWb.robTag), false.B)
-  val violInfo  = RegNext(violWb)
+  val violInfo  = RegNext(if (!c.violLate) violWb else { val v = WireInit(violWb); v.pc := lsq.io.violationInfo.pc; v.ghSnap := lsq.io.violationInfo.ghSnap; v })
   val violValid =
     violReg && !io.redirect.valid && !recovery.io.redirect.valid && !takeTrap && !takeRefetch && !mretRedir &&
       !(exMispValid && AgeTag.isOlder(exMispTag, violInfo.robTag, c.robTagBits))

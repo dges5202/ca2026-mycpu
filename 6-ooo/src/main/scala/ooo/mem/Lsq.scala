@@ -465,13 +465,15 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   )
   val respIdx  = if (deep) Mux(waitValid, waitIdx, mt1Idx) else if (fh) Mux(waitValid, waitIdx, Mux(lateV, lateIdx, pickIdx)) else activeIdx
   val respLoad = WireInit(lq(respIdx))
-  if (lfr) when(!waitValid) { // the load that starts and answers now: from the registers
-    respLoad.robTag   := pickE.robTag
-    respLoad.prd      := pickE.prd
-    respLoad.hasRd    := pickE.hasRd
-    respLoad.addr     := pickE.addr
-    respLoad.size     := pickE.size
-    respLoad.unsigned := pickE.unsigned
+  if (lfr) { // the load that starts and answers now: from the registers. The waiting one is read with its own index, so
+    // which of the two registers starts does not choose an LQ entry on the way to the SQ compares.
+    val w = lq(waitIdx)
+    respLoad.robTag   := Mux(waitValid, w.robTag, pickE.robTag)
+    respLoad.prd      := Mux(waitValid, w.prd, pickE.prd)
+    respLoad.hasRd    := Mux(waitValid, w.hasRd, pickE.hasRd)
+    respLoad.addr     := Mux(waitValid, w.addr, pickE.addr)
+    respLoad.size     := Mux(waitValid, w.size, pickE.size)
+    respLoad.unsigned := Mux(waitValid, w.unsigned, pickE.unsigned)
   }
   // the load whose bytes are looked for in the SQ: the one that answers, or with deepLoad or fwdOnHit the one that starts
   val cmpLoad  = if (deep || fh) pickE else respLoad
@@ -620,11 +622,23 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   def oldest(x: Seq[(Bool, UInt, UInt)]): (Bool, UInt, UInt) =
     if (x.size == 1) x.head else older(oldest(x.take(x.size / 2)), oldest(x.drop(x.size / 2)))
   // The load that gets its data in this cycle is known late, so it is compared last.
-  val violDone = oldest(lq.zipWithIndex.map { case (le, i) => (ordHit(i) && le.done, i.U(lqIdxBits.W), le.robTag) })
   if (deep) mt1Ord := ordHit(pickIdx)
   if (fh) lateOrd := ordHit(pickIdx)
   val respOrd  = ordHit(respIdx) || (if (deep) mt1Ord && !waitValid else if (fh) lateV && lateOrd && !waitValid else false.B)
-  val viol     = older(violDone, (respFire && respOrd && !respLoad.done, respIdx, respLoad.robTag))
+  val viol = if (!c.violLate) {
+    val violDone = oldest(lq.zipWithIndex.map { case (le, i) => (ordHit(i) && le.done, i.U(lqIdxBits.W), le.robTag) })
+    older(violDone, (respFire && respOrd && !respLoad.done, respIdx, respLoad.robTag))
+  } else {
+    // violLate: the compares of this cycle, searched in the next one. A load that violated cannot commit in between
+    // (the store is older and not complete); one that a flush removed is no longer valid. This cycle's flush is checked
+    // by the core a cycle later, from registers.
+    val hitR  = RegNext(VecInit(lq.map(_.done).zip(ordHit).map { case (d, h) => d && h }))
+    val respR = RegNext(respFire && respOrd && !respLoad.done, false.B)
+    val rIdxR = RegNext(respIdx)
+    val rTagR = RegNext(respLoad.robTag)
+    val violDone = oldest(lq.zipWithIndex.map { case (le, i) => (hitR(i) && le.valid, i.U(lqIdxBits.W), le.robTag) })
+    older(violDone, (respR && lq(rIdxR).valid && lq(rIdxR).robTag === rTagR, rIdxR, rTagR))
+  }
   violIdx := viol._2
   io.violation.valid        := viol._1
   io.violation.bits.robTag  := viol._3

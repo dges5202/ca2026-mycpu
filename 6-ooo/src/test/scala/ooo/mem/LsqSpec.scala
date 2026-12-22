@@ -223,6 +223,10 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       execStore(dut, 0, 1, 0x1202, 0x5a, 0)
       dut.clock.step()
       idle(dut)
+      if (c.violLate) { // reported from MA, a cycle after the store applies (the core takes it a stage later)
+        dut.io.violation.valid.expect(false.B)
+        dut.clock.step()
+      }
       dut.io.violation.valid.expect(true.B)
       dut.io.violation.bits.robTag.expect(2.U)
       dut.clock.step()

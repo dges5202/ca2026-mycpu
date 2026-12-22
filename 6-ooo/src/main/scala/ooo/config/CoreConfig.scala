@@ -38,6 +38,9 @@ case class CoreConfig(
       * chosen from the LQ in the last cycle; nothing of the LQ entries is between them and the D$. Needs one load lane
       * and the D$ (otherwise off). */
     loadFromReg: Boolean = true,
+    // The LSQ reports an ordering violation from MA instead of MT: the compares are registered, the search for the oldest
+    // violating load is in the next cycle, and the core takes it a stage later, so it is acted on in the same cycle.
+    violLate: Boolean = true,
     // A register between the core's device port and the devices (one more cycle for a device access).
     devReqRegister: Boolean = true, // D-136: on by default (a device access takes a cycle more)
     // Front end
