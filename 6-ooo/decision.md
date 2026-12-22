@@ -1972,3 +1972,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Kept only if every cycle stays the same and the area or the clock improves; checked as in D-122.
 - Proposed by / decided by: proposal by Claude Code; decided by the student.
 - Affects: `mem/Lsq`, `commit/Rob`, `common/Bundles` (`MicroOp`, `CommitRecord`), `Core`, `LsqSpec`.
+
+## D-136: the timing work aims at RSD's clock with `RsdMatched` first, so that the wider configurations' IPC counts
+
+- Date: 2026-12-22
+- Status: Decided
+- Area: method / timing (D-122, D-134)
+- Context: grouping the worst path to every endpoint after place and route (`comparison/results/m9-vivado.md`) shows five separate families of paths at 17 to 21 ns in `RsdMatched` already (the flush from the ROB head, the SQ head to the D$, the load answer to the PRF ready bits, the replay queue to issue, the front end), where RSD has none above 13.4 ns. `RsdMatched` runs at 47.3 MHz against RSD's 72.7 MHz with the same parameters; the 3-wide configuration loses only 1.4 MHz more. Asked whether RSD gets its clock by keeping each cycle simple, Claude Code answered that RSD moves work out of the critical path where it costs few cycles (recovery a cycle after commit, positions carried with the ops, forwarding from one store; the last one is not allowed by the spec).
+- Decision (student): the reference is RSD; `RsdMatched` must first come close to RSD's clock, so that the gains of the wider configurations (3 wide, TAGE) become real throughput (student: 「我們應該要以RSD為基準 我們應該要先讓RsdMatched進步 讓他可以做到接近RSD 這樣我們3寬之類的進步才有效果不是嗎? … 基礎距離RSD太多了 導致完全追不上不是嗎?」).
+- Consequence: each cut is measured on `RsdMatched` with the spec's flow against RSD's 72.7 MHz, and may change cycles only in rare cases; the 3-wide configuration inherits the cuts. Order by breadth: the flush from the ROB head a cycle later first, then the SQ head to the D$, the load answer to the wakeup, the replay queue to issue, the front end. The carried queue positions of D-135 are kept as part of this.
+- Proposed by / decided by: the analysis and order by Claude Code; the aim decided by the student.
+- Affects: `commit/Rob`, `Core`, `mem/Lsq`, `mem/DCache`, `issue/`, `frontend/`.
