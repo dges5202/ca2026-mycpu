@@ -1,0 +1,191 @@
+961e318	Add the term project scaffold
+478d68a	Note the first commit hash in the progress file
+b0ed510	Renumber the decision to wait for task 4
+3547861	Map the copied Lab modules onto the milestones
+8e9151e	Align the documents with the course listing
+28ed743	Note that the reply to the instructor was sent
+740f5cb	Record the reply in the session log
+6027e68	Record the baseline counters of the reference core
+2581021	Add predictor experiments on the reference core
+9e4d8d5	Record the return stack restore experiment
+a4a7ffa	Record the fetch return stack experiment
+1afee8d	Add two predictor results and a ranking table
+01efe11	Repeat the predictor experiments at fixed latency
+608e0ec	Record the fair measure, suite pin and priorities
+9c3d6f6	Measure layout noise and check the small predictor
+274aa29	Probe benchmark sizes on the reference core
+cf3305c	Add a timed suite harness on the reference core
+41ec550	Run the whole integer benchmark set
+19bebb8	Run the float benchmarks and an A/B test
+3af3930	Record A/B results that hold on every layout
+55a6a0d	Show a software tagged predictor beats the old one
+5143a10	Add a first cycle accounting of the reference core
+aea44a4	Fix the timing of the tagged predictor
+8d2648d	Start the first milestone with a Chisel skeleton
+008ef04	Add a sequential fetch, decode and rename path
+40dce3c	Add two wide line fetch and the branch predictors
+c367f5f	Add decode redirects and the recovery walk
+08ceaaf	Require a commit whenever code lands
+a2ee02a	Add the reorder buffer with ordered commit
+e135b09	Connect commit to the free list and counters
+a10b186	Adapt the Lab CSR file and connect it at retire
+66f5d5a	Copy the multiply tests from Lab 3
+185c12a	Record the reference models of the cosim gate
+6e534ea	Record Spike built from source as reference
+4ed6334	Ignore the Spike clone
+682f46b	Add a Spike test runner and record three decisions
+b55513a	Copy the base integer tests and pass them on Spike
+0022c43	Add a parser and checker for retire traces
+f9afbf6	Record the rule for sorting Spike mismatches
+248fb89	Add the register file and the integer unit
+2d826c5	Add the issue queue with wake-up and select
+1e61dbd	Connect register file, queue and integer units
+1e9e36a	Undo renames on a branch miss and flush
+d1b6185	Pass the first cosim gate against Spike
+4b0c2ae	Refresh the current milestone in the progress file
+5765494	Add a living module specification
+80d95d2	Add the load store queue and an ideal memory
+4b9c0d8	Connect the load store queue to the core
+6d19f42	Add a multiplier in three stages
+36fb76e	Add a divider with early termination
+908081e	Keep the divider on write port 4
+5b2ea2b	Note the divider decision in the progress file
+9dd0274	Renumber a duplicate divider decision
+da2ebb2	Note the renumbering in the progress file
+03c671b	Record the decision on speculative load wake-up
+d160cbc	Pass the integer unit tests in cosim
+0dd4492	Pass all base and multiply tests against Spike
+fda8945	Keep the walk pointer on a second flush
+ba5533f	Kill decode slots behind a register jump
+d1a7dc2	Add the reference core leg to the cosim gate
+2bb49e7	Record two open decisions on the harness
+2b6c102	Confirm the decode kill and keep the harness open
+76b570d	Record the install path of the synthesis tools
+dbcef7a	Record the order of the predictor work
+69576d5	Restore the return stack on a branch miss
+d0d14f4	Record the decision on traps at the commit head
+91516c3	Run system instructions at the commit head
+ef4cb52	Pull the task 5 system seeds into the copy
+ebe464c	Widen the commit trace with stores and traps
+ec34849	Add speculative load wake-up and replay
+be824ff	Note the register file set and clear bits
+df33d69	Test nested branch misses and wrong path calls
+32c7560	Make load wake-up truly speculative
+ed01c77	Record two phases and the level criterion
+26af1dd	Split the back end into the reference stages
+77b6e05	Wake up at the reference delays with bypass
+a9e1701	Add the weekly note with the tool disclosure
+074d9dd	Add five issue lanes
+a5d43e4	Split the front end into the reference stages
+e73b488	Pick integer ops the way the reference core does
+b0ecfdd	Probe the queue entry order under the picker
+11b4d92	Run the same latency probe on both cores
+f937be4	Allocate queue entries from a free list
+95d8274	Take interrupts when the pipeline is empty
+5a25ee6	Raise illegal and misaligned exceptions
+635b137	Serialize system instructions at rename
+5840861	Add the fixed divider as a second unit
+7415d9a	Train the predictor from write-back
+5dce7b8	Note two ideas for the memory queue
+89a136e	Fix branch target bits and decode checks
+7dbc974	Note how the reference core counts misses
+5912430	Record the device port decisions
+7fbaa02	Add a device port with serialized loads
+287efe8	Put the task 5 devices behind the port
+5f98cf9	Note an idea on checkpoint recovery
+836e3c4	Note ideas on a front end queue and wider rename
+5adcaaf	Add main memory timing and the instruction cache
+0ef5edd	Record when missed loads read again
+d335011	Record the decision to compile the core once
+0cad90c	Add the data cache with two miss handlers
+4181770	Load programs at run time in cosim
+87ba0ea	Add fence handling with cache flushes
+dc0bc12	Note fusion pair counts on the benchmarks
+3675467	Record that other specs compile the core once
+cc7cd41	Share compiled models between core specs
+f0792d1	Run compliance programs on the system
+66438be	Start the fair harness with a smoke test
+afb9d3f	Freeze the Dhrystone and DureMark rates
+30006e1	Run the same Dhrystone on the reference core
+3f0c2cb	Note the memory renaming idea and its bound
+9f29e18	Run the official core benchmark on this core
+274e025	Note the benchmark gap and the first suite run
+d234ca0	Record the matrix benchmark result
+32efa2c	Record the modular arithmetic benchmark result
+0e04431	Count branch misses on this core
+ed8e86d	Build and run the integer suite
+e5e20af	Run three more suite programs
+38e0735	Port the reference divider
+bceeb1a	Build the same sources for the reference core
+3c13306	Add the same binary rate table
+e4236b4	Trace the predictor on both cores
+bc9bbeb	Record the decision to gate jumps by the table
+d7c8213	Gate jumps by the direction table
+a053c2f	Copy the reference history timing
+c3b1fec	Exempt two programs from the suite mean
+9dfe749	Rerun the suite with the new history timing
+b85a7eb	Note the cause of the benchmark gap
+4ead7be	Explain two suite gaps and add counters
+24aa797	Show that one suite gap is code layout
+d4a67dd	Note the status of the suite gaps
+15719cf	Record two decisions on layout and one gap
+b5ee520	Record that the rerun was paused
+e8394be	Add a fast simulator harness and rerun the suite
+6cbd715	Note the suite list and run time
+7b7f7a6	Measure each change on three code layouts
+248a192	Explain the remaining gaps rather than tune them
+c5960fa	Choose the best design on one benchmark alone
+eac2c96	Explain the remaining suite gaps
+b54b6f3	Show both cores commit the same program counters
+9c5ef0c	Draw the current core and the planned changes
+47c638e	Explain the checksum gap by a late wake-up
+0a3474d	Draw the diagrams as blocks and a flowchart
+fec0723	Compare whole programs with Spike
+495aa17	Record a candidate rule for predicted loads
+a6f59e0	Fix the code layouts for the sweeps
+6fcdb9d	Replace the direction table by a tagged one
+2f86b80	Let a fetch span two lines
+d7e3c50	Try a window twice as large
+0b7d363	Count cycles from raw per cycle conditions
+d366da1	Make the core four wide
+3d27f45	Explain why wider fetch misses more branches
+ec44fa9	Keep the history of each slot as a candidate
+f8c17dc	Try four integer units
+33d0469	Choose the best design
+2d3f71b	Stop a committed store matching a reused tag
+6cd4a8e	Check all designs again after the queue fix
+bf5542e	Add cycle accounting and event counters
+90691af	Add trace samples of both cores
+be87ce7	Number the trace samples from the cut
+40d8ea4	Fix four core bugs and add test scripts
+985fdf4	Pass the unit tests on the fixed design
+b779048	Set the schedule up to the design freeze
+082961f	Put cache lines in block memory
+21c531f	Compare the queue entries in trees
+b560db1	Keep the register file in distributed memory
+245cb41	Keep the dependence predictor in memory
+207f9c0	Keep cache valid bits in the tag memories
+c2d9821	Keep the free list in memory as a queue
+2d78647	Wait for the tables to be set after reset
+979a693	Make the three wide design the best one
+7b12920	Add a place and route script
+a312838	Report area and timing of the three designs
+a5a53a2	Tick the exit criteria of the cost milestone
+33f4e74	Name the three wide design as the best one
+54793c0	Start cutting long single cycle chains
+2daf8de	Cut two chains: freed registers and cache bits
+cf1dba4	Cut the chain of a load waiting on a store
+16f9bec	Train the predictor a cycle after write-back
+f6e4b97	Start the development log
+fba5893	Update the log on every working day
+8510835	Correct the video length in the documents
+98f1a0b	Aim the clock work at the reference throughput
+14feab7	Add tests for the timing cuts
+6a05398	Allow the deeper front end to be faster
+3aa1b9c	Compare cache tags in the cycle after the request
+97518e3	Order the next timing steps
+361b9b2	Add four timing cuts that keep every cycle
+5847b57	Record the decision on a deeper load pipeline
+073c59c	Check the flush of a violation a cycle later
+8a126d8	Record two ideas of our own to try
+e4b0755	Move the project into the Lab fork

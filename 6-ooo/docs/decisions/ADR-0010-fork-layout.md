@@ -23,3 +23,16 @@ submitted. Lab 3 was submitted on 2026-12-22; the fork has a branch `ooo` for th
 - One repository to build, test and publish; the spec's paths hold.
 - The sbt project stays a build of its own inside `6-ooo/` until it is joined to the fork's root build (a later decision).
 - Every new commit follows the fork's hooks: hash chain, message rules.
+
+## How the replay was done (2026-12-22)
+
+- [`scripts/replay-standalone.py`](../../scripts/replay-standalone.py) with the subjects in
+  [`scripts/replay-subjects.tsv`](../../scripts/replay-subjects.tsv): 191 commits (the 190 above and the commit of D-126 itself) on
+  top of the fork's `08e310b`.
+- Each body names the original commit and quotes its whole message, indented, instead of an `Imported-from:` trailer. The original
+  `Co-authored-by:` trailers are kept unchanged (Claude Opus 5.5: 89, Cursor: 92, Grok Build: 10), so the record of AI use survives
+  the move. A first replay that quoted only the subject and dropped these trailers was discarded before anything was pushed.
+- Checked: the tree at `6-ooo/` of each replayed commit equals its original's tree, nothing outside `6-ooo/` changes, every message
+  passes `scripts/commit-msg.hook --stored`, and `scripts/chain.sh verify` accepts the chain.
+- Build outputs and clones that git ignores (`build/`, `comparison/raw/`, `third_party/rsd`, `third_party/riscv-isa-sim`,
+  `third_party/embench-iot`, `third_party/konata`) were moved into `6-ooo/`; the old paths are symbolic links to them.
