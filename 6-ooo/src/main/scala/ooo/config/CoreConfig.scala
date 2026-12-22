@@ -34,6 +34,10 @@ case class CoreConfig(
     // The load that asks the D$ is chosen a cycle ahead (D-125): the one whose address came in the last cycle if it may
     // start, else the one picked in the last cycle from those that could start then, with their addresses in registers.
     pickAhead: Boolean = false,
+    /** The load that reads the D$ comes from registers only (D-138): the one that executed in the last cycle, or one
+      * chosen from the LQ in the last cycle; nothing of the LQ entries is between them and the D$. Needs one load lane
+      * and the D$ (otherwise off). */
+    loadFromReg: Boolean = true,
     // A register between the core's device port and the devices (one more cycle for a device access).
     devReqRegister: Boolean = true, // D-136: on by default (a device access takes a cycle more)
     // Front end

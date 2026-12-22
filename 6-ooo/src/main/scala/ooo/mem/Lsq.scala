@@ -113,6 +113,7 @@ object Lsq {
     d.full             := false.B
     d.mshrValid.foreach(_ := false.B)
     d.mshrHasLine.foreach(_ := false.B)
+    d.mshrHasLineNext.foreach(_ := false.B)
     l.io.dcStore.done  := false.B
   }
 }
@@ -351,12 +352,16 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   // of the last cycle (D-120: the search from the SQ head was on the slowest path). A load has its address a few cycles
   // after its entry is allocated, so the bit is current by then; when a store gets its address, a waiting load can
   // start a cycle later than before.
-  val blockedByStoreR = RegNext(VecInit(lq.map(le => anyUnknown && AgeTag.isOlder(unknownTag, le.robTag, c.robTagBits))))
+  val blockedNow      = VecInit(lq.map(le => anyUnknown && AgeTag.isOlder(unknownTag, le.robTag, c.robTagBits)))
+  val blockedByStoreR = RegNext(blockedNow)
 
   // Not gated by flushTag: the core drops a response whose load is flushed in the same cycle.
+  // With loadFromReg the choice for the next cycle is made from this cycle's state, so a load starts in the same cycle as
+  // without it (it ends in a register, not at the D$).
+  val lfrEarly = c.loadFromReg && dcache && !deep && !c.fwdOnHit && c.loadIssueWidth == 1
   val lqStartVec = VecInit((0 until c.lqEntries).map { li =>
     val le = lq(li)
-    val blockedByStore = blockedByStoreR(li)
+    val blockedByStore = if (lfrEarly) blockedNow(li) else blockedByStoreR(li)
     // A device load starts only when it was renamed serialized (D-092: one that was not is fetched again
     // from the ROB head), as the ROB head, with no older store left, so it is never on a wrong path and
     // sees every older device store done. The stores older than the ROB head are the committed ones, at the SQ's head.
@@ -364,8 +369,9 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     val devOk = le.robTag === io.robHeadTag && !olderStore
     val mshrWait = if (!dcache) false.B else {
       val d = io.dcLoad
-      (le.own && d.mshrValid(le.ownId) && !d.mshrHasLine(le.ownId)) ||
-      (le.wConf && d.mshrValid(le.wConfId) && !(le.wConfLine && d.mshrHasLine(le.wConfId))) ||
+      val has = if (lfrEarly) d.mshrHasLineNext else d.mshrHasLine // with loadFromReg it starts in the next cycle
+      (le.own && d.mshrValid(le.ownId) && !has(le.ownId)) ||
+      (le.wConf && d.mshrValid(le.wConfId) && !(le.wConfLine && has(le.wConfId))) ||
       (le.wFull && d.mshrValid.asUInt.andR)
     }
     le.valid && le.addrValid && !le.done && !(le.mdpWait && blockedByStore) && !mshrWait &&
@@ -374,30 +380,45 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   })
 
   // pickAhead (D-125): which load asks, and its address, tag and size, from registers.
-  val pa = c.pickAhead
+  // loadFromReg (D-138): the same, and whether each of them may start is decided when it is chosen, not in the cycle it
+  // reads the D$.
+  val lfr = c.loadFromReg && dcache && !deep && !fh && c.loadIssueWidth == 1
+  val pa  = c.pickAhead || lfr
   require(!pa || (dcache && !deep && c.loadIssueWidth == 1), "pickAhead needs the D$, one load lane and not deepLoad")
   class Pick extends Bundle {
-    val idx  = UInt(lqIdxBits.W)
-    val addr = UInt(32.W)
-    val tag  = UInt(c.robTagBits.W)
-    val size = UInt(2.W)
-    val dev  = Bool()
+    val idx      = UInt(lqIdxBits.W)
+    val addr     = UInt(32.W)
+    val tag      = UInt(c.robTagBits.W)
+    val size     = UInt(2.W)
+    val dev      = Bool()
+    val prd      = UInt(c.prfIdxBits.W)
+    val hasRd    = Bool()
+    val unsigned = Bool()
   }
   val freshV = RegInit(false.B) // the load whose address came in the last cycle
   val fresh  = Reg(new Pick)
   val retryV = RegInit(false.B) // picked in the last cycle from the others that could start
   val retry  = Reg(new Pick)
-  val freshOk  = freshV && lqStartVec(fresh.idx)
-  val retryOk  = retryV && lqStartVec(retry.idx)
+  // (with loadFromReg both were checked when chosen; what can change in between makes it miss again at worst)
+  val freshOk  = if (lfr) freshV else freshV && lqStartVec(fresh.idx)
+  val retryOk  = if (lfr) retryV else retryV && lqStartVec(retry.idx)
+  // with loadFromReg the older of the two starts (decided when they were chosen); the other starts later from the LQ
+  val retryFirst = RegInit(false.B)
+  val useFresh   = if (lfr) freshOk && !(retryOk && retryFirst) else freshOk
   val pickE    = WireInit(lq(PriorityEncoder(lqStartVec)))
-  val pickIdx  = if (pa) Mux(freshOk, fresh.idx, retry.idx) else PriorityEncoder(lqStartVec)
+  val pickIdx  = if (pa) Mux(useFresh, fresh.idx, retry.idx) else PriorityEncoder(lqStartVec)
   if (pa) {
-    val p = Mux(freshOk, fresh, retry)
+    val p = Mux(useFresh, fresh, retry)
     pickE.addr   := p.addr
     pickE.robTag := p.tag
     pickE.size   := p.size
+    if (lfr) {
+      pickE.prd      := p.prd
+      pickE.hasRd    := p.hasRd
+      pickE.unsigned := p.unsigned
+    }
   }
-  val pickDevR = Mux(freshOk, fresh.dev, retry.dev)
+  val pickDevR = Mux(useFresh, fresh.dev, retry.dev)
   val canStart = (if (pa) freshOk || retryOk else lqStartVec.asUInt.orR) && !waitValid && !(if (deep) io.respHoldNext else io.respHold) &&
     !(if (fh) lateV else false.B) // the answer of this cycle is the late load's
 
@@ -432,7 +453,15 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     else canStart && !pickDev && rdNow
   )
   val respIdx  = if (deep) Mux(waitValid, waitIdx, mt1Idx) else if (fh) Mux(waitValid, waitIdx, Mux(lateV, lateIdx, pickIdx)) else activeIdx
-  val respLoad = lq(respIdx)
+  val respLoad = WireInit(lq(respIdx))
+  if (lfr) when(!waitValid) { // the load that starts and answers now: from the registers
+    respLoad.robTag   := pickE.robTag
+    respLoad.prd      := pickE.prd
+    respLoad.hasRd    := pickE.hasRd
+    respLoad.addr     := pickE.addr
+    respLoad.size     := pickE.size
+    respLoad.unsigned := pickE.unsigned
+  }
   // the load whose bytes are looked for in the SQ: the one that answers, or with deepLoad or fwdOnHit the one that starts
   val cmpLoad  = if (deep || fh) pickE else respLoad
 
@@ -595,7 +624,14 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
 
   if (pa) {
     val le = io.loadExec(0)
-    freshV     := le.valid && !killedNow(le.bits.robTag)
+    // with loadFromReg: what `lqStartVec` would say for its entry in the next cycle. A device load starts from the
+    // others (as the ROB head); one that waits for an older store's address does too.
+    val freshGo = if (!lfr) true.B else !DevPort.isDevice(le.bits.addr) &&
+      !(le.bits.mdpWait && anyUnknown && AgeTag.isOlder(unknownTag, le.bits.robTag, c.robTagBits))
+    freshV     := le.valid && !killedNow(le.bits.robTag) && freshGo
+    fresh.prd      := le.bits.prd
+    fresh.hasRd    := le.bits.hasRd
+    fresh.unsigned := le.bits.unsigned
     fresh.idx  := le.bits.idx(lqIdxBits - 1, 0)
     fresh.addr := le.bits.addr
     fresh.tag  := le.bits.robTag
@@ -604,7 +640,11 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     // the others that could start and did not (the fresh one of this cycle is not in the LQ yet)
     val rest = lqStartVec.asUInt & ~Mux(canStart, UIntToOH(pickIdx, c.lqEntries), 0.U)
     val ri   = PriorityEncoder(rest)
-    retryV     := rest.orR
+    retryV     := rest.orR && (if (lfr) !killedNow(lq(ri).robTag) else true.B)
+    retryFirst     := !(le.valid && freshGo) || AgeTag.isOlder(lq(ri).robTag, le.bits.robTag, c.robTagBits)
+    retry.prd      := lq(ri).prd
+    retry.hasRd    := lq(ri).hasRd
+    retry.unsigned := lq(ri).unsigned
     retry.idx  := ri
     retry.addr := lq(ri).addr
     retry.tag  := lq(ri).robTag

@@ -243,6 +243,8 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
     // From the register alone (D-120): an age of 4 or more means the MSHR has had the line for 4 cycles; it can since have
     // gone from `Complete` to `Invalid`, but then it is not valid, and every use is with `mshrValid`.
     io.load.mshrHasLine(m) := lineAge(m)(2)
+    // the same a cycle ahead, for a choice made in this cycle for the next one (D-138)
+    io.load.mshrHasLineNext(m) := lineAge(m)(2) || lineAge(m) === 3.U && hasLine(mshr(m))
   }
 
   // ---- store port ----
@@ -495,6 +497,7 @@ class DCacheLoadPort(idBits: Int, nMshr: Int)(implicit c: CoreConfig) extends Bu
   val full    = Output(Bool())     // missed, no MSHR free: wait until one is
   val mshrValid   = Output(Vec(nMshr, Bool()))
   val mshrHasLine = Output(Vec(nMshr, Bool())) // has had the line for 4 cycles: a waiting load may ask (D-093)
+  val mshrHasLineNext = Output(Vec(nMshr, Bool())) // `mshrHasLine` of the next cycle
   val release = Input(Valid(UInt(idBits.W))) // the load that got MSHR `bits` got its data
 }
 

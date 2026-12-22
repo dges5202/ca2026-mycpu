@@ -348,7 +348,7 @@ class LsqSpec extends AnyFlatSpec with ChiselSim {
       val d = io.dcLoad
       Seq(d.hit, d.alloc, d.conflict, d.conflictSameLine, d.full).foreach(_.poke(false.B))
       Seq(d.data, d.allocId, d.conflictId).foreach(_.poke(0.U))
-      d.mshrValid.foreach(_.poke(false.B)); d.mshrHasLine.foreach(_.poke(false.B))
+      d.mshrValid.foreach(_.poke(false.B)); d.mshrHasLine.foreach(_.poke(false.B)); d.mshrHasLineNext.foreach(_.poke(false.B))
       io.dcStore.done.poke(false.B) // the D$ does not take the store
 
       var nextIdx = 0 // the SQ entry the store gets (D-135: the core carries it with the op)
