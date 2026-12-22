@@ -1930,3 +1930,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Work on a local branch `ftq` of the fork, not on `ooo`; nothing is pushed. Kept only if IPC × Fmax is better, measured and checked as in D-122.
 - Proposed by / decided by: proposal by Claude Code; decided by the student.
 - Affects: `frontend/` (fetch, branch predictor), `mem/Lsq`, `Core`, `config/CoreConfig`.
+
+## D-130: measure a 2-wide TAGE configuration and compare the area with RSD module by module
+
+- Date: 2026-12-22
+- Status: Decided
+- Area: evaluation (D-119, D-122)
+- Context: a review by another AI tool (Gemini, pasted by the student) of the first `m9-vivado.md` proposed five changes. Two were already done (the I$ NRU update a cycle later; the violation's pc read a cycle later), the table placement in LUT RAM is deliberate (asynchronous reads keep the cycles). Two were not done: a module-by-module area comparison of `RsdMatched` with RSD (`report_utilization -hierarchical`), and a 2-wide TAGE configuration as a possible better fit for the xc7z020. 2-wide TAGE had a lower CoreMark IPC in M7 (`Tage` 1.110 against 1.1976 for `TageWidth3Alu3Slot`), so it wins on IPC × Fmax only above about 54.7 MHz (18.3 ns).
+- Options considered (Claude Code): measure the 2-wide configuration (`TageCrossLineSlot`: the best configuration with one lane and one int ALU fewer) after the running measurement, and do the area comparison.
+- Decision: do both (student: 「可以」).
+- Proposed by / decided by: proposal by Claude Code; decided by the student.
+- Affects: `comparison/results/m9-vivado.md`; possibly the choice of the best configuration (D-119), which would be a new decision.
