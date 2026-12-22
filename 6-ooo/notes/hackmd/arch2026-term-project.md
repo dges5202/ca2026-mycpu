@@ -230,3 +230,10 @@ Entries are in date order; the newest is at the end.
 | `TageWidth3Alu3Slot` | 20.36 ns | 49.1 | 41,692 | 1.1864 | 58.3 | 86 % (82 % this morning) |
 
 - None is above RSD yet. The 3-wide's slowest path is now the I$ (last address → line RAM address), not the load. In `RsdMatched` several families sit at 16.4 to 17.0 ns: the choice of the retried load from the store state, the age comparison for the oldest fault in the ROB, the store-forward check of the load in MA, the issue queue to wakeup, and the front end. Next: cut these one at a time, measuring all three configurations each time.
+- More cuts the same evening, each keeping every cycle on all 19 programs, each checked against Spike, the unit tests and co-simulation:
+  - 3-wide: the history of each fetch slot takes the slots before it as valid (when a slot is valid, all before it are; when it is not, its prediction is unused), so the I$ hit of a second line is no longer on the way from the history to the TAGE index and the next fetch address. `TageWidth3Alu3Slot` 20.36 → 18.64 ns (53.7 MHz), throughput 63.7, 94 % of RSD.
+  - ROB: the oldest fault is chosen by comparing every pair at once instead of a chain of compares.
+  - LSQ: "an older store has no address yet" is kept as one bit for each pair of load and store, written when the load is allocated and cleared when the store gets its address, instead of a search from the SQ head.
+  - LSQ: an ordering violation is reported from MA instead of MT (the compares are kept in registers, the oldest violating load is found in the next cycle), and the core takes it one stage later, so it is acted on in the same cycle.
+  - `RsdMatched`: **16.61 ns, 60.2 MHz** (17.13 before these, 21.12 this morning), throughput 0.9646 × 60.2 = 58.1, 86 % of RSD. The LSQ families are down to 15.5 ns; the slowest are now the issue queue and replay queue to the register ready bits (16.5 ns) and the front end (15.7 ns).
+- Tried and not kept: computing the next fetch address for both cases of the second line's hit (four fewer logic levels, but that run was 2 ns slower everywhere on the chip).
