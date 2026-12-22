@@ -109,11 +109,13 @@ RSD's modules are pipeline stages; they are summed here by function. LUTs (logic
 | D$ | 1,387 | 4,111 | +2,724 | ours: dirty (2 x 256) and LRU (256) bits in flip-flops, each read through a 256-way multiplexer; tags in LUT RAM with four read ports. RSD: tags and data in BRAM (21 RAMB18) |
 | front end and rename | 3,170 | 5,042 | +1,872 | ours: predictor tables in LUT RAM (1,118); I$ tags in LUT RAM. RSD: in BRAM, the address a cycle earlier |
 | PRF and ready bits | 2,883 | 4,443 | +1,560 | ours: ready, valid and zero bits per register in flip-flops, every write port compared with every register; write bypass in the read. RSD: one ready bit in LUT RAM, a separate bypass network |
-| multiplier and divider | 603 | 1,874 | +1,271 | ours: 1,149 LUTs and 4 DSPs for the multiplier (one register stage around the 33 x 33 product, so the DSP pipeline registers are not used). RSD: 47 LUTs and 3 DSPs |
+| multiplier and divider | 603 | 1,874 | +1,271 | not the multiplier: of the 1,149 LUTs under `mul`, 723 choose the writeback data of the core, 339 are the live value table of the PRF, 86 the ROB busy bits; the multiplier is about 130 LUTs and 4 DSPs (RSD: 47 LUTs and 3 DSPs) |
 | issue queue, scheduler, replay | 3,736 | 4,362 | +626 | about the same |
 | total | 20,425 | 32,951 | +12,526 | |
 
-The out-of-order core itself (issue queue and scheduling) is about the same size; the difference is in how state is stored around
+Vivado moves logic across module boundaries when it optimizes, so a module's count holds some logic of its neighbours: the
+counts are a guide, checked by what a change saves (the multiplier row above was checked cell by cell). The out-of-order core
+itself (issue queue and scheduling) is about the same size; the difference is in how state is stored around
 it. Order of the next changes (D-137): the D$ dirty and LRU bits, the multiplier, the ROB status, all without changing cycles; then
 measure before deciding on the LSQ.
 
