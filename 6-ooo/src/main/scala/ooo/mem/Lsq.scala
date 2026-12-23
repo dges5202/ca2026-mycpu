@@ -25,6 +25,7 @@ class LqEntry(implicit c: CoreConfig) extends Bundle {
   val prd       = UInt(c.prfIdxBits.W)
   val hasRd     = Bool()
   val addr      = UInt(32.W)
+  val dev       = Bool() // DevPort.isDevice(addr), found when the address is written
   val size      = UInt(2.W)
   val unsigned  = Bool()
   val serial    = Bool() // renamed serialized after a refetch: may access a device (D-092)
@@ -394,7 +395,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
       (le.wFull && d.mshrValid.asUInt.andR)
     }
     le.valid && le.addrValid && !le.done && !(le.mdpWait && blockedByStore) && !mshrWait &&
-      !(DevPort.isDevice(le.addr) && !(le.serial && devOk)) && !(waitValid && waitIdx === li.U) &&
+      !(le.dev && !(le.serial && devOk)) && !(waitValid && waitIdx === li.U) &&
       !(if (deep) mt1V && mt1Idx === li.U else false.B)
   })
 
@@ -650,8 +651,9 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     { val e = lq(headIdx); headIs && e.addrValid && !e.done && p(e) }
   io.forwarded := respFire && (if (deep) mt1Fwd && !waitValid else if (fh) lateV && !waitValid else allFwd)
   io.askMissed := { val e = lq(io.askIdx(lqIdxBits - 1, 0)); e.valid && e.robTag === io.askTag && (e.own || e.wConf || e.wFull) }
-  io.headMiss := headLoad(e => !DevPort.isDevice(e.addr) && (e.own || e.wConf || e.wFull))
-  io.headDev  := headLoad(e => DevPort.isDevice(e.addr))
+  io.headMiss := headLoad(e => !e.dev && (e.own || e.wConf || e.wFull))
+  io.headDev  := headLoad(e => e.dev)
+  for (e <- lq) assert(!(e.valid && e.addrValid) || e.dev === DevPort.isDevice(e.addr), "LQ device bit")
   io.lqFull   := lqCount > (c.lqEntries - c.renameWidth).U
   io.sqFull   := sqCount > (c.sqEntries - c.renameWidth).U
 
@@ -724,7 +726,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     retry.addr := lq(ri).addr
     retry.tag  := lq(ri).robTag
     retry.size := lq(ri).size
-    retry.dev  := DevPort.isDevice(lq(ri).addr)
+    retry.dev  := lq(ri).dev
     if (lfr) {
       val enqM = storeEnqMask.reduce(_ | _)
       def olderRow(tag: UInt): UInt = VecInit(sq.map(e => AgeTag.isOlder(e.robTag, tag, c.robTagBits))).asUInt & ~enqM
@@ -788,6 +790,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
         lq(i).prd       := le.bits.prd
         lq(i).hasRd     := le.bits.hasRd
         lq(i).addr      := le.bits.addr
+        lq(i).dev       := DevPort.isDevice(le.bits.addr)
         lq(i).size      := le.bits.size
         lq(i).unsigned  := le.bits.unsigned
         lq(i).serial    := le.bits.serial
