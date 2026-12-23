@@ -266,6 +266,33 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     }
   }
 
+  // With one store port the store data is kept in LUT RAM, not in the entries' flip-flops: once as written, read for the
+  // head and at commit, and once for each byte lane of the word, as that lane is written (the byte of a byte store, the
+  // half of a half store), read for forwarding at the store each lane chose. The data of an entry is read only once its
+  // address is valid, which comes with the data.
+  private val lutData = c.storeIssueWidth == 1
+  def laneByte(d: UInt, size: UInt, l: Int): UInt = {
+    val b = (0 until 4).map(i => d(8 * i + 7, 8 * i))
+    MuxLookup(size, b(0))(Seq(1.U -> b(l % 2), 2.U -> b(l)))
+  }
+  val fwdIdx = Wire(Vec(4, UInt(sqIdxBits.W)))
+  val (rawRd, laneRd) = if (!lutData) (Seq.empty[UInt], Seq.empty[UInt]) else {
+    val si  = stg(0).idx(sqIdxBits - 1, 0)
+    val raw = Wire(Valid(new LutRamWrite(c.sqEntries, 32)))
+    raw.valid     := applyV(0)
+    raw.bits.addr := si
+    raw.bits.data := stg(0).data
+    val rr = LutRam(c.sqEntries, 32, sqHead +: (0 until c.commitWidth).map(s => io.commit(s).bits.lsqIdx(sqIdxBits - 1, 0)), raw, clock)
+    val lr = (0 until 4).map { l =>
+      val w = Wire(Valid(new LutRamWrite(c.sqEntries, 8)))
+      w.valid     := applyV(0)
+      w.bits.addr := si
+      w.bits.data := laneByte(stg(0).data, stg(0).size, l)
+      LutRam(c.sqEntries, 8, Seq(fwdIdx(l)), w, clock).head
+    }
+    (rr, lr)
+  }
+
   for (s <- 0 until c.commitWidth) {
     val cm = io.commit(s)
     // the store's own entry, from the ROB (D-135: was a search by ROB tag)
@@ -274,7 +301,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     assert(!isSt || isStoreOf(ce, cm.bits.robTag), "a committed store whose SQ entry is not its own")
     io.commitStore(s).valid      := isSt && ce.addrValid
     io.commitStore(s).bits.addr  := ce.addr
-    io.commitStore(s).bits.data  := ce.data
+    io.commitStore(s).bits.data  := (if (lutData) rawRd(1 + s) else ce.data)
     io.commitStore(s).bits.bytes := nBytes(ce.size)
     when(isSt) {
       sq(cm.bits.lsqIdx(sqIdxBits - 1, 0)).committed := true.B
@@ -282,6 +309,8 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   }
 
   val headStore = sq(sqHead)
+  val headData  = if (lutData) rawRd.head else headStore.data
+  if (lutData) assert(!(headStore.valid && headStore.addrValid) || headData === headStore.data, "SQ data RAM")
   // The address of the head store is kept in a register, written with the next value of the entry that is the head in
   // the next cycle, so the D$ tag read of the drain starts from a register and not from a choice among the entries.
   val headAddr = RegInit(0.U(32.W))
@@ -298,10 +327,10 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   val stOff = headAddr(2, 0)
   io.dcStore.req.valid     := drainV && !headDev && dcache.B
   io.dcStore.req.bits.addr := headAddr
-  io.dcStore.req.bits.data := (headStore.data.pad(64) << (stOff << 3))(63, 0)
+  io.dcStore.req.bits.data := (headData.pad(64) << (stOff << 3))(63, 0)
   io.dcStore.req.bits.mask := (MuxLookup(headStore.size, 1.U(8.W))(Seq(0.U -> 1.U(8.W), 1.U -> 3.U(8.W), 2.U -> 15.U(8.W))) << stOff)(7, 0)
   io.dmemWrite.addr := headAddr
-  io.dmemWrite.data := headStore.data
+  io.dmemWrite.data := headData
   io.dmemWrite.size := headStore.size
   when(doDrain) {
     sq(sqHead).valid := false.B
@@ -470,7 +499,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   io.dev.req.valid      := drainDevV || devLoadV
   io.dev.req.bits.addr  := Mux(drainDevV, headAddr, pickE.addr)
   io.dev.req.bits.write := drainDevV
-  io.dev.req.bits.data  := headStore.data
+  io.dev.req.bits.data  := headData
   io.dev.req.bits.size  := Mux(drainDevV, headStore.size, pickE.size)
 
   // Latency 0: respValid same cycle as canStart. Latency N: after waitValid. A device read always waits.
@@ -570,12 +599,13 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   val sqLanes  = sq.map(e => lanes(e.addr, e.size))
   val laneHits = VecInit((0 until 4).map(l => sqOlder & VecInit(sqLanes.map(_(l))).asUInt))
   val fwdHits  = VecInit(laneHits.map(_.orR))
-  val fwdBytes = VecInit((0 until 4).map { l =>
-    Mux1H(lastFrom(laneHits(l), sqHead), sq.map { e =>
-      val b = (0 until 4).map(i => e.data(8 * i + 7, 8 * i))
-      MuxLookup(e.size, b(0))(Seq(1.U -> b(l % 2), 2.U -> b(l)))
-    })
-  })
+  val fwdOh    = (0 until 4).map(l => lastFrom(laneHits(l), sqHead))
+  val fwdFF    = VecInit((0 until 4).map(l => Mux1H(fwdOh(l), sq.map(e => laneByte(e.data, e.size, l)))))
+  for (l <- 0 until 4) fwdIdx(l) := OHToUInt(fwdOh(l))
+  val fwdBytes = if (!lutData) fwdFF else {
+    for (l <- 0 until 4) assert(!fwdHits(l) || laneRd(l) === fwdFF(l), "SQ lane RAM")
+    VecInit(laneRd)
+  }
   allFwd := (lanes(cmpLoad.addr, cmpLoad.size) & ~fwdHits.asUInt) === 0.U
   if (deep) {
     mt1V   := canStart && !pickDev
