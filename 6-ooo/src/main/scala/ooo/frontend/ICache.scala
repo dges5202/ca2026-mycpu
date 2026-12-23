@@ -3,7 +3,7 @@ package ooo.frontend
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{BlockRam, LineMemPort, LutRam, LutRamWrite}
+import ooo.common.{BlockRam, LineMemPort, LutRam, LutRamWrite, XorRam}
 import ooo.config.CoreConfig
 import ooo.mem.{CacheFlushPort, MemEntryReq, MemEntryResp}
 
@@ -53,7 +53,12 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   def setOf(a: UInt): UInt = a(setBits + offBits - 1, offBits)
   def tagOf(a: UInt): UInt = a(31, setBits + offBits)
 
-  val nru = RegInit(VecInit(Seq.fill(sets)(0.U(ways.W)))) // RSD NRUAccessStatePath: one bit per way
+  // RSD NRUAccessStatePath: one bit per way, in LUT RAM (D-137), written by each line that hits, read for the miss
+  val nruAddr = Wire(Vec(c.fetchMaxLines, UInt(setBits.W)))
+  val nruW    = Wire(Vec(c.fetchMaxLines, Valid(new LutRamWrite(sets, ways))))
+  nruW.foreach(_ := DontCare)
+  nruW.foreach(_.valid := false.B)
+  val nruRef  = RegInit(VecInit(Seq.fill(sets)(0.U(ways.W)))) // for the assertion only
 
   object Phase extends ChiselEnum {
     val Reset, Read, MissReq, MissRecv, MissWrite, FlushPrepare, FlushProcessing, FlushComplete = Value
@@ -141,7 +146,17 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
     val set = s | UIntToOH(w, ways)
     Mux(set.andR, UIntToOH(w, ways), set)
   }
-  when(lastV && arrHit)(nru(setOf(lastA)) := nruUpdate(nru(setOf(lastA)), hitWay))
+  val nruRd = XorRam(sets, ways, nruAddr :+ missSet, nruW, clock, Some((sweep, rstIndex)))
+  for (k <- 0 to c.fetchMaxLines) {
+    val a = if (k < c.fetchMaxLines) nruAddr(k) else missSet
+    assert(sweep || nruRd(k) === nruRef(a), "I$ NRU RAM")
+  }
+  assert(!(sweep && nruW.map(_.valid).reduce(_ || _)), "I$ NRU written while it is cleared")
+  nruAddr(0)        := setOf(lastA)
+  nruW(0).valid     := lastV && arrHit
+  nruW(0).bits.addr := setOf(lastA)
+  nruW(0).bits.data := nruUpdate(nruRd(0), hitWay)
+  when(lastV && arrHit)(nruRef(setOf(lastA)) := nruUpdate(nruRef(setOf(lastA)), hitWay))
 
   // ---- the lines after it, for a fetch that crosses (`fetchMaxLines` > 1, not RSD) ----
   // Each one is a second read port, always of another set. It comes along if it hits and the ones before it do;
@@ -157,7 +172,11 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
     io.fetch.more(k - 1)     := before
     io.fetch.moreData(k - 1) := Mux1H(hitK, rams.map(_.b.rdata))
     io.fetch.moreSerial(k - 1) := Mux1H(hitK, rams.map(r => Fetch.serialBits(r.b.rdata, c.wordsPerLine)))
-    when(before)(nru(setOf(a)) := nruUpdate(nru(setOf(a)), PriorityEncoder(hitK)))
+    nruAddr(k)        := setOf(a)
+    nruW(k).valid     := before
+    nruW(k).bits.addr := setOf(a)
+    nruW(k).bits.data := nruUpdate(nruRd(k), PriorityEncoder(hitK))
+    when(before)(nruRef(setOf(a)) := nruUpdate(nruRef(setOf(a)), PriorityEncoder(hitK)))
   }
 
   // ---- miss handling (RSD phases) ----
@@ -166,7 +185,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   io.mem.bits.write := false.B
   io.mem.bits.data  := 0.U
 
-  val evictOh = { val s = nru(missSet); ((s | (s + 1.U)) ^ s)(ways - 1, 0) } // RSD DecideWayToEvictByNRUState
+  val evictOh = { val s = nruRd(c.fetchMaxLines); ((s | (s + 1.U)) ^ s)(ways - 1, 0) } // RSD DecideWayToEvictByNRUState
   fill.foreach(_ := false.B)
   switch(phase) {
     is(Phase.Read) {
@@ -214,7 +233,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
       }
     }
     is(Phase.FlushProcessing) {
-      nru(rstIndex) := 0.U
+      nruRef(rstIndex) := 0.U
       rstIndex      := rstIndex + 1.U
       when(rstIndex.andR)(phase := Phase.FlushComplete)
     }
