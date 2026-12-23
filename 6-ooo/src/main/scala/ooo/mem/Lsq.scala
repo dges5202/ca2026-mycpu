@@ -281,25 +281,33 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   }
 
   val headStore = sq(sqHead)
-  val headDev   = DevPort.isDevice(headStore.addr)
+  // The address of the head store is kept in a register, written with the next value of the entry that is the head in
+  // the next cycle, so the D$ tag read of the drain starts from a register and not from a choice among the entries.
+  val headAddr = RegInit(0.U(32.W))
+  def addrNext(j: UInt): UInt = (0 until c.storeIssueWidth).foldLeft(sq(j).addr) { (a, p) =>
+    Mux(applyV(p) && stg(p).idx(sqIdxBits - 1, 0) === j, stg(p).addr, a)
+  }
+  val headDev   = DevPort.isDevice(headAddr)
   // A committed store to a device goes out on the device port, and waits there until it is taken.
   val drainV    = headStore.valid && headStore.committed && headStore.addrValid
   val drainDevV = drainV && headDev
   val doDrain   = drainV && Mux(headDev, io.dev.req.ready, if (dcache) io.dcStore.done else true.B)
   io.dmemWrite.en   := doDrain && !headDev && (!dcache).B
   // D$: the store at the head asks until it is done (written on a hit, merged and filled on a miss)
-  val stOff = headStore.addr(2, 0)
+  val stOff = headAddr(2, 0)
   io.dcStore.req.valid     := drainV && !headDev && dcache.B
-  io.dcStore.req.bits.addr := headStore.addr
+  io.dcStore.req.bits.addr := headAddr
   io.dcStore.req.bits.data := (headStore.data.pad(64) << (stOff << 3))(63, 0)
   io.dcStore.req.bits.mask := (MuxLookup(headStore.size, 1.U(8.W))(Seq(0.U -> 1.U(8.W), 1.U -> 3.U(8.W), 2.U -> 15.U(8.W))) << stOff)(7, 0)
-  io.dmemWrite.addr := headStore.addr
+  io.dmemWrite.addr := headAddr
   io.dmemWrite.data := headStore.data
   io.dmemWrite.size := headStore.size
   when(doDrain) {
     sq(sqHead).valid := false.B
     sqHead           := sqHead + 1.U
   }
+  headAddr := Mux(doDrain, addrNext(sqHead + 1.U), addrNext(sqHead))
+  assert(!headStore.addrValid || headAddr === headStore.addr, "SQ head address register")
 
   when(io.flushTag.valid) {
     for (i <- 0 until c.sqEntries) {
@@ -459,7 +467,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   val rdNow    = if (fh) io.dcLoad.hit else if (dcache) io.dcLoad.hit || allFwd else io.dmemRead.respValid
 
   io.dev.req.valid      := drainDevV || devLoadV
-  io.dev.req.bits.addr  := Mux(drainDevV, headStore.addr, pickE.addr)
+  io.dev.req.bits.addr  := Mux(drainDevV, headAddr, pickE.addr)
   io.dev.req.bits.write := drainDevV
   io.dev.req.bits.data  := headStore.data
   io.dev.req.bits.size  := Mux(drainDevV, headStore.size, pickE.size)
