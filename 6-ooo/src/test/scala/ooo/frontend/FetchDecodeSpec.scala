@@ -76,6 +76,7 @@ class FetchDecodeSpec extends AnyFlatSpec with ChiselSim {
       fetch.io.redirect := io.redirect
       fetch.io.serialNext := false.B
       fetch.io.predTaken.foreach(_ := false.B)
+      fetch.io.predTakenRaw.foreach(_ := false.B)
       fetch.io.predTarget.foreach(_ := 0.U)
       io.deq <> fetch.io.deq
     }) { dut =>

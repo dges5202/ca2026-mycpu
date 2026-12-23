@@ -19,6 +19,7 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
     val ghRestoreShift = Input(Bool())      // `ghRestore` is an EX mispredict (`ghShiftOnRestore`)
     val predValid  = Output(Vec(n, Bool()))
     val predTaken  = Output(Vec(n, Bool()))
+    val predTakenRaw = Output(Vec(n, Bool())) // `predTaken` without `lookupEn`
     val predTarget = Output(Vec(n, UInt(32.W)))
     val isCond     = Output(Vec(n, Bool()))
     val phtPrev    = Output(Vec(n, UInt(2.W)))
@@ -46,6 +47,8 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
     io.isCond(i)     := tables.io.isCond(i)
     io.predTarget(i) := tables.io.target(i)
     io.predTaken(i)  := tables.io.hit(i) &&
+      Mux(tables.io.isCond(i) || c.gateUncondByPht.B, tables.io.predTaken(i), true.B)
+    io.predTakenRaw(i) := tables.io.rawHit(i) &&
       Mux(tables.io.isCond(i) || c.gateUncondByPht.B, tables.io.predTaken(i), true.B)
     io.phtPrev(i) := tables.io.phtPrev(i)
     io.phtIdx(i)  := tables.io.phtIdx(i)

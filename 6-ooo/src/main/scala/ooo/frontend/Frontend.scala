@@ -129,6 +129,7 @@ class Frontend(implicit c: CoreConfig) extends Module {
   bp.io.ifStallPrev    := RegNext(fetch.io.deq.valid && !fetch.io.deq.ready, false.B)
   bp.io.ghRestoreShift := io.ghRestoreShift
   fetch.io.predTaken  := bp.io.predTaken
+  fetch.io.predTakenRaw := bp.io.predTakenRaw
   fetch.io.predTarget := bp.io.predTarget
 
   bp.io.ghRestore  := io.ghRestore

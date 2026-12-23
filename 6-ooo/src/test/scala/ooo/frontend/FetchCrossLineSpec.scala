@@ -24,6 +24,7 @@ class FetchCacheHarness(image: Seq[Int])(implicit c: CoreConfig) extends Module 
   fetch.io.redirect   := io.redirect
   fetch.io.serialNext := false.B
   fetch.io.predTaken  := io.predTaken
+  fetch.io.predTakenRaw := io.predTaken
   fetch.io.predTarget.foreach(_ := io.predTarget)
   io.deq <> fetch.io.deq
 }

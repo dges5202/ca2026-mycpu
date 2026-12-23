@@ -25,6 +25,8 @@ class Fetch(implicit c: CoreConfig) extends Module {
     val serialNext = Input(Bool())
     val predTaken  = Input(Vec(c.fetchWidth, Bool()))
     val predTarget = Input(Vec(c.fetchWidth, UInt(32.W)))
+    /** `predTaken` with the slot taken as valid: for the next fetch address, which is used only when the group leaves. */
+    val predTakenRaw = Input(Vec(c.fetchWidth, Bool()))
     val deq        = Decoupled(Vec(c.fetchWidth, Valid(new FetchedInst)))
     /** Slots in the fetched line or lines before the prediction and serialization kills (RSD's IF lanes). */
     val lineValid  = Output(Vec(c.fetchWidth, Bool()))
@@ -133,12 +135,24 @@ class Fetch(implicit c: CoreConfig) extends Module {
   io.deq.valid := bufValid
   io.deq.bits  := outGroup
 
-  val takenOh = VecInit((0 until c.fetchWidth).map(i => outGroup(i).valid && io.predTaken(i)))
-  val lastPc  = MuxCase(
-    bufPc,
-    (0 until c.fetchWidth).reverse.map(i => (outGroup(i).valid, outGroup(i).bits.pc))
+  // The next address is used only when the group leaves, so its slots are taken from the buffer as if the line hit:
+  // the I$ hit found in this cycle is not on the way from the line to the next request.
+  val validA = (0 until c.fetchWidth).map(i => bufValidR && (startOff +& i.U) < nWords)
+  val outA   = Wire(Vec(c.fetchWidth, Bool()))
+  var killA: Bool = false.B
+  for (i <- 0 until c.fetchWidth) {
+    if (i > 0) killA = killA || (validA(i - 1) && (io.predTakenRaw(i - 1) || serOp(i - 1))) || serOp(i)
+    outA(i) := validA(i) && !killA
+    assert(!bufValid || (outA(i) === outGroup(i).valid && (outA(i) && io.predTakenRaw(i)) === (outGroup(i).valid && io.predTaken(i))),
+      "fetch slots for the next address")
+  }
+  val takenOh = VecInit((0 until c.fetchWidth).map(i => outA(i) && io.predTakenRaw(i)))
+  // The address after each slot is added from the registers, before the slots are known.
+  val afterLast = MuxCase(
+    bufPc + 4.U,
+    (0 until c.fetchWidth).reverse.map(i => (outA(i), group(i).bits.pc + 4.U))
   )
-  val deqNextPc = Mux(takenOh.asUInt.orR, Mux1H(takenOh, io.predTarget), lastPc + 4.U)
+  val deqNextPc = Mux(takenOh.asUInt.orR, Mux1H(takenOh, io.predTarget), afterLast)
   fetchPc := Mux(flush, io.redirect.target, Mux(io.deq.fire, deqNextPc, pc))
 
   when(!flush && io.deq.fire) {
