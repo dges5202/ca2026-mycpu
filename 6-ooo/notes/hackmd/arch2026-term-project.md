@@ -254,3 +254,16 @@ Entries are in date order; the newest is at the end.
 | `TageWidth3Alu3Slot` | 19.64 ns | 50.9 | 43,860 | 1.1864 | 60.4 | 90 % |
 
 - `Tage` is above RSD for the first time. The 3-wide is 0.55 ns slower than yesterday without a change in its front end; place and route varies by about 1 ns, so this is likely noise. Its slowest path is the fetch PC register to the I$ address, which is the next cut. In `RsdMatched` the slowest families are now the front end (15.6 ns), the replay queue wait check through issue to the register ready bits (15.5 ns) and the front end to the issue queue (15.4 ns); the store-queue path of the load is no longer among the ten slowest.
+- Four more cuts the same day, each keeping every cycle on all 19 programs and passing Spike, the unit tests and co-simulation:
+  - Fetch (when it reads two lines): the address of each slot is kept in a register set with the line, and the TAGE tables fold the history for each count of earlier branches before the BTB answers, so the BTB only picks the index.
+  - Replay queue: the sources of the next head group are compared with the register numbers that become pending or ready when the group is read; only their valid bits are left for the cycle of use.
+  - LSQ: the SQ entries holding the word of each load candidate are found when it is chosen (with the store addresses written in that cycle), so no address compare is left between the choice and the answer.
+  - Fetch: the next fetch address no longer waits for this cycle's I$ hit (it is used only when the group leaves), and the address after each slot is added from registers. The front end loop goes from 26 to 20 logic levels.
+
+| | period | MHz | LUT | CoreMark IPC | throughput | of RSD |
+|---|---:|---:|---:|---:|---:|---:|
+| `RsdMatched` | 15.35 ns | 65.1 | 33,048 | 0.9646 | 62.8 | 93 % |
+| `Tage` | 15.49 ns | 64.6 | 33,863 | 1.0978 | 70.9 | **105 %** |
+| `TageWidth3Alu3Slot` | 17.74 ns | 56.4 | 44,393 | 1.1864 | 66.9 | 99 % |
+
+- The slowest path of `RsdMatched` is now the issue loop itself: the replay queue's pop through the issue queue's choice and payload to the register ready bits (15.4 ns).
