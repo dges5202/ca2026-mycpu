@@ -53,31 +53,39 @@ class Tage(implicit c: CoreConfig) extends Module {
   val baseWr = Wire(Valid(new LutRamWrite(c.tageBaseEntries, 2)))
   val base   = LutRam(c.tageBaseEntries, 2, pcs.map(baseIndex), ResetSweep.write(baseWr, swp, swpIdx, 2), clock, init = 2)
   val tabWr  = c.tageEntries.map(e => Wire(Valid(new LutRamWrite(e, (new TageEntry).getWidth))))
-  // The index of slot i for each number of earlier branches, chosen by that number: the history is folded before the
-  // BTB answers, so only the choice is between the BTB and the table address.
-  def slotPick(i: Int, f: UInt => UInt): UInt =
-    if (c.ghPerSlot && i > 0) {
-      val opt = (0 to i).map(e => f((io.gh << e)(c.historyBits - 1, 0)))
-      MuxLookup(io.earlier(i), opt.head)((1 to i).map(e => e.U -> opt(e)))
-    }
-    else f(slotGh(i))
+  // With a history for each slot, slot i reads the tables once for each number of earlier branches (0 to i), and the
+  // BTB's answer only chooses among the predictions: it is not before the table reads.
+  val opts: Seq[Seq[UInt]] = (0 until n).map(i =>
+    if (c.ghPerSlot && i > 0) (0 to i).map(e => (io.gh << e)(c.historyBits - 1, 0)) else Seq(slotGh(i)))
+  val ports  = (0 until n).flatMap(i => opts(i).map(g => (i, g)))
   val tables = (0 until nT).map { t =>
-    val addr = (0 until n).map(i => slotPick(i, g => index(t, io.lookupPc(i), g))) :+ index(t, u.pc, u.gh)
+    val addr = ports.map { case (i, g) => index(t, io.lookupPc(i), g) } :+ index(t, u.pc, u.gh)
     LutRam(c.tageEntries(t), (new TageEntry).getWidth, addr, ResetSweep.write(tabWr(t), swp, swpIdx), clock)
       .map(_.asTypeOf(new TageEntry))
   }
+  // the update read is the last port
+  def upd(t: Int): TageEntry = tables(t)(ports.length)
 
   for (i <- 0 until n) {
-    var taken: Bool = base(i)(1)
-    var prov: UInt  = 0.U(2.W)
-    for (t <- 0 until nT) {
-      val e   = tables(t)(i)
-      val hit = e.valid && e.tag === slotPick(i, g => tag(t, io.lookupPc(i), g))
-      taken = Mux(hit, e.ctr(2), taken)
-      prov = Mux(hit, (t + 1).U(2.W), prov)
+    val first = ports.indexWhere(_._1 == i)
+    val pred = opts(i).zipWithIndex.map { case (g, e) =>
+      var taken: Bool = base(i)(1)
+      var prov: UInt  = 0.U(2.W)
+      for (t <- 0 until nT) {
+        val en  = tables(t)(first + e)
+        val hit = en.valid && en.tag === tag(t, io.lookupPc(i), g)
+        taken = Mux(hit, en.ctr(2), taken)
+        prov = Mux(hit, (t + 1).U(2.W), prov)
+      }
+      (taken, prov)
     }
-    io.predTaken(i) := taken
-    io.provider(i)  := prov
+    if (pred.length == 1) {
+      io.predTaken(i) := pred.head._1
+      io.provider(i)  := pred.head._2
+    } else {
+      io.predTaken(i) := MuxLookup(io.earlier(i), pred.head._1)((1 until pred.length).map(e => e.U -> pred(e)._1))
+      io.provider(i)  := MuxLookup(io.earlier(i), pred.head._2)((1 until pred.length).map(e => e.U -> pred(e)._2))
+    }
   }
 
   // Every 2^18 cycles all useful bits are cleared, so that old entries can be replaced.
@@ -92,7 +100,7 @@ class Tage(implicit c: CoreConfig) extends Module {
   baseWr.bits.addr := baseIndex(u.pc)
   baseWr.bits.data := step(base(n), u.taken)
   // A table is written by its provider's new counter or by an allocation, never both: that goes to a longer history.
-  val newEnt = tables.map(t => WireDefault(t(n)))
+  val newEnt = (0 until nT).map(t => WireDefault(upd(t)))
   for (t <- 0 until nT) {
     tabWr(t).valid     := false.B
     tabWr(t).bits.addr := index(t, u.pc, u.gh)
@@ -102,7 +110,7 @@ class Tage(implicit c: CoreConfig) extends Module {
 
     val idx = (0 until nT).map(t => index(t, u.pc, u.gh))
     val tg  = (0 until nT).map(t => tag(t, u.pc, u.gh))
-    val ent = tables.map(_(n))
+    val ent = (0 until nT).map(upd)
     val use = (0 until nT).map(t => useful(t)(idx(t)))
     var alt: Bool = base(n)(1) // what the tables with shorter history say
     for (t <- 0 until nT) {
