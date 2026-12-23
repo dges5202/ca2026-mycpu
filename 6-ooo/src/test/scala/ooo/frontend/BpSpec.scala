@@ -98,6 +98,8 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
       dut.io.rasPush.valid.poke(false.B)
       dut.io.rasPush.bits.poke(0.U)
       dut.io.rasPop.poke(false.B)
+      dut.io.lineKeep.poke(true.B)
+      for (v <- Seq(dut.io.nextPcFire, dut.io.nextPcHold, dut.io.slotPc)) v.foreach(_.poke(0.U))
       while (!dut.io.ready.peek().litToBoolean) dut.clock.step() // the tables are set one entry a cycle after reset
       for (u <- dut.io.upd) {
         u.valid.poke(false.B)
@@ -116,6 +118,8 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
       dut.io.upd(1).valid.poke(true.B)
       dut.io.upd(1).bits.pc.poke(0x1004.U)
       dut.io.upd(1).bits.target.poke(0x1900.U)
+      // the tables read a cycle early: the next PCs go in before the clock edge
+      for (v <- Seq(dut.io.nextPcFire, dut.io.nextPcHold, dut.io.slotPc)) { v(0).poke(0x1000.U); v(1).poke(0x1004.U) }
       dut.clock.step(1)
       dut.io.upd.foreach(_.valid.poke(false.B))
       dut.io.lookupEn.foreach(_.poke(true.B))
@@ -198,6 +202,8 @@ class BpSpec extends AnyFlatSpec with ChiselSim {
       dut.io.rasPush.valid.poke(false.B)
       dut.io.rasPush.bits.poke(0.U)
       dut.io.rasPop.poke(false.B)
+      dut.io.lineKeep.poke(true.B)
+      for (v <- Seq(dut.io.nextPcFire, dut.io.nextPcHold, dut.io.slotPc)) v.foreach(_.poke(0.U))
       while (!dut.io.ready.peek().litToBoolean) dut.clock.step() // the tables are set one entry a cycle after reset
       for (u <- dut.io.upd) {
         u.valid.poke(false.B)

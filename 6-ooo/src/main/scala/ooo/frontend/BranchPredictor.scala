@@ -13,6 +13,10 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val lookupPc   = Input(Vec(n, UInt(32.W)))
     val lookupEn   = Input(Vec(n, Bool()))
+    val nextPcFire = Input(Vec(n, UInt(32.W))) // `lookupPc` in the next cycle with `lookupFire`
+    val nextPcHold = Input(Vec(n, UInt(32.W))) // and without
+    val slotPc     = Input(Vec(n, UInt(32.W))) // `lookupPc` in the next cycle without `lineKeep`
+    val lineKeep   = Input(Bool())             // a new line comes to fetch in the next cycle
     val lookupFire = Input(Bool()) // the group leaves fetch this cycle: shift the history once
     val lineValid  = Input(Vec(n, Bool())) // slots of the line before the fetch kills (`ghShiftAfterJump`)
     val ifStallPrev = Input(Bool())         // the group in IF was held last cycle (RSD `regStall`)
@@ -41,6 +45,11 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
   io.ready := tables.io.ready
   tables.io.lookupPc := io.lookupPc
   tables.io.lookupEn := io.lookupEn
+  tables.io.nextPcFire := io.nextPcFire
+  tables.io.nextPcHold := io.nextPcHold
+  tables.io.lookupFire := io.lookupFire
+  tables.io.slotPc     := io.slotPc
+  tables.io.lineKeep   := io.lineKeep
 
   for (i <- 0 until n) {
     io.predValid(i)  := tables.io.hit(i)
@@ -84,6 +93,7 @@ class BranchPredictor(implicit c: CoreConfig) extends Module {
   }
   val (g, any) = shifted(tables.io.ghOut)
   tables.io.ghSpecValid := io.lookupFire && any
+  tables.io.ghSpecAny   := any
   tables.io.ghSpecNext  := g
   // RSD restores the history at the mispredicted branch's WB and redirects fetch one cycle later; the group
   // in IF in between shifts the restored history (if IF was not held the cycle before).

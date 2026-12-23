@@ -135,6 +135,69 @@ object XorRam {
   }
 }
 
+/** Block RAM with one read port (the data of `raddr` in the next cycle) and one write port. Every entry starts as `init`. */
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+  require(isPow2(depth) && depth >= 2 && init < (BigInt(1) << width))
+  private val aw = log2Ceil(depth)
+  override def desiredName = s"SyncRam_${depth}x${width}_i$init"
+  val clock = IO(Input(Clock()))
+  val raddr = IO(Input(UInt(aw.W)))
+  val rdata = IO(Output(UInt(width.W)))
+  val wen   = IO(Input(Bool()))
+  val waddr = IO(Input(UInt(aw.W)))
+  val wdata = IO(Input(UInt(width.W)))
+  setInline(s"$desiredName.sv", s"""// src/main/scala/ooo/common/Ram.scala
+    |module $desiredName(
+    |  input  clock,
+    |  input  [${aw - 1}:0] raddr,
+    |  output reg [${width - 1}:0] rdata,
+    |  input  wen,
+    |  input  [${aw - 1}:0] waddr,
+    |  input  [${width - 1}:0] wdata
+    |);
+    |  (* ram_style = "block" *) reg [${width - 1}:0] mem [0:${depth - 1}];
+    |  initial for (int i = 0; i < $depth; i++) mem[i] = $width'd$init;
+    |  always @(posedge clock) begin
+    |    rdata <= mem[raddr];
+    |    if (wen) mem[waddr] <= wdata;
+    |  end
+    |endmodule
+    |""".stripMargin)
+}
+
+/** What [[LutRam]] reads at the addresses of the next cycle, from block RAM: each address is given a cycle early
+  * (`nextAddr`, the value the read address has in the next cycle), and the data of a write in the cycle before the
+  * read to that address is taken from a register instead of the RAM. Every read is the same as the LUT RAM's (D-139 area work).
+  */
+object EarlyRam {
+  def apply(depth: Int, width: Int, nextAddr: Seq[UInt], write: Valid[LutRamWrite], clock: Clock, init: BigInt = 0): Seq[UInt] = {
+    val aw = log2Ceil(depth)
+    nextAddr.map { a0 =>
+      val a = a0.pad(aw)(aw - 1, 0)
+      val m = Module(new SyncRam(depth, width, init))
+      m.clock := clock
+      m.raddr := a
+      m.wen   := write.valid
+      m.waddr := write.bits.addr
+      m.wdata := write.bits.data
+      // compared in the cycle of the read, from registers: the early address is on the way from this cycle's answers
+      val same = RegNext(write.valid, false.B) && RegNext(write.bits.addr) === RegNext(a)
+      val data = RegNext(write.bits.data)
+      Mux(same, data, m.rdata)
+    }
+  }
+  /** `apply` at the addresses of the case that holds (one of `cases`): each case is read, and the registers of the
+    * conditions choose after the RAM, so the conditions are not on the way to the RAM's address.
+    */
+  def choose(depth: Int, width: Int, cases: Seq[(Bool, Seq[UInt])], write: Valid[LutRamWrite], clock: Clock,
+      init: BigInt = 0): Seq[UInt] = {
+    assert(PopCount(cases.map(_._1)) === 1.U, "one case of an early read")
+    val data = cases.map { case (_, a) => apply(depth, width, a, write, clock, init) }
+    val sel  = cases.map { case (c, _) => RegNext(c, false.B) }
+    data.head.indices.map(r => Mux1H(sel, data.map(_(r))))
+  }
+}
+
 class LutRamWrite(depth: Int, width: Int) extends Bundle {
   val addr = UInt(log2Ceil(depth).W)
   val data = UInt(width.W)

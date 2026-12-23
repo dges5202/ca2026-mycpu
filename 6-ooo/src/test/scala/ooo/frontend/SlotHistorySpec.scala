@@ -18,6 +18,9 @@ class SlotHistorySpec extends AnyFlatSpec with ChiselSim {
       val io = dut.io
       io.lookupEn.foreach(_.poke(true.B)); io.lookupFire.poke(false.B); io.lineValid.foreach(_.poke(false.B))
       io.ifStallPrev.poke(false.B); io.ghRestoreShift.poke(false.B); io.lookupPc.foreach(_.poke(0.U))
+      io.lineKeep.poke(true.B); for (v <- Seq(io.nextPcFire, io.nextPcHold, io.slotPc)) v.foreach(_.poke(0.U))
+      // the tables read a cycle early: the next PC goes in before the clock edge, the PC itself after it
+      def early(i: Int, pc: Int): Unit = for (v <- Seq(io.nextPcFire, io.nextPcHold, io.slotPc)) v(i).poke(pc.U)
       io.rasRestore.valid.poke(false.B); io.rasRestore.bits.poke(0.U.asTypeOf(new ooo.common.RasSnapshot))
       io.rasPush.valid.poke(false.B); io.rasPush.bits.poke(0.U); io.rasPop.poke(false.B)
       io.ghRestore.valid.poke(true.B); io.ghRestore.bits.poke(0.U)
@@ -44,6 +47,7 @@ class SlotHistorySpec extends AnyFlatSpec with ChiselSim {
         val h     = history()
         val first = rnd.nextInt(32 - c.fetchWidth)
         val valid = 1 + rnd.nextInt(c.fetchWidth) // words the line has
+        for (i <- 0 until c.fetchWidth) early(i, 0x1000 + 4 * (first + i))
         setHistory(h)
         for (i <- 0 until c.fetchWidth) {
           io.lookupPc(i).poke((0x1000 + 4 * (first + i)).U)
@@ -57,8 +61,9 @@ class SlotHistorySpec extends AnyFlatSpec with ChiselSim {
           io.ghSnap(i).expect(want(i).U)
         }
         for (i <- 0 until valid) {
-          io.lookupPc(0).poke((0x1000 + 4 * (first + i)).U)
+          early(0, 0x1000 + 4 * (first + i))
           setHistory(want(i))
+          io.lookupPc(0).poke((0x1000 + 4 * (first + i)).U)
           io.predTaken(0).expect(taken(i).B, s"slot $i, history $h")
           if (before(i) > 0) {
             shiftedSlots += 1

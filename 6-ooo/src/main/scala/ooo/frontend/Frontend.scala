@@ -121,8 +121,12 @@ class Frontend(implicit c: CoreConfig) extends Module {
   for (i <- 0 until c.fetchWidth) {
     bp.io.lookupEn(i) := fetch.io.deq.valid && fetch.io.deq.bits(i).valid
     bp.io.lookupPc(i) := fetch.io.deq.bits(i).bits.pc
+    bp.io.nextPcFire(i) := fetch.io.nextSlotPcFire(i)
+    bp.io.nextPcHold(i) := fetch.io.nextSlotPcHold(i)
+    bp.io.slotPc(i)     := fetch.io.slotPc(i)
   }
   bp.io.lookupFire    := fetch.io.deq.fire
+  bp.io.lineKeep      := fetch.io.keep
   for (i <- 0 until c.fetchWidth) {
     bp.io.lineValid(i) := fetch.io.deq.valid && fetch.io.lineValid(i)
   }

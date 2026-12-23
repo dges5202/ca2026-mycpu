@@ -3,7 +3,7 @@ package ooo.frontend
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{LutRam, LutRamWrite, ResetSweep}
+import ooo.common.{EarlyRam, LutRam, LutRamWrite, ResetSweep}
 import ooo.config.CoreConfig
 
 /** Shared BTB + gshare (or TAGE, `predictor`) state with `fetchWidth` combinatorial read ports. */
@@ -16,6 +16,12 @@ class BpTables(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
     val lookupPc  = Input(Vec(n, UInt(32.W)))
     val lookupEn  = Input(Vec(n, Bool()))
+    val nextPcFire = Input(Vec(n, UInt(32.W))) // `lookupPc` in the next cycle with `lookupFire`
+    val nextPcHold = Input(Vec(n, UInt(32.W))) // and without
+    val lookupFire = Input(Bool())
+    val slotPc     = Input(Vec(n, UInt(32.W))) // `lookupPc` in the next cycle without `lineKeep`
+    val lineKeep   = Input(Bool())             // with it: `nextPcFire` or `nextPcHold`
+    val ghSpecAny  = Input(Bool()) // `ghSpecValid` is `lookupFire && ghSpecAny`
     /** Conditional branches before this slot in the group (`ghPerSlot`; else 0): they shift its history as not taken. */
     val earlier   = Input(Vec(n, UInt(log2Ceil(n + 1).W)))
     val slotGh    = Output(Vec(n, UInt(c.historyBits.W))) // the history of each slot's lookup
@@ -35,24 +41,34 @@ class BpTables(implicit c: CoreConfig) extends Module {
   })
 
   val gh  = RegInit(0.U(c.historyBits.W))
+  val ghNext = Wire(UInt(c.historyBits.W)) // `gh` in the next cycle
+  gh := ghNext
 
   def btbIndex(pc: UInt): UInt = pc(11, 2)
   def btbTag(pc: UInt): UInt   = pc(11 + c.btbTagBits, 12)
 
   io.ghOut := gh
   for (i <- 0 until n) io.slotGh(i) := (if (c.ghPerSlot) (gh << io.earlier(i))(c.historyBits - 1, 0) else gh)
-  when(io.ghRestore.valid) {
-    gh := io.ghRestore.bits
-  }.elsewhen(io.ghSpecValid) {
-    gh := io.ghSpecNext
-  }
+  ghNext := Mux(io.ghRestore.valid, io.ghRestore.bits, Mux(io.ghSpecValid, io.ghSpecNext, gh))
+  assert(io.ghSpecValid === (io.lookupFire && io.ghSpecAny))
+  // `ghNext` with and without `lookupFire`
+  val ghFire = Mux(io.ghRestore.valid, io.ghRestore.bits, Mux(io.ghSpecAny, io.ghSpecNext, gh))
+  val ghHold = Mux(io.ghRestore.valid, io.ghRestore.bits, gh)
 
-  // The tables are LUT RAM: read in the cycle of the lookup, one write a cycle, set one entry a cycle after reset.
+  // The tables are read in the cycle of the lookup, one write a cycle, set one entry a cycle after reset. The lookups read
+  // block RAM a cycle early, from the next cycle's PC and history (`EarlyRam`), the same data as LUT RAM.
   private val (swp, swpIdx) = ResetSweep(if (useTage) c.btbEntries else c.btbEntries max c.phtEntries)
   val btbWr = Wire(Valid(new LutRamWrite(c.btbEntries, (new BtbEntry).getWidth)))
   btbWr.valid := false.B
   btbWr.bits  := DontCare
-  val btb = LutRam(c.btbEntries, (new BtbEntry).getWidth, io.lookupPc.map(btbIndex), ResetSweep.write(btbWr, swp, swpIdx), clock)
+  val btbBits = (new BtbEntry).getWidth
+  // the cases of the next cycle's PC
+  val k = io.lineKeep
+  val f = io.lookupFire
+  def pcCases[T](g: Seq[UInt] => T): Seq[(Bool, T)] = Seq((k && f) -> g(io.nextPcFire), (k && !f) -> g(io.nextPcHold), (!k) -> g(io.slotPc))
+  val btb  = EarlyRam.choose(c.btbEntries, btbBits, pcCases(_.map(btbIndex)), ResetSweep.write(btbWr, swp, swpIdx), clock)
+  private val btbRef = LutRam(c.btbEntries, btbBits, io.lookupPc.map(btbIndex), ResetSweep.write(btbWr, swp, swpIdx), clock)
+  for (i <- 0 until n) assert(swp || btb(i) === btbRef(i), "BTB block RAM")
   for (i <- 0 until n) {
     val pc  = io.lookupPc(i)
     val e   = btb(i).asTypeOf(new BtbEntry)
@@ -100,6 +116,11 @@ class BpTables(implicit c: CoreConfig) extends Module {
     // `phtPrev` carries the provider's number. Conditional branches only; same one write a cycle as below.
     val tage = Module(new Tage)
     tage.io.lookupPc := io.lookupPc
+    tage.io.nextPcFire := io.nextPcFire
+    tage.io.nextPcHold := io.nextPcHold
+    tage.io.lookupFire := io.lookupFire
+    tage.io.slotPc     := io.slotPc
+    tage.io.lineKeep   := io.lineKeep
     tage.io.gh       := gh
     tage.io.earlier  := io.earlier
     io.predTaken     := tage.io.predTaken
@@ -119,7 +140,18 @@ class BpTables(implicit c: CoreConfig) extends Module {
     phtWr.bits  := DontCare
     val idx = (0 until n).map(i => Gshare.index(io.lookupPc(i), io.slotGh(i), c.historyBits))
     val trainRead = if (c.phtTrainCurrent) Seq(phtWr.bits.addr) else Nil
-    val pht = LutRam(c.phtEntries, 2, idx ++ trainRead, ResetSweep.write(phtWr, swp, swpIdx, 2), clock, init = 2)
+    val phtWrS = ResetSweep.write(phtWr, swp, swpIdx, 2)
+    // with a history for each slot the index needs this cycle's predictions: then LUT RAM
+    val pht = if (c.ghPerSlot) LutRam(c.phtEntries, 2, idx ++ trainRead, phtWrS, clock, init = 2)
+    else {
+      def nextIdx(pcs: Seq[UInt], g: UInt) = pcs.map(p => Gshare.index(p, g, c.historyBits))
+      val cases   = Seq((k && f) -> nextIdx(io.nextPcFire, ghFire), (k && !f) -> nextIdx(io.nextPcHold, ghHold),
+        (!k && f) -> nextIdx(io.slotPc, ghFire), (!k && !f) -> nextIdx(io.slotPc, ghHold))
+      val early   = EarlyRam.choose(c.phtEntries, 2, cases, phtWrS, clock, init = 2)
+      val ref     = LutRam(c.phtEntries, 2, idx, phtWrS, clock, init = 2)
+      for (i <- 0 until n) assert(swp || early(i) === ref(i), "PHT block RAM")
+      early ++ (if (trainRead.isEmpty) Nil else LutRam(c.phtEntries, 2, trainRead, phtWrS, clock, init = 2))
+    }
     io.ready := !swp
     for (i <- 0 until n) {
       io.predTaken(i) := pht(i)(1)

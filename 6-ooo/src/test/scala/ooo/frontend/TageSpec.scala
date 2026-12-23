@@ -74,11 +74,20 @@ class TageSpec extends AnyFlatSpec with ChiselSim {
         var gh    = BigInt(0)
         var wrong = 0
         var freeFails = 0
+        def draw(n: Int) = {
+          val k = if (r.nextInt(if (n < 8000) 400 else 20) == 0) r.nextInt(pcs.size) else n % pcs.size
+          (k, Seq(pcs(k), pcs(r.nextInt(pcs.size))))
+        }
+        // the base table reads a cycle early: the next PCs go in before the clock edge, the PCs after it
+        def early(look: Seq[Long]): Unit =
+          for (v <- Seq(dut.io.nextPcFire, dut.io.nextPcHold, dut.io.slotPc); i <- 0 until 2) v(i).poke(look(i).U)
+        var cur = draw(0)
+        dut.io.lineKeep.poke(true.B); dut.io.lookupFire.poke(false.B); early(cur._2)
+        for (i <- 0 until 2) dut.io.lookupPc(i).poke(cur._2(i).U)
         dut.reset.poke(true.B); dut.io.upd.valid.poke(false.B); dut.clock.step(); dut.reset.poke(false.B)
         while (!dut.io.ready.peek().litToBoolean) dut.clock.step() // the tables are set one entry a cycle
         for (n <- 0 until 12000) {
-          val k = if (r.nextInt(if (n < 8000) 400 else 20) == 0) r.nextInt(pcs.size) else n % pcs.size
-          val look = Seq(pcs(k), pcs(r.nextInt(pcs.size)))
+          val (k, look) = cur
           dut.io.gh.poke(gh.U)
           for (i <- 0 until 2) {
             dut.io.lookupPc(i).poke(look(i).U)
@@ -104,6 +113,7 @@ class TageSpec extends AnyFlatSpec with ChiselSim {
           u.bits.taken.poke(taken.B); u.bits.misp.poke((pred != taken).B)
           u.bits.isCond.poke(true.B); u.bits.target.poke(0.U)
           m.update(pcs(k), gh, prov, taken, pred != taken)
+          if (n + 1 < 12000) { cur = draw(n + 1); early(cur._2) }
           dut.clock.step()
           gh = ((gh << 1) | (if (taken) 1 else 0)) & ((BigInt(1) << c.historyBits) - 1)
         }

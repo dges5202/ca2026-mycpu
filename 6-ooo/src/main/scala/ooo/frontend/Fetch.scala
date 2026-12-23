@@ -34,6 +34,13 @@ class Fetch(implicit c: CoreConfig) extends Module {
     val nextPc     = Output(UInt(32.W))
     /** The line buffer holds a line, or a line that turns out to have missed (from a register, for the interrupt check). */
     val held       = Output(Bool())
+    /** The PC of each slot in the next cycle when a new line comes (`keep`), if the group leaves (`deq.fire`) and if it
+      * does not; without a new line the slot PCs stay (`slotPc`). The predictor reads its block RAM tables a cycle early
+      * for each case. */
+    val nextSlotPcFire = Output(Vec(c.fetchWidth, UInt(32.W)))
+    val nextSlotPcHold = Output(Vec(c.fetchWidth, UInt(32.W)))
+    val slotPc         = Output(Vec(c.fetchWidth, UInt(32.W)))
+    val keep           = Output(Bool())
   })
 
   val countBits   = log2Ceil(depth + 1)
@@ -97,6 +104,14 @@ class Fetch(implicit c: CoreConfig) extends Module {
     serFirst := false.B
   }
 
+  // the slot PCs from the buffer PC, or with more than one line from the slot PC registers
+  def slotPcs(bp: UInt, slot: Seq[UInt]): Seq[UInt] = (0 until c.fetchWidth).map { i =>
+    if (lines > 1) slot(i) else (bp & lineMask) + ((bp(c.lineOffsetBits - 1, 2) +& i.U) << 2)
+  }
+  def nextSlotPcs(fp: UInt): Vec[UInt] = VecInit(slotPcs(fp, (0 until c.fetchWidth).map(i => fp + (4 * i).U)))
+  io.slotPc := VecInit(slotPcs(bufPc, bufSlotPc))
+  io.keep   := keep
+
   val startOff = bufPc(c.lineOffsetBits - 1, 2)
   val lineWords = Seq(bufData) ++ bufMoreD
   val words     = VecInit(lineWords.flatMap(l => (0 until wpl).map(i => l(32 * (i + 1) - 1, 32 * i))))
@@ -108,7 +123,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
     val ok      = bufValid && wordIdx < nWords
     val lineBase = bufPc & lineMask
     group(i).valid      := ok
-    group(i).bits.pc    := (if (lines > 1) bufSlotPc(i) else lineBase + (wordIdx << 2))
+    group(i).bits.pc    := slotPcs(bufPc, bufSlotPc)(i)
     if (lines > 1) assert(!bufValid || bufSlotPc(i) === lineBase + (wordIdx << 2), "slot PC register")
     group(i).bits.inst  := Mux(ok, words(wordIdx(log2Ceil(wpl * lines) - 1, 0)), 0.U)
     group(i).bits.fault := bufFault
@@ -164,6 +179,8 @@ class Fetch(implicit c: CoreConfig) extends Module {
   )
   val deqNextPc = Mux(takenOh.asUInt.orR, Mux1H(takenOh, io.predTarget), afterLast)
   fetchPc := Mux(flush, io.redirect.target, Mux(io.deq.fire, deqNextPc, pc))
+  io.nextSlotPcFire := nextSlotPcs(Mux(flush, io.redirect.target, deqNextPc))
+  io.nextSlotPcHold := nextSlotPcs(Mux(flush, io.redirect.target, pc))
 
   when(!flush && io.deq.fire) {
     pc := deqNextPc

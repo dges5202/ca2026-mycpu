@@ -3,7 +3,7 @@ package ooo.frontend
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{LutRam, LutRamWrite, ResetSweep}
+import ooo.common.{EarlyRam, LutRam, LutRamWrite, ResetSweep}
 import ooo.config.CoreConfig
 
 class TageEntry(implicit c: CoreConfig) extends Bundle {
@@ -23,6 +23,11 @@ class Tage(implicit c: CoreConfig) extends Module {
 
   val io = IO(new Bundle {
     val lookupPc  = Input(Vec(n, UInt(32.W)))
+    val nextPcFire = Input(Vec(n, UInt(32.W))) // as `BpTables.io.nextPcFire`
+    val nextPcHold = Input(Vec(n, UInt(32.W)))
+    val lookupFire = Input(Bool())
+    val slotPc     = Input(Vec(n, UInt(32.W)))
+    val lineKeep   = Input(Bool())
     val gh        = Input(UInt(c.historyBits.W))
     val earlier   = Input(Vec(n, UInt(log2Ceil(n + 1).W))) // as `BpTables.io.earlier`
     val predTaken = Output(Vec(n, Bool()))
@@ -51,7 +56,14 @@ class Tage(implicit c: CoreConfig) extends Module {
   val slotGh = (0 until n).map(i => if (c.ghPerSlot) (io.gh << io.earlier(i))(c.historyBits - 1, 0) else io.gh)
   val pcs    = io.lookupPc :+ u.pc
   val baseWr = Wire(Valid(new LutRamWrite(c.tageBaseEntries, 2)))
-  val base   = LutRam(c.tageBaseEntries, 2, pcs.map(baseIndex), ResetSweep.write(baseWr, swp, swpIdx, 2), clock, init = 2)
+  // the lookups of the base table read block RAM a cycle early (`EarlyRam`); the update reads LUT RAM
+  val baseWrS = ResetSweep.write(baseWr, swp, swpIdx, 2)
+  val base   = EarlyRam.choose(c.tageBaseEntries, 2, Seq(
+    (io.lineKeep && io.lookupFire) -> io.nextPcFire.map(baseIndex), (io.lineKeep && !io.lookupFire) -> io.nextPcHold.map(baseIndex),
+    (!io.lineKeep) -> io.slotPc.map(baseIndex)), baseWrS, clock, init = 2) ++
+    LutRam(c.tageBaseEntries, 2, Seq(baseIndex(u.pc)), baseWrS, clock, init = 2)
+  private val baseRef = LutRam(c.tageBaseEntries, 2, io.lookupPc.map(baseIndex), baseWrS, clock, init = 2)
+  for (i <- 0 until n) assert(swp || base(i) === baseRef(i), "TAGE base block RAM")
   val tabWr  = c.tageEntries.map(e => Wire(Valid(new LutRamWrite(e, (new TageEntry).getWidth))))
   // With a history for each slot, slot i reads the tables once for each number of earlier branches (0 to i), and the
   // BTB's answer only chooses among the predictions: it is not before the table reads.
