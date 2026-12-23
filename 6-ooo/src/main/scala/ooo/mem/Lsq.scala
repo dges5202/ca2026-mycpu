@@ -551,7 +551,17 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     val now  = VecInit(sq.map(e => wordOf(e.addr) === wordOf(pickE.addr))).asUInt
     val chk  = VecInit(sq.map(e => e.valid && e.addrValid)).asUInt
     assert(!(canStart && !waitValid) || ((row ^ now) & chk) === 0.U, "LSQ word row")
-    Mux(waitValid, live, row)
+    // the device read in flight keeps its row too: taken from the pick when it starts, and each store written while it
+    // waits is compared once with its address
+    val rowW    = Reg(UInt(c.sqEntries.W))
+    val baseW   = Mux(devStart, row, rowW)
+    val addrW   = Mux(devStart, pickE.addr, waitAddr)
+    val eqStgW  = (0 until c.storeIssueWidth).map(p => wordOf(stg(p).addr) === wordOf(addrW))
+    rowW := VecInit((0 until c.sqEntries).map { i =>
+      (0 until c.storeIssueWidth).foldLeft(baseW(i)) { (e, p) => Mux(applyV(p) && stg(p).idx(sqIdxBits - 1, 0) === i.U, eqStgW(p), e) }
+    }).asUInt
+    assert(!(waitValid && !waitDead) || ((rowW ^ live) & chk) === 0.U, "LSQ word row of the wait")
+    Mux(waitValid, rowW, row)
   }
   val sqOlder = VecInit(sq.zipWithIndex.map { case (e, i) =>
     e.valid && e.addrValid && wordEq(i) && (e.committed || cmpOlder(i))
