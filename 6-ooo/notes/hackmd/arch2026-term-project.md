@@ -267,3 +267,6 @@ Entries are in date order; the newest is at the end.
 | `TageWidth3Alu3Slot` | 17.74 ns | 56.4 | 44,393 | 1.1864 | 66.9 | 99 % |
 
 - The slowest path of `RsdMatched` is now the issue loop itself: the replay queue's pop through the issue queue's choice and payload to the register ready bits (15.4 ns).
+- Two more cuts that keep every cycle (Spike, unit tests and co-simulation pass): the address of the store at the SQ head is kept in a register, so the D$ tag read of the drain no longer starts from a choice among the 16 entries (store drain paths about 0.4 ns shorter, 935 LUTs fewer); and the address of the second line of a fetch request is kept from the request, so its I$ tag read no longer starts behind an adder.
+- **`TageWidth3Alu3Slot` is now above RSD**: 17.43 ns, 57.4 MHz, throughput 1.1864 × 57.4 = 68.1, 101 % of RSD. `Tage` was at 105 % before these two cuts.
+- The IPC has not changed in any of today's cuts; all of the gain is the clock. The student noted that `Tage` (2 wide) has a higher throughput than the 3-wide design, since going 3 wide adds 8 % IPC and costs 13 % of the clock; which configuration is the best one stays the student's decision. The issue queue's choice is left for the student to write by hand (D-086), later.
