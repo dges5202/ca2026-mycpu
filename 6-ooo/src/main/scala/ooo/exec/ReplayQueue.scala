@@ -85,9 +85,16 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
     val rd = LutRam(1 << idxBits, p.bits.getWidth, Seq(nextHead), w, clock).head
     val next = Mux(doPush && tail === nextHead, p.bits.asUInt, rd).asTypeOf(new MicroOp)
     val s = srcs(next)
-    val onSet  = s.map { case (need, r) => need && io.pendSet.bits === r }.reduce(_ || _)
-    val pendNoClr = s.map { case (need, r) => need && io.pendingNext(r) && io.pendClr.bits =/= r }.reduce(_ || _)
-    val pendAny   = s.map { case (need, r) => need && io.pendingNext(r) }.reduce(_ || _)
+    // the compares are made for the pushed group and for the RAM's entry, and only their results are chosen: whether the
+    // push goes in comes late
+    def pre(u: MicroOp): Seq[Bool] = {
+      val su = srcs(u)
+      Seq(su.map { case (need, r) => need && io.pendSet.bits === r }.reduce(_ || _),
+        su.map { case (need, r) => need && io.pendingNext(r) && io.pendClr.bits =/= r }.reduce(_ || _),
+        su.map { case (need, r) => need && io.pendingNext(r) }.reduce(_ || _))
+    }
+    val fromPush = doPush && tail === nextHead
+    val Seq(onSet, pendNoClr, pendAny) = pre(p.bits).zip(pre(rd.asTypeOf(new MicroOp))).map { case (a, b) => Mux(fromPush, a, b) }
     (RegNext(next), s.map { case (_, r) => RegNext(io.pendingNext(r)) }, (RegNext(onSet), RegNext(pendNoClr), RegNext(pendAny)))
   }.unzip3
   def headSrcWait(k: Int): Bool = srcs(headUops(k)).zip(headSrcPend(k)).map { case ((need, r), pend) =>
