@@ -82,7 +82,10 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   // the request taken in the last cycle, compared now
   val lastA   = RegNext(req.bits.addr)
   val lastV   = RegNext(req.fire && inRange(req.bits.addr), false.B)
-  val lastLA  = (0 until c.fetchMaxLines).map(k => lastA + (k * c.icacheLineBytes).U)
+  // the address of each line of that request, kept from the request (its add is already there for the block RAM),
+  // so the tag read of a second line does not start behind an adder
+  val lastLA  = lastA +: lineA.drop(1).map(a => RegNext(a))
+  for (k <- 1 until c.fetchMaxLines) assert(lastLA(k) === lastA + (k * c.icacheLineBytes).U, "I$ line address register")
   val fill    = Wire(Vec(ways, Bool())) // `missTag` and the line from memory go into `missSet`
   // The valid bit is the top bit of the tag memory (as RSD's tag array).
   val tagW    = Wire(new LutRamWrite(sets, tagBits + 1))
