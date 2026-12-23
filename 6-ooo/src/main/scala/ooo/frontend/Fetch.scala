@@ -67,6 +67,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
   val bufFault = RegInit(false.B)
   val bufMore  = io.imem.more.map(held(_))
   val bufMoreD = io.imem.moreData.map(held(_))
+  val bufSer   = (Seq(held(resp.bits.serial)) ++ io.imem.moreSerial.map(held(_))).flatMap(s => (0 until wpl).map(i => s(i)))
   val bufPc    = RegInit(c.resetPc.U(32.W))
   // With more than one line, the PC of each slot is set with the line: the predictor's lookups start from registers,
   // not from an adder. With one line the slot PC is the line base and the word offset, with no carry.
@@ -116,7 +117,16 @@ class Fetch(implicit c: CoreConfig) extends Module {
 
   // A serialized op (SYSTEM or MISC-MEM opcode: CSR, ecall, ebreak, mret, wfi, fence, fence.i) leaves in a
   // group of its own, so that rename sees it alone in slot 0 (D-090; RSD's decode sends it alone).
-  val serOp = VecInit(group.map(g => Fetch.serialized(g.bits.inst) || g.bits.serial))
+  // from the bits the I$ found for each word, not from the chosen word (`serOpA`: the slot taken as valid, see `outA`)
+  val serOpA = VecInit(group.zipWithIndex.map { case (g, i) =>
+    val wordIdx = startOff +& i.U
+    wordIdx < nWords && VecInit(bufSer)(wordIdx(log2Ceil(wpl * lines) - 1, 0)) || g.bits.serial
+  })
+  val serOp = VecInit(group.zipWithIndex.map { case (g, i) =>
+    val s = g.valid && serOpA(i) || g.bits.serial
+    assert(s === (Fetch.serialized(g.bits.inst) || g.bits.serial), "serialized bits of the line")
+    s
+  })
   val kill  = Wire(Vec(c.fetchWidth, Bool()))
   kill(0) := false.B
   for (i <- 1 until c.fetchWidth) {
@@ -141,7 +151,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
   val outA   = Wire(Vec(c.fetchWidth, Bool()))
   var killA: Bool = false.B
   for (i <- 0 until c.fetchWidth) {
-    if (i > 0) killA = killA || (validA(i - 1) && (io.predTakenRaw(i - 1) || serOp(i - 1))) || serOp(i)
+    if (i > 0) killA = killA || (validA(i - 1) && (io.predTakenRaw(i - 1) || serOpA(i - 1))) || serOpA(i)
     outA(i) := validA(i) && !killA
     assert(!bufValid || (outA(i) === outGroup(i).valid && (outA(i) && io.predTakenRaw(i)) === (outGroup(i).valid && io.predTaken(i))),
       "fetch slots for the next address")
@@ -164,4 +174,7 @@ object Fetch {
 
   /** The instruction goes through rename alone, once the ROB is empty (D-090): SYSTEM or MISC-MEM opcode. */
   def serialized(inst: UInt): Bool = inst(6, 0) === "b1110011".U || inst(6, 0) === "b0001111".U
+
+  /** `serialized` for each word of a line (bit i: word i). */
+  def serialBits(line: UInt, words: Int): UInt = VecInit((0 until words).map(i => serialized(line(32 * i + 31, 32 * i)))).asUInt
 }

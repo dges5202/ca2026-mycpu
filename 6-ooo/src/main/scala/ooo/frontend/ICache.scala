@@ -131,6 +131,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   io.fetch.resp.valid      := req.fire
   io.fetch.resp.bits.data  := Mux1H(hitVec, rams.map(_.a.rdata)) // in the next cycle
   io.fetch.resp.bits.fault := outside
+  io.fetch.resp.bits.serial := Mux1H(hitVec, rams.map(r => Fetch.serialBits(r.a.rdata, c.wordsPerLine)))
   io.fetch.hit             := !lastV || arrHit
 
   // NRU (RSD UpdateNRUState): set the way's bit; when all would be set, keep only it.
@@ -155,6 +156,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
     before = before && need && hitK.asUInt.orR && inRange(a)
     io.fetch.more(k - 1)     := before
     io.fetch.moreData(k - 1) := Mux1H(hitK, rams.map(_.b.rdata))
+    io.fetch.moreSerial(k - 1) := Mux1H(hitK, rams.map(r => Fetch.serialBits(r.b.rdata, c.wordsPerLine)))
     when(before)(nru(setOf(a)) := nruUpdate(nru(setOf(a)), PriorityEncoder(hitK)))
   }
 

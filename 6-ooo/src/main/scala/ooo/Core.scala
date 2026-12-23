@@ -236,6 +236,8 @@ class Core(
       frontend.io.imem.hit             := true.B
       frontend.io.imem.more.foreach(_ := false.B)
       frontend.io.imem.moreData.foreach(_ := 0.U)
+      frontend.io.imem.resp.bits.serial := 0.U
+      frontend.io.imem.moreSerial.foreach(_ := 0.U)
     }
   }
   if (!realMem) Lsq.tieOffDCache(lsq)

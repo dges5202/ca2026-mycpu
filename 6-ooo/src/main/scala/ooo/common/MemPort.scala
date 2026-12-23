@@ -30,6 +30,9 @@ class LineMemResp(lineBytes: Int) extends Bundle {
   /** In the cycle after `resp.valid` (the output of a block RAM). */
   val data  = UInt((lineBytes * 8).W)
   val fault = Bool()
+  /** With `data`: for each word, whether it is an instruction that goes through rename alone (`Fetch.serialized`). The
+    * I$ finds it for each way before choosing the way, so the hit is not before the decode on the way to the next fetch. */
+  val serial = UInt((lineBytes / 4).W)
 }
 
 /** Line fetch port. With `lines` > 1 (`fetchMaxLines`) the lines after the requested one come along when they are at hand:
@@ -44,4 +47,5 @@ class LineMemPort(val lineBytes: Int, val lines: Int = 1) extends Bundle {
   /** In the cycle after `resp`, as the data: line k + 1 comes along. */
   val more     = Input(Vec(lines - 1, Bool()))
   val moreData = Input(Vec(lines - 1, UInt((lineBytes * 8).W)))
+  val moreSerial = Input(Vec(lines - 1, UInt((lineBytes / 4).W))) // as `resp.bits.serial`
 }
