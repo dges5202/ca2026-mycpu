@@ -75,18 +75,28 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
   val setR = RegNext(io.pendSet)
   val clrR = RegNext(io.pendClr)
   def srcs(u: MicroOp): Seq[(Bool, UInt)] = Seq((u.hasRs1 && u.prs1 =/= 0.U, u.prs1), (u.hasRs2 && u.prs2 =/= 0.U, u.prs2))
-  val (headUops, headSrcPend) = io.push.map { p =>
+  // The register numbers of the set and the clear come early, so each lane's sources are compared with
+  // them a cycle ahead too: only their valid bits are left for the cycle of use.
+  val (headUops, headSrcPend, headPre) = io.push.map { p =>
     val w = Wire(Valid(new LutRamWrite(1 << idxBits, p.bits.getWidth)))
     w.valid     := doPush
     w.bits.addr := tail
     w.bits.data := p.bits.asUInt
     val rd = LutRam(1 << idxBits, p.bits.getWidth, Seq(nextHead), w, clock).head
     val next = Mux(doPush && tail === nextHead, p.bits.asUInt, rd).asTypeOf(new MicroOp)
-    (RegNext(next), srcs(next).map { case (_, r) => RegNext(io.pendingNext(r)) })
-  }.unzip
+    val s = srcs(next)
+    val onSet  = s.map { case (need, r) => need && io.pendSet.bits === r }.reduce(_ || _)
+    val pendNoClr = s.map { case (need, r) => need && io.pendingNext(r) && io.pendClr.bits =/= r }.reduce(_ || _)
+    val pendAny   = s.map { case (need, r) => need && io.pendingNext(r) }.reduce(_ || _)
+    (RegNext(next), s.map { case (_, r) => RegNext(io.pendingNext(r)) }, (RegNext(onSet), RegNext(pendNoClr), RegNext(pendAny)))
+  }.unzip3
   def headSrcWait(k: Int): Bool = srcs(headUops(k)).zip(headSrcPend(k)).map { case ((need, r), pend) =>
     need && (setR.valid && setR.bits === r || pend && !(clrR.valid && clrR.bits === r))
   }.reduce(_ || _)
+  def headSrcWaitPre(k: Int): Bool = {
+    val (onSet, pendNoClr, pendAny) = headPre(k)
+    setR.valid && onSet || Mux(clrR.valid, pendNoClr, pendAny)
+  }
 
   // The valid bits and the spacing of the head group are kept in registers too, written with the next
   // value of the entry that is the head in the next cycle, so `remove` starts from registers.
@@ -96,8 +106,9 @@ class ReplayQueue(val lanes: Int, val inflight: Int = 4, val maxInterval: Int = 
   val headLive = headV.asUInt.orR
   def isFenceI(u: MicroOp): Bool = u.isFence && u.inst(12)
   val headWait = (0 until lanes)
-    .map(k => headV(k) && (headSrcWait(k) || (isFenceI(headUops(k)) && io.fenceIWait)))
+    .map(k => headV(k) && (headSrcWaitPre(k) || (isFenceI(headUops(k)) && io.fenceIWait)))
     .reduce(_ || _)
+  for (k <- 0 until lanes) assert(!headV(k) || headSrcWaitPre(k) === headSrcWait(k), "replay wait compared ahead")
   val remove   = count =/= 0.U && (!headLive || (sinceOut >= headIv && !headWait))
 
   io.popFire := remove && headLive
