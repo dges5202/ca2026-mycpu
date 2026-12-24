@@ -64,8 +64,18 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   val entries = Reg(Vec(c.iqEntries, new IqEntry))
   val useAge = c.selectPolicy != "rsdInterleaved"
   val ageMatrix =
-    if(useAge) Some(RegInit(VecInit(Seq.fill(c.iqEntries)(VecInit(Seq.fill(c.iqEntries)(false.B))))))
-    else None
+    if(useAge) Seq.tabulate(c.iqEntries)(i => Seq.tabulate(c.iqEntries)(j => if (i > j) Some(RegInit(false.B)) else None))
+    else Seq.empty
+
+  def isolder(a: Int, b: Int): Bool = {
+    if (a > b) {
+      ageMatrix(a)(b).get
+    } else if (a < b) {
+      !ageMatrix(b)(a).get
+    } else {
+      false.B
+    }
+  }
 
 
   // Free list. Pointers wrap by themselves, so the size must be a power of two.
@@ -111,7 +121,7 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
         if (!useAge) PriorityEncoderOH(req)
         else VecInit((0 until own.length).map{k =>
           val blocked = (0 until own.length).map{j =>
-            own(j)._2 && ageMatrix.get(own(j)._1)(own(k)._1)
+            own(j)._2 && isolder(own(j)._1, own(k)._1)
           }.reduce(_ || _)
           own(k)._2 && !blocked
           }).asUInt
@@ -173,23 +183,32 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   }
   if (useAge) {
     for (k <- 0 until c.renameWidth) {
-      when (enqSlotMask(k).orR){
-        for (i <- 0 until c.iqEntries) {
-            ageMatrix.get(enqSlot(k))(i) := false.B
-            ageMatrix.get(i)(enqSlot(k)) := valids(i)
+      for (row <- 0 until c.iqEntries) {
+        for (col <- 0 until row) {
+          when (enqSlotMask(k)(col)) {
+            ageMatrix(row)(col).get := valids(row)
+          }.elsewhen (enqSlotMask(k)(row)) {
+            ageMatrix(row)(col).get := false.B
+          }
         }
       }
     }
     for (j2 <- 0 until c.renameWidth) {
       for (j1 <- 0 until j2) {
-        when (enqSlotMask(j1).orR && enqSlotMask(j2).orR){
-          ageMatrix.get(enqSlot(j1))(enqSlot(j2)) := true.B
+        for (row <- 0 until c.iqEntries) {
+          for (col <- 0 until row) {
+            when (enqSlotMask(j1)(row) && enqSlotMask(j2)(col)){
+              ageMatrix(row)(col).get := true.B
+            }.elsewhen (enqSlotMask(j1)(col) && enqSlotMask(j2)(row)) {
+              ageMatrix(row)(col).get := false.B
+            }
+          }
         }
       }
     }
     for (i <- 0 until c.iqEntries; j <- 0 until c.iqEntries if i != j) {
       when(valids(i) && valids(j)) {
-        assert(ageMatrix.get(i)(j) === AgeTag.isOlder(entries(i).robTag, entries(j).robTag, c.robTagBits),
+        assert(isolder(i, j) === AgeTag.isOlder(entries(i).robTag, entries(j).robTag, c.robTagBits),
           "IQ age matrix disagrees with the ROB tags")
       }
     }
