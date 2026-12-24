@@ -119,7 +119,7 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     val r1  = !e.waitRs1 || io.readyMask(e.prs1)
     val r2  = !e.waitRs2 || io.readyMask(e.prs2)
     val atHead = !e.serialize || e.robTag === io.robHeadTag
-    valids(i) && r1 && r2 && atHead && !io.issueBlock
+    valids(i) && r1 && r2 && atHead // `issueBlock` is applied to what is chosen (D-143)
   })
 
   // Select: one picker per class. The classes are disjoint, so the pickers do not interact.
@@ -141,11 +141,11 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
           }.reduce(_ || _)
           own(k)._2 && !blocked
           }).asUInt
-      pickedMask(lane)     := {
+      pickedMask(lane)     := Mux(io.issueBlock, 0.U, {
         if(c.selectPolicy == "oldestFirst") oh
         else VecInit((0 until c.iqEntries).map(i => if (i % grants == g) oh(i / grants) else false.B)).asUInt
-      }
-      io.issue(lane).valid := req.orR
+      })
+      io.issue(lane).valid := req.orR && !io.issueBlock
       issueIdx(lane)       := Mux1H(oh, own.map(_._1.U(idxBits.W)))
       taken = taken | pickedMask(lane)
     }
@@ -179,7 +179,7 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   }
   val issuedAny = pickedMask.reduce(_ | _)
   private def left(inClass: IqEntry => Bool): Bool =
-    VecInit((0 until c.iqEntries).map(i => readyVec(i) && !issuedAny(i) && inClass(entries(i)))).asUInt.orR
+    VecInit((0 until c.iqEntries).map(i => readyVec(i) && !issuedAny(i) && inClass(entries(i)))).asUInt.orR && !io.issueBlock
   io.intLeft  := left(_.onIntLane)
   io.loadLeft := left(_.onLoadLane)
 

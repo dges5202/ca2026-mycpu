@@ -168,6 +168,18 @@ The issue queue chooses by a 16 x 16 age matrix in flip-flops instead of RSD's i
 | `TageWidth3Alu3SlotOldestFirst` | 41,440 (42,058) | 14,839 (14,972) | 20.82 ns | 48.0 | 60.9 | 90 % |
 
   The flip-flops fall by 74, 8, 65 and 133 (about 120 are expected for the matrix; the rest is what Vivado does with the other logic). The slowest paths are the same families as before (a PRF ready bit or the replay queue to the ready bits and the issue stage; for `TageWidth3Alu3SlotOldest` the front end to an age matrix bit). With RSD's picker the throughput is 63.8 and 73.6, so `TageWidth3Alu3SlotOldest` (74.1) is level with it within the spread, and the other three are behind.
+- The wake fields from the entries and the block at the output (D-142, D-143): the wakeup of the dependents took the destination register, the ROB tag and three flags from the uop RAM, after the choice and the read at an address with a fan-out of 270 to 344, and `issueBlock` of the replay queue stood at the start of the choice. Now `hasRd`, `prd` and `mdpWait` are in the entry (8 more flip-flops per entry), the wakeup and the kill check of the IS stage take their fields from the entries with the chosen entry (`IssueQueue.io.wake`; an assert compares them with the RAM), and `issueBlock` zeroes the grants and the valid bits after the choice. Every cycle of the 19 programs is the same on all six configurations. Spec flow, single run each (in brackets: before, with the half matrix for the oldest-first selects; the clock also after the first step alone):
+
+| | LUT | FF | period | MHz | CoreMark IPC x MHz | of RSD (67.4) |
+|---|---:|---:|---:|---:|---:|---:|
+| `RsdMatched` | 28,531 (29,374) | 11,837 (11,753) | 14.65 ns (15.13; 14.83) | 68.3 | 65.9 (63.8) | 98 % |
+| `TageWidth3Alu3Slot` | 40,653 (39,772) | 14,954 (14,761) | 15.39 ns (16.11; 16.46) | 65.0 | 77.1 (73.6) | 114 % |
+| `RsdMatchedOldest` | 30,458 (29,421) | 11,981 (11,885) | 14.77 ns (15.37; 15.32) | 67.7 | 66.1 (63.5) | 98 % |
+| `TageWidth3Alu3SlotOldest` | 42,204 (41,856) | 14,970 (14,847) | 16.72 ns (16.44; 16.95) | 59.8 | 72.9 (74.1) | 108 % |
+| `RsdMatchedOldestFirst` | 30,608 (30,061) | 12,053 (11,876) | 17.06 ns (17.33; 16.39) | 58.6 | 60.6 (59.7) | 90 % |
+| `TageWidth3Alu3SlotOldestFirst` | 42,477 (41,440) | 15,009 (14,839) | 20.07 ns (20.82; 20.85) | 49.8 | 63.2 (60.9) | 94 % |
+
+  The two designs with RSD's picker gain the most (0.5 and 0.7 ns); `RsdMatchedOldest` gains 0.6 ns and is now level with `RsdMatched` in throughput (66.1 against 65.9), with 1.2 % more CoreMark IPC. `TageWidth3Alu3SlotOldest` is 0.3 ns slower, within the spread of place and route. The two `OldestFirst` rows gain 0.3 and 0.8 ns. The worst paths of the first four moved away from the select: the load queue to the violation record or the restart address (`RsdMatched`, `RsdMatchedOldest`), the store queue to the ROB RAM write enable (`TageWidth3Alu3Slot`). For the oldest-first selects they now end at the pipeline registers behind the uop RAM (the select, then the read at the chosen entry, 16.5 to 19.9 ns).
 - On the spec's throughput with the full matrix none of the four was ahead of RSD's picker: the IPC gain (CoreMark +1.2 % and +7.2 % on the 2-wide, +2.7 % and +6.9 % on the 3-wide) is smaller than the clock lost.
 
 ## After the timing work (D-122 to D-125, D-130)

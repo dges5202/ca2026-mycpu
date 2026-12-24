@@ -218,8 +218,10 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
         val ready = slots.map(_.exists(e => mask.testBit(e._3)))
         def req(cls: Int) = slots.indices.map(i => ready(i) && slots(i).get._2 == cls)
         def pick(r: Seq[Boolean], grants: Int) = modelPick(policy, r, grants, i => age(slots(i).get._1))
-        val want = pick(req(0), c.intIssueWidth) ++ (1 to 3).flatMap(k => pick(req(k), 1))
-        if (req(0).count(identity) >= 2 && want.take(c.intIssueWidth).exists(_.isEmpty)) conflict += 1
+        val block = rnd.nextInt(6) == 0 // the replay queue issues, or is almost full: nothing is chosen
+        dut.io.issueBlock.poke(block.B)
+        val want = if (block) Seq.fill(c.issueWidth)(None) else pick(req(0), c.intIssueWidth) ++ (1 to 3).flatMap(k => pick(req(k), 1))
+        if (!block && req(0).count(identity) >= 2 && want.take(c.intIssueWidth).exists(_.isEmpty)) conflict += 1
 
         val live  = slots.flatten.map(_._1).toSeq
         val flush = if (live.nonEmpty && rnd.nextInt(25) == 0) Some(live(rnd.nextInt(live.size))) else None

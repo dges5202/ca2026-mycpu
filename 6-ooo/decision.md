@@ -2050,3 +2050,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Kept only if every cycle of the 19 programs stays the same and the clock or the area improves; measured with the spec's flow as in D-141, on the RSD picker and on both oldest-first selects. The select logic written by the student (D-086) is not touched.
 - Proposed by / decided by: proposal by Cursor; decided by the student.
 - Affects: `exec/IssueQueue`, `Core`, `IssueQueueSpec`, `comparison/results/m9-vivado.md`.
+
+## D-143: the replay queue's block applies to what the issue queue chose, and the kill check takes the tag from the entries
+
+- Date: 2026-12-24
+- Status: Decided (to be kept only if every cycle stays the same)
+- Area: timing (D-142)
+- Context: with the wake fields from the entries (D-142), every ready-bit path of the configurations with an oldest-first select fell off the top, and the slowest path moved to the valid bit of the IS stage. Two things are in it that are not the choice itself: the replay queue's `issueBlock` (`popFire` or almost full, 5 ns after the clock edge on the 3-wide) sits at the start of the choice, as a term of every entry's ready bit; and `killed(tag)` of the IS stage takes the ROB tag of what was chosen from the RAM that holds the whole uop (fan-out 198), though the entries have it.
+- Decision (student, on Cursor's proposal: 「先做第 1 項」, the same line of work): apply `issueBlock` to the choice, not to the entries' ready bits (the grants and the valid bits are zero while it is set; the count of ready and not chosen too), and take the tag for the kill check from `IssueQueue.io.wake`. Nothing changes for the replay queue's own entries.
+- Kept only if every cycle of the 19 programs stays the same and the clock or the area improves; the random test of `IssueQueueSpec` now sets `issueBlock` in one cycle of six; measured as in D-141.
+- Proposed by / decided by: proposal by Cursor; decided by the student.
+- Affects: `exec/IssueQueue`, `Core`, `IssueQueueSpec`.

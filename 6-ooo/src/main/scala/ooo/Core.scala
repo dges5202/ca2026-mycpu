@@ -528,7 +528,9 @@ class Core(
     val scV = Mux(replayQ.io.popFire, replayQ.io.pop(p).valid, iq.io.issue(p).valid)
     val scU = Mux(replayQ.io.popFire, replayQ.io.pop(p).bits, iq.io.issue(p).bits)
     // ==== IS, RR ====
-    isV(p) := scV && !killed(scU.robTag)
+    // The tag of what the IQ issues comes from its entries, not from the RAM that holds the whole uop (D-143).
+    val scTag = Mux(replayQ.io.popFire, replayQ.io.pop(p).bits.robTag, iq.io.wake(p).robTag)
+    isV(p) := scV && !killed(scTag)
     isU(p) := scU
     rrV(p) := isV(p) && !killed(isU(p).robTag)
     rrU(p) := isU(p)
