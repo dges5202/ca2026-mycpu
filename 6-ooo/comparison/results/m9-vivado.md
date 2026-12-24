@@ -143,6 +143,23 @@ The slot history takes earlier slots as valid (3-wide only), the oldest ROB faul
 
 The 3-wide measured 18.64 ns (53.7 MHz) after the slot history change alone; the difference is within the run to run spread. Worst paths now: `RsdMatched` and `Tage` the replay queue head to the register ready bits (16.5 ns); `TageWidth3Alu3Slot` the fetch buffer address to the count of requests in flight (front end).
 
+### The two oldest-first selects (D-140, D-141)
+
+The issue queue chooses by a 16 x 16 age matrix in flip-flops instead of RSD's interleaved priority picker. `Oldest`: the oldest ready entry of each interleaved group; `OldestFirst`: the oldest ready entry of the class, then the oldest of the rest, one grant after the other. Same commit (c773e3d with the select), spec flow, single run each; the two rows with RSD's picker were run again with this commit and gave the same numbers as before (the picker's hardware is unchanged). IPC: CoreMark over the three layouts, Dhrystone, the geometric mean of the 15 Embench programs; all 19 programs pass their checks.
+
+| | LUT | FF | period | MHz | CoreMark IPC | Dhrystone IPC | Embench geo-mean IPC | CoreMark IPC x MHz | of RSD (67.4) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `RsdMatched` | 29,374 | 11,753 | 15.13 ns | 66.1 | 0.9646 | 1.4002 | 0.8266 | 63.8 | 95 % |
+| `RsdMatchedOldest` | 29,555 | 11,959 | 15.91 ns | 62.8 | 0.9764 | 1.4250 | 0.8442 | 61.4 | 91 % |
+| `RsdMatchedOldestFirst` | 28,935 | 11,884 | 17.84 ns | 56.1 | 1.0342 | 1.4250 | 0.8537 | 58.0 | 86 % |
+| `TageWidth3Alu3Slot` | 39,772 | 14,761 | 16.11 ns | 62.1 | 1.1864 | 1.9201 | 0.9423 | 73.6 | 109 % |
+| `TageWidth3Alu3SlotOldest` | 41,506 | 14,912 | 17.08 ns | 58.5 | 1.2188 | 1.9737 | 0.9831 | 71.4 | 106 % |
+| `TageWidth3Alu3SlotOldestFirst` | 42,058 | 14,972 | 22.18 ns | 45.1 | 1.2685 | 1.9789 | 0.9943 | 57.2 | 85 % |
+
+- Cycles: `RsdMatchedOldest` fewer on 18 of the 19 programs (up to 6.4 %), the same on one; `RsdMatchedOldestFirst` fewer on 18 (up to 10.6 %); `TageWidth3Alu3SlotOldest` fewer on 18 (up to 13.2 %), more on one; `TageWidth3Alu3SlotOldestFirst` fewer on 17 (up to 14.7 %), more on one (+1.4 %).
+- Worst paths: all four run through the select into the register ready bits or the issue stage valid bits (replay queue head or a PRF ready bit, through the choice, to the wakeup), 14 to 22 logic levels, 80 to 85 % routing. With RSD's picker the worst paths were the LQ to the replay queue (`RsdMatched`, 14.9 ns) and the replay queue head to the issue stage (`TageWidth3Alu3Slot`, 16.1 ns). `OldestFirst` chains the grants of a class (two int grants on the 2-wide, three on the 3-wide), which is the 22.2 ns of the 3-wide.
+- On the spec's throughput none of the four is ahead of RSD's picker yet: the IPC gain (CoreMark +1.2 % and +7.2 % on the 2-wide, +2.7 % and +6.9 % on the 3-wide) is smaller than the clock lost.
+
 ## After the timing work (D-122 to D-125, D-130)
 
 The table above is the first run, with the default flow. Since then every run uses the timing directives

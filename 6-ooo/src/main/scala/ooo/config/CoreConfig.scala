@@ -79,7 +79,7 @@ case class CoreConfig(
     // several branches in flight on one counter only the last one counts.
     phtTrainCurrent: Boolean = false,
     // Schedule
-    selectPolicy: String = "rsdInterleaved", // "rsdInterleaved" | "oldestFirst"
+    selectPolicy: String = "rsdInterleaved", // "rsdInterleaved" | "oldestInterleaved" | "oldestFirst" (D-140)
     bypassComplex: Boolean = false,
     // Mem dep
     mdpEntries: Int = 1024,
@@ -206,8 +206,15 @@ object CoreConfig {
     Width4.copy(name = "Width4Train", phtTrainCurrent = true),
     Width4.copy(name = "Width4SlotTrain", ghPerSlot = true, phtTrainCurrent = true))
 
+  /** D-141: the two oldest-first selects (D-140) on the 2-wide and the best configuration. `Oldest`: the oldest of each
+    * interleaved group; `OldestFirst`: the oldest of the class, then the next oldest.
+    */
+  val oldestSelect: Seq[CoreConfig] =
+    for (b <- Seq(RsdMatched, TageWidth3Alu3Slot); (p, s) <- Seq("oldestInterleaved" -> "Oldest", "oldestFirst" -> "OldestFirst"))
+      yield b.copy(name = b.name + s, selectPolicy = p)
+
   /** Configurations that can be built by name (`scripts/build-bench-sim.sh`). */
   val named: Map[String, CoreConfig] =
     Seq(RsdMatched, Tage, TageTag8, TageNoGate, CrossLine, TageCrossLine, Window, WindowRet4, TageCrossWindow, TageCrossWindowRet4,
-      Width4, TageWidth4, TageWidth4Alu4, TageWidth4Window).concat(perSlot).concat(trainCurrent).concat(Seq(TageWidth4Alu4SlotWindow, TageWidth3Alu3Slot, TageWidth3Alu3SlotDL, RsdMatchedDL, TageWidth3Alu3SlotFH, RsdMatchedFH)).map(c => c.name -> c).toMap
+      Width4, TageWidth4, TageWidth4Alu4, TageWidth4Window).concat(perSlot).concat(trainCurrent).concat(Seq(TageWidth4Alu4SlotWindow, TageWidth3Alu3Slot, TageWidth3Alu3SlotDL, RsdMatchedDL, TageWidth3Alu3SlotFH, RsdMatchedFH)).concat(oldestSelect).map(c => c.name -> c).toMap
 }

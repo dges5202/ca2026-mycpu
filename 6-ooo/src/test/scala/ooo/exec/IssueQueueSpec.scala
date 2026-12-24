@@ -183,13 +183,23 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  // RSD `Primitives/Picker.sv`, module InterleavedPicker, written as a plain loop.
-  private def interleavedPick(req: Seq[Boolean], grants: Int): Seq[Option[Int]] =
-    (0 until grants).map(p => (p until req.size by grants).find(req(_)))
+  // RSD `Primitives/Picker.sv`, module InterleavedPicker, written as a plain loop; the two oldest-first policies
+  // (D-140) choose by age, `older(i)` being how many uops entered after entry i.
+  private def modelPick(policy: String, req: Seq[Boolean], grants: Int, older: Int => Int): Seq[Option[Int]] = {
+    def group(p: Int) = (p until req.size by grants).filter(req(_))
+    policy match {
+      case "rsdInterleaved"    => (0 until grants).map(p => group(p).headOption)
+      case "oldestInterleaved" => (0 until grants).map(p => group(p).maxByOption(older))
+      case "oldestFirst"       => req.indices.filter(req(_)).sortBy(i => -older(i)).map(Some(_)).padTo(grants, None).take(grants)
+    }
+  }
 
-  it should "select and allocate as RSD on random contents and flushes (D-023, D-088)" in {
+  for (policy <- Seq("rsdInterleaved", "oldestInterleaved", "oldestFirst"))
+    it should s"select ($policy) and allocate on random contents and flushes (D-023, D-088, D-140)" in randomRun(policy)
+
+  private def randomRun(policy: String): Unit = {
     val rnd = new scala.util.Random(5)
-    simulate(new IssueQueue) { dut =>
+    simulate(new IssueQueue()(c.copy(selectPolicy = policy))) { dut =>
       zeroEnq(dut)
       val tags     = 1 << c.robTagBits
       val slots    = Array.fill[Option[(Int, Int, Int)]](c.iqEntries)(None) // (tag, class, source register)
@@ -207,7 +217,8 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
         dut.io.readyMask.poke(mask.U)
         val ready = slots.map(_.exists(e => mask.testBit(e._3)))
         def req(cls: Int) = slots.indices.map(i => ready(i) && slots(i).get._2 == cls)
-        val want = interleavedPick(req(0), c.intIssueWidth) ++ (1 to 3).flatMap(k => interleavedPick(req(k), 1))
+        def pick(r: Seq[Boolean], grants: Int) = modelPick(policy, r, grants, i => age(slots(i).get._1))
+        val want = pick(req(0), c.intIssueWidth) ++ (1 to 3).flatMap(k => pick(req(k), 1))
         if (req(0).count(identity) >= 2 && want.take(c.intIssueWidth).exists(_.isEmpty)) conflict += 1
 
         val live  = slots.flatten.map(_._1).toSeq
@@ -239,7 +250,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
         flushed ++= kill
         retCycle = if (flush.isDefined) 0 else if (retCycle < 0 || retCycle == c.iqEntries / c.iqReturnWidth) -1 else retCycle + 1
       }
-      assert(conflict > 0, "never saw two ready int uops in the same half")
+      assert(policy == "oldestFirst" || conflict > 0, "never saw two ready int uops in the same half")
       assert(reflush > 0, "never saw a flush during the return of flushed entries")
     }
   }

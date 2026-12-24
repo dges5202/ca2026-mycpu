@@ -2027,3 +2027,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Consequence: `rsdInterleaved` stays the default and the policy of `RsdMatched`; `oldestFirst` gets its own named configurations, so that each result (IPC on CoreMark, Dhrystone, Embench; the clock with the spec's flow) is measured against the same design with RSD's picker. The unused policy adds no hardware (the choice is made when the design is built). Each policy has its own unit test. The `oldestFirst` RTL is written by the student (D-086); AI tools may explain, review and run tests.
 - Proposed by / decided by: the switch is the student's; Cursor listed what the select touches.
 - Affects: `exec/IssueQueue`, `config/CoreConfig`, `IssueQueueSpec`, `docs/02-rsd-matched-params.md`.
+
+## D-141: both oldest-first selects are measured on `RsdMatched` and `TageWidth3Alu3Slot`, then the age matrix keeps half its bits
+
+- Date: 2026-12-24
+- Status: Decided
+- Area: RTL / evaluation (D-022, D-023, D-140)
+- Context: the student wrote two oldest-first selects by hand (D-086), both on a 16 x 16 age matrix in flip-flops, written only when an entry enters the queue: `oldestInterleaved` (A) keeps RSD's interleaved groups and takes the oldest ready entry of each group; `oldestFirst` (B) takes the oldest ready entry of the class, then the oldest of the rest, one grant after the other. An assert compares every pair of valid entries with their ROB tags; the random test of `IssueQueueSpec` runs each of the three policies against a model of it.
+- Decision (student): first B, then measure both on the 2-wide and the 3-wide configuration; after that, store only one bit of each pair of entries (120 flip-flops instead of 256), as `age(j)(i)` is `!age(i)(j)` for two valid entries (student: 「先做1 2你幫我 做完量測完 就改上三角」).
+- Measured as in D-140: IPC on the 19 programs (CoreMark in three layouts, Dhrystone, Embench) with the bench harness, and LUTs and the clock with the spec's flow (D-134), against the same commit with RSD's picker. B chains the grants of a class, so it may cost clock on the 3-wide (three int grants).
+- Configurations: `RsdMatchedOldest`, `RsdMatchedOldestFirst`, `TageWidth3Alu3SlotOldest`, `TageWidth3Alu3SlotOldestFirst`.
+- Proposed by / decided by: the order is the student's; the configurations, the assert and the tests by Cursor.
+- Affects: `exec/IssueQueue`, `config/CoreConfig`, `IssueQueueSpec`, `comparison/results/m9-vivado.md`.

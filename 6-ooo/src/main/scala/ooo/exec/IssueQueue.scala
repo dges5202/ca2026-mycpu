@@ -37,7 +37,7 @@ class IqEntry(implicit c: CoreConfig) extends Bundle {
 class IssueQueue(implicit c: CoreConfig) extends Module {
   require(
     c.selectPolicy == "rsdInterleaved" || c.selectPolicy == "oldestInterleaved" || c.selectPolicy == "oldestFirst",
-    s"selectPolicy ${c.selectPolicy}: no RTL yet, oldest-first is reserved for the student (D-086)"
+    s"selectPolicy ${c.selectPolicy}: unknown (D-140)"
   )
 
   val io = IO(new Bundle {
@@ -185,6 +185,12 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
         when (enqSlotMask(j1).orR && enqSlotMask(j2).orR){
           ageMatrix.get(enqSlot(j1))(enqSlot(j2)) := true.B
         }
+      }
+    }
+    for (i <- 0 until c.iqEntries; j <- 0 until c.iqEntries if i != j) {
+      when(valids(i) && valids(j)) {
+        assert(ageMatrix.get(i)(j) === AgeTag.isOlder(entries(i).robTag, entries(j).robTag, c.robTagBits),
+          "IQ age matrix disagrees with the ROB tags")
       }
     }
   }
