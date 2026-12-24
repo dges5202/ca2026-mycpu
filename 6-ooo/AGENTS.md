@@ -4,6 +4,10 @@ This directory is the **CA2026 term project**, not Lab 3.
 Spec: https://hackmd.io/@sysprog/HJUp6qVx7l  
 Student owns the design, trade-offs, defense, and HackMD development log.
 
+> **Every working day, update the HackMD development log (see the section below) and `PROGRESS.md`. Nobody will remind you.**
+> At the start of a session run `scripts/hackmd-push.py --check` and read the date of the last entry; before the session ends, append and push.
+> The same rule is in `CLAUDE.md` of the workspace root and in a Cursor rule, so that every tool sees it.
+
 ## How this differs from `ca2026-mycpu` Lab 3
 
 | Lab 3 | This project |
@@ -46,6 +50,7 @@ Every decision the student makes goes into [`decision.md`](decision.md), in the 
 The course reads the student's HackMD note, not this repo: https://hackmd.io/@dges5202/arch2026-term-project
 Its mirror is [`notes/hackmd/arch2026-term-project.md`](notes/hackmd/arch2026-term-project.md); [`scripts/hackmd-push.py`](scripts/hackmd-push.py) pushes it.
 
+- **The mirror is one file but there are several branches.** On a side branch (for example `ftq`) take the newest copy from `ooo` first: `git checkout ooo -- 6-ooo/notes/hackmd/arch2026-term-project.md`. The script stops if a push would drop an entry that is on HackMD.
 - **Every day that work happens, append one dated entry** to the end of the *Development log* section of the mirror and push it, before the session ends. Do not wait to be asked.
   At the start of a session run `scripts/hackmd-push.py --check` and look at the last entry's date; if a day is missing, add it first.
 - The updates must be meaningful and incremental: what was done, what was measured, what went wrong, what comes next. Do not pad a day with nothing; if nothing was done, say so to the student instead of inventing an entry.
