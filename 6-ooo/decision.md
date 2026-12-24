@@ -2016,3 +2016,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Consequence: each configuration is judged by the spec's throughput (CoreMark IPC x frequency, the spec's Vivado flow), not only by IPC; the timing work continues until the 2-wide is close to RSD, and the 3-wide and the TAGE configurations are measured with the same flow after each step.
 - Proposed by / decided by: the student.
 - Affects: `results/synth.csv`, `comparison/results/m9-vivado.md`, the report.
+
+## D-140: the oldest-first select is added beside RSD's picker and chosen by a switch; both stay
+
+- Date: 2026-12-24
+- Status: Decided
+- Area: RTL / process (D-023, D-086)
+- Context: the student reads the issue queue before writing the oldest-first select by hand (D-086). The select policy is already a parameter (`CoreConfig.selectPolicy`, `rsdInterleaved` or `oldestFirst`, D-023); only the first has RTL. The slowest path of the three designs now runs from the replay queue through the issue queue's choice to the register ready bits, so a new select may change the clock as well as the IPC.
+- Decision (student): keep both and choose by a switch, so that a regression does not mean doing the work again (student: 「我們到時候用開關的方式好了 兩邊都保留 這樣才不會到時候退步又要重搞一次」).
+- Consequence: `rsdInterleaved` stays the default and the policy of `RsdMatched`; `oldestFirst` gets its own named configurations, so that each result (IPC on CoreMark, Dhrystone, Embench; the clock with the spec's flow) is measured against the same design with RSD's picker. The unused policy adds no hardware (the choice is made when the design is built). Each policy has its own unit test. The `oldestFirst` RTL is written by the student (D-086); AI tools may explain, review and run tests.
+- Proposed by / decided by: the switch is the student's; Cursor listed what the select touches.
+- Affects: `exec/IssueQueue`, `config/CoreConfig`, `IssueQueueSpec`, `docs/02-rsd-matched-params.md`.
