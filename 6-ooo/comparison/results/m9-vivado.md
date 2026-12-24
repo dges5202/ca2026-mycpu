@@ -158,7 +158,17 @@ The issue queue chooses by a 16 x 16 age matrix in flip-flops instead of RSD's i
 
 - Cycles: `RsdMatchedOldest` fewer on 18 of the 19 programs (up to 6.4 %), the same on one; `RsdMatchedOldestFirst` fewer on 18 (up to 10.6 %); `TageWidth3Alu3SlotOldest` fewer on 18 (up to 13.2 %), more on one; `TageWidth3Alu3SlotOldestFirst` fewer on 17 (up to 14.7 %), more on one (+1.4 %).
 - Worst paths: all four run through the select into the register ready bits or the issue stage valid bits (replay queue head or a PRF ready bit, through the choice, to the wakeup), 14 to 22 logic levels, 80 to 85 % routing. With RSD's picker the worst paths were the LQ to the replay queue (`RsdMatched`, 14.9 ns) and the replay queue head to the issue stage (`TageWidth3Alu3Slot`, 16.1 ns). `OldestFirst` chains the grants of a class (two int grants on the 2-wide, three on the 3-wide), which is the 22.2 ns of the 3-wide.
-- On the spec's throughput none of the four is ahead of RSD's picker yet: the IPC gain (CoreMark +1.2 % and +7.2 % on the 2-wide, +2.7 % and +6.9 % on the 3-wide) is smaller than the clock lost.
+- Half the matrix (the student's change after the table above): only the 120 bits `age(r)(c)` with `r > c` are stored, the other half is read as the opposite. Every cycle count of the 19 programs is the same as with the full matrix, and the assert and the random test of the three policies pass on the 2-wide and the 3-wide. Spec flow, single run each; the changes in LUTs and in the clock are within the spread of place and route (up to 0.8 ns between runs), only the flip-flops move by more than that:
+
+| | LUT | FF (full matrix) | period | MHz | CoreMark IPC x MHz | of RSD (67.4) |
+|---|---:|---:|---:|---:|---:|---:|
+| `RsdMatchedOldest` | 29,421 (29,555) | 11,885 (11,959) | 15.37 ns | 65.0 | 63.5 | 94 % |
+| `RsdMatchedOldestFirst` | 30,061 (28,935) | 11,876 (11,884) | 17.33 ns | 57.7 | 59.7 | 89 % |
+| `TageWidth3Alu3SlotOldest` | 41,856 (41,506) | 14,847 (14,912) | 16.44 ns | 60.8 | 74.1 | 110 % |
+| `TageWidth3Alu3SlotOldestFirst` | 41,440 (42,058) | 14,839 (14,972) | 20.82 ns | 48.0 | 60.9 | 90 % |
+
+  The flip-flops fall by 74, 8, 65 and 133 (about 120 are expected for the matrix; the rest is what Vivado does with the other logic). The slowest paths are the same families as before (a PRF ready bit or the replay queue to the ready bits and the issue stage; for `TageWidth3Alu3SlotOldest` the front end to an age matrix bit). With RSD's picker the throughput is 63.8 and 73.6, so `TageWidth3Alu3SlotOldest` (74.1) is level with it within the spread, and the other three are behind.
+- On the spec's throughput with the full matrix none of the four was ahead of RSD's picker: the IPC gain (CoreMark +1.2 % and +7.2 % on the 2-wide, +2.7 % and +6.9 % on the 3-wide) is smaller than the clock lost.
 
 ## After the timing work (D-122 to D-125, D-130)
 
