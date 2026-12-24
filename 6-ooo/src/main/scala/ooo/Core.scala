@@ -7,7 +7,7 @@ import ooo.commit.{RecoveryManager, Rob, RobComplete}
 import ooo.common.{AgeTag, LutRam, LutRamWrite, MicroOp, ResetSweep, RasSnapshot, Redirect, UndoRecord}
 import ooo.config.CoreConfig
 import ooo.csr.{CsrFile, CsrOp, CoreEvents, CyclePartition, CycleState, Trap}
-import ooo.exec.{DivUnit, IntAlu, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
+import ooo.exec.{DivUnit, IntAlu, IqWake, IssueQueue, MulUnit, PhysicalRegFile, PrfReadPort, ReplayQueue, StageHit, WakeLatency}
 import ooo.frontend.{Frontend, ICache, IdealICache}
 import ooo.mem.{CacheFlushManager, DCache, DevPort, IdealDMem, LoadResp, Lsq, LsqViolation, MainMemory, MemInit}
 
@@ -536,7 +536,7 @@ class Core(
 
   // ---- Wakeup by known latency, from the IQ select (replayed uops woke their dependents before) ----
   // Delay a wakeup so that a dependent can be selected `latency` cycles after its producer.
-  def wakeAfter(latency: Int, valid: Bool, u: MicroOp): Valid[UInt] = {
+  def wakeAfter(latency: Int, valid: Bool, u: IqWake): Valid[UInt] = {
     var v   = valid && u.hasRd
     var prd = u.prd
     var tag = u.robTag
@@ -551,18 +551,20 @@ class Core(
     w
   }
   for (p <- 0 until nInt) {
-    prf.io.wake(p) := wakeAfter(WakeLatency.Alu, iq.io.issue(p).valid, iq.io.issue(p).bits)
+    prf.io.wake(p) := wakeAfter(WakeLatency.Alu, iq.io.issue(p).valid, iq.io.wake(p))
   }
   // Loads wake their dependents as if they hit; a CSR op has the same latency. A load that the
   // dependence predictor holds, or that returns late, wakes them when the data returns.
   val issLd = iq.io.issue(LD)
+  val wkLd  = iq.io.wake(LD)
   prf.io.wake(nInt) := wakeAfter(
     WakeLatency.Mem + (if (c.deepLoad) 1 else 0),
-    issLd.valid && (issLd.bits.serialize || !issLd.bits.mdpWait),
-    issLd.bits
+    issLd.valid && (wkLd.serialize || !wkLd.mdpWait),
+    wkLd
   )
   val issCx = iq.io.issue(CX)
-  prf.io.wake(nInt + 1) := wakeAfter(WakeLatency.Complex, issCx.valid && !issCx.bits.isDivOp, issCx.bits)
+  val wkCx  = iq.io.wake(CX)
+  prf.io.wake(nInt + 1) := wakeAfter(WakeLatency.Complex, issCx.valid && !wkCx.isDivOp, wkCx)
   val ldResp = lsq.io.loadResp
   prf.io.wake(nInt + 2).valid := ldResp.valid && ldResp.bits.hasRd
   prf.io.wake(nInt + 2).bits  := ldResp.bits.prd

@@ -19,6 +19,20 @@ class IqEntry(implicit c: CoreConfig) extends Bundle {
   val isDivOp   = Bool()
   val onLoadLane = Bool()
   val isStore   = Bool()
+  // What the wakeup of the dependents needs (IqWake), so that it does not wait for the read of the uop (D-142).
+  val hasRd     = Bool()
+  val prd       = UInt(c.prfIdxBits.W)
+  val mdpWait   = Bool()
+}
+
+/** The fields of an issuing uop that wake its dependents, chosen from the entries' flip-flops by the select (D-142). */
+class IqWake(implicit c: CoreConfig) extends Bundle {
+  val hasRd     = Bool()
+  val prd       = UInt(c.prfIdxBits.W)
+  val robTag    = UInt(c.robTagBits.W)
+  val serialize = Bool()
+  val mdpWait   = Bool()
+  val isDivOp   = Bool()
 }
 
 /** Parameterized unified Issue Queue (wakeup from PRF readyMask, age-tag flush).
@@ -45,6 +59,8 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     val enqReady   = Output(Bool())
     val readyMask  = Input(UInt(c.physRegs.W))
     val issue      = Output(Vec(c.issueWidth, Valid(new MicroOp)))
+    /** The wakeup fields of `issue` (valid with it), from the entries and not from the uop RAM (D-142). */
+    val wake       = Output(Vec(c.issueWidth, new IqWake))
     val flushTag   = Input(Valid(UInt(c.robTagBits.W)))
     val divReady   = Input(Bool()) // divider idle (state only, no flush term)
     /** Serialize ops (CSR/mret/wfi/fence) may issue only at ROB head (D-075). */
@@ -139,6 +155,28 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   pick(c.complexLane, c.complexIssueWidth, u => u.isComplex && (io.divReady || !u.isDivOp))
   pick(c.loadLane, c.loadIssueWidth, _.onLoadLane)
   pick(c.storeLane, c.storeIssueWidth, _.isStore)
+  val wakeOf = VecInit(entries.map { e =>
+    val w = Wire(new IqWake)
+    w.hasRd     := e.hasRd
+    w.prd       := e.prd
+    w.robTag    := e.robTag
+    w.serialize := e.serialize
+    w.mdpWait   := e.mdpWait
+    w.isDivOp   := e.isDivOp
+    w
+  })
+  for (l <- 0 until c.issueWidth) {
+    io.wake(l) := Mux1H(pickedMask(l), wakeOf)
+    when(io.issue(l).valid) { // the same as the uop that is read from the RAM
+      assert(io.wake(l).asUInt === {
+        val u = io.issue(l).bits
+        val w = Wire(new IqWake)
+        w.hasRd := u.hasRd; w.prd := u.prd; w.robTag := u.robTag; w.serialize := u.serialize
+        w.mdpWait := u.mdpWait; w.isDivOp := u.isDivOp
+        w.asUInt
+      }, "IQ wakeup fields differ from the uop")
+    }
+  }
   val issuedAny = pickedMask.reduce(_ | _)
   private def left(inClass: IqEntry => Bool): Bool =
     VecInit((0 until c.iqEntries).map(i => readyVec(i) && !issuedAny(i) && inClass(entries(i)))).asUInt.orR
@@ -179,6 +217,9 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     e.isDivOp    := u.isDivOp
     e.onLoadLane := u.onLoadLane
     e.isStore    := u.isStore
+    e.hasRd      := u.hasRd
+    e.prd        := u.prd
+    e.mdpWait    := u.mdpWait
     e
   }
   if (useAge) {

@@ -2039,3 +2039,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Configurations: `RsdMatchedOldest`, `RsdMatchedOldestFirst`, `TageWidth3Alu3SlotOldest`, `TageWidth3Alu3SlotOldestFirst`.
 - Proposed by / decided by: the order is the student's; the configurations, the assert and the tests by Cursor.
 - Affects: `exec/IssueQueue`, `config/CoreConfig`, `IssueQueueSpec`, `comparison/results/m9-vivado.md`.
+
+## D-142: the wakeup of the dependents takes its fields from the issue queue's flip-flops, not from the uop RAM
+
+- Date: 2026-12-24
+- Status: Decided (to be kept only if every cycle stays the same)
+- Area: timing (D-136, D-140, D-141)
+- Context: the slowest path of all configurations with an oldest-first select runs through the choice into the register ready bits. After the choice (`oh`), the entry number goes to the address of the LUT RAM that holds the uop (fan-out 270 to 344), the uop is read and multiplexed, and its destination register sets the ready bit in the same cycle (`WakeLatency.Alu` is 1): 3.8 to 3.9 ns of the 17.2 and 20.8 ns of the slowest paths of `RsdMatchedOldestFirst` and `TageWidth3Alu3SlotOldestFirst`. The wakeup uses only `hasRd`, `prd`, `robTag`, `serialize`, `mdpWait` and `isDivOp` of the uop; `robTag`, `serialize` and `isDivOp` are in the entries already.
+- Decision (student, on Cursor's proposal: 「先做第 1 項」): add `hasRd`, `prd` and `mdpWait` to the entry (about 16 x 8 flip-flops) and give the wakeup its fields from `Mux1H` of the entries by the chosen entry (`IssueQueue.io.wake`), not from the RAM read; the full uop is still read from the RAM for the stages after. An assert compares the two in simulation.
+- Kept only if every cycle of the 19 programs stays the same and the clock or the area improves; measured with the spec's flow as in D-141, on the RSD picker and on both oldest-first selects. The select logic written by the student (D-086) is not touched.
+- Proposed by / decided by: proposal by Cursor; decided by the student.
+- Affects: `exec/IssueQueue`, `Core`, `IssueQueueSpec`, `comparison/results/m9-vivado.md`.
