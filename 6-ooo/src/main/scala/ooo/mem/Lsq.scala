@@ -337,6 +337,9 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     sqHead           := sqHead + 1.U
   }
   headAddr := Mux(doDrain, addrNext(sqHead + 1.U), addrNext(sqHead))
+  io.dcStore.early.next(0) := addrNext(sqHead + 1.U)
+  io.dcStore.early.next(1) := addrNext(sqHead)
+  io.dcStore.early.pick0   := RegNext(doDrain, false.B)
   assert(!headStore.addrValid || headAddr === headStore.addr, "SQ head address register")
 
   when(io.flushTag.valid) {
@@ -491,6 +494,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
   io.dmemRead.reqValid := ((canStart && !pickDev) || (waitValid && !waitDev)) && (!dcache).B
   io.dcLoad.req.valid       := canStart && !pickDev && dcache.B
   io.dcLoad.req.bits.addr   := pickE.addr
+  io.dcLoad.early := DontCare // set below with pickAhead
   io.dcLoad.req.bits.robTag := pickE.robTag
   val allFwd   = Wire(Bool()) // every byte of the load comes from the SQ (RSD storeLoadForwarded)
   // the read answered in this cycle (latency 0): the D$ hit, or the SQ has every byte (RSD returns those too)
@@ -757,6 +761,9 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     retry.tag  := lq(ri).robTag
     retry.size := lq(ri).size
     retry.dev  := lq(ri).dev
+    io.dcLoad.early.next(0) := le.bits.addr
+    io.dcLoad.early.next(1) := lq(ri).addr
+    io.dcLoad.early.pick0   := useFresh
     if (lfr) {
       val enqM = storeEnqMask.reduce(_ | _)
       def olderRow(tag: UInt): UInt = VecInit(sq.map(e => AgeTag.isOlder(e.robTag, tag, c.robTagBits))).asUInt & ~enqM

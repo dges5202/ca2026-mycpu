@@ -3,7 +3,7 @@ package ooo.mem
 
 import chisel3._
 import chisel3.util._
-import ooo.common.{AgeTag, BlockRam, LutRam, LutRamWrite, XorRam}
+import ooo.common.{AgeTag, BlockRam, EarlyRam, LutRam, LutRamWrite, XorRam}
 import ooo.config.CoreConfig
 
 /** RSD's D-cache (`DCache.sv`): `dcacheWays` ways of `dcacheBytes / dcacheWays` bytes, one 64-bit memory
@@ -40,7 +40,7 @@ import ooo.config.CoreConfig
   * and stores of the same cycle, where in RSD with those one cycle younger; an MSHR fill is seen one cycle
   * earlier (but its set gets no hit until the MSHR is freed, on both).
   */
-class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
+class DCache(serialBits: Int, earlyLoad: Boolean = false)(implicit c: CoreConfig) extends Module {
   val ways    = c.dcacheWays
   val sets    = c.dcacheBytes / ways / c.dcacheLineBytes
   val nMshr   = c.dcacheMshrs
@@ -136,7 +136,27 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
     wr.valid     := rstV || flushInv && mshr(0).evictWay === w.U || (fill.asUInt.orR || fillLate) && mshr(fillId).evictWay === w.U
     wr.bits.addr := Mux(rstV, rstIdx, Mux(flushInv, mshr(0).flushIndex, setOf(mshr(fillId).addr)))
     wr.bits.data := Mux(rstV || flushInv, 0.U, Cat(1.U(1.W), tagOf(mshr(fillId).addr)))
-    LutRam(sets, tagBits + 1, Seq(setOf(io.load.req.bits.addr), setOf(io.store.req.bits.addr)) ++ mshrSet, wr, clock)
+    val ref = LutRam(sets, tagBits + 1, Seq(setOf(io.load.req.bits.addr), setOf(io.store.req.bits.addr)) ++ mshrSet, wr, clock)
+    // In block RAM, read with the address of the next cycle (`EarlyAddr`). The load reads there only with pickAhead.
+    def early(e: EarlyAddr): UInt = {
+      val d = EarlyRam(sets, tagBits + 1, e.next.map(setOf), wr, clock)
+      Mux(e.pick0, d(0), d(1))
+    }
+    val ld = if (earlyLoad) early(io.load.early) else ref(0)
+    val st = early(io.store.early)
+    // An MSHR reads its set in `VictimTag`, a cycle or more after its address is set; MSHR 0 reads the set it flushes
+    // in `FlushVictimReq`, which may be the first cycle of that phase: the set of the next cycle is given then.
+    val ms = EarlyRam(sets, tagBits + 1, mshr.zipWithIndex.map { case (m, i) =>
+      if (i == 0) Mux(m.phase === Ph.FlushCheck, m.flushIndex + (m.evictWay === (ways - 1).U).asUInt,
+        Mux(m.phase === Ph.Invalid, 0.U, mshrSet(0)))
+      else mshrSet(i)
+    }, wr, clock)
+    assert(!io.load.req.valid || ld === ref(0), "D$ tag block RAM, load")
+    assert(!io.store.req.valid || st === ref(1), "D$ tag block RAM, store")
+    for ((m, i) <- mshr.zipWithIndex)
+      assert(!(m.phase === Ph.VictimTag || (i == 0).B && m.phase === Ph.FlushVictimReq) || ms(i) === ref(2 + i),
+        "D$ tag block RAM, MSHR")
+    Seq(ld, st) ++ ms
   }
   def tagAt(w: Int, port: Int): UInt = tags(w)(port)(tagBits - 1, 0)
   def validAt(w: Int, port: Int): Bool = tags(w)(port)(tagBits)
@@ -481,12 +501,21 @@ class DCache(serialBits: Int)(implicit c: CoreConfig) extends Module {
   }
 }
 
+/** The address that a D$ port asks with in the next cycle, for the tags in block RAM: one of two, and in that cycle
+  * `pick0` says which (`next(0)` when set).
+  */
+class EarlyAddr extends Bundle {
+  val next  = Vec(2, UInt(32.W))
+  val pick0 = Bool()
+}
+
 /** Load side of [[DCache]], driven by `Lsq` in MT. */
 class DCacheLoadPort(idBits: Int, nMshr: Int)(implicit c: CoreConfig) extends Bundle {
   val req = Input(Valid(new Bundle {
     val addr   = UInt(32.W)
     val robTag = UInt(c.robTagBits.W)
   }))
+  val early   = Input(new EarlyAddr) // with pickAhead
   val hit     = Output(Bool())     // the array or an MSHR has it
   val data    = Output(UInt(64.W)) // the line, in the cycle after `hit`
   val alloc   = Output(Bool())     // missed and got MSHR `allocId`: wait for it, then free it
@@ -508,5 +537,6 @@ class DCacheStorePort extends Bundle {
     val data = UInt(64.W) // bytes in their place in the line
     val mask = UInt(8.W)
   }))
+  val early = Input(new EarlyAddr)
   val done = Output(Bool()) // written (hit) or merged and filled (miss): the store leaves the SQ
 }

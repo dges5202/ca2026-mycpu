@@ -75,6 +75,9 @@ class DCacheSpec extends AnyFlatSpec with ChiselSim {
         (n - 1, res.get)
       }
       def store(a: Int, v: Int): Int = {
+        // the tags are read a cycle early, at the address Lsq gives for the next cycle
+        dut.io.store.early.next.foreach(_.poke(a.U)); dut.io.store.early.pick0.poke(true.B)
+        dut.clock.step()
         dut.io.store.req.valid.poke(true.B)
         dut.io.store.req.bits.addr.poke(a.U)
         dut.io.store.req.bits.data.poke((BigInt(v) << (8 * (a & 7))).U)

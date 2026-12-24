@@ -190,7 +190,7 @@ class Core(
       val icache = Module(new ICache(memory.serialBits, a => a >= iBase.U && a < iEnd.U))
       io.icMiss := icache.io.missStart
       icBusy    := icache.io.missBusy
-      val dcache = Module(new DCache(memory.serialBits))
+      val dcache = Module(new DCache(memory.serialBits, lsq.pa))
       frontend.io.imem <> icache.io.fetch
       // RSD MemoryAccessController: the I$ first, then the D$
       memory.io.req.valid := icache.io.mem.valid || dcache.io.mem.valid
