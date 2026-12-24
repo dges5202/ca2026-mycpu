@@ -36,7 +36,7 @@ class IqEntry(implicit c: CoreConfig) extends Bundle {
   */
 class IssueQueue(implicit c: CoreConfig) extends Module {
   require(
-    c.selectPolicy == "rsdInterleaved",
+    c.selectPolicy == "rsdInterleaved" || c.selectPolicy == "oldestInterleaved" || c.selectPolicy == "oldestFirst",
     s"selectPolicy ${c.selectPolicy}: no RTL yet, oldest-first is reserved for the student (D-086)"
   )
 
@@ -62,6 +62,11 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
 
   val valids  = RegInit(VecInit(Seq.fill(c.iqEntries)(false.B)))
   val entries = Reg(Vec(c.iqEntries, new IqEntry))
+  val useAge = c.selectPolicy != "rsdInterleaved"
+  val ageMatrix =
+    if(useAge) Some(RegInit(VecInit(Seq.fill(c.iqEntries)(VecInit(Seq.fill(c.iqEntries)(false.B))))))
+    else None
+
 
   // Free list. Pointers wrap by themselves, so the size must be a power of two.
   require(isPow2(c.iqEntries) && c.iqEntries >= 2)
@@ -95,14 +100,28 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   val pickedMask = Wire(Vec(c.issueWidth, UInt(c.iqEntries.W)))
   val issueIdx   = Wire(Vec(c.issueWidth, UInt(idxBits.W)))
   def pick(firstLane: Int, grants: Int, inClass: IqEntry => Bool): Unit = {
+    var taken = 0.U(c.iqEntries.W)
     for (g <- 0 until grants) {
       val lane = firstLane + g
-      val own  = (g until c.iqEntries by grants).map(i => i -> (readyVec(i) && inClass(entries(i))))
-      val req  = VecInit(own.map(_._2)).asUInt
-      val oh   = PriorityEncoderOH(req)
-      pickedMask(lane)     := VecInit((0 until c.iqEntries).map(i => if (i % grants == g) oh(i / grants) else false.B)).asUInt
+      val own  =
+        if(c.selectPolicy == "oldestFirst") (0 until c.iqEntries).map(i => i -> (readyVec(i) && inClass(entries(i)) && !taken(i)))
+        else (g until c.iqEntries by grants).map(i => i -> (readyVec(i) && inClass(entries(i))))
+      val req = VecInit(own.map(_._2)).asUInt
+      val oh   =
+        if (!useAge) PriorityEncoderOH(req)
+        else VecInit((0 until own.length).map{k =>
+          val blocked = (0 until own.length).map{j =>
+            own(j)._2 && ageMatrix.get(own(j)._1)(own(k)._1)
+          }.reduce(_ || _)
+          own(k)._2 && !blocked
+          }).asUInt
+      pickedMask(lane)     := {
+        if(c.selectPolicy == "oldestFirst") oh
+        else VecInit((0 until c.iqEntries).map(i => if (i % grants == g) oh(i / grants) else false.B)).asUInt
+      }
       io.issue(lane).valid := req.orR
       issueIdx(lane)       := Mux1H(oh, own.map(_._1.U(idxBits.W)))
+      taken = taken | pickedMask(lane)
     }
   }
   pick(0, c.intIssueWidth, _.onIntLane)
@@ -151,6 +170,23 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     e.onLoadLane := u.onLoadLane
     e.isStore    := u.isStore
     e
+  }
+  if (useAge) {
+    for (k <- 0 until c.renameWidth) {
+      when (enqSlotMask(k).orR){
+        for (i <- 0 until c.iqEntries) {
+            ageMatrix.get(enqSlot(k))(i) := false.B
+            ageMatrix.get(i)(enqSlot(k)) := valids(i)
+        }
+      }
+    }
+    for (j2 <- 0 until c.renameWidth) {
+      for (j1 <- 0 until j2) {
+        when (enqSlotMask(j1).orR && enqSlotMask(j2).orR){
+          ageMatrix.get(enqSlot(j1))(enqSlot(j2)) := true.B
+        }
+      }
+    }
   }
 
   // Release: entries issued in the last cycle, by lane, then returned ones. An entry that is issued and

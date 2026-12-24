@@ -111,7 +111,7 @@ case class CoreConfig(
     require(tageEntries.size == tageHist.size && tageEntries.size <= 3) // the provider number takes 2 bits
     require(historyBits >= tageHist.max)
   }
-  require(selectPolicy == "rsdInterleaved" || selectPolicy == "oldestFirst")
+  require(selectPolicy == "rsdInterleaved" || selectPolicy == "oldestInterleaved" || selectPolicy == "oldestFirst")
 
   /** Issue lanes, in this order: int, complex, load, store (RSD `ISSUE_WIDTH`). */
   def issueWidth: Int  = intIssueWidth + complexIssueWidth + loadIssueWidth + storeIssueWidth
