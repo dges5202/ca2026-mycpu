@@ -16,7 +16,7 @@ class IdealICache(words: Seq[BigInt], base: BigInt = 0x1000, loadWords: Int = 0)
     extends Module {
   val lineBytes = c.icacheLineBytes
   val wpl       = c.wordsPerLine
-  val io        = IO(Flipped(new LineMemPort(lineBytes, c.fetchMaxLines)))
+  val io        = IO(Flipped(new LineMemPort(lineBytes, c.fetchMaxLines, c.icacheWays)))
   val init      = IO(Flipped(Valid(new MemInit)))
   require(loadWords == 0 || (isPow2(loadWords) && words.isEmpty))
 
@@ -49,10 +49,15 @@ class IdealICache(words: Seq[BigInt], base: BigInt = 0x1000, loadWords: Int = 0)
   io.resp.bits.fault := io.req.fire && !inRange
   io.resp.bits.serial := Fetch.serialBits(io.resp.bits.data, wpl)
   io.hit             := true.B
+  for (o <- io.opts.flatten) { o.valid := false.B; o.bits := 0.U }
+  io.opts(0)(0).valid := true.B
+  io.opts(0)(0).bits  := io.resp.bits.serial
   for (k <- 0 until c.fetchMaxLines - 1) {
     val first = baseWord + ((k + 1) * wpl).U
     io.more(k)     := RegNext(inRange && (first + (wpl - 1).U) < len)
     io.moreData(k) := RegNext(VecInit((0 until wpl).map(i => rom((first + i.U)(idxBits - 1, 0)))).asUInt)
     io.moreSerial(k) := Fetch.serialBits(io.moreData(k), wpl)
+    io.opts(k + 1)(0).valid := io.more(k)
+    io.opts(k + 1)(0).bits  := io.moreSerial(k)
   }
 }

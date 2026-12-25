@@ -66,18 +66,19 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Timing:** a request is looked up when made and answered in the same cycle, as `IdealICache`; `Fetch` registers the line (RSD reads the arrays in NP and compares in IF: same cycles). A request that misses is not taken, so `Fetch` asks again each cycle (RSD's stall). RSD's phases: READ_CACHE, MISS_READ_MEM_REQUEST (the cycle after the miss is seen in IF), MISS_READ_MEM_RECEIVE (until the entry with its serial), MISS_WRITE_CACHE; a hit only when RSD would be in READ_CACHE in the request's IF cycle. A miss waits 10 cycles (`ICacheSpec`); `icmiss` 11 per line on both cores.
 - **Flush (`fence.i`):** RSD's FLUSH_PREPARE, FLUSH_PROCESSING (one set a cycle made invalid, with its NRU state: 256 cycles), FLUSH_COMPLETE (until `allDone`). A flush request is taken in READ_CACHE before a new miss; `reqAck` is low from a miss or a flush until it ends. No hit and no miss while flushing.
 - **More lines (`fetchMaxLines` > 1, not RSD):** `more(k)` / `moreData(k)` bring the next lines if they hit as well; a missing one is not waited for and becomes the first line of the next request.
+- **Way cases and early addresses (D-153):** `opts(k)(w)` says, in the cycle after the request, whether line k comes from way w (line 0: the way that hit; line k > 0: as `more(k - 1)`), with that way's serial bits, so `Fetch` can work out its slots for each case before the tag compares end. `early` carries the three addresses that `req.bits.addr` chooses from (redirect target, next address, held PC) with the one that holds; the range check (`outside`, which feeds `req.ready`) is made for each and chosen after.
 - **Difference:** RSD picks the victim from the NRU state of the set NP reads the cycle before the refill; ours from the missed set.
 
 ### `Fetch` (`src/main/scala/ooo/frontend/Fetch.scala`)
 - **Role:** Line-based fetch unit (`depth=2` outstanding requests). Packs up to `fetchWidth` words from one cache line, or from up to `fetchMaxLines` consecutive ones (D-109; 1 in `RsdMatched`); kills younger slots after a predicted-taken branch; ends the group at a serialized op (SYSTEM / MISC-MEM opcode), which leaves alone (D-090); drops in-flight responses on redirect and requests the target in the same cycle.
 - **I/O:**
-  - `imem`: `LineMemPort(c.icacheLineBytes, c.fetchMaxLines)`
+  - `imem`: `LineMemPort(c.icacheLineBytes, c.fetchMaxLines, c.icacheWays)`; drives `early` (D-153)
   - `active`: `Input(Bool)`
   - `redirect`: `Input(Redirect)` (its low two bits are ignored, since fetched instructions are word-aligned, D-145)
   - `predTaken`: `Input(Vec(fetchWidth, Bool))`, `predTarget`: `Input(Vec(fetchWidth, UInt(32)))`
   - `deq`: `Decoupled(Vec(fetchWidth, Valid(FetchedInst)))`
   - `nextPc`: PC of the group that leaves the line buffer next; with nothing in flight, the next instruction (interrupt `mepc`, ADR-0009)
-- **Cycle / Latency:** **1 cycle** (latches line into `bufValid/bufData/bufPc`; advances `pc` on `deq.fire` using combinational `deqNextPc`).
+- **Cycle / Latency:** **1 cycle** (latches line into `bufValid/bufData/bufPc`; advances `pc` on `deq.fire` using combinational `deqNextPc`). For the next address, each slot's valid and serial bits are worked out for every case of the lines' ways (`imem.opts`, or none) and the I$ hits choose them (D-153); an assertion checks them against the bits of the chosen line.
 
 ### `Decode` (`src/main/scala/ooo/frontend/Decode.scala`)
 - **Role:** Combinational RV32IM decoder + J-imm + call/return heuristics + system classify (D-075): `ecall`/`ebreak`/illegal word (golden model's rules) → `exception`+cause; `isCsr`/`isMret`/`isWfi`/`isFence` + `serialize`.

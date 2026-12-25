@@ -18,7 +18,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
   require(c.fetchWidth <= wpl * lines)
 
   val io = IO(new Bundle {
-    val imem       = new LineMemPort(c.icacheLineBytes, c.fetchMaxLines)
+    val imem       = new LineMemPort(c.icacheLineBytes, c.fetchMaxLines, c.icacheWays)
     val active     = Input(Bool())
     val redirect   = Input(new Redirect)
     /** With `redirect`: the first instruction at the target goes alone and is renamed serialized (D-092). */
@@ -164,11 +164,42 @@ class Fetch(implicit c: CoreConfig) extends Module {
 
   // The next address is used only when the group leaves, so its slots are taken from the buffer as if the line hit:
   // the I$ hit found in this cycle is not on the way from the line to the next request.
-  val validA = (0 until c.fetchWidth).map(i => bufValidR && (startOff +& i.U) < nWords)
+  val validA0 = (0 until c.fetchWidth).map(i => bufValidR && (startOff +& i.U) < nWords)
+  // D-153: each slot's valid and serial bits for each case of the lines' ways (or none), from every way's serial bits;
+  // the I$ hits choose them, so the hits are not before the word choice on the way to the next address.
+  def slotBits(ser: Seq[UInt], more: Seq[Bool]): Seq[(Bool, Bool)] = {
+    val n  = (1 until lines).map(k => Mux(more(k - 1), wpl.U, 0.U)).foldLeft(wpl.U)(_ +& _)
+    val sb = ser.flatMap(s => (0 until wpl).map(i => s(i)))
+    (0 until c.fetchWidth).map { i =>
+      val wordIdx = startOff +& i.U
+      (bufValidR && wordIdx < n, wordIdx < n && VecInit(sb)(wordIdx(log2Ceil(wpl * lines) - 1, 0)) || group(i).bits.serial)
+    }
+  }
+  def wayCases(k: Int): Seq[(Bool, UInt)] = {
+    val o = io.imem.opts(k)
+    o.map(w => (w.valid, w.bits)) :+ ((!o.map(_.valid).reduce(_ || _)), 0.U(wpl.W))
+  }
+  val cases = (0 until lines).foldLeft(Seq((true.B, Seq.empty[UInt], Seq.empty[Bool]))) { case (acc, k) =>
+    for ((s, ser, more) <- acc; ((v, b), j) <- wayCases(k).zipWithIndex)
+      yield (s && v, ser :+ b, if (k == 0) more else more :+ (j < io.imem.opts(k).length).B)
+  }
+  assert(!bufNew || PopCount(cases.map(_._1)) === 1.U, "one case of the I$ ways")
+  val serR   = RegEnable(VecInit(bufSer.grouped(wpl).map(g => VecInit(g).asUInt).toSeq), bufNew)
+  val moreR  = if (lines > 1) RegEnable(VecInit(bufMore), bufNew).toSeq else Seq.empty[Bool]
+  val caseSl = cases.map { case (_, s, m) => slotBits(s, m) }
+  val heldSl = slotBits(serR, moreR)
+  val slots  = (0 until c.fetchWidth).map { i =>
+    (Mux(bufNew, Mux1H(cases.map(_._1), caseSl.map(_(i)._1)), heldSl(i)._1),
+      Mux(bufNew, Mux1H(cases.map(_._1), caseSl.map(_(i)._2)), heldSl(i)._2))
+  }
+  val validA = slots.map(_._1)
+  val serOpB = slots.map(_._2)
+  for (i <- 0 until c.fetchWidth)
+    assert(!bufValidR || (validA(i) === validA0(i) && serOpB(i) === serOpA(i)), "fetch slots of the I$ way cases")
   val outA   = Wire(Vec(c.fetchWidth, Bool()))
   var killA: Bool = false.B
   for (i <- 0 until c.fetchWidth) {
-    if (i > 0) killA = killA || (validA(i - 1) && (io.predTakenRaw(i - 1) || serOpA(i - 1))) || serOpA(i)
+    if (i > 0) killA = killA || (validA(i - 1) && (io.predTakenRaw(i - 1) || serOpB(i - 1))) || serOpB(i)
     outA(i) := validA(i) && !killA
     assert(!bufValid || (outA(i) === outGroup(i).valid && (outA(i) && io.predTakenRaw(i)) === (outGroup(i).valid && io.predTaken(i))),
       "fetch slots for the next address")
@@ -181,6 +212,12 @@ class Fetch(implicit c: CoreConfig) extends Module {
   )
   val deqNextPc = Mux(takenOh.asUInt.orR, Mux1H(takenOh, io.predTarget), afterLast)
   fetchPc := Mux(flush, redirTarget, Mux(io.deq.fire, deqNextPc, pc))
+  io.imem.early(0).valid := flush
+  io.imem.early(0).bits  := (if (lines == 1) redirTarget & lineMask else redirTarget)
+  io.imem.early(1).valid := !flush && io.deq.fire
+  io.imem.early(1).bits  := (if (lines == 1) deqNextPc & lineMask else deqNextPc)
+  io.imem.early(2).valid := !flush && !io.deq.fire
+  io.imem.early(2).bits  := (if (lines == 1) pc & lineMask else pc)
   io.nextSlotPcFire := nextSlotPcs(Mux(flush, redirTarget, deqNextPc))
   io.nextSlotPcHold := nextSlotPcs(Mux(flush, redirTarget, pc))
 

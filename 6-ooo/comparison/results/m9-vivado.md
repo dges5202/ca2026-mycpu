@@ -313,6 +313,18 @@ The two oldest-first selects (D-140) on the 2-wide TAGE configuration. CoreMark 
 
 Block RAM: 23 tiles on `Tage` and `TageOldest`.
 
+### `TageWidth3Alu3SlotOldest` after D-153 (12-25)
+
+The fetch slots worked out for each case of the I$ ways and chosen by the hits, and the I$ range check made for each early address. Cycle-exact (CoreMark IPC 1.2595, all 19 programs).
+
+| Target | Tmin | MHz | LUT | FF | Throughput | of RSD | Slowest path |
+|---:|---:|---:|---:|---:|---:|---:|---|
+| 9 ns | 14.865 ns | 67.27 | 41,133 | 17,083 | 84.73 | 126 % | `lsq/sq_14_valid` -> `fetch/bufPc` (CE) |
+| 10 ns | 14.893 ns | 67.15 | 41,187 | 17,079 | 84.57 | 125 % | `lsq/retryFirst` -> `prf/ready` |
+| 11 ns | 14.682 ns | 68.11 | 41,114 | 17,061 | 85.78 | 127 % | `icache/lastLA_1` -> `bp/tables/btb_data` address |
+
+Before (D-151): `15.798 / 15.080 / 15.224 ns`, 79.73 to 83.52.
+
 ## How to repeat
 
 ```sh

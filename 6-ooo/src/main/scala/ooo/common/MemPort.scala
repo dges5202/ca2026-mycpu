@@ -38,7 +38,7 @@ class LineMemResp(lineBytes: Int) extends Bundle {
 /** Line fetch port. With `lines` > 1 (`fetchMaxLines`) the lines after the requested one come along when they are at hand:
   * `more(k)` says that line k + 1 does, with its data in `moreData` (in the next cycle, as `resp.bits.data`). A line that is missing does not delay the ones before it.
   */
-class LineMemPort(val lineBytes: Int, val lines: Int = 1) extends Bundle {
+class LineMemPort(val lineBytes: Int, val lines: Int = 1, val ways: Int = 1) extends Bundle {
   val req      = Decoupled(new LineMemReq)
   val resp     = Flipped(Valid(new LineMemResp(lineBytes)))
   /** In the cycle after `resp`: the line is there. If not (an I$ miss, found then as in RSD's Fetch stage), the request
@@ -48,4 +48,11 @@ class LineMemPort(val lineBytes: Int, val lines: Int = 1) extends Bundle {
   val more     = Input(Vec(lines - 1, Bool()))
   val moreData = Input(Vec(lines - 1, UInt((lineBytes * 8).W)))
   val moreSerial = Input(Vec(lines - 1, UInt((lineBytes / 4).W))) // as `resp.bits.serial`
+  /** In the cycle after `resp`: for each line and way, whether it is the one that the line comes from (for line 0 the way
+    * that hit; for line k + 1 as `more(k)`), with its serial bits. At most one way of a line holds; if none of line 0
+    * does, `resp.bits.serial` is 0. Fetch works out its slots for each case before the hits are known (D-153). */
+  val opts     = Input(Vec(lines, Vec(ways, Valid(UInt((lineBytes / 4).W)))))
+  /** The addresses that `req.bits.addr` chooses from: the one whose `valid` holds is this cycle's. The I$ checks each
+    * against the memory's range, so the choice is not before that check on the way to `req.ready` (D-153). */
+  val early    = Output(Vec(3, Valid(UInt(32.W))))
 }

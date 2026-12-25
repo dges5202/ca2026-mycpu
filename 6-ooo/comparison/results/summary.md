@@ -27,9 +27,9 @@ The current numbers of the project in one place (D-152). Every run that gives on
 | `TageWidth3Alu3Slot` | 9 ns | 14.820 ns | 67.48 | 40,536 | 16,897 | 1.2259 | 82.72 | 123 % | 27ff5a6, 12-25 |
 | | 10 ns | 15.508 ns | 64.48 | 40,472 | 16,903 | 1.2259 | 79.05 | 117 % | 27ff5a6, 12-25 |
 | | 11 ns | 14.997 ns | 66.68 | 40,444 | 16,889 | 1.2259 | 81.74 | 121 % | 27ff5a6, 12-25 |
-| `TageWidth3Alu3SlotOldest` | 9 ns | 15.798 ns | 63.30 | 40,706 | 17,137 | 1.2595 | 79.73 | 118 % | 27ff5a6, 12-25 |
-| | 10 ns | 15.080 ns | 66.31 | 40,708 | 17,078 | 1.2595 | 83.52 | 124 % | 27ff5a6, 12-25 |
-| | 11 ns | 15.224 ns | 65.69 | 40,840 | 17,146 | 1.2595 | 82.73 | 123 % | 27ff5a6, 12-25 |
+| `TageWidth3Alu3SlotOldest` | 9 ns | 14.865 ns | 67.27 | 41,133 | 17,083 | 1.2595 | 84.73 | 126 % | D-153, 12-25 |
+| | 10 ns | 14.893 ns | 67.15 | 41,187 | 17,079 | 1.2595 | 84.57 | 125 % | D-153, 12-25 |
+| | 11 ns | 14.682 ns | 68.11 | 41,114 | 17,061 | 1.2595 | 85.78 | 127 % | D-153, 12-25 |
 | `TageWidth3Alu3SlotOldestFirst` | 10 ns | 18.033 ns | 55.45 | 42,152 | 17,071 | 1.3162 | 72.99 | 108 % | 27ff5a6, 12-25 |
 
 Source: [`m9-vivado.md`](m9-vivado.md). RSD's Tmin is computed from 72.7 MHz. Block RAM: 23 tiles on `Tage` and `TageOldest` (of 140).
@@ -52,6 +52,7 @@ Append a row for every new measurement of these three; the 3-wide and `Tage` use
 | Wakeup fields from the entries (D-142, D-143) | 12-24 | 98 % | | 114 % |
 | Interrupt from a register (D-148) | 12-25 | 97 % | | 121 % |
 | LSQ violation split, IQ uop RAM in IS (D-150, D-151) | 12-25 | 102 % | 118 % | 117 % |
+| Fetch slots for each I$ way case, early range check (D-153; 3-wide Oldest only: 124 % to 125 %) | 12-25 | | | |
 
 Source: the tables of [`m9-vivado.md`](m9-vivado.md) and the HackMD log of 12-22 to 12-25.
 
@@ -138,12 +139,16 @@ The select policy changes the rates a little because it changes when branches re
 | `TageOldestFirst` | 10 ns | `prf/ready` -> `prf/ready` |
 | `TageWidth3Alu3Slot` | 10 ns | `violInfo` -> `dcache/mshr` or `replayQ/headV` |
 | `TageWidth3Alu3Slot` | 9, 11 ns | `gh` / `icache` -> TAGE / `fetch` / `icache` |
-| `TageWidth3Alu3SlotOldest` | 9, 10, 11 ns | `gh` / `icache` -> TAGE / `icache` |
+| `TageWidth3Alu3SlotOldest` | 9 ns | `lsq/sq_N_valid` -> dispatch -> `fetch/bufPc` (D-153) |
+| `TageWidth3Alu3SlotOldest` | 10 ns | `lsq/retryFirst` -> `prf/ready` (D-153) |
+| `TageWidth3Alu3SlotOldest` | 11 ns | second line `icache/lastLA` -> BTB address (D-153) |
 | `TageWidth3Alu3SlotOldestFirst` | 10 ns | `prf/ready` -> serial lane grants -> `prf/ready` |
 
 Source: `impl-paths.txt` of each spec-flow run, and [`m9-vivado.md`](m9-vivado.md).
 
 ## Missing data
+
+- Spec flow of every configuration except `TageWidth3Alu3SlotOldest` after D-153 (its front end changed in all of them; the cycles did not).
 
 - Area by module of `Tage`, `TageOldest` and the 3-wide on the current tree (only `RsdMatched` was measured again).
 - Block RAM tiles of `RsdMatched` and the 3-wide on the current tree.

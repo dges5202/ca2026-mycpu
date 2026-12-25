@@ -39,7 +39,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   require(isPow2(ways) && ways >= 1)
 
   val io = IO(new Bundle {
-    val fetch     = Flipped(new LineMemPort(c.icacheLineBytes, c.fetchMaxLines))
+    val fetch     = Flipped(new LineMemPort(c.icacheLineBytes, c.fetchMaxLines, ways))
     val mem       = Decoupled(new MemEntryReq)
     val memSerial = Input(UInt(serialBits.W)) // serial of a request taken in this cycle
     val memResp   = Flipped(Valid(new MemEntryResp(serialBits)))
@@ -120,7 +120,11 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   val hitVec  = VecInit(hits.map(_(0)))
   val hitWay  = PriorityEncoder(hitVec)
   val arrHit  = hitVec.asUInt.orR
-  val outside = !inRange(req.bits.addr)
+  // the range check of each address that the request chooses from, then the choice (D-153)
+  val early   = io.fetch.early
+  assert(PopCount(early.map(_.valid)) === 1.U, "one I$ early address")
+  assert(Mux1H(early.map(_.valid), early.map(_.bits)) === req.bits.addr, "I$ early address")
+  val outside = Mux1H(early.map(_.valid), early.map(e => !inRange(e.bits)))
 
   // RSD's Fetch stage in this cycle: the request of the last cycle, if it missed.
   val ifMiss   = lastV && !arrHit
@@ -138,6 +142,10 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   io.fetch.resp.bits.fault := outside
   io.fetch.resp.bits.serial := Mux1H(hitVec, rams.map(r => Fetch.serialBits(r.a.rdata, c.wordsPerLine)))
   io.fetch.hit             := !lastV || arrHit
+  for (w <- 0 until ways) {
+    io.fetch.opts(0)(w).valid := hitVec(w)
+    io.fetch.opts(0)(w).bits  := Fetch.serialBits(rams(w).a.rdata, c.wordsPerLine)
+  }
 
   // NRU (RSD UpdateNRUState): set the way's bit; when all would be set, keep only it.
   // Written in the cycle of the compare, the one after the request (D-120). The state is read only for a miss, which
@@ -168,6 +176,10 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
     val a    = lastLA(k)
     val hitK = VecInit(hits.map(_(k)))
     val need = offWord +& c.fetchWidth.U > (k * c.wordsPerLine).U
+    for (w <- 0 until ways) {
+      io.fetch.opts(k)(w).valid := before && need && hitK(w) && inRange(a)
+      io.fetch.opts(k)(w).bits  := Fetch.serialBits(rams(w).b.rdata, c.wordsPerLine)
+    }
     before = before && need && hitK.asUInt.orR && inRange(a)
     io.fetch.more(k - 1)     := before
     io.fetch.moreData(k - 1) := Mux1H(hitK, rams.map(_.b.rdata))

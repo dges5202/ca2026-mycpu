@@ -2178,3 +2178,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Result: `comparison/results/summary.md` holds the tables; `AGENTS.md` (section "Results summary") and the workspace `CLAUDE.md` require every run that gives one of its numbers to update it in the same commit, and Claude copies it into the Claude Doc (Cursor cannot reach the doc). `CoreConfig.oldestSelect` also builds `TageOldest` and `TageOldestFirst`; no other configuration changes.
 - Proposed by / decided by: proposed by Claude; decided by the student.
 - Affects: `AGENTS.md`, `comparison/results/summary.md`, `config/CoreConfig`, the workspace `CLAUDE.md` (not in git).
+
+## D-153: the fetch slots for each case of the I$ ways, and the I$ range check for each early address
+
+- Date: 2026-12-25
+- Status: Decided
+- Area: front end (`Fetch`, `ICache`, `LineMemPort`)
+- Context: the 3-wide's worst paths at all three spec-flow targets were in the front end's next-address loop: the second line's I$ tag compare, through the way choice of the serial bits and the word choice of each slot, to the slot kills, the next address and the predictor's block RAMs; and the next address through the I$ range check into `req.ready`. Three earlier tries were dropped as slower (HackMD 12-25): the load answer's wake from a register and the I$ tags read early with `minstret` from a register (2-wide), and the next address worked out for each case of the ways (3-wide; it put nine copies behind the predictor).
+- Options presented: Claude proposed (1) each slot's valid and serial bits for each case of the ways, chosen by the hits before one kill chain, leaving the predictor's path as it is; (2) the range check of each address the request chooses from; (3) a further front-end stage, which costs a bubble on taken branches.
+- Decision (student): 「可以嘗試看看1 2」 (try 1 and 2).
+- Result: cycle-exact (19 programs on `RsdMatched`, `TageOldest` and `TageWidth3Alu3SlotOldest`); `TageWidth3Alu3SlotOldest` at 9 / 10 / 11 ns: `14.865 / 14.893 / 14.682 ns` (from `15.798 / 15.080 / 15.224 ns`), 41,114 to 41,187 LUTs (+430), CoreMark IPC x MHz 84.57 to 85.78 (125 to 127 % of RSD, from 118 to 124 %). `verify-config.sh` passes on `RsdMatched` and `TageWidth3Alu3SlotOldest`; Spike agrees on 17 of 17 programs.
+- Proposed by / decided by: proposed by Claude; decided by the student.
+- Affects: `common/MemPort` (`opts`, `early`), `frontend/Fetch`, `frontend/ICache`, `frontend/IdealICache`, `Core` (tie-off), `ICacheSpec`.

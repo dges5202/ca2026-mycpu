@@ -9,10 +9,15 @@ import ooo.mem.MainMemory
 import org.scalatest.flatspec.AnyFlatSpec
 
 class ICacheHarness(image: Seq[Int])(implicit c: CoreConfig) extends Module {
-  val io     = IO(Flipped(new LineMemPort(c.icacheLineBytes, c.fetchMaxLines)))
+  val io     = IO(Flipped(new LineMemPort(c.icacheLineBytes, c.fetchMaxLines, c.icacheWays)))
   val memory = Module(new MainMemory(1 << 14, 0, image))
   val icache = Module(new ICache(memory.serialBits, _ => true.B))
   io <> icache.io.fetch
+  // the test asks for one address at a time: it is the only early address
+  for ((e, j) <- icache.io.fetch.early.zipWithIndex) {
+    e.valid := (j == 0).B
+    e.bits  := io.req.bits.addr
+  }
   memory.io.req <> icache.io.mem
   icache.io.memSerial := memory.io.nextSerial
   icache.io.memResp   := memory.io.resp

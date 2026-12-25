@@ -29,7 +29,7 @@ class PredictedInst(implicit c: CoreConfig) extends Bundle {
   */
 class Frontend(implicit c: CoreConfig) extends Module {
   val io = IO(new Bundle {
-    val imem     = new LineMemPort(c.icacheLineBytes, c.fetchMaxLines)
+    val imem     = new LineMemPort(c.icacheLineBytes, c.fetchMaxLines, c.icacheWays)
     val active   = Input(Bool())
     val redirect = Input(new Redirect) // external (EX mispredict / recovery)
     /** With `redirect`: rename the instruction at the target as a serialized op (device-load refetch, D-092). */
