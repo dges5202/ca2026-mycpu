@@ -4,8 +4,6 @@
 [info] loading project definition from /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/project
 [info] loading settings for project root from build.sbt...
 [info] set current project to ca2026-ooo-mycpu (in build file:/home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/)
-[info] compiling 1 Scala source to /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/target/scala-2.13/test-classes ...
-[info] done compiling
 [info] RiscvTestsCosimSpec:
 [info] Core co-sim against Spike
 src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
@@ -62,54 +60,54 @@ class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
 [info]   + rem: 58 commits matched Spike 1-to-1 in 583 cycles (IPC=0.10)
 [info]   + remu: 58 commits matched Spike 1-to-1 in 584 cycles (IPC=0.10)
 [info]   + fence_i: 29 commits matched Spike 1-to-1 in 3609 cycles (IPC=0.01)
-[info]   + addi: RSD matched Spike (PC + 32 registers per commit)
-[info]   + add: RSD matched Spike (PC + 32 registers per commit)
-[info]   + beq: RSD matched Spike (PC + 32 registers per commit)
 [info]   + lw: RSD matched Spike (PC + 32 registers per commit)
-[info]   + simple: RSD matched Spike (PC + 32 registers per commit)
-[info]   + sw: RSD matched Spike (PC + 32 registers per commit)
+[info]   + add: RSD matched Spike (PC + 32 registers per commit)
+[info]   + addi: RSD matched Spike (PC + 32 registers per commit)
+[info]   + beq: RSD matched Spike (PC + 32 registers per commit)
 [info]   + st_ld: RSD matched Spike (PC + 32 registers per commit)
+[info]   + sw: RSD matched Spike (PC + 32 registers per commit)
 [info]   + ld_st: RSD matched Spike (PC + 32 registers per commit)
+[info]   + simple: RSD matched Spike (PC + 32 registers per commit)
 [info]   + andi: RSD matched Spike (PC + 32 registers per commit)
-[info]   + auipc: RSD matched Spike (PC + 32 registers per commit)
 [info]   + lui: RSD matched Spike (PC + 32 registers per commit)
+[info]   + auipc: RSD matched Spike (PC + 32 registers per commit)
 [info]   + and: RSD matched Spike (PC + 32 registers per commit)
-[info]   + xori: RSD matched Spike (PC + 32 registers per commit)
 [info]   + xor: RSD matched Spike (PC + 32 registers per commit)
 [info]   + ori: RSD matched Spike (PC + 32 registers per commit)
+[info]   + xori: RSD matched Spike (PC + 32 registers per commit)
 [info]   + or: RSD matched Spike (PC + 32 registers per commit)
-[info]   + slti: RSD matched Spike (PC + 32 registers per commit)
-[info]   + slt: RSD matched Spike (PC + 32 registers per commit)
-[info]   + sub: RSD matched Spike (PC + 32 registers per commit)
 [info]   + sltiu: RSD matched Spike (PC + 32 registers per commit)
-[info]   + slli: RSD matched Spike (PC + 32 registers per commit)
-[info]   + srl: RSD matched Spike (PC + 32 registers per commit)
+[info]   + slti: RSD matched Spike (PC + 32 registers per commit)
+[info]   + sub: RSD matched Spike (PC + 32 registers per commit)
+[info]   + slt: RSD matched Spike (PC + 32 registers per commit)
 [info]   + sll: RSD matched Spike (PC + 32 registers per commit)
+[info]   + slli: RSD matched Spike (PC + 32 registers per commit)
 [info]   + sltu: RSD matched Spike (PC + 32 registers per commit)
+[info]   + srl: RSD matched Spike (PC + 32 registers per commit)
+[info]   + srli: RSD matched Spike (PC + 32 registers per commit)
 [info]   + sra: RSD matched Spike (PC + 32 registers per commit)
 [info]   + srai: RSD matched Spike (PC + 32 registers per commit)
-[info]   + srli: RSD matched Spike (PC + 32 registers per commit)
 [info]   + bne: RSD matched Spike (PC + 32 registers per commit)
 [info]   + bgeu: RSD matched Spike (PC + 32 registers per commit)
-[info]   + bge: RSD matched Spike (PC + 32 registers per commit)
 [info]   + blt: RSD matched Spike (PC + 32 registers per commit)
+[info]   + bge: RSD matched Spike (PC + 32 registers per commit)
 [info]   + bltu: RSD matched Spike (PC + 32 registers per commit)
 [info]   + jal: RSD matched Spike (PC + 32 registers per commit)
-[info]   + lb: RSD matched Spike (PC + 32 registers per commit)
 [info]   + jalr: RSD matched Spike (PC + 32 registers per commit)
+[info]   + lb: RSD matched Spike (PC + 32 registers per commit)
 [info]   + lbu: RSD matched Spike (PC + 32 registers per commit)
-[info]   + lh: RSD matched Spike (PC + 32 registers per commit)
-[info]   + sh: RSD matched Spike (PC + 32 registers per commit)
-[info]   + lhu: RSD matched Spike (PC + 32 registers per commit)
 [info]   + sb: RSD matched Spike (PC + 32 registers per commit)
-[info]   + mul: RSD matched Spike (PC + 32 registers per commit)
+[info]   + sh: RSD matched Spike (PC + 32 registers per commit)
+[info]   + lh: RSD matched Spike (PC + 32 registers per commit)
+[info]   + lhu: RSD matched Spike (PC + 32 registers per commit)
 [info]   + mulhsu: RSD matched Spike (PC + 32 registers per commit)
 [info]   + mulh: RSD matched Spike (PC + 32 registers per commit)
+[info]   + mul: RSD matched Spike (PC + 32 registers per commit)
 [info]   + mulhu: RSD matched Spike (PC + 32 registers per commit)
-[info]   + divu: RSD matched Spike (PC + 32 registers per commit)
-[info]   + remu: RSD matched Spike (PC + 32 registers per commit)
 [info]   + rem: RSD matched Spike (PC + 32 registers per commit)
 [info]   + div: RSD matched Spike (PC + 32 registers per commit)
+[info]   + remu: RSD matched Spike (PC + 32 registers per commit)
+[info]   + divu: RSD matched Spike (PC + 32 registers per commit)
 [info]   + fence_i: RSD matched Spike (PC + 32 registers per commit)
 src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
 class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
@@ -120,10 +118,10 @@ class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
 [info]   + divu with T2's divider: 59 commits matched Spike, 584 cycles
 [info]   + rem with T2's divider: 58 commits matched Spike, 583 cycles
 [info]   + remu with T2's divider: 58 commits matched Spike, 583 cycles
-[info] Run completed in 1 minute, 49 seconds.
+[info] Run completed in 1 minute, 52 seconds.
 [info] Total number of tests run: 2
 [info] Suites: completed 1, aborted 0
 [info] Tests: succeeded 2, failed 0, canceled 0, ignored 0, pending 0
 [info] All tests passed.
-[success] Total time: 114 s (0:01:54.0), completed Dec 25, 2026, 7:49:30 AM
+[success] Total time: 113 s (0:01:53.0), completed Dec 25, 2026, 9:27:11 AM
 # exit 0

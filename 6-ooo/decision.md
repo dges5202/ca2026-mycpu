@@ -2072,3 +2072,20 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Result: golden model 12 of 12 random programs on `RsdMatched` and `TageWidth3Alu3Slot` (8 of 12 failed before); every cycle of the 19 programs the same on both; Spike the same on both. `scripts/verify-config.sh` passes every step on `RsdMatched` (act4 101 of 101 with `InterruptsSm`, unit tests, co-simulation). On `TageWidth3Alu3Slot` the same steps pass except act4 (98 of 101: the `slot PC register` assert of `Fetch` in `ExceptionsSm-00` and two `InterruptsSm_priority` tests) and 7 unit tests in 4 specs. `ExceptionsSm-00` and `InterruptsSm_priority_mie_M-00` fail the same way at `c773e3d` and at the commit before this one, and the same 7 unit tests fail at the commit before this one, so they are not from this change; they stay open.
 - Proposed by / decided by: proposal by Cursor; decided by the student.
 - Affects: `csr/CsrFile`, `Core`, `CsrFileSpec`.
+
+## D-145: `Fetch` word-aligns a redirect target, and four 2-wide assumptions in the unit tests are fixed
+
+- Date: 2026-12-25
+- Status: Decided
+- Area: correctness / verification (D-109, D-144)
+- Context: the `TageWidth3Alu3Slot` check of D-144 found two open failures that also reproduced at `c773e3d`:
+  1. `act4` failed on 3 of 101 tests (`ExceptionsSm-00`, `InterruptsSm_priority_mie_M-00`, `InterruptsSm_priority_mip_M-00`) with the `slot PC register` assert of `Fetch`, which also stopped `InterruptSpec` `t10` (`A misaligned load, store or jump`) and left `t11` and `t12` without a simulator (`SharedSim`). With `fetchMaxLines > 1`, `bufSlotPc(i)` kept `fetchPc(1, 0)` while `lineBase + (wordIdx << 2)` (and `slotPcs` when `fetchMaxLines == 1`) dropped it; `DecodeRedirect` can redirect to a 2-byte-aligned address on a misaligned jump or on wrong-path data after `.text` whose low byte is `0xef` (`0xfffebeef` at `0x80004000` in `InterruptsSm`).
+  2. Four unit-test checks assumed 2 lanes or truncated an integer division: `RobSpec` enqueued `n / renameWidth` groups (`8 / 3 = 2`, 6 entries instead of 8); `CounterSpec` recorded a trailing spin jump retired in the same 3-wide commit cycle as `checkPc + 4`; `InterruptSpec` `t6` checked `slot == 1` instead of `slot > 0` (the 15-op loop retires in triplets after the divide, putting group boundaries in slot 2); `BackendPipeSpec` `t6` put 32 `nop`s before its branch, wrapping the 16-entry IQ free list onto `(15, 0, 1)` where `rsdInterleaved` starved slot 15 on lane 0 (`15 % 3 == 0 == 0 % 3`) until the branch flushed rename.
+- Options presented:
+  - Option A (chosen): word-align `io.redirect.target` at `Fetch` (`Cat(io.redirect.target(31, 2), 0.U(2.W))`, matching `fetchMaxLines == 1`, zero LUTs and zero delay) and fix the four unit tests.
+  - Option B: suppress misaligned targets in `DecodeRedirect` too (rejected: could alter wrong-path I$ activity).
+  - Fix `Fetch` only, or record without changing code.
+- Decision (student: 「3-ISSUE的現在查吧」, then chose Option A): word-align `redirect.target` in `Fetch`, add a 2-byte-aligned redirect check to `FetchCrossLineSpec`, and fix the four unit tests.
+- Result: `act4` 101 of 101 on `RsdMatched` and `TageWidth3Alu3Slot`; every cycle of the 19 programs identical on both; `scripts/verify-config.sh` passes every step on both (`lint`, `act4`, `golden`, `random`, `rv32emu`, `cosim`, `unit`).
+- Proposed by / decided by: investigated and proposed by Cursor; decided by the student.
+- Affects: `frontend/Fetch`, `docs/09-module-spec.md`, `FetchCrossLineSpec`, `RobSpec`, `CounterSpec`, `InterruptSpec`, `BackendPipeSpec`.

@@ -92,7 +92,7 @@ class CounterSpec extends AnyFlatSpec with ChiselSim {
         perCycle += Seq.tabulate(CoreEvents.count)(e => ((packed >> (4 * e)) & 15).toInt)
         for (w <- 0 until c.commitWidth if dut.io.commitTrace(w).valid.peek().litToBoolean) {
           val pc = dut.io.commitTrace(w).bits.pc.peek().litValue
-          trace += pc
+          if (pc <= checkPc + 4) trace += pc // a wider commit can retire the trailing spin jump in the same cycle
           if (pc >= regsPc) values(pc) = dut.io.commitTrace(w).bits.rdVal.peek().litValue
         }
         dut.clock.step()

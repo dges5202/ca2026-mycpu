@@ -56,8 +56,10 @@ class Fetch(implicit c: CoreConfig) extends Module {
   val resp = io.imem.resp
   req.bits.addr := (if (lines == 1) reqLine else fetchPc) // with the word offset, to see which lines it needs
 
-  val flush    = io.redirect.valid
-  val inFlight = outstanding + req.fire.asUInt - resp.valid.asUInt
+  val flush       = io.redirect.valid
+  // A decode redirect for a misaligned jump or a wrong-path word can have bit 1 set; fetch addresses words (D-145).
+  val redirTarget = Cat(io.redirect.target(31, 2), 0.U(2.W))
+  val inFlight    = outstanding + req.fire.asUInt - resp.valid.asUInt
   // Responses come back in order, so one that arrives while older requests are outstanding is theirs.
   // On a redirect those are all wrong path; only the request made in this cycle is kept.
   val respOld = resp.valid && outstanding =/= 0.U
@@ -92,7 +94,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
     bufValidR := false.B
   }
   when(flush) {
-    pc       := io.redirect.target
+    pc       := redirTarget
     dropping := outstanding - respOld.asUInt
   }.elsewhen(resp.valid && dropping =/= 0.U) {
     dropping := dropping - 1.U
@@ -178,9 +180,9 @@ class Fetch(implicit c: CoreConfig) extends Module {
     (0 until c.fetchWidth).reverse.map(i => (outA(i), group(i).bits.pc + 4.U))
   )
   val deqNextPc = Mux(takenOh.asUInt.orR, Mux1H(takenOh, io.predTarget), afterLast)
-  fetchPc := Mux(flush, io.redirect.target, Mux(io.deq.fire, deqNextPc, pc))
-  io.nextSlotPcFire := nextSlotPcs(Mux(flush, io.redirect.target, deqNextPc))
-  io.nextSlotPcHold := nextSlotPcs(Mux(flush, io.redirect.target, pc))
+  fetchPc := Mux(flush, redirTarget, Mux(io.deq.fire, deqNextPc, pc))
+  io.nextSlotPcFire := nextSlotPcs(Mux(flush, redirTarget, deqNextPc))
+  io.nextSlotPcHold := nextSlotPcs(Mux(flush, redirTarget, pc))
 
   when(!flush && io.deq.fire) {
     pc := deqNextPc

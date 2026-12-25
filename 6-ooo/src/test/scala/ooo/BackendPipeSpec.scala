@@ -279,10 +279,11 @@ class BackendPipeSpec extends AnyFlatSpec with ChiselSim with SharedSim[Core] {
     // NP (same cycle), IF, PD, ID, RN, DS, SC: 11 cycles from select to select. The flushed IQ entries return
     // in 8 cycles and RN goes on 10 cycles after the recovery instead of 4 (D-088), which costs 6 more. Undoing
     // the renamed groups behind the branch is done by then. The branch commits one cycle later after its
-    // select than the target does, so commit to commit is one less.
-    val prog = Seq.fill(32)(nop) ++ Seq(b(8, 0, 0, 0), nop, nop, nop)
+    // select than the target does, so commit to commit is one less. Twelve nops keep the branch in slot 0 for widths
+    // 2, 3 and 4 without wrapping the 16-entry IQ free list onto lane 0 twice when 16 % intIssueWidth != 0.
+    val prog = Seq.fill(12)(nop) ++ Seq(b(8, 0, 0, 0), nop, nop, nop)
     val res  = run(prog)
-    val d    = res.cycleOf(0x1088L) - res.cycleOf(0x1080L)
+    val d    = res.cycleOf(0x1038L) - res.cycleOf(0x1030L)
     note(s"branch to target, commit to commit: $d cycles")
     assert(d == 11 + 6 - 1)
   }

@@ -1,4 +1,4 @@
-# TageWidth3Alu3Slot, rv32emu: scripts/rv32emu-compare.py /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/irq/verify-TageWidth3Alu3Slot/bench-sim -j 4
+# TageWidth3Alu3Slot, rv32emu: scripts/rv32emu-compare.py /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/fix3/sim/TageWidth3Alu3Slot/bench-sim -j 4
 PASS add exit 0, 1 lines
 PASS lw exit 0, 1 lines
 PASS beq exit 0, 1 lines

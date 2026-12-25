@@ -258,8 +258,8 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim with SharedSim[Core] {
     // the next group, and so on: the interrupt stops fetch between two groups, which is between the two slots.
     val body = Seq(addi(6, 0, 3), r(1, 6, 5, 5, 7)) ++ Seq.tabulate(12)(k => addi(8 + k % 4, 8 + k % 4, 1 + k))
     val seen = check(dut, note, body :+ jal(0, -4 * body.size), 0 until 40, n = 3000) // the loop jal is predicted once trained
-    val n    = seen.count(_._2.slot == 1)
-    note += s"$n of them between the two slots"
+    val n    = seen.count(_._2.slot > 0) // in a non-first commit slot without the interrupt
+    note += s"$n of them between slots of one commit cycle"
     assert(n > 3)
   }
 

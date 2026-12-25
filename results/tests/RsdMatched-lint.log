@@ -1,6 +1,6 @@
-# RsdMatched, lint: scripts/lint.sh /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/irq/verify-RsdMatched
+# RsdMatched, lint: scripts/lint.sh /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/fix3/sim/RsdMatched
 - V e r i l a t i o n   R e p o r t: Verilator 5.054 2026-11-01 rev conda-forge build
-- Verilator: Built from 56.201 MB sources in 63 modules, into 6.088 MB in 8 C++ files needing 0.000 MB
-- Verilator: Walltime 1.295 s (elab=0.212, cvt=0.904, bld=0.000); cpu 1.210 s on 1 threads; allocated 104.969 MB
-/home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/irq/verify-RsdMatched: clean
+- Verilator: Built from 56.192 MB sources in 63 modules, into 6.090 MB in 8 C++ files needing 0.000 MB
+- Verilator: Walltime 1.772 s (elab=0.273, cvt=1.256, bld=0.000); cpu 1.629 s on 1 threads; allocated 104.609 MB
+/home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/fix3/sim/RsdMatched: clean
 # exit 0

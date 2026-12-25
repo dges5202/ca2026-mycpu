@@ -73,7 +73,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **I/O:**
   - `imem`: `LineMemPort(c.icacheLineBytes, c.fetchMaxLines)`
   - `active`: `Input(Bool)`
-  - `redirect`: `Input(Redirect)`
+  - `redirect`: `Input(Redirect)` (its low two bits are ignored, since fetched instructions are word-aligned, D-145)
   - `predTaken`: `Input(Vec(fetchWidth, Bool))`, `predTarget`: `Input(Vec(fetchWidth, UInt(32)))`
   - `deq`: `Decoupled(Vec(fetchWidth, Valid(FetchedInst)))`
   - `nextPc`: PC of the group that leaves the line buffer next; with nothing in flight, the next instruction (interrupt `mepc`, ADR-0009)
@@ -198,7 +198,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ### `CsrFile` (`src/main/scala/ooo/csr/CsrFile.scala`)
 - **Role:** Adapted from Lab 3 `CsrFile` (Zicsr, `mstatus`/`mepc`/`mcause`/`mtvec`/`misa`, `mcycle`, `minstret` with `retireCount` for `commitWidth > 1`, `mhpmcounter3..31` / `mhpmevent3..31` as 8-bit fields whose low bits select a `CoreEvents` ID (an ID at or above the event count selects none), D-116, D-133; `CoreConfig.hpmCounters = 0` removes them for synthesis). Trap cycles do not increment `minstret`; after a CSR write to `minstret[h]` the next retiring instruction (the writer) is not counted (RSD `minstretWritePending`).
-- **I/O:** `csr.cmd`, `mret`, `trap(exception/interrupt/cause/epc/tval)`, `retired`, `retireCount(3)`, `events` (`CoreEvents`, 0 to 7 each per cycle), `msip/mtip/meip`, `time` → `mcycle_value`, `minstret_value`, `trap.handler_pc`, `irq.valid`.
+- **I/O:** `csr.cmd`, `mret`, `trap(exception/interrupt/cause/irqCause/epc/tval)` (D-144), `retired`, `retireCount(3)`, `events` (`CoreEvents`, 0 to 7 each per cycle), `msip/mtip/meip`, `time` → `mcycle_value`, `minstret_value`, `trap.handler_pc`, `irq.valid`.
 - **Cycle / Latency:** **0 cycles** CSR read; **1 cycle** CSR write / counter increment / trap state update.
 - The instruction that writes `mcountinhibit` is itself counted by `minstret` according to the old value, as the golden model does.
 

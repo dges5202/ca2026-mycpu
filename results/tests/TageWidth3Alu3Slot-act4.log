@@ -1,24 +1,12 @@
-# TageWidth3Alu3Slot, act4: scripts/act4-run.py /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/irq/verify-TageWidth3Alu3Slot/bench-sim /home/dges5202/t1-tidy/act4/work/mycpu-ooo/elfs -j 4
-FAIL (exit 1) priv/ExceptionsSm/ExceptionsSm-00.elf
-    [0] %Error: Fetch.sv:149: Assertion failed in TOP.CoreSystem.core.frontend.fetch.unnamedblk1: Assertion failed: slot PC register
-
-    %Error: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/irq/verify-TageWidth3Alu3Slot/sv/Fetch.sv:149: Verilog $stop
-    Aborting...
+# TageWidth3Alu3Slot, act4: scripts/act4-run.py /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/fix3/sim/TageWidth3Alu3Slot/bench-sim /home/dges5202/t1-tidy/act4/work/mycpu-ooo/elfs -j 4
+PASS priv/ExceptionsSm/ExceptionsSm-00.elf
 PASS priv/ExceptionsSm/ExceptionsSm_medeleg_m-00.elf
 PASS priv/ExceptionsSm/ExceptionsSm_medeleg_s-00.elf
 PASS priv/ExceptionsSm/ExceptionsSm_medeleg_u-00.elf
 PASS priv/InterruptsSm/InterruptsSm_enable_M-00.elf
 PASS priv/InterruptsSm/InterruptsSm_priority_mideleg_M-00.elf
-FAIL (exit 1) priv/InterruptsSm/InterruptsSm_priority_mie_M-00.elf
-    [0] %Error: Fetch.sv:149: Assertion failed in TOP.CoreSystem.core.frontend.fetch.unnamedblk1: Assertion failed: slot PC register
-
-    %Error: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/irq/verify-TageWidth3Alu3Slot/sv/Fetch.sv:149: Verilog $stop
-    Aborting...
-FAIL (exit 1) priv/InterruptsSm/InterruptsSm_priority_mip_M-00.elf
-    [0] %Error: Fetch.sv:149: Assertion failed in TOP.CoreSystem.core.frontend.fetch.unnamedblk1: Assertion failed: slot PC register
-
-    %Error: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/irq/verify-TageWidth3Alu3Slot/sv/Fetch.sv:149: Verilog $stop
-    Aborting...
+PASS priv/InterruptsSm/InterruptsSm_priority_mie_M-00.elf
+PASS priv/InterruptsSm/InterruptsSm_priority_mip_M-00.elf
 PASS priv/InterruptsSm/InterruptsSm_trigger_M-00.elf
 PASS priv/InterruptsSm/InterruptsSm_wfi_M-00.elf
 PASS priv/InterruptsSm/InterruptsSm_write_stip_sstc-00.elf
@@ -112,5 +100,5 @@ PASS rv32i/Zmmul/Zmmul-mul-00.elf
 PASS rv32i/Zmmul/Zmmul-mulh-00.elf
 PASS rv32i/Zmmul/Zmmul-mulhsu-00.elf
 PASS rv32i/Zmmul/Zmmul-mulhu-00.elf
-98 of 101 passed
-# exit 1
+101 of 101 passed
+# exit 0

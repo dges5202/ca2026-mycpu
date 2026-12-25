@@ -221,16 +221,20 @@ class RobSpec extends AnyFlatSpec with ChiselSim {
       idleTrap(dut)
       clearComplete(dut)
       for (n <- Seq(c.renameWidth, c.robEntries)) { // the head can be the youngest but for its group, or the ROB full
-        val ht = dut.io.headTag.peek().litValue
-        for (g <- 0 until n / c.renameWidth) {
+        val ht    = dut.io.headTag.peek().litValue
+        val first = if (n % c.renameWidth == 0) c.renameWidth else n % c.renameWidth // leaves a multiple of renameWidth, so enqReady stays high
+        var sent  = 0
+        while (sent < n) {
+          val take = if (sent == 0) first else c.renameWidth
           clearEnq(dut)
-          for (i <- 0 until c.renameWidth) {
-            val k = g * c.renameWidth + i
+          for (i <- 0 until take) {
+            val k = sent + i
             pokeEnq(dut, i, 0x4000 + 4 * k, exc = k == 0, hasRd = true)
             dut.io.enq(i).bits.prd.poke((k % c.physRegs).U)
           }
           dut.io.enqReady.expect(true.B)
           dut.clock.step(1)
+          sent += take
         }
         clearEnq(dut)
         dut.clock.step(1) // the trap is reported a cycle after it reaches the head (lateTrap, D-136)

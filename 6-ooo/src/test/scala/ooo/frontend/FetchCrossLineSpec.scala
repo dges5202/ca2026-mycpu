@@ -98,6 +98,10 @@ class FetchCrossLineSpec extends AnyFlatSpec with ChiselSim {
           dut.io.redirect.valid.poke(false.B)
           run(1500, 0x400, 0x200, warm = false) // loads the region
           run(1500, 0x400, 0x200, warm = true)
+          // a 2-byte-aligned redirect (as from DecodeRedirect on a misaligned jump or wrong-path data, D-145)
+          dut.io.redirect.valid.poke(true.B); pc = 0x400; dut.io.redirect.target.poke(0x402.U); dut.clock.step()
+          dut.io.redirect.valid.poke(false.B)
+          run(16, 0x400, 0x200, warm = true)
         }
       }
 }
