@@ -1,0 +1,21 @@
+# TageWidth3Alu3Slot, rv32emu: scripts/rv32emu-compare.py /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/irq/verify-TageWidth3Alu3Slot/bench-sim -j 4
+PASS add exit 0, 1 lines
+PASS lw exit 0, 1 lines
+PASS beq exit 0, 1 lines
+PASS fibonacci exit 0, 6 lines
+PASS quicksort exit 0, 2 lines
+PASS sb exit 0, 11 lines
+PASS strings exit 0, 9 lines
+PASS muldiv exit 0, 31 lines
+PASS jit exit 42, 1 lines
+PASS qrcode exit 0, 132 lines
+PASS dhrystone exit 0, 17 lines
+PASS duremark exit 0, 7 lines
+PASS hazards exit 0, 1 lines
+PASS quiz-arith exit 0, 7 lines
+PASS quiz-sine exit 0, 5 lines
+PASS quiz-nn exit 0, 7 lines
+PASS quiz-enc exit 0, 11 lines
+PASS q2-jalr exit 0, 0 lines
+18 of 18 the same
+# exit 0

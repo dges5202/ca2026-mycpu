@@ -1,0 +1,3 @@
+# TageWidth3Alu3Slot, golden: scripts/golden-cosim.sh /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/irq/verify-TageWidth3Alu3Slot/bench-sim build/bench-sw/sw/mycpu/rv32im_zicsr/dhrystone.elf
+PASS dhrystone: 1119422 records, 0 of them traps, 0 differences
+# exit 0

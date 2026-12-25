@@ -2061,3 +2061,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Kept only if every cycle of the 19 programs stays the same and the clock or the area improves; the random test of `IssueQueueSpec` now sets `issueBlock` in one cycle of six; measured as in D-141.
 - Proposed by / decided by: proposal by Cursor; decided by the student.
 - Affects: `exec/IssueQueue`, `Core`, `IssueQueueSpec`.
+
+## D-144: an interrupt is taken with the cause seen a cycle earlier, in `mcause` and the vector too
+
+- Date: 2026-12-25
+- Status: Decided
+- Area: correctness (D-136)
+- Context: since commit `0548167` (D-136, the interrupt a cycle after the pipeline is seen empty) the golden model failed on 8 of the 12 random programs of `RsdMatched` (the last full pass was on 2026-12-22). The core takes the interrupt seen in the previous cycle and its retire record has that cause, but `CsrFile` wrote `mcause` (and chose the vector) from the request of the cycle it is taken. A software interrupt set by a store that had just retired arrives in between: the record said 7 (timer), the handler read 0x80000003 from `mcause`.
+- Decision (student: 「先修隨機程式的那個問題」): `TrapPort` gets `irqCause`, the cause the core registered when it saw the request; `CsrFile` writes it into `mcause` and adds it to `mtvec` in vectored mode. Its assert now asks for that interrupt to have been requested in the previous cycle. Not chosen: taking the interrupt only if the request is unchanged, because that puts the CSRs back in front of the flush, the slowest path that D-136 removed. The interrupt is taken as if at the cycle it was seen; one that arrives in between waits for the handler's `mret`, as it would have a cycle earlier.
+- Result: golden model 12 of 12 random programs on `RsdMatched` and `TageWidth3Alu3Slot` (8 of 12 failed before); every cycle of the 19 programs the same on both; Spike the same on both. `scripts/verify-config.sh` passes every step on `RsdMatched` (act4 101 of 101 with `InterruptsSm`, unit tests, co-simulation). On `TageWidth3Alu3Slot` the same steps pass except act4 (98 of 101: the `slot PC register` assert of `Fetch` in `ExceptionsSm-00` and two `InterruptsSm_priority` tests) and 7 unit tests in 4 specs. `ExceptionsSm-00` and `InterruptsSm_priority_mie_M-00` fail the same way at `c773e3d` and at the commit before this one, and the same 7 unit tests fail at the commit before this one, so they are not from this change; they stay open.
+- Proposed by / decided by: proposal by Cursor; decided by the student.
+- Affects: `csr/CsrFile`, `Core`, `CsrFileSpec`.

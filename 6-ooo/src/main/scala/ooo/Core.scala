@@ -461,7 +461,8 @@ class Core(
   // flush and the dispatch decision on a slowest path). Nothing can enter the ROB in between: rename was empty too.
   val irqSeen = RegNext(csr.io.irq.valid && frontend.io.occupiedR === 0.U && robEmpty && !rob.io.walkBusy && !recovery.io.busy &&
     !takeIrq, false.B)
-  // the interrupt seen then is the one taken (the CSRs cannot change with the pipeline empty; a device line may drop)
+  // The interrupt seen then is the one taken, in mcause, the vector and the trace alike (D-144): a device line
+  // may still change in between (a software interrupt set by a store that has just retired).
   val irqCause  = RegNext(csr.io.irq.cause)
   val irqMcause = RegNext(csr.io.irq.mcause)
   takeIrq := irqSeen && frontend.io.occupiedR === 0.U
@@ -974,7 +975,8 @@ class Core(
 
   csr.io.trap.exception := takeExcTrap
   csr.io.trap.interrupt := takeIrq
-  csr.io.trap.cause     := Mux(takeIrq, irqCause, rob.io.trapCause)
+  csr.io.trap.cause     := rob.io.trapCause
+  csr.io.trap.irqCause  := irqCause
   csr.io.trap.epc       := trapEpc
   csr.io.trap.tval      := trapTval
 

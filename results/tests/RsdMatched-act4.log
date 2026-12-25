@@ -1,4 +1,4 @@
-# RsdMatched, act4: scripts/act4-run.py /home/dges5202/t1-tidy/m7/k/RsdMatched/bench-sim /home/dges5202/t1-tidy/act4/work/mycpu-ooo/elfs -j 3
+# RsdMatched, act4: scripts/act4-run.py /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/irq/verify-RsdMatched/bench-sim /home/dges5202/t1-tidy/act4/work/mycpu-ooo/elfs -j 4
 PASS priv/ExceptionsSm/ExceptionsSm-00.elf
 PASS priv/ExceptionsSm/ExceptionsSm_medeleg_m-00.elf
 PASS priv/ExceptionsSm/ExceptionsSm_medeleg_s-00.elf

@@ -58,9 +58,11 @@ class CsrPort extends Bundle {
   * trap: `mepc`, `mcause`, `mtval` and `mstatus` change at the end of the cycle.
   *   - `exception`: the instruction at `epc` raises the exception with code `cause` (one of
   *     T3-02), and `tval` is what `mtval` gets (T3-02 lists it per cause);
-  *   - `interrupt`: the interrupt that `irq` of the file requests in this cycle is taken before
-  *     the instruction at `epc`, which has not executed. The file supplies the cause, and `mtval`
-  *     becomes 0. It wins over `exception` in the same cycle;
+  *   - `interrupt`: the interrupt with code `irqCause` is taken before the instruction at `epc`,
+  *     which has not executed, and `mtval` becomes 0. It wins over `exception` in the same cycle;
+  *   - `irqCause`: the cause that `irq` of the file requested in the previous cycle, from a
+  *     register of the core: the core decides in that cycle and takes the interrupt in this one
+  *     (D-136), so `mcause`, the vector and the retire record all have the cause it saw (D-144);
   *   - `epc`: a word-aligned pc;
   *   - `handler_pc`: where execution continues, by `mtvec`. It is valid in every cycle, for the
   *     kind of trap that `interrupt` selects.
@@ -69,6 +71,7 @@ class TrapPort extends Bundle {
   val exception  = Input(Bool())
   val interrupt  = Input(Bool())
   val cause      = Input(UInt(5.W))
+  val irqCause   = Input(UInt(4.W))
   val epc        = Input(UInt(32.W))
   val tval       = Input(UInt(32.W))
   val handler_pc = Output(UInt(32.W))
@@ -410,20 +413,23 @@ class CsrFile(mtvecReset: Long = 0x80000000L, programmable: Int = Counters.maxPr
     }
   // [CA26: Exercise 3.4] Where a trap goes
   // Contract: `io.trap.handler_pc` is the address of the handler by `mtvec` (`mtvec_base` is
-  // BASE, `mtvec_mode` is MODE), for an interrupt with cause `irq_cause` if `io.trap.interrupt`
+  // BASE, `mtvec_mode` is MODE), for an interrupt with cause `io.trap.irqCause` if `io.trap.interrupt`
   // is high and for an exception otherwise, modulo 2^32. `io.trap.interrupt` comes late in the
   // cycle, so no arithmetic may wait for it (`HandlerPathSpec` checks it; Privileged spec §3.1.7,
   // "Machine Trap-Vector Base-Address Register"; handout §T3.2; bootcamp 2.4 for `Cat`).
   io.trap.handler_pc := {
     val direct = Cat(mtvec_base, 0.U(2.W))
-    val vectored_interrupt = direct + (irq_cause << 2)
+    val vectored_interrupt = direct + (io.trap.irqCause << 2)
     Mux(mtvec_mode === 1.U && io.trap.interrupt, vectored_interrupt, direct)
   }
 
-  // a core's pc is always word-aligned (IALIGN is 32), it takes only an interrupt that is
-  // requested, and it raises only the exceptions of T3-02
+  // a core's pc is always word-aligned (IALIGN is 32), it takes only the interrupt that was
+  // requested in the previous cycle, and it raises only the exceptions of T3-02
   assert(!trap_taken || io.trap.epc(1, 0) === 0.U, "trap.epc must be word-aligned")
-  assert(!io.trap.interrupt || io.irq.valid, "trap.interrupt without an interrupt request")
+  assert(
+    !io.trap.interrupt || (RegNext(io.irq.valid, false.B) && io.trap.irqCause === RegNext(irq_cause)),
+    "trap.interrupt without that interrupt requested in the previous cycle"
+  )
   assert(
     !io.trap.exception || io.trap.interrupt || listed(Trap.raisedExceptions, io.trap.cause),
     "trap.cause is not an exception code of this hart"
@@ -433,13 +439,13 @@ class CsrFile(mtvecReset: Long = 0x80000000L, programmable: Int = Counters.maxPr
   // Contract: in a cycle with a trap (`trap_taken`), update `mepc`, `mcause` (its two registers:
   // `mcause_interrupt`, `mcause_code`), `mtval` and the two `mstatus` bits as the specification
   // prescribes for a trap taken into M-mode, from the trap port for an exception and with cause
-  // `irq_cause` for an interrupt (`TrapPort` says which of the two it is when both inputs are
+  // `io.trap.irqCause` for an interrupt (`TrapPort` says which of the two it is when both inputs are
   // high, and what `mtval` gets). Nothing else writes these registers in such a cycle: a CSR
   // write and an `mret` are canceled above (Privileged spec §3.1.6.1 for `mstatus`, §3.1.14
   // `mepc`, §3.1.15 `mcause` and its Interrupt bit, §3.1.16 `mtval`; handout §T3.2).
   when(trap_taken) {
     mepc := io.trap.epc
-    mcause_code := Mux(io.trap.interrupt, irq_cause, io.trap.cause)
+    mcause_code := Mux(io.trap.interrupt, io.trap.irqCause, io.trap.cause)
     mtval := Mux(io.trap.interrupt, 0.U(32.W), io.trap.tval)
     mstatus_mpie := mstatus_mie
     mstatus_mie := false.B

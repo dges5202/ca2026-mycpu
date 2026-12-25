@@ -18,6 +18,7 @@ class CsrFileSpec extends AnyFlatSpec with ChiselSim {
     dut.io.trap.exception.poke(false.B)
     dut.io.trap.interrupt.poke(false.B)
     dut.io.trap.cause.poke(0.U)
+    dut.io.trap.irqCause.poke(0.U)
     dut.io.trap.epc.poke(0.U)
     dut.io.trap.tval.poke(0.U)
     dut.io.mret.valid.poke(false.B)

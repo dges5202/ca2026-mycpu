@@ -1,50 +1,108 @@
 # RsdMatched, unit: sbt -batch testOnly * -ooo.RiscvTestsCosimSpec -ooo.BenchRunSpec -ooo.EmbenchRunSpec -ooo.LatencyProbeSpec
-[info] waiting for lock on /home/dges5202/.sbt/boot/sbt.boot.lock to be available...
 [info] welcome to sbt 1.13.1 (Eclipse Adoptium Java 17.0.21.1)
-[info] loading settings for project wb-build from plugins.sbt...
-[info] loading project definition from /home/dges5202/t1-tidy/m7/wB/project
+[info] loading settings for project root-6-ooo-build from plugins.sbt...
+[info] loading project definition from /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/project
 [info] loading settings for project root from build.sbt...
-[info] set current project to ca2026-ooo-mycpu (in build file:/home/dges5202/t1-tidy/m7/wB/)
+[info] set current project to ca2026-ooo-mycpu (in build file:/home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/)
 [info] MulUnitSpec:
 [info] MulUnit
 [info] - should match the RV32M reference for all four ops, pipelined 1/cycle, latency 3
 [info] - should kill in-flight ops younger than flushTag and keep older ones
+[info] RamSpec:
+[info] LutRam
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+[info] - should start with its initial value, read at once and write at the clock edge
+[info] MultiWriteRam
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+[info] - should read the last write to an address, whichever port wrote it
+[info] BlockRam
+src/main/scala/ooo/common/Ram.scala:216:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class BlockRam(depth: Int, bytes: Int) extends ExtModule {
+      ^
+
+[info] - should read the old data in the next cycle on both ports, write the masked bytes, and hold without en
 [info] BackendPipeSpec:
 [info] Back end
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should run a chain of dependent ALU ops at 1 per cycle (D-019)
 [info] - should issue dependent multiplies 5 cycles apart (no bypass from complex, D-020)
 [info] - should read the right operand at every producer-consumer distance
 [info] - should issue on all five lanes in one cycle when independent ops of every class are ready
 [info] - should lose 3 cycles per jal, which decode corrects (the predictor is untrained)
 [info] - should take the penalty of the stage table for a mispredicted branch
-[info]   + branch to target, commit to commit: 16 cycles 
+[info]   + branch to target, commit to commit: 16 cycles
 [info] - should learn a loop branch: BTB and PHT are trained from WB, as RSD
-[info]   + 40 iterations: 113 cycles 
+[info]   + 40 iterations: 113 cycles
 [info] - should match the reference on random programs, with flushes in every stage and load-miss replays
-[info]   + seed 1 latency 0: 1297 cycles, 0 replays, 1 violations 
-[info]   + seed 2 latency 0: 1123 cycles, 0 replays, 2 violations 
-[info]   + seed 3 latency 1: 1726 cycles, 34 replays, 3 violations 
-[info]   + seed 4 latency 2: 1566 cycles, 57 replays, 0 violations 
-[info]   + seed 5 latency 3: 1778 cycles, 84 replays, 0 violations 
-[info]   + seed 6 latency 7: 1758 cycles, 144 replays, 0 violations 
+[info]   + seed 1 latency 0: 1297 cycles, 0 replays, 1 violations
+[info]   + seed 2 latency 0: 1124 cycles, 0 replays, 2 violations
+[info]   + seed 3 latency 1: 1726 cycles, 33 replays, 3 violations
+[info]   + seed 4 latency 2: 1566 cycles, 57 replays, 0 violations
+[info]   + seed 5 latency 3: 1778 cycles, 84 replays, 0 violations
+[info]   + seed 6 latency 7: 1744 cycles, 147 replays, 0 violations
 [info] CounterSpec:
 [info] The counters
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should give a partition that adds up to the cycles without a commit
-[info]   + mcycle 7078, minstret 3411; commit_cycle 2245, commit_below_width 1079, serial_trap 1647, front_empty 189, rob_full 0, iq_full 332, lsq_full 0, head_dcache_miss 692, head_device 0, head_executing 1935, other 38, replay_load_miss 100, replay_load_late 0, replay_chain 289, replay_fencei 1, misp_cond 58, misp_btb 56, misp_ras 54, icache_miss 43, dcache_miss 102, mshrs_busy 0, order_violation 2, load_forwarded 201 
+[info]   + mcycle 7029, minstret 3411; commit_cycle 2227, commit_below_width 1043, serial_trap 1651, front_empty 183, rob_full 0, iq_full 322, lsq_full 0, head_dcache_miss 654, head_device 0, head_executing 1956, other 36, replay_load_miss 98, replay_load_late 2, replay_chain 287, replay_fencei 1, misp_cond 55, misp_btb 55, misp_ras 54, icache_miss 43, dcache_miss 102, mshrs_busy 0, order_violation 2, load_forwarded 200
 [info] - should see every kind of event that this program has
 [info] A front end with 3 more stages
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should commit the same instructions with the same results, in more cycles
-[info]   + mcycle 7157, minstret 3411; commit_cycle 2265, commit_below_width 1119, serial_trap 1656, front_empty 168, rob_full 0, iq_full 328, lsq_full 0, head_dcache_miss 866, head_device 0, head_executing 1852, other 22, replay_load_miss 99, replay_load_late 1, replay_chain 291, replay_fencei 1, misp_cond 63, misp_btb 62, misp_ras 54, icache_miss 44, dcache_miss 102, mshrs_busy 0, order_violation 2, load_forwarded 200 
-[info]   + 79 cycles more, 58 mispredicted branches 
+[info]   + mcycle 7111, minstret 3411; commit_cycle 2227, commit_below_width 1043, serial_trap 1668, front_empty 187, rob_full 0, iq_full 308, lsq_full 0, head_dcache_miss 701, head_device 0, head_executing 1991, other 29, replay_load_miss 97, replay_load_late 2, replay_chain 286, replay_fencei 1, misp_cond 57, misp_btb 59, misp_ras 54, icache_miss 44, dcache_miss 102, mshrs_busy 0, order_violation 2, load_forwarded 202
+[info]   + 82 cycles more, 55 mispredicted branches
 [info] RobWidthSpec:
 [info] Rob, 2 wide
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should commit and undo as a software queue
 [info] Rob, 4 wide
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should commit and undo as a software queue
 [info] RenameSpec:
 [info] RenameMap
 [info] - should bypass RAW within a rename group
 [info] RenameStage
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should allocate distinct phys regs and chain RAW
 [info] RecoverySpec:
 [info] RecoveryManager
@@ -52,6 +110,10 @@
 [info] - should undo RenameMap via walk records
 [info] CommitFreeSpec:
 [info] RenameStage commit frees
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should return stale phys regs on commit and allow re-alloc
 [info] BpSpec:
 [info] Gshare indexing
@@ -60,34 +122,58 @@
 [info] BTB
 [info] - should hit after taken update and reconstruct target
 [info] BranchPredictor dual-slot
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should look up two PCs with shared GH
 [info] RAS
 [info] - should push/pop and restore a full snapshot
 [info] BTB target bits
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should keep target bits [14:2] and take only the bits above from the PC, as RSD (item 0c)
 [info] ReplayQueueSpec:
 [info] ReplayQueue
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should hold the head for a pending load and then replay groups in order with their spacing
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should drop flushed uops in place and remove an empty group without issuing
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should raise almostFull while the groups in flight still fit
 [info] InterruptSpec:
 [info] An interrupt
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should return to the instruction after both slots of a dual commit
-[info]   + 8 interrupts, taken at most 1 cycles after they arrive 
+[info]   + 8 interrupts, taken at most 2 cycles after they arrive
 [info] - should return to the target of a taken branch
-[info]   + 40 interrupts, taken at most 15 cycles after they arrive 
+[info]   + 40 interrupts, taken at most 16 cycles after they arrive
 [info] - should return to the target of jal and jalr
-[info]   + 40 interrupts, taken at most 13 cycles after they arrive 
+[info]   + 40 interrupts, taken at most 14 cycles after they arrive
 [info] - should return to the target of an mret
-[info]   + 60 interrupts, taken at most 102 cycles after they arrive 
+[info]   + 60 interrupts, taken at most 104 cycles after they arrive
 [info] - should be taken in a bounded time in a loop that keeps the ROB busy
-[info]   + 30 interrupts, taken at most 170 cycles after they arrive 
+[info]   + 30 interrupts, taken at most 171 cycles after they arrive
 [info] - should be taken between two instructions that retire together without it
-[info]   + 40 interrupts, taken at most 16 cycles after they arrive 
-[info]   + 19 of them between the two slots 
+[info]   + 40 interrupts, taken at most 17 cycles after they arrive
+[info]   + 19 of them between the two slots
 [info] - should be precise at any cycle of a mixed program
-[info]   + 150 interrupts, taken at most 129 cycles after they arrive 
-[info]   + distinct boundaries: 8 
+[info]   + 150 interrupts, taken at most 131 cycles after they arrive
+[info]   + distinct boundaries: 8
 [info] mtval
 [info] - should be the pc, the instruction word or 0, by the cause (T3-02)
 [info] An illegal instruction
@@ -98,23 +184,55 @@
 [info] - should replace the count of the instruction that writes it (T3-04)
 [info] A CSR op, fence, mret or wfi
 [info] - should execute with no younger instruction executed past it (spec, D-090)
-[info]   + 0x108c to 0x1090: 8 cycles 
-[info]   + 0x1098 to 0x109c: 8 cycles 
-[info]   + 0x10a4 to 0x10a8: 8 cycles 
-[info]   + 0x10c0 to 0x10c4: 17 cycles 
+[info]   + 0x108c to 0x1090: 8 cycles
+[info]   + 0x1098 to 0x109c: 8 cycles
+[info]   + 0x10a4 to 0x10a8: 8 cycles
+[info]   + 0x10c0 to 0x10c4: 17 cycles
 [info] RobSpec:
 [info] AgeTag ordering
 [info] - should order tags across wrap
 [info] Rob
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should keep the undo walk pointer when a second flush arrives mid-walk
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should allocate, complete, and dual-commit in order
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should commit only older slot when younger has exception
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should drop trapping head without commit and expose headTag
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should undo a trapping head after everything younger, also in a full ROB
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should serialize: only one commit from head
 [info] ElaborateSpec:
 [info] M1/M2 Core skeleton
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should elaborate RsdMatched
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should elaborate the Tage config
 [info] - should derive RsdMatched tag widths
 [info] - should keep Lab T5 MemMap bases (D-076)
@@ -129,22 +247,60 @@
 [info] - should keep an older request on a flush that only kills younger ones
 [info] IntAluPrfSpec:
 [info] PhysicalRegFile
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should keep p0 zero, support write bypass, and track ready scoreboard
 [info] IntAlu
 [info] - should compute RV32I ALU, LUI, AUIPC, BEQ, and JALR accurately
 [info] DCacheSpec:
 [info] DCache
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should fill on a load miss, merge a store miss, write back a dirty victim and evict the LRU way
-[info]   + load miss: data 16 cycles after the first ask 
-[info]   + load miss with a dirty victim: 21 cycles 
-[info]   + flush of 512 lines, one dirty: 1545 cycles 
+[info]   + load miss: data 16 cycles after the first ask
+[info]   + load miss with a dirty victim: 21 cycles
+[info]   + flush of 512 lines, one dirty: 1545 cycles
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should not hit a set while an MSHR holds it, and give the line to a second load from the MSHR
 [info] IssueQueueSpec:
 [info] IssueQueue
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should issue ready younger op out of order and wake older op later
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should squash younger entries on flushTag while preserving older entries
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should issue every class on its own lane in one cycle (D-079 slice 00c)
-[info] - should select and allocate as RSD on random contents and flushes (D-023, D-088)
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+[info] - should select (rsdInterleaved) and allocate on random contents and flushes (D-023, D-088, D-140)
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+[info] - should select (oldestInterleaved) and allocate on random contents and flushes (D-023, D-088, D-140)
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+[info] - should select (oldestFirst) and allocate on random contents and flushes (D-023, D-088, D-140)
 [info] CsrFileSpec:
 [info] CsrFile (adapted)
 [info] - should count mcycle and multi-retire minstret; skip on trap
@@ -154,22 +310,42 @@
 [info] - should have no programmable counter with programmable = 0 (synthesis)
 [info] FetchCrossLineSpec:
 [info] Fetch, 2 wide, with 1 line(s) a cycle
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should stop at the end of a line, as RSD
 [info] Fetch, 2 wide, with 2 line(s) a cycle
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should fill the group from any start, as far as its lines reach
 [info] Fetch, 4 wide, with 2 line(s) a cycle
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should fill the group from any start, as far as its lines reach
 [info] ElfRunSpec:
 [info] Lab MyCPU's jit program
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should run code it writes after fence.i, print and exit 42
-[info]   + jit: exit 42, 796 instructions in 3867 cycles (IPC=0.206) 
-[info]   + console: jit: generated code returned 42 
+[info]   + jit: exit 42, 796 instructions in 4994 cycles (IPC=0.159)
+[info]   + console: jit: generated code returned 42
 [info] ACT4's Zifencei test
 [info] - should pass on the core (exit 0, RVCP-SUMMARY: TEST PASSED)
-[info]   + Zifencei-fence.i-00: exit 0, 914 instructions in 12373 cycles (IPC=0.074) 
-[info]   + console: RVCP-SUMMARY: TEST PASSED - Test File "Zifencei-fence.i-00.S" 
+[info]   + Zifencei-fence.i-00: exit 0, 914 instructions in 12378 cycles (IPC=0.074)
+[info]   + console: RVCP-SUMMARY: TEST PASSED - Test File "Zifencei-fence.i-00.S"
 [info] ICacheSpec:
 [info] ICache
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should take a line in 10 cycles on a miss and at once on a hit, and evict the not recently used way
 [info] DecodeRedirectSpec:
 [info] DecodeRedirect
@@ -182,10 +358,22 @@
 [info] - should count mcycle and minstret; skip minstret on trap
 [info] SlotHistorySpec:
 [info] Width4Slot
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should look each slot up with the right history
 [info] TageWidth4Slot
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should look each slot up with the right history
 [info] Width4
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should look each slot up with the right history
 [info] LsqSpec:
 [info] Lsq
@@ -202,12 +390,28 @@
 [info] TageSpec:
 [info] Tage
 [info] - should keep to the storage of gshare
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should predict and learn as the software model (Tage)
-[info]   + providers 5347 4662 1359 632, wrong 1138, no free entry 47 
+[info]   + providers 5347 4662 1359 632, wrong 1138, no free entry 47
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should predict and learn as the software model (TageTag8)
-[info]   + providers 5422 4637 1226 715, wrong 1121, no free entry 35 
+[info]   + providers 5422 4637 1226 715, wrong 1121, no free entry 35
 [info] CoreExecSpec:
 [info] Core
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should execute RV32I ALU instructions with RAW dependencies and emit exact commitTrace
 [info] - should execute a BNE countdown loop with branch mispredict recovery
 [info] - should recover nested mispredicts with ROB-walk undo (M2 e2e)
@@ -224,7 +428,15 @@
 [info] - should access devices only on the right path, once each, in program order (spec Devices)
 [info] CoreSystemSpec:
 [info] CoreSystem
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should send a UART byte, print through SimCtrl, read mtime twice and exit
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should take the CLINT timer interrupt
 [info] FetchDecodeSpec:
 [info] Decode
@@ -233,17 +445,41 @@
 [info] Fetch + IdealICache width-2
 [info] - should pack two words from one line and redirect
 [info] Frontend dual-slot RAS (D-073)
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should push RAS for a call in slot 1 so a later return redirects correctly
 [info] Frontend stages (ADR-0008)
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should follow the same path under random stalls, with corrections waiting in rename
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should lose 3 cycles on a decode correction, as RSD's stages do
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should put the target of a redirect into rename 4 cycles later, whatever it was doing
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should shift the global history once per branch while the front end stalls
+src/main/scala/ooo/common/Ram.scala:139:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
 [info] - should give a call the RAS snapshot that holds its own return address (item 0c)
-[info] Run completed in 1 hour, 8 minutes, 48 seconds.
-[info] Total number of tests run: 121
-[info] Suites: completed 29, aborted 0
-[info] Tests: succeeded 121, failed 0, canceled 0, ignored 0, pending 0
+[info] Run completed in 15 minutes, 41 seconds.
+[info] Total number of tests run: 126
+[info] Suites: completed 30, aborted 0
+[info] Tests: succeeded 126, failed 0, canceled 0, ignored 0, pending 0
 [info] All tests passed.
-[success] Total time: 4130 s (01:08:50.0), completed Dec 20, 2026, 8:04:23 PM
+[success] Total time: 942 s (0:15:42.0), completed Dec 25, 2026, 8:05:15 AM
 # exit 0
