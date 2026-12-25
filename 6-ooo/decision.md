@@ -2127,3 +2127,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Result: every cycle of the 19 programs the same on `RsdMatched` and `TageWidth3Alu3Slot`; the interrupt notes of the 7 `InterruptSpec` tests (taken at most N cycles after they arrive) the same on both; `scripts/verify-config.sh` passes every step on both (`act4` 101 of 101, `golden`, `random`, `rv32emu`, `cosim`, `unit`; the IQ random test now also sends groups with a flush). Vivado (spec flow): `TageWidth3Alu3Slot` `Tmin` 15.718, 15.000, 15.489 ns at 9, 10, 11 ns (before D-147 16.537 to 16.923 ns), 40,429 to 40,482 LUTs, CoreMark IPC x MHz 77.99 to 81.73 (116 to 121 % of RSD's 67.4); `RsdMatched` 14.821 ns at 10 ns (14.65 ns before, one run each, within the spread), 29,222 LUTs, 65.08 (97 %). The worst paths are now the LQ's tags to the restart of a load (`lsq/restart_raddr`) on both, the violation to the replay queue head, the global history to TAGE's table address.
 - Proposed by / decided by: analysis and both options by Cursor; decided by the student.
 - Affects: `Core`, `frontend/Frontend`, `exec/IssueQueue`, `IssueQueueSpec`, `docs/09-module-spec.md`, `comparison/results/m9-vivado.md`.
+
+## D-149: the prerequisite probe of the hooks no longer writes into the repository; four commits keep the author `t`
+
+- Date: 2026-12-25
+- Status: Decided
+- Area: tooling (Change-Id hash chain, D-001 hooks)
+- Context: the pre-push hook runs `scripts/check-prereq.sh`, which probes git in a scratch repository. A hook runs with `GIT_DIR` set, so the probe's `git config user.name t`, `user.email t@example.com` and its test commit ("Subject line here") went into the real repository: each of the three pushes of 2026-12-25 set that identity in the shared configuration and left a stray commit on the checked-out branch. Reproduced in a scratch clone with the old script (a commit by `t`, the name set) and checked with the fixed one (nothing changed).
+- Options presented: keep the four pushed commits that carry the author `t` (`40d38c6`, `3329dbc`, `9b9a954`, `8908e49`, contents verified) and record why, or rewrite them with a force push (new hashes and Change-Id chain); push the fix now and clean up after the push, or after `ftq` is rebased, or patch the main worktree's copy first.
+- Decision (student): keep the four commits as they are, recorded here; push the fix now and clean up after the push.
+- Result: `check-prereq.sh` clears the repository's variables (`git rev-parse --local-env-vars`) before the probe. The identity is restored to the global one; the stray commits were removed before they were pushed; the unpushed commit by `t` was given the right author. The hook links to the copy in the main worktree (branch `ftq`), so until `ftq` has the fix a push can still do it: after each push, check `git config --local --get-regexp '^user'` and the branch tip.
+- Proposed by / decided by: found and fixed by Cursor; decided by the student.
+- Affects: `scripts/check-prereq.sh`.
