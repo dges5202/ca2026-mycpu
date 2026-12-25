@@ -110,7 +110,7 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   val retMask   = RegInit(0.U(c.iqEntries.W)) // flushed entries that are not back yet
 
   io.count      := c.iqEntries.U - freeCount
-  io.renameHold := retLeft =/= 0.U
+  io.renameHold := (if (c.iqRenameHold) retLeft =/= 0.U else false.B)
   io.enqReady   := freeCount >= c.renameWidth.U && !io.flushTag.valid && !io.renameHold
 
   // Readiness per entry
@@ -286,7 +286,7 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   retMask := (retMask & ~retNow.reduce(_ | _)) | younger
   when(io.flushTag.valid) {
     retLeft := (retCycles + 1).U // an older flush during a return starts over with what is left
-  }.elsewhen(io.renameHold) {
+  }.elsewhen(retLeft =/= 0.U) {
     retLeft := retLeft - 1.U
   }
 

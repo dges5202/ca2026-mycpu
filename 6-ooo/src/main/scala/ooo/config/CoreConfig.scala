@@ -19,6 +19,7 @@ case class CoreConfig(
     robEntries: Int = 64,
     iqEntries: Int = 16,
     iqReturnWidth: Int = 2, // flushed entries that return to the free list per cycle; rename waits for all (RSD, D-088)
+    iqRenameHold: Boolean = true, // false: rename does not wait for the return, only for free entries (D-146)
     lqEntries: Int = 16,
     sqEntries: Int = 16,
     physRegs: Int = 64,
@@ -213,8 +214,17 @@ object CoreConfig {
     for (b <- Seq(RsdMatched, TageWidth3Alu3Slot); (p, s) <- Seq("oldestInterleaved" -> "Oldest", "oldestFirst" -> "OldestFirst"))
       yield b.copy(name = b.name + s, selectPolicy = p)
 
+  /** D-146: what the wait for the IQ's return after a flush costs. `Ret4`, `Ret8`: entries return 4 or 8 a cycle (RSD: 2);
+    * `NoHold`: rename does not wait for the return; `Iq32Ret8`: 32 entries that return in as many cycles as 16 do with 4. */
+  val iqReturn: Seq[CoreConfig] =
+    for (b <- Seq(RsdMatched, TageWidth3Alu3Slot); (s, f) <- Seq[(String, CoreConfig => CoreConfig)](
+      "Ret4" -> (_.copy(iqReturnWidth = 4)), "Ret8" -> (_.copy(iqReturnWidth = 8)), "NoHold" -> (_.copy(iqRenameHold = false))))
+      yield f(b).copy(name = b.name + s)
+  val tage3Iq32Ret8: CoreConfig =
+    TageWidth3Alu3Slot.copy(name = "TageWidth3Alu3SlotIq32Ret8", iqEntries = 32, iqReturnWidth = 8)
+
   /** Configurations that can be built by name (`scripts/build-bench-sim.sh`). */
   val named: Map[String, CoreConfig] =
     Seq(RsdMatched, Tage, TageTag8, TageNoGate, CrossLine, TageCrossLine, Window, WindowRet4, TageCrossWindow, TageCrossWindowRet4,
-      Width4, TageWidth4, TageWidth4Alu4, TageWidth4Window).concat(perSlot).concat(trainCurrent).concat(Seq(TageWidth4Alu4SlotWindow, TageWidth3Alu3Slot, TageWidth3Alu3SlotDL, RsdMatchedDL, TageWidth3Alu3SlotFH, RsdMatchedFH)).concat(oldestSelect).map(c => c.name -> c).toMap
+      Width4, TageWidth4, TageWidth4Alu4, TageWidth4Window).concat(perSlot).concat(trainCurrent).concat(Seq(TageWidth4Alu4SlotWindow, TageWidth3Alu3Slot, TageWidth3Alu3SlotDL, RsdMatchedDL, TageWidth3Alu3SlotFH, RsdMatchedFH)).concat(oldestSelect).concat(iqReturn).concat(Seq(tage3Iq32Ret8)).map(c => c.name -> c).toMap
 }

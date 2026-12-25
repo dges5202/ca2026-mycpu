@@ -90,6 +90,31 @@ Checks: `IssueQueueSpec`, `LsqSpec`, `RobSpec`, `RecoverySpec`, the rename specs
 `WindowRet4`; CoreMark (pad 644), Dhrystone and ud match Spike on every commit on all four configurations; the 49 co-simulation tests pass on
 `WindowRet4`. `RsdMatched` has the same Verilog as before.
 
+## What the wait for the issue queue's return costs (D-146)
+
+After a flush the issue queue returns the flushed entries to its free list `iqReturnWidth` a cycle, and rename waits for all of them (RSD's rule, D-088); with 16 entries and
+2 a cycle that is 8 cycles and one more. Measured on the 19 programs (cycles checked against the base; each row is one change to the base of its width):
+
+| | CoreMark IPC | change | Dhrystone IPC | geo-mean of the 19 | change |
+|---|---:|---:|---:|---:|---:|
+| `RsdMatched` (base, return 2) | 0.9646 | | 1.4002 | 0.8708 | |
+| return 4 a cycle | 1.0055 | +4.2 % | 1.4246 | 0.8955 | +2.8 % |
+| return 8 a cycle | 1.0040 | +4.1 % | 1.4246 | 0.8965 | +3.0 % |
+| rename does not wait (`iqRenameHold = false`) | 1.0023 | +3.9 % | 1.4246 | 0.8948 | +2.8 % |
+| `TageWidth3Alu3Slot` (base, return 2) | 1.1864 | | 1.9201 | 1.0145 | |
+| return 4 a cycle | 1.2183 | +2.7 % | 1.9250 | 1.0334 | +1.9 % |
+| return 8 a cycle | 1.2403 | +4.5 % | 1.9251 | 1.0383 | +2.3 % |
+| rename does not wait | 1.2259 | +3.3 % | 1.9251 | 1.0365 | +2.2 % |
+| 32 entries, return 8 (as many cycles as 16 with 4) | 1.1977 | +0.9 % | 1.8664 | 1.0294 | +1.5 % |
+
+- **The wait is worth 3 to 4.5 % of CoreMark on both widths**, about the same on 2 and 3 lanes. It is not what makes the 3-wide core disappointing: 3 lanes over 2 give
+  `Tage` 1.1102 -> `TageWidth3Alu3Slot` 1.1864, +6.9 % for 50 % more width, and removing the wait adds 3 to 4 % to both.
+- The three variants differ by up to 1.8 % from one another on 3 lanes (+2.7, +4.5, +3.3 %) and in another order on 2 lanes (+4.2, +4.1, +3.9 %): this is the layout effect
+  noted under Window (the free list order sets which lane an entry gets). Do not rank the variants by these numbers; only "the wait costs 3 to 4.5 %" is supported.
+- A 32-entry queue is not better than 16 at the same wait (+0.9 % against +2.7 %, and Dhrystone is lower): the lane balance (16 entries over 3 lanes is 6/5/5) is not the limit.
+- Hardware, not measured: `iqRenameHold = false` removes logic and a stall term; return 4 or 8 a cycle adds 2 or 6 write ports to the free list.
+- Not adopted: RSD's rule is kept until the student decides (D-146); cosimulation and Spike on `iqRenameHold = false` have not been run.
+
 ## Width
 
 Fetch, decode, rename and commit 4 wide (D-112), with issue classes int 3 (or 4), complex 1, load 1, store 1. A fetch spans at most 2 lines, so one that starts in the

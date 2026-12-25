@@ -2089,3 +2089,16 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Result: `act4` 101 of 101 on `RsdMatched` and `TageWidth3Alu3Slot`; every cycle of the 19 programs identical on both; `scripts/verify-config.sh` passes every step on both (`lint`, `act4`, `golden`, `random`, `rv32emu`, `cosim`, `unit`).
 - Proposed by / decided by: investigated and proposed by Cursor; decided by the student.
 - Affects: `frontend/Fetch`, `docs/09-module-spec.md`, `FetchCrossLineSpec`, `RobSpec`, `CounterSpec`, `InterruptSpec`, `BackendPipeSpec`.
+
+## D-146: the run to run spread of the Vivado flow and the cost of the issue queue's return wait are measured; the wait is kept for now
+
+- Date: 2026-12-25
+- Status: Decided (the measurement); adopting a shorter wait is open
+- Area: measurement / issue queue (D-088, D-110, D-141)
+- Context: the oldest-first selects differ from RSD's picker by a few tenths of a ns, and the student could not tell whether that is more than the flow's spread. The student also felt that the 3-wide core should be better (`Tage` to `TageWidth3Alu3Slot` gives +6.9 % CoreMark for 50 % more width), and the issue queue's return wait after a flush (D-088) was the known lever.
+- Options presented: measure the noise first, then the critical path (select to uop RAM), and look at the 3-wide issue queue alongside; a shorter return wait only as a measurement until the student decides.
+- Decision (student: 「我們先第四項 先確定雜訊的問題 再看第二項 我感覺第三項也一起順便做一做好了 ... 測量看看?」): measure. `CoreConfig.iqRenameHold` (default true, the same logic as before) and named configs `RsdMatched` and `TageWidth3Alu3Slot` with `Ret4`, `Ret8`, `NoHold`, and `TageWidth3Alu3SlotIq32Ret8`. RSD's rule stays in every existing configuration.
+- Result: one netlist at three targets (9, 10, 11 ns) gives `Tmin` 16.537 to 16.923 ns for `TageWidth3Alu3Slot` and 16.287 to 16.956 ns for `TageWidth3Alu3SlotOldest` (spread 0.39 and 0.67 ns), so a clock difference below about 0.7 ns cannot be read from one run; throughput 70.11 to 74.83, all above RSD's 67.4 ([m9-vivado.md](comparison/results/m9-vivado.md)). The return wait costs 3.3 to 4.5 % of CoreMark on 3 lanes and 3.9 to 4.2 % on 2; 32 entries at the same wait give +0.9 % ([m7-attribution.md](comparison/results/m7-attribution.md)). The base configurations give the same cycles on the 19 programs as before; `IssueQueueSpec`, `ElaborateSpec`, `CsrFileSpec` pass.
+- Not done: Spike, co-simulation and the cost in LUTs and clock of `Ret4`, `Ret8` and `NoHold`, which are needed before any of them can be adopted.
+- Proposed by / decided by: proposal by Cursor; decided by the student.
+- Affects: `config/CoreConfig`, `exec/IssueQueue`, `comparison/results/m7-attribution.md`, `m9-vivado.md`.

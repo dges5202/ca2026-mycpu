@@ -229,6 +229,28 @@ RSD's modules are grouped to match ours. Synthesis LUTs (logic and LUT RAM), out
 - Ours places its pipeline registers and ALUs in `Core` itself, so "everything else" is smaller on our side.
 
 
+### How large is the run to run spread? (D-146)
+
+One synthesis per configuration (the netlist is the same for every target), then place and route at three target periods (9, 10, 11 ns), `4` threads, tip `c822fba`.
+`Tmin` = target - WNS; throughput = CoreMark IPC (1.1864, 1.2188) x MHz.
+
+| | target | WNS | Tmin | MHz | LUT | CoreMark IPC x MHz |
+|---|---:|---:|---:|---:|---:|---:|
+| `TageWidth3Alu3Slot` | 9 ns | -7.537 | 16.537 ns | 60.47 | 40,416 | 71.74 |
+| | 10 ns | -6.824 | 16.824 ns | 59.44 | 40,414 | 70.52 |
+| | 11 ns | -5.923 | 16.923 ns | 59.09 | 40,425 | 70.11 |
+| `TageWidth3Alu3SlotOldest` | 9 ns | -7.287 | 16.287 ns | 61.40 | 41,857 | 74.83 |
+| | 10 ns | -6.956 | 16.956 ns | 58.98 | 41,852 | 71.88 |
+| | 11 ns | -5.552 | 16.552 ns | 60.42 | 41,757 | 73.63 |
+
+- **Same netlist, three targets: `Tmin` varies by 0.39 ns (2.3 %) for the RSD picker and 0.67 ns (4.1 %) for `Oldest`.** The LUT count varies by under 0.3 %.
+- The mean `Tmin` is 16.76 ns (picker) and 16.60 ns (`Oldest`): a difference of 0.16 ns, smaller than either spread. **So a clock difference below about 0.7 ns between two
+  configurations cannot be read from one run.** `Oldest` has the higher throughput at each of the three targets (74.83, 71.88, 73.63 against 71.74, 70.52, 70.11), and its
+  cycle gain (+2.7 % CoreMark IPC) is exact, but its clock is not shown to be better or worse than the picker's.
+- Every one of the six runs is above RSD's 67.4 (70.11 to 74.83).
+- This measures only the target period. A change of the netlist (a different commit of the same configuration) moved `TageWidth3Alu3Slot` between 16.11 and 20.36 ns in the
+  runs above, so the real spread between commits is larger than this.
+
 ## How to repeat
 
 ```sh
