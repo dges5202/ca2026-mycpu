@@ -288,6 +288,18 @@ One synthesis per configuration (the netlist is the same for every target), then
     `gh` / `icache` to `TAGE` / `fetch` / `icache` (`TageWidth3Alu3Slot` at 9 and 11 ns, `TageWidth3Alu3SlotOldest` at 9, 10, 11 ns), and only on `OldestFirst` the chained
     per-lane wakeup (`prf/ready` through the serial lane grants back to `prf/ready`).
 
+- **`Tage` (2-wide) after D-150 and D-151**, measured on `275bf86` at three targets, as the 3-wide above (it was not in the table above):
+
+| | target | WNS | Tmin | MHz | LUT | FF | CoreMark IPC | IPC x MHz | of RSD (67.4) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Tage` | 9 ns | -5.188 | 14.188 ns | 70.48 | 30,977 | 14,136 | 1.1332 | **79.87** | **119 %** |
+| | 10 ns | -4.226 | 14.226 ns | 70.29 | 31,061 | 14,132 | 1.1332 | **79.65** | **118 %** |
+| | 11 ns | -2.564 | 13.564 ns | 73.72 | 31,015 | 14,164 | 1.1332 | **83.54** | **124 %** |
+
+  - CoreMark IPC rose from 1.0978 to 1.1332 (+3.2 %) since the last `Tage` measurement, from D-147 (rename no longer waits for the issue queue's return).
+  - `Tage` is level with the 3-wide (`79.65` to `83.54` against `79.05` to `82.72`) with 9,400 fewer LUTs.
+  - Worst paths: `lsq/freshV` to `prf/ready` at 9 and 11 ns, `dcache/tags_ld` BRAM to `prf/ready` at 10 ns.
+
 ## How to repeat
 
 ```sh
