@@ -430,7 +430,7 @@ class Core(
     iqOp.lsqIdx  := Mux(u.isStore, lsq.io.storeEnqIdx(i), lsq.io.loadEnqIdx(i)) // D-135
     dsV(i) := v && !isTrapUop
     dsU(i) := iqOp
-    iq.io.enq(i).valid := dsV(i) && !killed(dsU(i).robTag)
+    iq.io.enq(i).valid := dsV(i) // a flush kills the whole group; the IQ drops it (D-148)
     iq.io.enq(i).bits  := dsU(i)
 
     lsq.io.storeEnq(i).valid := frontend.io.rnValid(i) && u.isStore && !isTrapUop // dispatched with `enqGo`
@@ -459,13 +459,17 @@ class Core(
   // (the front end's occupancy from registers: D-120, the I$ hit of the line buffer was on the slowest path)
   // Taken a cycle after the pipeline is seen empty (D-136: the ROB's count, a subtraction of its pointers, was before the
   // flush and the dispatch decision on a slowest path). Nothing can enter the ROB in between: rename was empty too.
-  val irqSeen = RegNext(csr.io.irq.valid && frontend.io.occupiedR === 0.U && robEmpty && !rob.io.walkBusy && !recovery.io.busy &&
-    !takeIrq, false.B)
+  // Fetch is stopped while the interrupt is pending, so with IF to RN empty only a line taken from the I$ in that cycle can
+  // be there in the next: seen without one, the pipeline is still empty when it is taken (D-148, an assert below). The
+  // front end's occupancy was before the flush of every queue on a slowest path.
+  val irqSeen = RegNext(csr.io.irq.valid && frontend.io.occupiedR === 0.U && !frontend.io.lineKeep && robEmpty &&
+    !rob.io.walkBusy && !recovery.io.busy && !takeIrq, false.B)
   // The interrupt seen then is the one taken, in mcause, the vector and the trace alike (D-144): a device line
   // may still change in between (a software interrupt set by a store that has just retired).
   val irqCause  = RegNext(csr.io.irq.cause)
   val irqMcause = RegNext(csr.io.irq.mcause)
-  takeIrq := irqSeen && frontend.io.occupiedR === 0.U
+  takeIrq := irqSeen
+  assert(!irqSeen || frontend.io.occupiedR === 0.U, "an interrupt taken with an instruction in IF to RN")
 
   // A device load that was not serialized, at the ROB head: flushed like a trap, without the trap (D-092).
   takeRefetch := rob.io.refetchValid && !recovery.io.redirect.valid

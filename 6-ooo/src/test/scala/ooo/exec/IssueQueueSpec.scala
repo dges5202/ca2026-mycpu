@@ -208,7 +208,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       val flushed  = scala.collection.mutable.Set.empty[Int] // not yet back in the free list
       var retCycle = -1 // cycle of the return of flushed entries, -1: none
       var tag      = 0
-      var conflict, reflush = 0
+      var conflict, reflush, enqOnFlush = 0
       def age(t: Int) = (tag - t + tags) % tags
       for (_ <- 0 until 4000) {
         zeroEnq(dut)
@@ -230,7 +230,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
         if (flush.isDefined && retCycle >= 0) reflush += 1
 
         val hold = renameHold && retCycle >= 0
-        val room = free.size >= c.renameWidth && flush.isEmpty && !hold
+        val room = free.size >= c.renameWidth && !hold // a group that comes with a flush is dropped (D-148)
         dut.io.enqReady.expect(room.B)
         dut.io.renameHold.expect(hold.B)
         dut.io.count.expect((c.iqEntries - free.size).U)
@@ -245,7 +245,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
         expectLanes(dut, want.zipWithIndex.collect { case (Some(i), lane) => lane -> slots(i).get._1 }: _*)
         dut.clock.step()
 
-        news.foreach(e => slots(free.dequeue()) = Some(e))
+        if (flush.isEmpty) news.foreach(e => slots(free.dequeue()) = Some(e)) else if (news.nonEmpty) enqOnFlush += 1
         free ++= issued
         if (retCycle >= 0) for (i <- c.iqReturnWidth * retCycle until c.iqReturnWidth * (retCycle + 1) if flushed.remove(i)) free += i
         issued = want.flatten.filterNot(kill.contains)
@@ -255,6 +255,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       }
       assert(policy == "oldestFirst" || conflict > 0, "never saw two ready int uops in the same half")
       assert(reflush > 0, "never saw a flush during the return of flushed entries")
+      assert(enqOnFlush > 0, "never saw a group enter with a flush")
     }
   }
 }

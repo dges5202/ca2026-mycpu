@@ -103,7 +103,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ### `Frontend` (`src/main/scala/ooo/frontend/Frontend.scala`)
 - **Role:** The stages NP to RN: `Fetch` + `BranchPredictor` | `Decode` × `fetchWidth` | `DecodeRedirect` + RAS | `RenameStage`, with the registers between them, the common stall and the two flushes (`redirect`: all stages; decode correction: IF, PD, ID).
-- **I/O:** `imem`, `active`, `redirect`, `stall`, `undo(renameWidth)`, `commit(commitWidth)`, BP update/restore ports → `out: Vec(renameWidth, MicroOp)`, `decodeRedirect`, `occupied` (IF to RN hold an instruction; used for interrupts), `nextPc`.
+- **I/O:** `imem`, `active`, `redirect`, `stall`, `undo(renameWidth)`, `commit(commitWidth)`, BP update/restore ports → `out: Vec(renameWidth, MicroOp)`, `decodeRedirect`, `occupied` (IF to RN hold an instruction; used for interrupts), `occupiedR`, `lineKeep` (a line is taken from the I$ in this cycle; an interrupt is seen only without one, so `takeIrq` is a register, D-148), `nextPc`.
 - **Cycle / Latency:** redirect to `out`: **4 cycles**; decode correction: **3 cycles** lost (ADR-0008).
 - **Notes (D-073):** each renamed uop carries `rasSnap`, taken in ID before the group's own push or pop (`ghSnap` is taken in IF). Speculative RAS push/pop uses the **oldest surviving** call/return in the fetch group (slot 0 or slot 1), not only slot 0.
 
@@ -146,7 +146,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Parameters:** the `*IssueWidth` fields of `CoreConfig`.
 - **I/O:** `enq(renameWidth)`, `enqReady`, `readyMask`, `flushTag`, `divReady`, `robHeadTag`, `issueBlock` (register-driven: the replay queue issues or is almost full, ADR-0006) → `issue(issueWidth)`, indexed by lane, `count`.
 - **Cycle / Latency:** **1 cycle** enqueue-to-issue (registered entries); **0 cycles** select from stored entries; **1 cycle** flush take-effect.
-- **Entries (D-088):** first-in, first-out free list, as RSD. Issued entries return one cycle after select; flushed ones two per cycle for 8 cycles while `renameHold` stops RN. `count` includes entries on their way back.
+- **Entries (D-088):** first-in, first-out free list, as RSD. Issued entries return one cycle after select; flushed ones two per cycle for 8 cycles while `renameHold` stops RN. `count` includes entries on their way back. A group that enters with a flush is dropped (every uop of it is younger, checked by an assert): the entries and the uop RAM are written from `enq` alone, and the flush only keeps the valid bits clear and the free list in place (D-148); `enqReady` does not look at the flush.
 
 ### `MulUnit` (`src/main/scala/ooo/exec/MulUnit.scala`)
 - **Role:** Fully pipelined RV32M multiplier (MUL/MULH/MULHSU/MULHU), `c.mulStages = 3` (D-013). Ops younger than `flushTag` are killed in every stage.

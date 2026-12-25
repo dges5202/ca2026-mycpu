@@ -47,6 +47,10 @@ class IqWake(implicit c: CoreConfig) extends Bundle {
   * Entries come from a first-in, first-out free list (D-088, RSD `IssueQueue` / `MultiWidthFreeList`), so a
   * freed entry is reused last. An issued entry returns one cycle after its select. The entries of a flush
   * return `iqReturnWidth` per cycle, in index order, over the whole queue; `renameHold` keeps rename waiting meanwhile.
+  *
+  * A flush kills every uop of `enq` (they are younger than anything that can flush, D-148). So the entries and the uop
+  * RAM are written from `enq` alone, and the flush only keeps the valid bits clear and the free list where it was:
+  * the entries written then are free and are written again when they are taken.
   */
 class IssueQueue(implicit c: CoreConfig) extends Module {
   require(
@@ -111,7 +115,7 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
 
   io.count      := c.iqEntries.U - freeCount
   io.renameHold := (if (c.iqRenameHold) retLeft =/= 0.U else false.B)
-  io.enqReady   := freeCount >= c.renameWidth.U && !io.flushTag.valid && !io.renameHold
+  io.enqReady   := freeCount >= c.renameWidth.U && !io.renameHold
 
   // Readiness per entry
   val readyVec = VecInit((0 until c.iqEntries).map { i =>
@@ -192,6 +196,8 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     enqSlot(k)     := freeList(freeHead + popCount)
     enqSlotMask(k) := Mux(doEnq, UIntToOH(enqSlot(k), c.iqEntries), 0.U(c.iqEntries.W))
     popCount        = popCount + doEnq
+    assert(!(io.enq(k).valid && io.flushTag.valid) || AgeTag.isOlder(io.flushTag.bits, io.enq(k).bits.robTag, c.robTagBits),
+      "a flush that does not kill a uop entering the IQ")
   }
 
   private val uopBits = (new MicroOp).getWidth
@@ -278,9 +284,10 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     when(m.orR) { freeList(freeTail + pushCount) := OHToUInt(m) }
     pushCount = pushCount + m.orR
   }
-  freeHead  := freeHead + popCount
+  val taken = Mux(io.flushTag.valid, 0.U, popCount)
+  freeHead  := freeHead + taken
   freeTail  := freeTail + pushCount
-  freeCount := freeCount + pushCount - popCount
+  freeCount := freeCount + pushCount - taken
   assert(freeCount +& pushCount <= c.iqEntries.U, "IQ entry released twice")
 
   retMask := (retMask & ~retNow.reduce(_ | _)) | younger
@@ -298,11 +305,13 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     val enqHits = VecInit((0 until c.renameWidth).map(k => enqSlotMask(k)(i)))
     val enqHit  = enqHits.asUInt.orR
 
+    when(enqHit) {
+      entries(i) := Mux1H(enqHits, enqEntry)
+    }
     when(younger(i) || isIssued) {
       valids(i) := false.B
-    }.elsewhen(enqHit) {
-      valids(i)  := true.B
-      entries(i) := Mux1H(enqHits, enqEntry)
+    }.elsewhen(enqHit && !io.flushTag.valid) {
+      valids(i) := true.B
     }
   }
 }

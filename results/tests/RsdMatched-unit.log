@@ -170,7 +170,7 @@ class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
 [info]   + 30 interrupts, taken at most 171 cycles after they arrive
 [info] - should be taken between two instructions that retire together without it
 [info]   + 40 interrupts, taken at most 17 cycles after they arrive
-[info]   + 19 of them between the two slots
+[info]   + 19 of them between slots of one commit cycle
 [info] - should be precise at any cycle of a mixed program
 [info]   + 150 interrupts, taken at most 131 cycles after they arrive
 [info]   + distinct boundaries: 8
@@ -290,17 +290,32 @@ src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt
 class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
       ^
 
-[info] - should select (rsdInterleaved) and allocate on random contents and flushes (D-023, D-088, D-140)
+[info] - should select (rsdInterleaved) and allocate on random contents and flushes, rename waits for the return (D-023, D-088, D-140, D-147)
 src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
 class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
       ^
 
-[info] - should select (oldestInterleaved) and allocate on random contents and flushes (D-023, D-088, D-140)
+[info] - should select (rsdInterleaved) and allocate on random contents and flushes, rename does not wait for the return (D-023, D-088, D-140, D-147)
 src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
 class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
       ^
 
-[info] - should select (oldestFirst) and allocate on random contents and flushes (D-023, D-088, D-140)
+[info] - should select (oldestInterleaved) and allocate on random contents and flushes, rename waits for the return (D-023, D-088, D-140, D-147)
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+[info] - should select (oldestInterleaved) and allocate on random contents and flushes, rename does not wait for the return (D-023, D-088, D-140, D-147)
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+[info] - should select (oldestFirst) and allocate on random contents and flushes, rename waits for the return (D-023, D-088, D-140, D-147)
+src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
+class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
+      ^
+
+[info] - should select (oldestFirst) and allocate on random contents and flushes, rename does not wait for the return (D-023, D-088, D-140, D-147)
 [info] CsrFileSpec:
 [info] CsrFile (adapted)
 [info] - should count mcycle and multi-retire minstret; skip on trap
@@ -476,10 +491,10 @@ class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
       ^
 
 [info] - should give a call the RAS snapshot that holds its own return address (item 0c)
-[info] Run completed in 15 minutes, 41 seconds.
-[info] Total number of tests run: 126
+[info] Run completed in 15 minutes, 47 seconds.
+[info] Total number of tests run: 129
 [info] Suites: completed 30, aborted 0
-[info] Tests: succeeded 126, failed 0, canceled 0, ignored 0, pending 0
+[info] Tests: succeeded 129, failed 0, canceled 0, ignored 0, pending 0
 [info] All tests passed.
-[success] Total time: 942 s (0:15:42.0), completed Dec 25, 2026, 8:05:15 AM
+[success] Total time: 948 s (0:15:48.0), completed Dec 25, 2026, 2:58:27 PM
 # exit 0

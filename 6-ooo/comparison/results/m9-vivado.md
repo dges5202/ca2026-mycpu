@@ -255,6 +255,11 @@ One synthesis per configuration (the netlist is the same for every target), then
   IPC 1.2259, **75.4 (112 % of RSD)**. The clock is within the spread above; the LUTs are 983 more than the same target before (cause not analyzed). Worst path: the decode
   valid bit to the write enable of the IQ entries.
 
+- **D-148 (the interrupt taken from a register; the IQ written without the flush decision):** `TageWidth3Alu3Slot` 15.718, 15.000, 15.489 ns at 9, 10, 11 ns
+  (16.537 to 16.923 ns before D-147, so more than the spread), 40,429 to 40,482 LUTs, CoreMark IPC 1.2259, **77.99 to 81.73 (116 to 121 % of RSD)**. `RsdMatched` 14.821 ns
+  at 10 ns, 29,222 LUTs, 65.08 (97 %). Worst paths now: the LQ's tags to the restart of a load on both, then the violation to the replay queue head and the global history
+  to TAGE's table address.
+
 ## How to repeat
 
 ```sh
