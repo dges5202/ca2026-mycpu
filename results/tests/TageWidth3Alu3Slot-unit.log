@@ -316,7 +316,7 @@ class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtMo
 
 [info] - should squash younger entries on flushTag while preserving older entries
 [info] - should issue every class on its own lane in one cycle (D-079 slice 00c) !!! CANCELED !!!
-[info]   3 did not equal 2 entries and lanes below are for 2 int lanes; the random test covers the others (IssueQueueSpec.scala:156)
+[info]   3 did not equal 2 entries and lanes below are for 2 int lanes; the random test covers the others (IssueQueueSpec.scala:160)
 src/main/scala/ooo/common/Ram.scala:12:7: warning: unprocessed annotation:'circt.VerbatimBlackBoxAnno' still remaining after LowerToHW
 class LutRam(depth: Int, width: Int, reads: Int, init: BigInt = 0) extends ExtModule {
       ^
@@ -566,10 +566,10 @@ class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
       ^
 
 [info] - should give a call the RAS snapshot that holds its own return address (item 0c)
-[info] Run completed in 18 minutes, 24 seconds.
+[info] Run completed in 18 minutes, 49 seconds.
 [info] Total number of tests run: 126
 [info] Suites: completed 30, aborted 0
 [info] Tests: succeeded 126, failed 0, canceled 3, ignored 0, pending 0
 [info] All tests passed.
-[success] Total time: 1105 s (0:18:25.0), completed Dec 25, 2026, 3:22:10 PM
+[success] Total time: 1130 s (0:18:50.0), completed Dec 25, 2026, 7:15:24 PM
 # exit 0

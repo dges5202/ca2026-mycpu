@@ -491,10 +491,10 @@ class SyncRam(depth: Int, width: Int, init: BigInt = 0) extends ExtModule {
       ^
 
 [info] - should give a call the RAS snapshot that holds its own return address (item 0c)
-[info] Run completed in 15 minutes, 47 seconds.
+[info] Run completed in 18 minutes, 50 seconds.
 [info] Total number of tests run: 129
 [info] Suites: completed 30, aborted 0
 [info] Tests: succeeded 129, failed 0, canceled 0, ignored 0, pending 0
 [info] All tests passed.
-[success] Total time: 948 s (0:15:48.0), completed Dec 25, 2026, 2:58:27 PM
+[success] Total time: 1131 s (0:18:51.0), completed Dec 25, 2026, 6:48:33 PM
 # exit 0

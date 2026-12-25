@@ -260,6 +260,34 @@ One synthesis per configuration (the netlist is the same for every target), then
   at 10 ns, 29,222 LUTs, 65.08 (97 %). Worst paths now: the LQ's tags to the restart of a load on both, then the violation to the replay queue head and the global history
   to TAGE's table address.
 
+- **D-150 and D-151 (split the LSQ `violLate` tournament tree across MA and WB, drop `& ~allocClear` from `replayQ.io.pendingNext` and `lineKeep` from `irqSeen`; read the IQ
+  uop RAM in `IS` instead of `SC` and clock-enable `rrU`/`exU`/`recU` so Vivado uses `FDRE` instead of `SRL16E`):** every cycle of the 19 programs identical on all six
+  configurations below (`27ff5a6`).
+
+| | target | WNS | Tmin | MHz | LUT | FF | CoreMark IPC | IPC x MHz | of RSD (67.4) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `RsdMatched` | 10 ns | -4.057 | 14.057 ns | 71.14 | 29,496 | 13,136 | 0.9646 | **68.62** | **102 %** |
+| `RsdMatchedOldest` | 10 ns | -3.579 | 13.579 ns | 73.64 | 30,353 | 13,235 | 0.9764 | **71.91** | **107 %** |
+| `RsdMatchedOldestFirst` | 10 ns | -6.157 | 16.157 ns | 61.89 | 29,481 | 13,230 | 1.0345 | 64.03 | 95 % |
+| `TageWidth3Alu3Slot` | 9 ns | -5.820 | 14.820 ns | 67.48 | 40,536 | 16,897 | 1.2259 | **82.72** | **123 %** |
+| | 10 ns | -5.508 | 15.508 ns | 64.48 | 40,472 | 16,903 | 1.2259 | **79.05** | **117 %** |
+| | 11 ns | -3.997 | 14.997 ns | 66.68 | 40,444 | 16,889 | 1.2259 | **81.74** | **121 %** |
+| `TageWidth3Alu3SlotOldest` | 9 ns | -6.798 | 15.798 ns | 63.30 | 40,706 | 17,137 | 1.2595 | **79.73** | **118 %** |
+| | 10 ns | -5.080 | 15.080 ns | 66.31 | 40,708 | 17,078 | 1.2595 | **83.52** | **124 %** |
+| | 11 ns | -4.224 | 15.224 ns | 65.69 | 40,840 | 17,146 | 1.2595 | **82.73** | **123 %** |
+| `TageWidth3Alu3SlotOldestFirst` | 10 ns | -8.033 | 18.033 ns | 55.45 | 42,152 | 17,071 | 1.3162 | **72.99** | **108 %** |
+
+  - **`RsdMatched` passes RSD in throughput (`68.62` against `67.4`, `102 %`), and `RsdMatchedOldest` reaches `73.64 MHz` (above RSD's `72.7 MHz`) and `71.91` (`107 %`).**
+  - **Every 3-wide configuration now beats RSD, including `TageWidth3Alu3SlotOldestFirst` (`18.033 ns`, `-2.04 ns` from D-143 and `-4.15 ns` from D-141, `72.99` = `108 %`).**
+  - **`TageWidth3Alu3SlotOldest` has the highest throughput (`79.73` to `83.52`, mean `81.99` against `81.17` for RSD's picker, `118` to `124 %` of RSD)** and uses 1,000 fewer LUTs
+    than before (`40,706` to `40,840`, only +250 to +350 over RSD's picker). Its worst path in all three runs is now in the front end (`gh` / `icache` to `TAGE` / `icache`), no
+    longer in the issue queue.
+  - Flip-flops rise by ~1,300 (2-wide) and ~2,000 (3-wide, 33 % of the Zynq-7020's 106,400 FFs) because `rrU` and `exU` are now `FDRE` flip-flops instead of `SRL16E` shift
+    registers.
+  - Worst paths now: `dcache/tags_ld` BRAM to `prf/ready` (`RsdMatched`), `violInfo` to `dcache/mshr` or `replayQ/headV` (`RsdMatchedOldest`, `TageWidth3Alu3Slot` at 10 ns),
+    `gh` / `icache` to `TAGE` / `fetch` / `icache` (`TageWidth3Alu3Slot` at 9 and 11 ns, `TageWidth3Alu3SlotOldest` at 9, 10, 11 ns), and only on `OldestFirst` the chained
+    per-lane wakeup (`prf/ready` through the serial lane grants back to `prf/ready`).
+
 ## How to repeat
 
 ```sh
