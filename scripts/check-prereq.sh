@@ -40,6 +40,8 @@ if command -v git > /dev/null 2>&1; then
   gv=$(git --version)
   probe=$(
     set -e
+    # Run from a hook (pre-push), GIT_DIR and the like point at the real repository: the probe would commit there.
+    unset $(git rev-parse --local-env-vars)
     cd "$tmp"
     git init -q probe
     cd probe
