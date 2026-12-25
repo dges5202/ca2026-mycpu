@@ -19,7 +19,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 | **CM** (Commit) | `Rob.commit`, `FreeList.free`, `CommitMap`, `CsrFile` | **1 cycle** (in-order up to 2/cycle) | Exception between slots commits older only; serialize runs solo at head; CSR/`mret`/`wfi`/fence execute at issue-when-head (D-075) |
 | **Recovery** | `Rob` reverse-walk (`undoOut`) + `Frontend.redirect` + GH/RAS restore | **1 + ceil(younger / renameWidth) cycles** | Mispredict reported in WB, flush + redirect 1 cycle later (5 cycles after select) with RAS/GH restore (D-073); trap → `handler_pc` + `trapDrop` + flush younger (D-075); IRQ: fetch stops, taken when IF to RN and the ROB are empty (ADR-0009); `bpUpd*` still tied off |
 
-**Minimum fetch-to-commit latency (empty pipe, 1 ALU instruction):** NP → IF → PD → ID → RN → DS → SC → IS → RR → EX → WB → CM.  
+**Minimum fetch-to-commit latency (empty pipe, 1 ALU instruction):** NP → IF → PD → ID → RN → DS → SC → IS → RR → EX → WB → CM.
 **Dependent select distance:** ALU 1 (back to back), load hit 3, mul 5 cycles (`WakeLatency`, the RSD values).
 
 ---
@@ -144,8 +144,8 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 ### `IssueQueue` (`src/main/scala/ooo/exec/IssueQueue.scala`)
 - **Role:** Parameterized `c.iqEntries` unordered issue queue; wakes up from `PRF.readyMask`, selects per class, lowest index first (complex, load, store: 1 each; int: RSD's interleaved picker, lane g sees entries g, g + `intIssueWidth`, …, D-023), squashes younger ops on `flushTag`. Divide entries wait for `divReady` (D-059). **Serialize** ops issue only when `robTag === robHeadTag` (D-075).
 - **Parameters:** the `*IssueWidth` fields of `CoreConfig`.
-- **I/O:** `enq(renameWidth)`, `enqReady`, `readyMask`, `flushTag`, `divReady`, `robHeadTag`, `issueBlock` (register-driven: the replay queue issues or is almost full, ADR-0006) → `issue(issueWidth)`, indexed by lane, `count`.
-- **Cycle / Latency:** **1 cycle** enqueue-to-issue (registered entries); **0 cycles** select from stored entries; **1 cycle** flush take-effect.
+- **I/O:** `enq(renameWidth)`, `enqReady`, `readyMask`, `flushTag`, `divReady`, `robHeadTag`, `issueBlock` (register-driven: the replay queue issues or is almost full, ADR-0006) → `issue(issueWidth)` (`valid` in SC, `bits` in IS from `RegNext(issueIdx)`, D-151), `wake(issueWidth)` (valid in SC from `entries`, D-142), indexed by lane, `count`.
+- **Cycle / Latency:** **1 cycle** enqueue-to-issue (registered entries); **0 cycles** select (`issue.valid`, `wake`) from stored entries and **1 cycle** uop RAM read (`issue.bits` in IS, D-151); **1 cycle** flush take-effect.
 - **Entries (D-088):** first-in, first-out free list, as RSD. Issued entries return one cycle after select; flushed ones two per cycle for 8 cycles while `renameHold` stops RN. `count` includes entries on their way back. A group that enters with a flush is dropped (every uop of it is younger, checked by an assert): the entries and the uop RAM are written from `enq` alone, and the flush only keeps the valid bits clear and the free list in place (D-148); `enqReady` does not look at the flush.
 
 ### `MulUnit` (`src/main/scala/ooo/exec/MulUnit.scala`)

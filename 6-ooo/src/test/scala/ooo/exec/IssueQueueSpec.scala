@@ -60,9 +60,10 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       zeroEnq(dut)
       // Cycle after enq: only 0x1004 should issue. It is in entry 1, so it belongs to int lane 1.
       dut.io.issue(1).valid.expect(true.B)
-      dut.io.issue(1).bits.pc.expect(0x1004.U)
+      dut.io.wake(1).robTag.expect(1.U)
       dut.io.issue(0).valid.expect(false.B)
       dut.clock.step()
+      dut.io.issue(1).bits.pc.expect(0x1004.U) // uop RAM read arrives in IS, one cycle after select (D-151)
 
       // Still waiting on p32
       dut.io.issue(0).valid.expect(false.B)
@@ -72,9 +73,10 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       // Wake up p32
       dut.io.readyMask.poke((maskInit | (BigInt(1) << 32)).U)
       dut.io.issue(0).valid.expect(true.B)
-      dut.io.issue(0).bits.pc.expect(0x1000.U)
+      dut.io.wake(0).robTag.expect(0.U)
       dut.io.count.expect(2.U)
       dut.clock.step()
+      dut.io.issue(0).bits.pc.expect(0x1000.U)
       dut.io.count.expect(1.U)
       dut.clock.step()
       dut.io.count.expect(0.U)
@@ -123,8 +125,10 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       // Wake p32 -> only 0x2000 issues
       dut.io.readyMask.poke((maskInit | (BigInt(1) << 32)).U)
       dut.io.issue(0).valid.expect(true.B)
-      dut.io.issue(0).bits.pc.expect(0x2000.U)
+      dut.io.wake(0).robTag.expect(2.U)
       dut.io.issue(1).valid.expect(false.B)
+      dut.clock.step()
+      dut.io.issue(0).bits.pc.expect(0x2000.U)
     }
   }
 
@@ -148,7 +152,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
     val want = tags.toMap
     for (l <- 0 until c.issueWidth) {
       dut.io.issue(l).valid.expect(want.contains(l).B, s"lane $l")
-      want.get(l).foreach(t => dut.io.issue(l).bits.robTag.expect(t.U, s"lane $l"))
+      want.get(l).foreach(t => dut.io.wake(l).robTag.expect(t.U, s"lane $l"))
     }
   }
 
@@ -242,8 +246,10 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
           put(dut, k, t, if (cls == 2) LoadInst else if (cls == 3) StoreInst else AddInst, complex = cls == 1)
           dut.io.enq(k).bits.prs1.poke(prs.U)
         }
-        expectLanes(dut, want.zipWithIndex.collect { case (Some(i), lane) => lane -> slots(i).get._1 }: _*)
+        val laneTags = want.zipWithIndex.collect { case (Some(i), lane) => lane -> slots(i).get._1 }
+        expectLanes(dut, laneTags: _*)
         dut.clock.step()
+        laneTags.foreach { case (lane, t) => dut.io.issue(lane).bits.robTag.expect(t.U, s"lane $lane IS uop") }
 
         if (flush.isEmpty) news.foreach(e => slots(free.dequeue()) = Some(e)) else if (news.nonEmpty) enqOnFlush += 1
         free ++= issued

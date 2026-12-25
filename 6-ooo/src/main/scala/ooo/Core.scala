@@ -255,8 +255,11 @@ class Core(
 
   // Back-end stages of every issue lane (int, complex, load, store): SC (select) -> IS -> RR -> EX, then
   // int WB; mem MT, MA, WB; complex EX2, EX3, WB (D-016, RSD *BackEnd).
-  val isV  = RegInit(VecInit(Seq.fill(nLanes)(false.B)))
-  val isU  = Reg(Vec(nLanes, new MicroOp))
+  val isV          = RegInit(VecInit(Seq.fill(nLanes)(false.B)))
+  val isFromReplay = RegInit(VecInit(Seq.fill(nLanes)(false.B)))
+  val isReplayU    = Reg(Vec(nLanes, new MicroOp))
+  val isTag        = Reg(Vec(nLanes, UInt(c.robTagBits.W)))
+  val isDivCx      = RegInit(false.B)
   val rrV  = RegInit(VecInit(Seq.fill(nLanes)(false.B)))
   val rrU  = Reg(Vec(nLanes, new MicroOp))
   val exV  = RegInit(VecInit(Seq.fill(nLanes)(false.B)))
@@ -534,15 +537,22 @@ class Core(
   io.issued        := VecInit(iq.io.issue.map(_.valid)).asUInt
   for (p <- 0 until nLanes) {
     val scV = Mux(replayQ.io.popFire, replayQ.io.pop(p).valid, iq.io.issue(p).valid)
-    val scU = Mux(replayQ.io.popFire, replayQ.io.pop(p).bits, iq.io.issue(p).bits)
     // ==== IS, RR ====
-    // The tag of what the IQ issues comes from its entries, not from the RAM that holds the whole uop (D-143).
+    // The tag of what the IQ issues comes from its entries (D-143), and the uop RAM is read in IS from the registered
+    // index while the replay uop is latched straight from `headUops`, off `popFire` (D-151).
     val scTag = Mux(replayQ.io.popFire, replayQ.io.pop(p).bits.robTag, iq.io.wake(p).robTag)
-    isV(p) := scV && !killed(scTag)
-    isU(p) := scU
-    rrV(p) := isV(p) && !killed(isU(p).robTag)
-    rrU(p) := isU(p)
+    isV(p)          := scV && !killed(scTag)
+    isTag(p)        := scTag
+    isFromReplay(p) := replayQ.io.popFire
+    isReplayU(p)    := replayQ.io.pop(p).bits
+    val isUop = Mux(isFromReplay(p), isReplayU(p), iq.io.issue(p).bits)
+    assert(!isV(p) || isUop.robTag === isTag(p), "IS uop disagrees with IS tag")
+    rrV(p) := isV(p) && !killed(isTag(p))
+    when(isV(p)) {
+      rrU(p) := isUop
+    }
   }
+  isDivCx := Mux(replayQ.io.popFire, replayQ.io.pop(CX).bits.isDivOp, iq.io.wake(CX).isDivOp)
 
   // ---- Wakeup by known latency, from the IQ select (replayed uops woke their dependents before) ----
   // Delay a wakeup so that a dependent can be selected `latency` cycles after its producer.
@@ -707,9 +717,11 @@ class Core(
   val recBad1, recBad2 = Reg(Vec(nLanes, Bool())) // which operand was invalid
   for (p <- 0 until nLanes) {
     recV(p) := exV(p) && (!exOk(p) || (if (p == LD) fiHold else false.B)) && !killed(exU(p).robTag)
-    recU(p) := exU(p)
-    recBad1(p) := exU(p).hasRs1 && !exOk1(p)
-    recBad2(p) := exU(p).hasRs2 && !exOk2(p)
+    when(exV(p)) {
+      recU(p)    := exU(p)
+      recBad1(p) := exU(p).hasRs1 && !exOk1(p)
+      recBad2(p) := exU(p).hasRs2 && !exOk2(p)
+    }
     replayQ.io.push(p).valid := recV(p) && !killed(recU(p).robTag)
     replayQ.io.push(p).bits  := recU(p)
   }
@@ -791,7 +803,7 @@ class Core(
   rob.io.complete(nInt).valid          := mwV
   rob.io.complete(nInt).bits.robTag    := mwR.robTag
   rob.io.complete(nInt).bits.exception := mwBad
-  rob.io.complete(nInt).bits.cause     := 
+  rob.io.complete(nInt).bits.cause     :=
     Mux(mwMis, Trap.LoadMisaligned.U(5.W), Mux(mwNoM, Trap.LoadAccessFault.U(5.W), Trap.Illegal.U(5.W)))
   rob.io.complete(nInt).bits.tval      := mwAdr
   rob.io.complete(nInt).bits.refetch   := mwRef
@@ -902,7 +914,8 @@ class Core(
 
   // At most one divide exists between select and the divider (RSD reserves the divider at select).
   iq.io.divReady := div.io.req.ready && !replayQ.io.hasDiv &&
-    !Seq((isV, isU), (rrV, rrU), (exV, exU), (recV, recU))
+    !(isV(CX) && isDivCx) &&
+    !Seq((rrV, rrU), (exV, exU), (recV, recU))
       .map { case (v, u) => v(CX) && u(CX).isDivOp }
       .reduce(_ || _)
   div.io.req.valid                  := exV(CX) && exOk(CX) && cx.isDivOp
@@ -939,18 +952,20 @@ class Core(
     val u        = rrU(p)
     val (a, aOk) = operand(prf.io.read(2 * p), u.prs1)
     val (b, bOk) = operand(prf.io.read(2 * p + 1), u.prs2)
-    exV(p)  := rrV(p) && !killed(u.robTag)
-    exU(p)  := u
-    exA(p)  := a
-    exB(p)  := b
-    exOk1(p) := aOk
-    exOk2(p) := bOk
-    exOk(p) := (!u.hasRs1 || aOk) && (!u.hasRs2 || bOk)
+    exV(p) := rrV(p) && !killed(u.robTag)
+    when(rrV(p)) { // clock-enabled so Vivado keeps FDRE flip-flops instead of packing rrU/exU into SRL16E (D-151)
+      exU(p)  := u
+      exA(p)  := a
+      exB(p)  := b
+      exOk1(p) := aOk
+      exOk2(p) := bOk
+      exOk(p) := (!u.hasRs1 || aOk) && (!u.hasRs2 || bOk)
+    }
   }
 
   io.flushHit := VecInit(
     Seq(
-      anyLane(p => isV(p) && killed(isU(p).robTag)),
+      anyLane(p => isV(p) && killed(isTag(p))),
       anyLane(p => rrV(p) && killed(rrU(p).robTag)),
       anyLane(p => exV(p) && killed(exU(p).robTag)),
       (0 until nInt).map(p => wbV(p) && killed(wbU(p).robTag)).reduce(_ || _),
@@ -1066,7 +1081,7 @@ class Core(
       log("Ds", dsV(i), dsU(i).robTag)
     }
     for (p <- 0 until nLanes) {
-      log("Is", isV(p), isU(p).robTag)
+      log("Is", isV(p), isTag(p))
       log("Rr", rrV(p), rrU(p).robTag)
       log("X", exV(p), exU(p).robTag)
       log("Rp", recV(p), recU(p).robTag)

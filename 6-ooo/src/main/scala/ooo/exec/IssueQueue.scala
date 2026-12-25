@@ -62,6 +62,7 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     val enq        = Input(Vec(c.renameWidth, Valid(new MicroOp)))
     val enqReady   = Output(Bool())
     val readyMask  = Input(UInt(c.physRegs.W))
+    /** `valid` in SC (with `wake`); `bits` in IS, a cycle later, read from the uop RAM at `RegNext(issueIdx)` (D-151). */
     val issue      = Output(Vec(c.issueWidth, Valid(new MicroOp)))
     /** The wakeup fields of `issue` (valid with it), from the entries and not from the uop RAM (D-142). */
     val wake       = Output(Vec(c.issueWidth, new IqWake))
@@ -171,8 +172,9 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
   })
   for (l <- 0 until c.issueWidth) {
     io.wake(l) := Mux1H(pickedMask(l), wakeOf)
-    when(io.issue(l).valid) { // the same as the uop that is read from the RAM
-      assert(io.wake(l).asUInt === {
+    val wakeR = RegNext(io.wake(l))
+    when(RegNext(io.issue(l).valid, false.B)) { // `bits` is read from the uop RAM in IS, one cycle after select (D-151)
+      assert(wakeR.asUInt === {
         val u = io.issue(l).bits
         val w = Wire(new IqWake)
         w.hasRd := u.hasRd; w.prd := u.prd; w.robTag := u.robTag; w.serialize := u.serialize
@@ -208,7 +210,9 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     w.bits.data := io.enq(k).bits.asUInt
     w
   }
-  MultiWriteRam(c.iqEntries, uopBits, issueIdx, uopWr, clock).zip(io.issue).foreach { case (d, i) => i.bits := d.asTypeOf(new MicroOp) }
+  // Read in IS from the registered choice: the picked slot stays in `released` during IS, so `uopWr` cannot touch it (D-151).
+  val issueIdxR = RegNext(issueIdx)
+  MultiWriteRam(c.iqEntries, uopBits, issueIdxR, uopWr, clock).zip(io.issue).foreach { case (d, i) => i.bits := d.asTypeOf(new MicroOp) }
   private val enqEntry = io.enq.map { q =>
     val u = q.bits
     val e = Wire(new IqEntry)
