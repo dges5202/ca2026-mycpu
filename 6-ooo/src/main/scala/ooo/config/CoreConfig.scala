@@ -208,11 +208,11 @@ object CoreConfig {
     Width4.copy(name = "Width4Train", phtTrainCurrent = true),
     Width4.copy(name = "Width4SlotTrain", ghPerSlot = true, phtTrainCurrent = true))
 
-  /** D-141: the two oldest-first selects (D-140) on the 2-wide and the best configuration. `Oldest`: the oldest of each
-    * interleaved group; `OldestFirst`: the oldest of the class, then the next oldest.
+  /** D-141: the two oldest-first selects (D-140) on the 2-wide and the best configuration, and on `Tage` (D-152).
+    * `Oldest`: the oldest of each interleaved group; `OldestFirst`: the oldest of the class, then the next oldest.
     */
   val oldestSelect: Seq[CoreConfig] =
-    for (b <- Seq(RsdMatched, TageWidth3Alu3Slot); (p, s) <- Seq("oldestInterleaved" -> "Oldest", "oldestFirst" -> "OldestFirst"))
+    for (b <- Seq(RsdMatched, Tage, TageWidth3Alu3Slot); (p, s) <- Seq("oldestInterleaved" -> "Oldest", "oldestFirst" -> "OldestFirst"))
       yield b.copy(name = b.name + s, selectPolicy = p)
 
   /** D-146: what the wait for the IQ's return after a flush costs. `Ret4`, `Ret8`: entries return 4 or 8 a cycle (RSD: 2);

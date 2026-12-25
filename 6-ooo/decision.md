@@ -2166,3 +2166,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Result: every cycle of the 19 programs 100 % identical on `RsdMatched`, `RsdMatchedOldest`, `RsdMatchedOldestFirst`, `TageWidth3Alu3Slot`, `TageWidth3Alu3SlotOldest`, and `TageWidth3Alu3SlotOldestFirst`; `scripts/verify-config.sh` passes every step on `RsdMatched` and `TageWidth3Alu3Slot` (`lint`, `act4` 101 of 101, `golden`, `random` 12 of 12, `rv32emu`, `cosim`, `unit`); Spike agrees on 17 of 17 programs on `RsdMatched`, `TageWidth3Alu3Slot`, and `TageWidth3Alu3SlotOldest`. Vivado spec flow ([m9-vivado.md](comparison/results/m9-vivado.md)): `RsdMatched` `14.057 ns` (`71.14 MHz`), CoreMark IPC x MHz `68.62` (`102 %` of RSD's `67.4`); `RsdMatchedOldest` `13.579 ns` (`73.64 MHz`, faster than RSD's `72.7 MHz`), `71.91` (`107 %`); `RsdMatchedOldestFirst` `16.157 ns` (`61.89 MHz`), `64.03` (`95 %`); `TageWidth3Alu3Slot` `14.820 / 15.508 / 14.997 ns` at 9 / 10 / 11 ns (mean `15.11 ns`), `79.05 to 82.72` (`117 to 123 %`); `TageWidth3Alu3SlotOldest` `15.798 / 15.080 / 15.224 ns` at 9 / 10 / 11 ns, `79.73 to 83.52` (mean `81.99`, `118 to 124 %`, worst path now in the front end); `TageWidth3Alu3SlotOldestFirst` `18.033 ns` (`55.45 MHz`, `-2.04 ns` from D-143 and `-4.15 ns` from D-141), `72.99` (`108 %`, worst path now purely `prf/ready -> serial lane grants -> prf/ready`).
 - Proposed by / decided by: analysis and proposal by Cursor; decided by the student.
 - Affects: `exec/IssueQueue`, `Core`, `IssueQueueSpec`, `docs/09-module-spec.md`, `comparison/results/m9-vivado.md`.
+
+## D-152: one results summary that both tools update after every measurement, and the oldest-first selects on `Tage`
+
+- Date: 2026-12-25
+- Status: Decided
+- Area: process (results), configurations (D-141)
+- Context: the numbers of the project were spread over `comparison/results/m9-vivado.md`, `ipc.csv`, the HackMD log and runs outside the repository. Claude collected them into a Claude Doc and listed what was missing: the area by module after the block RAM moves, the branch rates of the current TAGE configurations, a 2-wide `Tage` with the oldest-first selects, the block RAM count, and RSD's IPC on picojpeg and wikisort (which D-099 already leaves out: they do not fit RSD's ROM).
+- Options presented: Claude proposed to measure the missing items; the student added that both tools should keep the numbers current.
+- Decision (student): 「可以 那幾個先量測 你改Agent.md與Claude.md 讓你們兩個之後做實驗都會改這邊的數據」 (measure those first, and change AGENTS.md and CLAUDE.md so that both tools update these numbers in their later experiments).
+- Result: `comparison/results/summary.md` holds the tables; `AGENTS.md` (section "Results summary") and the workspace `CLAUDE.md` require every run that gives one of its numbers to update it in the same commit, and Claude copies it into the Claude Doc (Cursor cannot reach the doc). `CoreConfig.oldestSelect` also builds `TageOldest` and `TageOldestFirst`; no other configuration changes.
+- Proposed by / decided by: proposed by Claude; decided by the student.
+- Affects: `AGENTS.md`, `comparison/results/summary.md`, `config/CoreConfig`, the workspace `CLAUDE.md` (not in git).

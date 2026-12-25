@@ -300,6 +300,19 @@ One synthesis per configuration (the netlist is the same for every target), then
   - `Tage` is level with the 3-wide (`79.65` to `83.54` against `79.05` to `82.72`) with 9,400 fewer LUTs.
   - Worst paths: `lsq/freshV` to `prf/ready` at 9 and 11 ns, `dcache/tags_ld` BRAM to `prf/ready` at 10 ns.
 
+### `TageOldest` and `TageOldestFirst` (D-152, 12-25)
+
+The two oldest-first selects (D-140) on the 2-wide TAGE configuration. CoreMark IPC 1.1602 (`TageOldest`) and 1.2052 (`TageOldestFirst`); `TageOldest` matches Spike on 17 of 17 programs.
+
+| Configuration | Target | Tmin | MHz | LUT | FF | Throughput | of RSD | Slowest path |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `TageOldest` | 9 ns | 13.389 ns | 74.69 | 31,849 | 14,260 | 86.65 | 129 % | `prf/ready` -> `prf/ready` |
+| | 10 ns | 13.088 ns | 76.41 | 31,826 | 14,276 | 88.65 | 132 % | `prf/ready` -> `prf/ready` |
+| | 11 ns | 13.506 ns | 74.04 | 31,847 | 14,251 | 85.90 | 127 % | `dcache/tags_ld` block RAM -> `prf/ready` |
+| `TageOldestFirst` | 10 ns | 15.440 ns | 64.77 | 32,599 | 14,279 | 78.06 | 116 % | `prf/ready` -> `prf/ready` |
+
+Block RAM: 23 tiles on `Tage` and `TageOldest`.
+
 ## How to repeat
 
 ```sh

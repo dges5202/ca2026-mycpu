@@ -62,6 +62,15 @@ Its mirror is [`notes/hackmd/arch2026-term-project.md`](notes/hackmd/arch2026-te
 - The API token lives in `~/.config/hackmd.token` (or `$HACKMD_TOKEN`). **Never write it into the repo**, a log, a commit message or the HackMD note.
 - Keep the source-code line of the note true (the repository is not public yet; the location is the student's decision).
 
+## Results summary (required after every measurement)
+
+[`comparison/results/summary.md`](comparison/results/summary.md) holds the current numbers of the project in one place: the latest spec-flow row of each configuration, the history of throughput against RSD, the IPC of every program, the area by module, the branch prediction rates, the slowest paths, and the data still missing. The student reads it, and it is the source of the shared Claude Doc "OoO MyCPU 期末專案：數據與表格整理" (https://claude.ai/artifact/S4YA4NgAfPzNWroVeFPFSu). Both tools (Cursor and Claude) keep it current (D-152).
+
+- **Whenever a run gives a number that one of its tables holds** (spec flow, IPC, area, branch counters, a new configuration), update `summary.md` in the same commit as the result: replace that configuration's row in the current tables, write the commit and the date it was measured on, and add a row to the history table. Never delete history rows; correct a wrong number and say so in the commit.
+- When a table cannot be brought up to date in that commit (for example the RTL changed but the area was not measured again), add the item to its "Missing data" list instead of leaving an old number unmarked.
+- Every number comes from a file or a run named in its table's source column, as for the HackMD log.
+- Claude also copies the changed tables into the Claude Doc; Cursor cannot reach it, so it updates `summary.md` only and Claude syncs the doc from it.
+
 ## Please do
 
 - Read `PROGRESS.md`, [`MILESTONES.md`](MILESTONES.md) and [`decision.md`](decision.md) before large changes.
@@ -93,7 +102,8 @@ Its mirror is [`notes/hackmd/arch2026-term-project.md`](notes/hackmd/arch2026-te
 2. State the smallest change and the test that will prove it.
 3. Implement; run the relevant sim/tests.
 4. Update `PROGRESS.md` (done / blocked / next), append any student decision to `decision.md`, and, if needed, an ADR.
-5. Append the day's entry to the HackMD development log and push it (see the section above).
+5. If the run gave a number that `comparison/results/summary.md` holds, update it (see the section above).
+6. Append the day's entry to the HackMD development log and push it (see the section above).
 
 ## Hard technical invariants (from spec)
 
