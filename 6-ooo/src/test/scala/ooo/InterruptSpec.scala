@@ -228,13 +228,13 @@ class InterruptSpec extends AnyFlatSpec with ChiselSim with SharedSim[Core] {
   it should "return to the target of a taken branch" in report("t2")
   shared("t2") { (dut, note) =>
     // beq to the next line, again and again: cold predictor, so every one is mispredicted.
-    val seen = check(dut, note, Seq(addi(5, 5, 1), b(0, 0, 0, 12), nop, nop, b(0, 0, 0, -16)), 0 until 40)
+    val seen = check(dut, note, Seq(addi(5, 5, 1), b(0, 0, 0, 12), nop, nop, b(0, 0, 0, -16)), 0 until 40, n = 2000)
     assert(seen.exists(p => opcode(p._1.head) == 0x63 && taken(p)))
   }
 
   it should "return to the target of jal and jalr" in report("t3")
   shared("t3") { (dut, note) =>
-    val seen = check(dut, note, Seq(jal(1, 12), addi(5, 5, 1), jal(0, -8), addi(6, 6, 1), jalr(0, 1)), 0 until 40)
+    val seen = check(dut, note, Seq(jal(1, 12), addi(5, 5, 1), jal(0, -8), addi(6, 6, 1), jalr(0, 1)), 0 until 40, n = 2000)
     assert(seen.exists(p => opcode(p._1.head) == 0x6f) && seen.exists(p => opcode(p._1.head) == 0x67))
   }
 

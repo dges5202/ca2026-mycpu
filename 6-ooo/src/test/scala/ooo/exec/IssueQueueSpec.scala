@@ -117,7 +117,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       dut.io.count.expect(2.U)
       dut.clock.step()
       dut.io.count.expect(1.U)
-      for (_ <- 1 until c.iqEntries / c.iqReturnWidth + 1) { dut.io.renameHold.expect(true.B); dut.clock.step() }
+      for (_ <- 1 until c.iqEntries / c.iqReturnWidth + 1) { dut.io.renameHold.expect(c.iqRenameHold.B); dut.clock.step() }
       dut.io.renameHold.expect(false.B)
 
       // Wake p32 -> only 0x2000 issues
@@ -194,12 +194,12 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
     }
   }
 
-  for (policy <- Seq("rsdInterleaved", "oldestInterleaved", "oldestFirst"))
-    it should s"select ($policy) and allocate on random contents and flushes (D-023, D-088, D-140)" in randomRun(policy)
+  for (policy <- Seq("rsdInterleaved", "oldestInterleaved", "oldestFirst"); hold <- Seq(true, false))
+    it should s"select ($policy) and allocate on random contents and flushes, rename ${if (hold) "waits for" else "does not wait for"} the return (D-023, D-088, D-140, D-147)" in randomRun(policy, hold)
 
-  private def randomRun(policy: String): Unit = {
+  private def randomRun(policy: String, renameHold: Boolean): Unit = {
     val rnd = new scala.util.Random(5)
-    simulate(new IssueQueue()(c.copy(selectPolicy = policy))) { dut =>
+    simulate(new IssueQueue()(c.copy(selectPolicy = policy, iqRenameHold = renameHold))) { dut =>
       zeroEnq(dut)
       val tags     = 1 << c.robTagBits
       val slots    = Array.fill[Option[(Int, Int, Int)]](c.iqEntries)(None) // (tag, class, source register)
@@ -229,9 +229,10 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
         val kill = slots.indices.filter(i => flush.exists(t => slots(i).exists(e => age(e._1) < age(t))))
         if (flush.isDefined && retCycle >= 0) reflush += 1
 
-        val room = free.size >= c.renameWidth && flush.isEmpty && retCycle < 0
+        val hold = renameHold && retCycle >= 0
+        val room = free.size >= c.renameWidth && flush.isEmpty && !hold
         dut.io.enqReady.expect(room.B)
-        dut.io.renameHold.expect((retCycle >= 0).B)
+        dut.io.renameHold.expect(hold.B)
         dut.io.count.expect((c.iqEntries - free.size).U)
         val news = if (!room) Nil else Seq.fill(rnd.nextInt(c.renameWidth + 1)) {
           tag = (tag + 1) % tags

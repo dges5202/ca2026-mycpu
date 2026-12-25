@@ -1,0 +1,26 @@
+# Tage, random: random
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/d147/verify-Tage/random/random1.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/d147/verify-Tage/random/random2.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/d147/verify-Tage/random/random3.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/d147/verify-Tage/random/random4.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/d147/verify-Tage/random/random5.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/d147/verify-Tage/random/random6.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/d147/verify-Tage/random/random7.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/d147/verify-Tage/random/random8.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/d147/verify-Tage/random/random9.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/d147/verify-Tage/random/random10.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/d147/verify-Tage/random/random11.elf has a LOAD segment with RWX permissions
+/usr/lib/gcc/riscv64-unknown-elf/13.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/dges5202/Computer_architecture/homework/iq-wake/6-ooo/build/d147/verify-Tage/random/random12.elf has a LOAD segment with RWX permissions
+PASS random1: 39725 records, 2136 of them traps, 0 differences
+PASS random10: 35896 records, 1493 of them traps, 0 differences
+PASS random11: 37154 records, 1724 of them traps, 0 differences
+PASS random12: 37903 records, 1883 of them traps, 0 differences
+PASS random2: 38206 records, 1754 of them traps, 0 differences
+PASS random3: 39443 records, 1885 of them traps, 0 differences
+PASS random4: 36544 records, 1717 of them traps, 0 differences
+PASS random5: 38095 records, 1870 of them traps, 0 differences
+PASS random6: 35618 records, 1753 of them traps, 0 differences
+PASS random7: 37027 records, 1755 of them traps, 0 differences
+PASS random8: 35386 records, 1638 of them traps, 0 differences
+PASS random9: 36863 records, 1820 of them traps, 0 differences
+# exit 0

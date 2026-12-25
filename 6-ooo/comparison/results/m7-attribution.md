@@ -113,7 +113,8 @@ After a flush the issue queue returns the flushed entries to its free list `iqRe
   noted under Window (the free list order sets which lane an entry gets). Do not rank the variants by these numbers; only "the wait costs 3 to 4.5 %" is supported.
 - A 32-entry queue is not better than 16 at the same wait (+0.9 % against +2.7 %, and Dhrystone is lower): the lane balance (16 entries over 3 lanes is 6/5/5) is not the limit.
 - Hardware, not measured: `iqRenameHold = false` removes logic and a stall term; return 4 or 8 a cycle adds 2 or 6 write ports to the free list.
-- Not adopted: RSD's rule is kept until the student decides (D-146); cosimulation and Spike on `iqRenameHold = false` have not been run.
+- Adopted for `Tage` and every configuration built on it (D-147); `RsdMatched` and the configurations above that attribute one change to it keep RSD's rule. The tables
+  of this file were measured before, with the wait.
 
 ## Width
 

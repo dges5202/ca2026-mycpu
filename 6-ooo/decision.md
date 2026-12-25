@@ -2102,3 +2102,16 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Not done: Spike, co-simulation and the cost in LUTs and clock of `Ret4`, `Ret8` and `NoHold`, which are needed before any of them can be adopted.
 - Proposed by / decided by: proposal by Cursor; decided by the student.
 - Affects: `config/CoreConfig`, `exec/IssueQueue`, `comparison/results/m7-attribution.md`, `m9-vivado.md`.
+
+## D-147: rename does not wait for the issue queue's return in `Tage` and every configuration built on it; `RsdMatched` keeps RSD's rule
+
+- Date: 2026-12-25
+- Status: Decided
+- Area: issue queue / configurations (D-088, D-146)
+- Context: D-146 measured that the wait for the return of flushed IQ entries costs 3.3 to 4.5 % of CoreMark on 3 lanes and 3.9 to 4.2 % on 2, and that `iqRenameHold = false` removes a stall term instead of adding ports.
+- Options presented: adopt `iqRenameHold = false`, or keep RSD's rule everywhere until the hardware cost is known.
+- Decision (student: 「我是感覺RSDmatched這個不要用 但是我們自己做的 可以用 因為我們就是要贏過RSD 因此偏離是正常吧」): `RsdMatched` and the configurations made from it to attribute one change each (`CrossLine`, `Window`, `Width4`, `RsdMatchedOldest`, ...) keep RSD's rule; `Tage`, and so every configuration built on it (`TageWidth3Alu3Slot` and its `Oldest`, `OldestFirst`, `DL`, `FH` variants), sets `iqRenameHold = false`.
+- Result: CoreMark IPC `Tage` 1.0978 -> 1.1332, `TageWidth3Alu3Slot` 1.1864 -> 1.2259 (+3.3 %), `TageWidth3Alu3SlotOldest` 1.2188 -> 1.2595 (+3.3 %), `TageWidth3Alu3SlotOldestFirst` 1.2687 -> 1.3162 (+3.7 %); on the 19 programs fewer cycles on 16 or 17, more on 1 or 2 (from -6.9 to +2.8 %). `scripts/verify-config.sh` passes every step on `Tage` and `TageWidth3Alu3Slot` (`lint`, `act4` 101 of 101, `golden`, `random`, `rv32emu`, `cosim`, `unit`); Spike the same on 17 of 17 on both. Vivado, one run at 10 ns: `TageWidth3Alu3Slot` 16.258 ns (61.5 MHz; the spread of D-146 was 16.54 to 16.92 ns), 41,397 LUTs (+983 against 40,414 for the same target, cause not analyzed), 14,863 FFs (-39); CoreMark IPC x MHz 75.4 (112 % of RSD's 67.4). Worst path: the decode valid bit to the write enable of the IQ entries.
+- Tests: `BackendPipeSpec` `t6` expects 4 cycles more than the stage table instead of 6 without the wait (the ROB walk of the groups behind the branch then sets when RN goes on; 14 cycles measured on 2 and 3 lanes); `IssueQueueSpec` follows `iqRenameHold`, and its random test now runs every select both with and without the wait on any configuration; `InterruptSpec` `t2` and `t3` run 2000 cycles of the program instead of 1500, as the faster core used up the 1500 before the 40 interrupts.
+- Proposed by / decided by: measured and proposed by Cursor; decided by the student.
+- Affects: `config/CoreConfig`, `BackendPipeSpec`, `IssueQueueSpec`, `InterruptSpec`, `comparison/results/m7-attribution.md`, `m9-vivado.md`.

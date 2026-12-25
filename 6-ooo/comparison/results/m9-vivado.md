@@ -251,6 +251,10 @@ One synthesis per configuration (the netlist is the same for every target), then
 - This measures only the target period. A change of the netlist (a different commit of the same configuration) moved `TageWidth3Alu3Slot` between 16.11 and 20.36 ns in the
   runs above, so the real spread between commits is larger than this.
 
+- **D-147 (rename does not wait for the return, in `Tage` and what is built on it):** `TageWidth3Alu3Slot` at 10 ns: 16.258 ns (61.5 MHz), 41,397 LUTs, 14,863 FFs, CoreMark
+  IPC 1.2259, **75.4 (112 % of RSD)**. The clock is within the spread above; the LUTs are 983 more than the same target before (cause not analyzed). Worst path: the decode
+  valid bit to the write enable of the IQ entries.
+
 ## How to repeat
 
 ```sh

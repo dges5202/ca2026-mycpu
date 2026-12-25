@@ -143,8 +143,9 @@ object CoreConfig {
     */
   val RsdMatched: CoreConfig = CoreConfig(name = "RsdMatched")
 
-  /** M7: `RsdMatched` with TAGE in place of gshare, at the same 4096 bits (D-041 layout, D-048 rules). */
-  val Tage: CoreConfig = RsdMatched.copy(name = "Tage", predictor = "tage", historyBits = 44)
+  /** M7: `RsdMatched` with TAGE in place of gshare, at the same 4096 bits (D-041 layout, D-048 rules). From D-147 rename
+    * does not wait for the issue queue's return in `Tage` and every configuration built on it. */
+  val Tage: CoreConfig = RsdMatched.copy(name = "Tage", predictor = "tage", historyBits = 44, iqRenameHold = false)
 
   /** `Tage` with 8-bit tags, the size tried on RSD in D-048: 4352 bits. */
   val TageTag8: CoreConfig = Tage.copy(name = "TageTag8", tageTagBits = 8)
