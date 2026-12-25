@@ -14,15 +14,15 @@ The current numbers of the project in one place (D-152). Every run that gives on
 | Configuration | Target | Tmin | MHz | LUT | FF | CoreMark IPC | Throughput | of RSD | Commit, date |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | RSD | 10 ns | 13.754 ns | 72.7 | 20,425 | 10,916 | 0.927 | 67.4 | 100 % | v1.2.0 freeze |
-| `RsdMatched` | 10 ns | 14.057 ns | 71.14 | 29,496 | 13,136 | 0.9646 | 68.62 | 102 % | 27ff5a6, 12-25 |
+| `RsdMatched` | 10 ns | 13.634 ns | 73.35 | 29,294 | 13,108 | 0.9646 | 70.75 | 105 % | ce491a1, 12-26 |
 | `RsdMatchedOldest` | 10 ns | 13.579 ns | 73.64 | 30,353 | 13,235 | 0.9764 | 71.91 | 107 % | 27ff5a6, 12-25 |
 | `RsdMatchedOldestFirst` | 10 ns | 16.157 ns | 61.89 | 29,481 | 13,230 | 1.0345 | 64.03 | 95 % | 27ff5a6, 12-25 |
 | `Tage` | 9 ns | 14.188 ns | 70.48 | 30,977 | 14,136 | 1.1332 | 79.87 | 119 % | 275bf86, 12-25 |
 | | 10 ns | 14.226 ns | 70.29 | 31,061 | 14,132 | 1.1332 | 79.65 | 118 % | 275bf86, 12-25 |
 | | 11 ns | 13.564 ns | 73.72 | 31,015 | 14,164 | 1.1332 | 83.54 | 124 % | 275bf86, 12-25 |
-| `TageOldest` | 9 ns | 13.389 ns | 74.69 | 31,849 | 14,260 | 1.1602 | 86.65 | 129 % | D-152, 12-25 |
-| | 10 ns | 13.088 ns | 76.41 | 31,826 | 14,276 | 1.1602 | 88.65 | 132 % | D-152, 12-25 |
-| | 11 ns | 13.506 ns | 74.04 | 31,847 | 14,251 | 1.1602 | 85.90 | 127 % | D-152, 12-25 |
+| `TageOldest` | 9 ns | 14.276 ns | 70.05 | 32,207 | 14,258 | 1.1602 | 81.27 | 121 % | ce491a1, 12-26 |
+| | 10 ns | 13.981 ns | 71.53 | 32,228 | 14,267 | 1.1602 | 82.99 | 123 % | ce491a1, 12-26 |
+| | 11 ns | 13.888 ns | 72.00 | 32,160 | 14,261 | 1.1602 | 83.53 | 124 % | ce491a1, 12-26 |
 | `TageOldestFirst` | 10 ns | 15.440 ns | 64.77 | 32,599 | 14,279 | 1.2052 | 78.06 | 116 % | D-152, 12-25 |
 | `TageWidth3Alu3Slot` | 9 ns | 14.820 ns | 67.48 | 40,536 | 16,897 | 1.2259 | 82.72 | 123 % | 27ff5a6, 12-25 |
 | | 10 ns | 15.508 ns | 64.48 | 40,472 | 16,903 | 1.2259 | 79.05 | 117 % | 27ff5a6, 12-25 |
@@ -52,7 +52,7 @@ Append a row for every new measurement of these three; the 3-wide and `Tage` use
 | Wakeup fields from the entries (D-142, D-143) | 12-24 | 98 % | | 114 % |
 | Interrupt from a register (D-148) | 12-25 | 97 % | | 121 % |
 | LSQ violation split, IQ uop RAM in IS (D-150, D-151) | 12-25 | 102 % | 118 % | 117 % |
-| Fetch slots for each I$ way case, early range check (D-153; 3-wide Oldest only: 124 % to 125 %) | 12-25 | | | |
+| Fetch slots for each I$ way case, early range check (D-153) | 12-26 | 105 % | | |
 
 Source: the tables of [`m9-vivado.md`](m9-vivado.md) and the HackMD log of 12-22 to 12-25.
 
@@ -148,7 +148,7 @@ Source: `impl-paths.txt` of each spec-flow run, and [`m9-vivado.md`](m9-vivado.m
 
 ## Missing data
 
-- Spec flow of every configuration except `TageWidth3Alu3SlotOldest` after D-153 (its front end changed in all of them; the cycles did not).
+- Spec flow after D-153 of `Tage`, `TageOldestFirst`, `RsdMatchedOldest`, `RsdMatchedOldestFirst`, `TageWidth3Alu3Slot` and `TageWidth3Alu3SlotOldestFirst` (their front end changed; their cycles did not). `TageOldest` was 129 to 132 % on D-152's tree and 121 to 124 % after D-153, with its worst paths outside the front end both times (`lsq/freshV` and `lsq/retryFirst` to `prf/ready`, `exMispTag` to the D$ miss handlers): a mean Tmin 0.62 ns longer, as large as the noise of one netlist over the three targets (D-146).
 
 - Area by module of `Tage`, `TageOldest` and the 3-wide on the current tree (only `RsdMatched` was measured again).
 - Block RAM tiles of `RsdMatched` and the 3-wide on the current tree.

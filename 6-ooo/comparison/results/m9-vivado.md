@@ -325,6 +325,19 @@ The fetch slots worked out for each case of the I$ ways and chosen by the hits, 
 
 Before (D-151): `15.798 / 15.080 / 15.224 ns`, 79.73 to 83.52.
 
+### `TageOldest` and `RsdMatched` after D-153 (12-26)
+
+Cycles unchanged (19 programs).
+
+| Configuration | Target | Tmin | MHz | LUT | FF | Throughput | of RSD | Slowest path |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `TageOldest` | 9 ns | 14.276 ns | 70.05 | 32,207 | 14,258 | 81.27 | 121 % | `lsq/freshV` -> `prf/ready` |
+| | 10 ns | 13.981 ns | 71.53 | 32,228 | 14,267 | 82.99 | 123 % | `exMispTag` -> `dcache/mshr_0_stData` (CE) |
+| | 11 ns | 13.888 ns | 72.00 | 32,160 | 14,261 | 83.53 | 124 % | `lsq/retryFirst` -> `prf/ready` |
+| `RsdMatched` | 10 ns | 13.634 ns | 73.35 | 29,294 | 13,108 | 70.75 | 105 % | `exMispTag` -> `replayQ/headV` |
+
+Before D-153: `TageOldest` `13.389 / 13.088 / 13.506 ns` (85.90 to 88.65), `RsdMatched` `14.057 ns` (68.62).
+
 ## How to repeat
 
 ```sh
