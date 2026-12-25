@@ -32,7 +32,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
     val lineValid  = Output(Vec(c.fetchWidth, Bool()))
     /** PC of the group that leaves the line buffer next (RSD `NextPCStageIF.pcOut`). */
     val nextPc     = Output(UInt(32.W))
-    /** The line buffer holds a line, or a line that turns out to have missed (from a register, for the interrupt check). */
+    /** The line buffer holds a line, or a request is still in flight (from registers, for the interrupt check, D-150). */
     val held       = Output(Bool())
     /** The PC of each slot in the next cycle when a new line comes (`keep`), if the group leaves (`deq.fire`) and if it
       * does not; without a new line the slot PCs stay (`slotPc`). The predictor reads its block RAM tables a cycle early
@@ -157,7 +157,7 @@ class Fetch(implicit c: CoreConfig) extends Module {
   }
 
   io.nextPc    := pc
-  io.held      := bufValidR
+  io.held      := bufValidR || outstanding =/= 0.U
   io.lineValid := VecInit(group.map(_.valid))
   io.deq.valid := bufValid
   io.deq.bits  := outGroup

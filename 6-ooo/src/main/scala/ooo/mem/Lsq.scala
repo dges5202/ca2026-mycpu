@@ -160,8 +160,8 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     val robHeadTag  = Input(UInt(c.robTagBits.W))
     val robHeadIdx  = Input(UInt(c.lsqIdxBits.W)) // `lsqIdx` of the ROB head
     /** History and RAS snapshot of the load at the ROB head, for a device-load refetch (D-092). */
-    /** pc and history of the load of the violation reported in the last cycle (D-120: read a cycle later, the search for
-      * the violating load and this read were one of the slowest paths). */
+    /** pc and history of the violating load: with `violLate` in the same WB cycle as `violation` (D-150), otherwise a
+      * cycle after `violation` (D-120). */
     val violationInfo = Output(new LsqViolationInfo)
     val headGh      = Output(UInt(c.historyBits.W))
     /** For the cycle accounting: the load at the ROB head missed the D$ / is a device load, and has no data yet. */
@@ -672,7 +672,7 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
       w.bits.data := r.asUInt
       w
     }
-    val raddr = Seq(headIdx, RegNext(violIdx)) // the violation of the last cycle (D-120)
+    val raddr = Seq(headIdx, if (c.violLate) violIdx else RegNext(violIdx)) // in WB with violLate (D-150), else a cycle later (D-120)
     if (ports.size == 1) LutRam(c.lqEntries, (new LoadRestart).getWidth, raddr, ports.head, clock).map(_.asTypeOf(new LoadRestart))
     else { // only in tests
       val m = Reg(Vec(c.lqEntries, UInt((new LoadRestart).getWidth.W)))
@@ -715,15 +715,20 @@ class Lsq(dcache: Boolean = false)(implicit c: CoreConfig) extends Module {
     val violDone = oldest(lq.zipWithIndex.map { case (le, i) => (ordHit(i) && le.done, i.U(lqIdxBits.W), le.robTag) })
     older(violDone, (respFire && respOrd && !respLoad.done, respIdx, respLoad.robTag))
   } else {
-    // violLate: the compares of this cycle, searched in the next one. A load that violated cannot commit in between
-    // (the store is older and not complete); one that a flush removed is no longer valid. This cycle's flush is checked
-    // by the core a cycle later, from registers.
+    // violLate (D-150): the compares of MT are registered into MA, reduced there in four groups, and reduced to the oldest
+    // in WB together with the restart RAM read. A load that violated cannot commit in between (the store is older and not
+    // complete); one that a flush of MT removed is no longer valid in MA, and the flushes of MA and WB are checked by the core.
     val hitR  = RegNext(VecInit(lq.map(_.done).zip(ordHit).map { case (d, h) => d && h }))
     val respR = RegNext(respFire && respOrd && !respLoad.done, false.B)
     val rIdxR = RegNext(respIdx)
     val rTagR = RegNext(respLoad.robTag)
-    val violDone = oldest(lq.zipWithIndex.map { case (le, i) => (hitR(i) && le.valid, i.U(lqIdxBits.W), le.robTag) })
-    older(violDone, (respR && lq(rIdxR).valid && lq(rIdxR).robTag === rTagR, rIdxR, rTagR))
+    val cands = lq.zipWithIndex.map { case (le, i) => (hitR(i) && le.valid, i.U(lqIdxBits.W), le.robTag) }
+    val rCand = (respR && lq(rIdxR).valid && lq(rIdxR).robTag === rTagR, rIdxR, rTagR)
+    val grpSz = ((c.lqEntries + 3) / 4).max(1)
+    val grps  = cands.grouped(grpSz).toSeq.map(oldest)
+    val maWin = grps.init :+ older(grps.last, rCand)
+    val wbWin = maWin.map { case (v, idx, tag) => (RegNext(v, false.B), RegNext(idx), RegNext(tag)) }
+    oldest(wbWin)
   }
   violIdx := viol._2
   io.violation.valid        := viol._1

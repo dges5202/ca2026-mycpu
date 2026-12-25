@@ -103,7 +103,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ### `Frontend` (`src/main/scala/ooo/frontend/Frontend.scala`)
 - **Role:** The stages NP to RN: `Fetch` + `BranchPredictor` | `Decode` × `fetchWidth` | `DecodeRedirect` + RAS | `RenameStage`, with the registers between them, the common stall and the two flushes (`redirect`: all stages; decode correction: IF, PD, ID).
-- **I/O:** `imem`, `active`, `redirect`, `stall`, `undo(renameWidth)`, `commit(commitWidth)`, BP update/restore ports → `out: Vec(renameWidth, MicroOp)`, `decodeRedirect`, `occupied` (IF to RN hold an instruction; used for interrupts), `occupiedR`, `lineKeep` (a line is taken from the I$ in this cycle; an interrupt is seen only without one, so `takeIrq` is a register, D-148), `nextPc`.
+- **I/O:** `imem`, `active`, `redirect`, `stall`, `undo(renameWidth)`, `commit(commitWidth)`, BP update/restore ports → `out: Vec(renameWidth, MicroOp)`, `decodeRedirect`, `occupied` (IF to RN hold an instruction; used for interrupts), `occupiedR` (bit 0 from `Fetch.held`: buffer valid or request in flight, so `takeIrq` is a register without touching the predictor path, D-148, D-150), `nextPc`.
 - **Cycle / Latency:** redirect to `out`: **4 cycles**; decode correction: **3 cycles** lost (ADR-0008).
 - **Notes (D-073):** each renamed uop carries `rasSnap`, taken in ID before the group's own push or pop (`ghSnap` is taken in IF). Speculative RAS push/pop uses the **oldest surviving** call/return in the fetch group (slot 0 or slot 1), not only slot 0.
 
@@ -241,7 +241,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 
 ### `Lsq` (`src/main/scala/ooo/mem/Lsq.scala`) — M5, ADR-0005
 - **Role:** Parameterized Store Queue (`c.sqEntries`, circular, allocated at dispatch, drained in order after commit, 1/cycle) + Load Queue (`c.lqEntries`, allocated at dispatch, kept until commit). Stores go through a one-cycle stage: `storeExec` (issue) → stage → SQ update next cycle unless flushed; that apply drives `storeDone` (ROB completion). Loads fill at issue (`loadExec`, by tag) and may start ahead of older stores with unknown addresses unless `mdpWait` (dependence predictor) is set; then they wait for all older store addresses. Data = memory word with **byte-wise oldest-to-newest SQ forwarding** (partial overlap, committed-not-drained stores included). `done` loads stay for ordering checks.
-- **Ordering violation (D-015):** when a store applies, any younger LQ entry with data (`done` or responding this cycle) with overlapping bytes is a violation; the oldest is reported on `violation` (tag, pc, `ghSnap`, `rasSnap`).
+- **Ordering violation (D-015, D-150):** when a store applies, any younger LQ entry with data (`done` or responding this cycle) with overlapping bytes is a violation; with `violLate` (default) the oldest-load tournament tree is split across MA (4 group winners) and WB (final winner + `restart` RAM read), so `violation` and `violationInfo` arrive together in WB and `Core` acts in the cycle after WB.
 - **Devices (D-091, D-092; `DevPort`):** UART, CLINT and SimCtrl addresses (`DevPort.isDevice`, from `MemMap`) go on `dev`, one request at a time. A committed store to a device drains to `dev` and waits until it is taken. A device load starts only if it was renamed serialized (`serial`), it is the ROB head (`robHeadTag`), and no older store is left in the SQ; its answer is held until the load can return it. `headGh` / `headRas` give the snapshots of the load at the ROB head, for the refetch.
 - **Flush / replay:** `flushTag` invalidates younger LQ / uncommitted SQ entries; an in-flight read whose load was flushed is marked dead and its response dropped. LQ start is not gated by `flushTag`.
 - **I/O:** `storeEnq`, `sqReady`, `loadEnq`, `lqReady`, `storeExec(storeIssueWidth)`, `storeDone(storeIssueWidth)`, `loadExec(loadIssueWidth)`, `respHold` (a CSR op is in MT: return no load this cycle), `loadResp`, `violation`, `commit`, `commitStore`, `flushTag`, `dmemRead`, `dmemWrite`.
@@ -251,7 +251,7 @@ Current implemented path (`CoreConfig.RsdMatched`: 2-wide fetch/rename/issue/com
 - **Role:** Holds uops that reached EX with an invalid operand, one entry per cycle group (`replayEntries`), and issues them again straight into IS, in order, with the spacing they had (at most 5 cycles). The head waits while a source belongs to a load that has no data yet (`pendingMask`). Flushed uops are dropped in place.
 - **Parameters:** `lanes` (a uop leaves on the lane it came from).
 - **`fence.i`:** a `fence.i` at the head waits while `fenceIWait` (the caches are not flushed yet; RSD `cacheFlushComplete`).
-- **I/O:** `push(lanes)`, `flush`, `pendingMask`, `fenceIWait` → `pop(lanes)`, `popFire`, `almostFull` (4 free groups left, the number that can still be in IS, RR, EX and record), `hasDiv`, `count`.
+- **I/O:** `push(lanes)`, `flush`, `pendingNext` (driven directly from `pendingLd`, without `allocClear`, D-150), `pendSet`, `pendClr`, `fenceIWait` → `pop(lanes)`, `popFire`, `almostFull` (4 free groups left, the number that can still be in IS, RR, EX and record), `hasDiv`, `count`.
 - **Cycle / Latency:** recorded 1 cycle after EX; earliest pop in the next cycle.
 
 ### Wakeup, replay and violation recovery (in `Core`)

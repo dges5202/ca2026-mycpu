@@ -285,18 +285,22 @@ class Core(
   // violation search was on the slowest path, before this check).
   val violMtFlV = RegNext(flushValid, false.B)
   val violMtFl  = RegNext(flushTag)
-  // violLate: the LSQ reports it from MA already
-  val violMaV0  = if (c.violLate) lsq.io.violation.valid else RegNext(lsq.io.violation.valid, false.B)
-  val violMa    = if (c.violLate) lsq.io.violation.bits else RegNext(lsq.io.violation.bits)
-  // with violLate the flush of MT is checked by the LSQ (the entry is no longer valid), and the flush of MA here in WB, kept
-  // in registers, so that the search for the oldest violating load is not followed by a compare in the same cycle
-  val violMaV   = if (c.violLate) violMaV0 else violMaV0 && !(violMtFlV && AgeTag.isOlder(violMtFl, violMa.robTag, c.robTagBits))
-  val violWbV0  = RegNext(violMaV && (if (c.violLate) true.B else !killed(violMa.robTag)), false.B)
-  // the pc and history come a cycle after the LSQ reports it: in MA, or with violLate in WB
-  val violWb    = RegNext(if (c.violLate) violMa else { val v = WireInit(violMa); v.pc := lsq.io.violationInfo.pc; v.ghSnap := lsq.io.violationInfo.ghSnap; v })
-  val violWbV   = if (c.violLate) violWbV0 && !(violMtFlV && AgeTag.isOlder(violMtFl, violWb.robTag, c.robTagBits)) else violWbV0
-  val violReg   = RegNext(violWbV && !killed(violWb.robTag), false.B)
-  val violInfo  = RegNext(if (!c.violLate) violWb else { val v = WireInit(violWb); v.pc := lsq.io.violationInfo.pc; v.ghSnap := lsq.io.violationInfo.ghSnap; v })
+  // violLate (D-150): the LSQ splits the oldest-load tree across MA and WB, so `violation` and `violationInfo` arrive
+  // together in WB; the flush of MT cleared `lq.valid` in MA, `violMtFl` holds the flush of MA, and `killed` checks WB.
+  val (violReg, violInfo) = if (c.violLate) {
+    val wb = WireInit(lsq.io.violation.bits)
+    wb.pc     := lsq.io.violationInfo.pc
+    wb.ghSnap := lsq.io.violationInfo.ghSnap
+    val wbV = lsq.io.violation.valid && !(violMtFlV && AgeTag.isOlder(violMtFl, wb.robTag, c.robTagBits))
+    (RegNext(wbV && !killed(wb.robTag), false.B), RegNext(wb))
+  } else {
+    val violMaV0  = RegNext(lsq.io.violation.valid, false.B)
+    val violMa    = RegNext(lsq.io.violation.bits)
+    val violMaV   = violMaV0 && !(violMtFlV && AgeTag.isOlder(violMtFl, violMa.robTag, c.robTagBits))
+    val violWbV0  = RegNext(violMaV && !killed(violMa.robTag), false.B)
+    val violWb    = RegNext({ val v = WireInit(violMa); v.pc := lsq.io.violationInfo.pc; v.ghSnap := lsq.io.violationInfo.ghSnap; v })
+    (RegNext(violWbV0 && !killed(violWb.robTag), false.B), RegNext(violWb))
+  }
   val violValid =
     violReg && !io.redirect.valid && !recovery.io.redirect.valid && !takeTrap && !takeRefetch && !mretRedir &&
       !(exMispValid && AgeTag.isOlder(exMispTag, violInfo.robTag, c.robTagBits))
@@ -459,10 +463,9 @@ class Core(
   // (the front end's occupancy from registers: D-120, the I$ hit of the line buffer was on the slowest path)
   // Taken a cycle after the pipeline is seen empty (D-136: the ROB's count, a subtraction of its pointers, was before the
   // flush and the dispatch decision on a slowest path). Nothing can enter the ROB in between: rename was empty too.
-  // Fetch is stopped while the interrupt is pending, so with IF to RN empty only a line taken from the I$ in that cycle can
-  // be there in the next: seen without one, the pipeline is still empty when it is taken (D-148, an assert below). The
-  // front end's occupancy was before the flush of every queue on a slowest path.
-  val irqSeen = RegNext(csr.io.irq.valid && frontend.io.occupiedR === 0.U && !frontend.io.lineKeep && robEmpty &&
+  // Fetch is stopped while the interrupt is pending, and bit 0 of `occupiedR` includes in-flight I$ requests (D-150),
+  // so seen with `occupiedR === 0` the pipeline is still empty when the interrupt is taken (D-148, an assert below).
+  val irqSeen = RegNext(csr.io.irq.valid && frontend.io.occupiedR === 0.U && robEmpty &&
     !rob.io.walkBusy && !recovery.io.busy && !takeIrq, false.B)
   // The interrupt seen then is the one taken, in mcause, the vector and the trace alike (D-144): a device line
   // may still change in between (a software interrupt set by a store that has just retired).
@@ -821,13 +824,23 @@ class Core(
   // dependents in the replay queue wait for it there (as RSD does for a running divide).
   val pendingLd = RegInit(0.U(c.physRegs.W))
   def prdBit(en: Bool, prd: UInt): UInt = Mux(en, UIntToOH(prd, c.physRegs), 0.U(c.physRegs.W))
-  val pendClr = (prf.io.allocClear.map(a => prdBit(a.valid, a.bits)) :+
-    prdBit(ldResp.valid && ldResp.bits.hasRd, ldResp.bits.prd)).reduce(_ | _)
+  val allocClrMask = prf.io.allocClear.map(a => prdBit(a.valid, a.bits)).reduce(_ | _)
+  val pendClr = allocClrMask | prdBit(ldResp.valid && ldResp.bits.hasRd, ldResp.bits.prd)
   val mtHit   = ldResp.valid && ldResp.bits.robTag === mtLdU.robTag
   val pendSet = prdBit(mtLdV && mtLdU.hasRd && !mtHit && !killed(mtLdU.robTag), mtLdU.prd)
   pendingLd              := (pendingLd & ~pendClr) | pendSet
-  // The replay queue takes the next mask without the load data return and the new miss, which come late.
-  replayQ.io.pendingNext := pendingLd & ~prf.io.allocClear.map(a => prdBit(a.valid, a.bits)).reduce(_ | _)
+  // A register newly popped from the free list cannot be a source of any live uop in the replay queue (D-150, checked below),
+  // so `pendingNext` needs no `allocClear` mask (which depended on `dispReady` and the flush network).
+  replayQ.io.pendingNext := pendingLd
+  if (c.hpmCounters > 0) {
+    val allocClrR = RegNext(allocClrMask, 0.U(c.physRegs.W))
+    for (p <- 0 until nLanes) {
+      val pop = replayQ.io.pop(p)
+      val u   = pop.bits
+      assert(!pop.valid || ((!u.hasRs1 || !allocClrR(u.prs1)) && (!u.hasRs2 || !allocClrR(u.prs2))),
+        "a live replay uop read a physical register allocated in the last cycle")
+    }
+  }
   replayQ.io.pendSet.valid := mtLdV && mtLdU.hasRd && !mtHit && !killed(mtLdU.robTag)
   replayQ.io.pendSet.bits  := mtLdU.prd
   replayQ.io.pendClr.valid := ldResp.valid && ldResp.bits.hasRd

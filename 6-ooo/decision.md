@@ -2139,3 +2139,18 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Result: `check-prereq.sh` clears the repository's variables (`git rev-parse --local-env-vars`) before the probe. The identity is restored to the global one; the stray commits were removed before they were pushed; the unpushed commit by `t` was given the right author. The hook links to the copy in the main worktree (branch `ftq`), so until `ftq` has the fix a push can still do it: after each push, check `git config --local --get-regexp '^user'` and the branch tip.
 - Proposed by / decided by: found and fixed by Cursor; decided by the student.
 - Affects: `scripts/check-prereq.sh`.
+
+## D-150: split the LSQ violation search across MA and WB, and drop `allocClear` and `lineKeep` from the replay and interrupt paths
+
+- Date: 2026-12-25
+- Status: Decided
+- Area: timing (D-120, D-136, D-148)
+- Context: after D-148, the top path on both `RsdMatched` (`14.821 ns`, 20 LUT levels, 0.60 ns ahead of the next family) and `TageWidth3Alu3Slot` (`15.000 ns` at 10 ns, `15.489 ns` at 11 ns, 20 LUT levels) was the 5-stage `AgeTag.isOlder` tournament tree over 17 LQ violation candidates running entirely in MA while WB only read a 16-entry `LutRam` and checked `AgeTag.isOlder`. Right behind it on `TageWidth3Alu3Slot` were `violInfo / irqSeen / sq_valid -> dispReady -> prf.io.allocClear -> replayQ.io.pendingNext -> headPre` (`-4.953 ns` at 10 ns, `-4.427 ns` at 11 ns, `-6.517 ns` at 9 ns, 17 to 19 LUT levels) and `gh -> TAGE -> fetchPc -> lineKeep -> irqSeen` (`-6.718 ns` at 9 ns).
+- Options presented: do (1+2) in one commit and (3, IQ uop RAM read moved to IS) in a second commit before running full verification and Vivado (including `Oldest` and `OldestFirst`), or run (1+2) alone first, or (3) alone first, or a subset.
+- Decision (student chose two commits in sequence: 1+2 first, then 3, then Vivado):
+  1. Under `violLate`, `Lsq` reduces the violation candidates in MA to four group winners, registers them into WB, and finishes the 4-to-1 reduction in WB together with the combinational `restart` `LutRam` read; `Core` takes `violation` and `violationInfo` together in WB.
+  2. `Core` passes `pendingLd` directly to `replayQ.io.pendingNext` without `& ~allocClear` (a newly allocated physical register from the free list cannot be a source of any live uop in `ReplayQueue`, checked by an assert).
+  3. `Fetch.io.held` includes `outstanding =/= 0.U` from registers, replacing `Frontend.io.lineKeep` in `irqSeen`.
+- Result (code + cycle check; Vivado measured after D-151): every cycle of the 19 programs identical on `RsdMatched` and `TageWidth3Alu3Slot`; `LsqSpec`, `ReplayQueueSpec`, `InterruptSpec`, `CoreExecSpec`, `ElaborateSpec` (39 tests) pass.
+- Proposed by / decided by: analysis and options by Cursor; decided by the student.
+- Affects: `mem/Lsq`, `Core`, `frontend/Fetch`, `frontend/Frontend`, `LsqSpec`, `docs/09-module-spec.md`.
