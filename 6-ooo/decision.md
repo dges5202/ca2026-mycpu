@@ -2190,3 +2190,15 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Result: cycle-exact (19 programs on `RsdMatched`, `TageOldest` and `TageWidth3Alu3SlotOldest`); `TageWidth3Alu3SlotOldest` at 9 / 10 / 11 ns: `14.865 / 14.893 / 14.682 ns` (from `15.798 / 15.080 / 15.224 ns`), 41,114 to 41,187 LUTs (+430), CoreMark IPC x MHz 84.57 to 85.78 (125 to 127 % of RSD, from 118 to 124 %). `verify-config.sh` passes on `RsdMatched` and `TageWidth3Alu3SlotOldest`; Spike agrees on 17 of 17 programs.
 - Proposed by / decided by: proposed by Claude; decided by the student.
 - Affects: `common/MemPort` (`opts`, `early`), `frontend/Fetch`, `frontend/ICache`, `frontend/IdealICache`, `Core` (tie-off), `ICacheSpec`.
+
+## D-154: the D-153 front end only on the 3-wide configurations
+
+- Date: 2026-12-26
+- Status: Decided
+- Area: front end (`Fetch`, `ICache`, `CoreConfig`)
+- Context: after D-153, `TageOldest` closed at `14.276 / 13.981 / 13.888 ns` (9 / 10 / 11 ns), from `13.389 / 13.088 / 13.506 ns`. Its worst paths were outside the front end in both trees (the LSQ's load answer to `prf/ready`, the issue loop); the placer had moved the LSQ away from the PRF and the IQ. At five targets (9 to 11 ns, step 0.5) the mean Tmin was 13.42 ns before and 13.90 ns after, 22 of 25 pairs slower: more likely a small loss through placement than noise.
+- Options presented: Claude proposed (1) a configuration switch so that D-153 is used only on the 3-wide configurations, and the 2-wide ones go back to the earlier front end; (2) keep D-153 and work on the LSQ to `prf/ready` path, which touches the IQ wakeup (the student's area, D-086).
+- Decision (student): 「我選1」 (option 1).
+- Result: `CoreConfig.fetchWayCases`, true on `TageWidth3Alu3Slot` and the configurations built on it. Elsewhere `Fetch` takes the slots from the chosen line and the I$ checks the range of the chosen address, as before D-153 (the ports stay, unused). The `TageWidth3Alu3SlotOldest` netlist is the same as D-153's. `TageOldest`: `13.492 / 13.210 / 13.560 ns`, 85.99 / 87.83 / 85.56 (128 / 130 / 127 % of RSD); `RsdMatched` (10 ns): `13.312 ns`, 72.46 (108 %). Cycles unchanged; `verify-config.sh` passes on both, Spike agrees on 17 of 17 programs on `TageOldest`.
+- Proposed by / decided by: proposed by Claude; decided by the student.
+- Affects: `config/CoreConfig`, `frontend/Fetch`, `frontend/ICache`.

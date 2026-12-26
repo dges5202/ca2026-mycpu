@@ -338,6 +338,17 @@ Cycles unchanged (19 programs).
 
 Before D-153: `TageOldest` `13.389 / 13.088 / 13.506 ns` (85.90 to 88.65), `RsdMatched` `14.057 ns` (68.62).
 
+### `TageOldest` and `RsdMatched` after D-154 (12-26)
+
+D-153's front end only on the 3-wide configurations. Cycles unchanged.
+
+| Configuration | Target | Tmin | MHz | LUT | FF | Throughput | of RSD | Slowest path |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `TageOldest` | 9 ns | 13.492 ns | 74.12 | 32,167 | 14,268 | 85.99 | 128 % | `lsq/retryV` -> `prf/ready` |
+| | 10 ns | 13.210 ns | 75.70 | 32,202 | 14,266 | 87.83 | 130 % | `icache/lastA` -> `icache/rams_0` address |
+| | 11 ns | 13.560 ns | 73.75 | 32,117 | 14,276 | 85.56 | 127 % | `lsq/retryV` -> `prf/ready` |
+| `RsdMatched` | 10 ns | 13.312 ns | 75.12 | 29,340 | 13,113 | 72.46 | 108 % | `lsq/sq_5_committed` -> `lsq/wordRowR` |
+
 ## How to repeat
 
 ```sh

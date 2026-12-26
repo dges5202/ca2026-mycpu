@@ -49,6 +49,7 @@ case class CoreConfig(
     // PD, and adds one cycle to every refill of the front end.
     frontEndStages: Int = 5,
     fetchMaxLines: Int = 1, // I$ lines one fetch may span; 1 = never crosses a line (RSD)
+    fetchWayCases: Boolean = false, // fetch slots for each I$ way case, I$ range check per early address (D-153, D-154)
     // Branch prediction (RSD-matched defaults; improvements are other named configs)
     predictor: String = "gshare", // "gshare" | "tage"
     phtEntries: Int = 2048,
@@ -194,7 +195,8 @@ object CoreConfig {
 
   /** Experiment: the best configuration 3 wide from fetch to commit, with 3 int ALUs (to fit the xc7z020). */
   val TageWidth3Alu3Slot: CoreConfig =
-    TageWidth4Alu4.copy(name = "TageWidth3Alu3Slot", fetchWidth = 3, renameWidth = 3, commitWidth = 3, intIssueWidth = 3, ghPerSlot = true)
+    TageWidth4Alu4.copy(name = "TageWidth3Alu3Slot", fetchWidth = 3, renameWidth = 3, commitWidth = 3, intIssueWidth = 3, ghPerSlot = true,
+      fetchWayCases = true)
   /** With the deeper load pipeline (D-124). */
   val TageWidth3Alu3SlotDL: CoreConfig = TageWidth3Alu3Slot.copy(name = "TageWidth3Alu3SlotDL", deepLoad = true)
   val RsdMatchedDL: CoreConfig         = RsdMatched.copy(name = "RsdMatchedDL", deepLoad = true)

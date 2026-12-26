@@ -124,7 +124,7 @@ class ICache(serialBits: Int, inRange: UInt => Bool)(implicit c: CoreConfig) ext
   val early   = io.fetch.early
   assert(PopCount(early.map(_.valid)) === 1.U, "one I$ early address")
   assert(Mux1H(early.map(_.valid), early.map(_.bits)) === req.bits.addr, "I$ early address")
-  val outside = Mux1H(early.map(_.valid), early.map(e => !inRange(e.bits)))
+  val outside = if (c.fetchWayCases) Mux1H(early.map(_.valid), early.map(e => !inRange(e.bits))) else !inRange(req.bits.addr)
 
   // RSD's Fetch stage in this cycle: the request of the last cycle, if it missed.
   val ifMiss   = lastV && !arrHit

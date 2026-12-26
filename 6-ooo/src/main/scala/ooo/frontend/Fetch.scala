@@ -192,8 +192,9 @@ class Fetch(implicit c: CoreConfig) extends Module {
     (Mux(bufNew, Mux1H(cases.map(_._1), caseSl.map(_(i)._1)), heldSl(i)._1),
       Mux(bufNew, Mux1H(cases.map(_._1), caseSl.map(_(i)._2)), heldSl(i)._2))
   }
-  val validA = slots.map(_._1)
-  val serOpB = slots.map(_._2)
+  // D-154: only where c.fetchWayCases; elsewhere the slots come from the chosen line, as before D-153.
+  val validA = if (c.fetchWayCases) slots.map(_._1) else validA0
+  val serOpB = if (c.fetchWayCases) slots.map(_._2) else serOpA
   for (i <- 0 until c.fetchWidth)
     assert(!bufValidR || (validA(i) === validA0(i) && serOpB(i) === serOpA(i)), "fetch slots of the I$ way cases")
   val outA   = Wire(Vec(c.fetchWidth, Bool()))
