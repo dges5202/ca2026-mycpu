@@ -72,11 +72,17 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       dut.io.issue(1).valid.expect(false.B)
       dut.io.count.expect(2.U) // an issued entry returns one cycle later
 
-      // Wake up p32
+      // The PRF sets p32 ready in this cycle; the entry has it in the next (D-155)
+      dut.io.readySet(0).valid.poke(true.B)
+      dut.io.readySet(0).bits.poke(32.U)
+      dut.io.issue(0).valid.expect(false.B)
+      dut.io.count.expect(2.U)
+      dut.clock.step()
+      zeroEnq(dut)
       dut.io.readyMask.poke((maskInit | (BigInt(1) << 32)).U)
       dut.io.issue(0).valid.expect(true.B)
       dut.io.wake(0).robTag.expect(0.U)
-      dut.io.count.expect(2.U)
+      dut.io.count.expect(1.U)
       dut.clock.step()
       dut.io.issue(0).bits.pc.expect(0x1000.U)
       dut.io.count.expect(1.U)
@@ -125,6 +131,12 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       dut.io.renameHold.expect(false.B)
 
       // Wake p32 -> only 0x2000 issues
+      // The PRF sets p32 ready in this cycle; the entry has it in the next (D-155)
+      dut.io.readySet(0).valid.poke(true.B)
+      dut.io.readySet(0).bits.poke(32.U)
+      dut.io.issue(0).valid.expect(false.B)
+      dut.clock.step()
+      zeroEnq(dut)
       dut.io.readyMask.poke((maskInit | (BigInt(1) << 32)).U)
       dut.io.issue(0).valid.expect(true.B)
       dut.io.wake(0).robTag.expect(2.U)
@@ -172,6 +184,11 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       put(dut, 0, 7, AddInst, complex = true); put(dut, 1, 8, BigInt(0x73), serialize = true); dut.clock.step()
       zeroEnq(dut)
       expectLanes(dut)
+      // The PRF sets p32 ready in this cycle; the entry has it in the next (D-155)
+      dut.io.readySet(0).valid.poke(true.B)
+      dut.io.readySet(0).bits.poke(32.U)
+      dut.clock.step()
+      zeroEnq(dut)
       dut.io.readyMask.poke((ready0 | (BigInt(1) << 32)).U)
       dut.io.robHeadTag.poke(1.U)
       dut.io.divReady.poke(false.B)
@@ -205,7 +222,8 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
 
   private def randomRun(policy: String, renameHold: Boolean): Unit = {
     val rnd = new scala.util.Random(5)
-    simulate(new IssueQueue()(c.copy(selectPolicy = policy, iqRenameHold = renameHold))) { dut =>
+    val setPorts = 4
+    simulate(new IssueQueue(setPorts)(c.copy(selectPolicy = policy, iqRenameHold = renameHold))) { dut =>
       zeroEnq(dut)
       val tags     = 1 << c.robTagBits
       val slots    = Array.fill[Option[(Int, Int, Int)]](c.iqEntries)(None) // (tag, class, source register)
@@ -215,11 +233,14 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
       var retCycle = -1 // cycle of the return of flushed entries, -1: none
       var tag      = 0
       var conflict, reflush, enqOnFlush = 0
+      // The PRF's ready bits (D-155): the entries see `readySet` and `allocClear` one cycle before `readyMask` has them.
+      // `allocClear` never names a source of an entry, as in the core, where a register is free only when no uop reads it.
+      var regReady = (BigInt(c.physRegs, rnd) & BigInt(c.physRegs, rnd)) | 1
       def age(t: Int) = (tag - t + tags) % tags
       for (_ <- 0 until 4000) {
         zeroEnq(dut)
         val old  = slots.flatten.exists(e => age(e._1) > c.robEntries - 8) // keep all tags within one ROB
-        val mask = if (old) (BigInt(1) << c.physRegs) - 1 else (BigInt(c.physRegs, rnd) & BigInt(c.physRegs, rnd)) | 1
+        val mask = regReady
         dut.io.readyMask.poke(mask.U)
         val ready = slots.map(_.exists(e => mask.testBit(e._3)))
         def req(cls: Int) = slots.indices.map(i => ready(i) && slots(i).get._2 == cls)
@@ -240,7 +261,7 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
         dut.io.enqReady.expect(room.B)
         dut.io.renameHold.expect(hold.B)
         dut.io.count.expect((c.iqEntries - free.size).U)
-        val news = if (!room) Nil else Seq.fill(rnd.nextInt(c.renameWidth + 1)) {
+        val news = if (!room || old) Nil else Seq.fill(rnd.nextInt(c.renameWidth + 1)) {
           tag = (tag + 1) % tags
           (tag, Seq(0, 0, 0, 1, 2, 3)(rnd.nextInt(6)), 1 + rnd.nextInt(c.physRegs - 1))
         }
@@ -248,6 +269,28 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
           put(dut, k, t, if (cls == 2) LoadInst else if (cls == 3) StoreInst else AddInst, complex = cls == 1)
           dut.io.enq(k).bits.prs1.poke(prs.U)
         }
+        // When the tags get old, nothing enters and what the entries wait for is woken, so that they drain.
+        val waiting = slots.flatten.map(_._3).filterNot(mask.testBit).distinct
+        val sets = (0 until setPorts).flatMap { k =>
+          if (old && k < waiting.size) Some(waiting(k))
+          else if (rnd.nextInt(3) == 0) Some(1 + rnd.nextInt(c.physRegs - 1)) else None
+        }
+        for ((r, k) <- sets.zipWithIndex) { dut.io.readySet(k).valid.poke(true.B); dut.io.readySet(k).bits.poke(r.U) }
+        val sources = (slots.flatten.map(_._3) ++ news.map(_._3)).toSet
+        val clears = (0 until c.renameWidth).flatMap { _ =>
+          val r = 1 + rnd.nextInt(c.physRegs - 1)
+          if (rnd.nextInt(2) == 0 && !sources(r)) Some(r) else None
+        }
+        // A source of a new uop that a uop of the same group writes: cleared and set in the same cycle, or only cleared.
+        val sameGroup = (if (news.nonEmpty && rnd.nextInt(4) == 0) Some(news(rnd.nextInt(news.size))._3) else None)
+          .filterNot(r => slots.flatten.exists(_._3 == r))
+        val allClears = clears ++ sameGroup
+        for ((r, k) <- allClears.take(c.renameWidth).zipWithIndex) {
+          dut.io.allocClear(k).valid.poke(true.B); dut.io.allocClear(k).bits.poke(r.U)
+        }
+        for (r <- allClears.take(c.renameWidth)) regReady = regReady.clearBit(r)
+        for (r <- sets) regReady = regReady.setBit(r)
+        regReady = regReady | 1
         val laneTags = want.zipWithIndex.collect { case (Some(i), lane) => lane -> slots(i).get._1 }
         expectLanes(dut, laneTags: _*)
         dut.clock.step()

@@ -23,6 +23,8 @@ class IqEntry(implicit c: CoreConfig) extends Bundle {
   val hasRd     = Bool()
   val prd       = UInt(c.prfIdxBits.W)
   val mdpWait   = Bool()
+  val rdy1      = Bool()
+  val rdy2      = Bool()
 }
 
 /** The fields of an issuing uop that wake its dependents, chosen from the entries' flip-flops by the select (D-142). */
@@ -125,8 +127,8 @@ class IssueQueue(val readySetPorts: Int = 1)(implicit c: CoreConfig) extends Mod
   // Readiness per entry
   val readyVec = VecInit((0 until c.iqEntries).map { i =>
     val e   = entries(i)
-    val r1  = !e.waitRs1 || io.readyMask(e.prs1)
-    val r2  = !e.waitRs2 || io.readyMask(e.prs2)
+    val r1  = e.rdy1
+    val r2  = e.rdy2
     val atHead = !e.serialize || e.robTag === io.robHeadTag
     valids(i) && r1 && r2 && atHead // `issueBlock` is applied to what is chosen (D-143)
   })
@@ -234,6 +236,20 @@ class IssueQueue(val readySetPorts: Int = 1)(implicit c: CoreConfig) extends Mod
     e.hasRd      := u.hasRd
     e.prd        := u.prd
     e.mdpWait    := u.mdpWait
+    var allocClearHit1 = false.B
+    var allocClearHit2 = false.B
+    var readySetHit1 = false.B
+    var readySetHit2 = false.B
+    for (i <- 0 until c.renameWidth) {
+      allocClearHit1 = allocClearHit1 || (io.allocClear(i).valid && io.allocClear(i).bits === e.prs1)
+      allocClearHit2 = allocClearHit2 || (io.allocClear(i).valid && io.allocClear(i).bits === e.prs2)
+    }
+    for (j <- 0 until readySetPorts) {
+      readySetHit1 = readySetHit1 || (io.readySet(j).valid && io.readySet(j).bits === e.prs1)
+      readySetHit2 = readySetHit2 || (io.readySet(j).valid && io.readySet(j).bits === e.prs2)
+    }
+    e.rdy1      := !e.waitRs1 || (io.readyMask(e.prs1) && !allocClearHit1) || readySetHit1
+    e.rdy2      := !e.waitRs2 || (io.readyMask(e.prs2) && !allocClearHit2) || readySetHit2
     e
   }
   if (useAge) {
@@ -310,6 +326,7 @@ class IssueQueue(val readySetPorts: Int = 1)(implicit c: CoreConfig) extends Mod
     val isIssued = issuedAny(i)
 
     // Check if any enq lane targets slot i
+
     val enqHits = VecInit((0 until c.renameWidth).map(k => enqSlotMask(k)(i)))
     val enqHit  = enqHits.asUInt.orR
 
@@ -320,6 +337,17 @@ class IssueQueue(val readySetPorts: Int = 1)(implicit c: CoreConfig) extends Mod
       valids(i) := false.B
     }.elsewhen(enqHit && !io.flushTag.valid) {
       valids(i) := true.B
+    }
+
+    when(valids(i) && !enqHit) {
+      for (k <- 0 until readySetPorts) {
+        when (io.readySet(k).valid && io.readySet(k).bits === entries(i).prs1) {
+          entries(i).rdy1 := true.B
+        }
+        when (io.readySet(k).valid && io.readySet(k).bits === entries(i).prs2) {
+          entries(i).rdy2 := true.B
+        }
+      }
     }
   }
 }
