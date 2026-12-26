@@ -148,7 +148,7 @@ Source: `impl-paths.txt` of each spec-flow run, and [`m9-vivado.md`](m9-vivado.m
 
 ## Missing data
 
-- Spec flow after D-153 of `Tage`, `TageOldestFirst`, `RsdMatchedOldest`, `RsdMatchedOldestFirst`, `TageWidth3Alu3Slot` and `TageWidth3Alu3SlotOldestFirst` (their front end changed; their cycles did not). `TageOldest` was 129 to 132 % on D-152's tree and 121 to 124 % after D-153, with its worst paths outside the front end both times (`lsq/freshV` and `lsq/retryFirst` to `prf/ready`, `exMispTag` to the D$ miss handlers): a mean Tmin 0.62 ns longer, as large as the noise of one netlist over the three targets (D-146).
+- Spec flow after D-153 of `Tage`, `TageOldestFirst`, `RsdMatchedOldest`, `RsdMatchedOldestFirst`, `TageWidth3Alu3Slot` and `TageWidth3Alu3SlotOldestFirst` (their front end changed; their cycles did not). `TageOldest` was 129 to 132 % on D-152's tree and 121 to 124 % after D-153, with its worst paths outside the front end both times (`lsq/freshV` and `lsq/retryFirst` to `prf/ready`, `exMispTag` to the D$ miss handlers): a mean Tmin 0.62 ns longer, as large as the noise of one netlist over the three targets (D-146). At five targets (9 to 11 ns, step 0.5) the mean Tmin is 13.42 ns before D-153 and 13.90 ns after, 22 of 25 pairs slower: a small loss through placement is more likely than noise.
 
 - Area by module of `Tage`, `TageOldest` and the 3-wide on the current tree (only `RsdMatched` was measured again).
 - Block RAM tiles of `RsdMatched` and the 3-wide on the current tree.

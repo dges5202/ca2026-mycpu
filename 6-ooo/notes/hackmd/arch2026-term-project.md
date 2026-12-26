@@ -340,3 +340,12 @@ Entries are in date order; the newest is at the end.
 - Not measured yet: the spec flow of the other configurations after D-153 (their front end changed too; their cycles did not).
 - Spec flow after D-153 of two more configurations (cycles unchanged): `RsdMatched` (10 ns) `13.634 ns` (**73.35 MHz**, faster than RSD's 72.7), 29,294 LUTs, **70.75 (105 % of RSD**, from 102 %). `TageOldest` (9 / 10 / 11 ns) `14.276 / 13.981 / 13.888 ns` (70.05 / 71.53 / 72.00 MHz), **81.27 to 83.53 (121 to 124 %**, from 127 to 132 % on D-152's tree). Its worst paths are outside the front end in both trees (`lsq/freshV` and `lsq/retryFirst` to `prf/ready`, `exMispTag` to the D$ miss handlers), and the mean Tmin moved by 0.62 ns, as much as one netlist moves over the three targets (D-146); so the drop is not shown to come from D-153, but it is the number of the current tree. The highest throughput is now `TageWidth3Alu3SlotOldest` (125 to 127 %).
 - Pushed `origin/ooo` from `dee2c6a` to `0f6d254` (D-153 and the logs of the dropped tries); the hash chain checks before the push (384 commits), and `CsrFileSpec` and `ElaborateSpec` pass on the tip.
+
+### 2026-12-26: is the `TageOldest` drop after D-153 noise?
+
+- The worst paths of `TageOldest` are outside the front end before and after D-153 (the LSQ's load answer to `prf/ready`, the issue loop). The issue loop's logic did not change, but at 9 ns its route grew by 0.75 ns (logic levels 14 in both); the placer put the LSQ elsewhere (slice centroid (77, 15) before, (31, 27) after), so the LSQ to `prf/ready` path crosses X 12 to 88.
+- Two more targets on both trees (9.5 and 10.5 ns), so five targets each:
+  - before D-153 (`dee2c6a`'s netlist): `13.389 / 13.402 / 13.088 / 13.733 / 13.506 ns` (9 / 9.5 / 10 / 10.5 / 11), mean **13.42 ns**;
+  - after: `14.276 / 13.776 / 13.981 / 13.593 / 13.888 ns`, mean **13.90 ns**.
+  - The two sets overlap a little (13.59 after is faster than 13.73 before), but 22 of the 25 pairs are slower after; the mean is 0.48 ns slower (about 3.5 % of throughput). So for the 2-wide core D-153 is more likely a small loss than noise, and the loss is in placement, not in the paths D-153 changed. The worst path at 9.5 and 10.5 ns is the LSQ (or the D$ tags) to `prf/ready` in both trees.
+- The first try of these runs started four Vivado runs at once; the kernel killed one for memory, and WSL had to be restarted. Two at a time from now on.
