@@ -2213,3 +2213,13 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Decision (student): A, with the review's corrections. 「CAM那邊我寫 其他的部分你寫好了」: the student writes the CAM in the IQ (D-086); Claude writes the rest.
 - Done by Claude: `PhysicalRegFile.readySet` (the wake ports, then the write ports, of the registers set ready in the cycle), and the IQ inputs `readySet` and `allocClear`, wired in `Core`. Next, once the CAM is in: the load response may set `prf.ready` a cycle later, with the `enq` sample also comparing against the last cycle's load response.
 - Affects: `exec/PhysicalRegFile`, `exec/IssueQueue` (inputs), `Core`, `IssueQueueSpec`.
+
+## D-156: a late load response sets `prf.ready` a cycle later
+
+- Date: 2026-12-26
+- Status: Decided (timing to be measured)
+- Area: issue queue wakeup, PRF, LSQ
+- Context: with D-155 the IQ entries keep their own ready bits, and `prf.ready` is read only to sample them at `enq`. The slowest path at 9 ns on `TageOldest` went from `lsq/retryV` through the load response to the decode that sets `prf/ready`.
+- Decision: the load response (`lsq.io.loadResp`) wakes the IQ entries in the cycle it returns, through an extra `readySet` port of the IQ, and sets `prf.ready` through its PRF wake port one cycle later (gated by the flush, as `wakeAfter` does). In that next cycle the PRF's `readySet` still carries it, so an entry that `enq` writes before `ready` has it still sees it. The IQ's CAM (D-155, the student's) is unchanged.
+- Check: cycles identical to m159 on 19 programs for `TageOldest` and `RsdMatched`; unit tests 20/20.
+- Affects: `Core` (the load response wake, the IQ's `readySet`).

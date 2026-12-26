@@ -136,7 +136,7 @@ class Core(
     bypass = false,
     wakePorts = nInt + 3                    // int lanes, load hit, mul, load response
   ))
-  val iq       = Module(new IssueQueue(prf.readySetPorts))
+  val iq       = Module(new IssueQueue(prf.readySetPorts + 1)) // + the load response of this cycle (D-156)
   val replayQ  = Module(new ReplayQueue(nLanes))
   val alus     = Seq.fill(nInt)(Module(new IntAlu))
   io.fetched := frontend.io.fetched
@@ -458,7 +458,6 @@ class Core(
     serWait := false.B
   }
   iq.io.readyMask  := prf.io.readyMask
-  iq.io.readySet   := prf.io.readySet
   iq.io.allocClear := prf.io.allocClear
   iq.io.robHeadTag := rob.io.headTag
 
@@ -589,8 +588,15 @@ class Core(
   val wkCx  = iq.io.wake(CX)
   prf.io.wake(nInt + 1) := wakeAfter(WakeLatency.Complex, issCx.valid && !wkCx.isDivOp, wkCx)
   val ldResp = lsq.io.loadResp
-  prf.io.wake(nInt + 2).valid := ldResp.valid && ldResp.bits.hasRd
-  prf.io.wake(nInt + 2).bits  := ldResp.bits.prd
+  // A load that returns late wakes the IQ's entries in the cycle it returns, and sets `prf.ready` a cycle later, so
+  // the LSQ's response does not reach the PRF's ready bits (D-156). In that next cycle the PRF's `readySet` still
+  // carries it, for the entries that `enq` writes before `ready` has it.
+  val ldWakeNow = Wire(Valid(UInt(c.prfIdxBits.W)))
+  ldWakeNow.valid := ldResp.valid && ldResp.bits.hasRd && ldResp.bits.prd =/= 0.U
+  ldWakeNow.bits  := ldResp.bits.prd
+  prf.io.wake(nInt + 2).valid := RegNext(ldWakeNow.valid && !killed(ldResp.bits.robTag), false.B)
+  prf.io.wake(nInt + 2).bits  := RegNext(ldResp.bits.prd)
+  iq.io.readySet := VecInit(prf.io.readySet ++ Seq(ldWakeNow))
 
   // ==== EX, int lanes: ALU and branches; then WB ====
   val wbV      = RegInit(VecInit(Seq.fill(nInt)(false.B)))
