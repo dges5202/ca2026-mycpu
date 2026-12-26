@@ -20,9 +20,9 @@ The current numbers of the project in one place (D-152). Every run that gives on
 | `Tage` | 9 ns | 14.188 ns | 70.48 | 30,977 | 14,136 | 1.1332 | 79.87 | 119 % | 275bf86, 12-25 |
 | | 10 ns | 14.226 ns | 70.29 | 31,061 | 14,132 | 1.1332 | 79.65 | 118 % | 275bf86, 12-25 |
 | | 11 ns | 13.564 ns | 73.72 | 31,015 | 14,164 | 1.1332 | 83.54 | 124 % | 275bf86, 12-25 |
-| `TageOldest` | 9 ns | 13.492 ns | 74.12 | 32,167 | 14,268 | 1.1602 | 85.99 | 128 % | D-154, 12-26 |
-| | 10 ns | 13.210 ns | 75.70 | 32,202 | 14,266 | 1.1602 | 87.83 | 130 % | D-154, 12-26 |
-| | 11 ns | 13.560 ns | 73.75 | 32,117 | 14,276 | 1.1602 | 85.56 | 127 % | D-154, 12-26 |
+| `TageOldest` | 9 ns | 13.682 ns | 73.09 | 31,895 | 14,293 | 1.1602 | 84.80 | 126 % | D-156, 12-26 |
+| | 10 ns | 13.294 ns | 75.22 | 31,912 | 14,277 | 1.1602 | 87.27 | 129 % | D-156, 12-26 |
+| | 11 ns | 13.432 ns | 74.45 | 31,876 | 14,266 | 1.1602 | 86.38 | 128 % | D-156, 12-26 |
 | `TageOldestFirst` | 10 ns | 15.440 ns | 64.77 | 32,599 | 14,279 | 1.2052 | 78.06 | 116 % | D-152, 12-25 |
 | `TageWidth3Alu3Slot` | 9 ns | 14.820 ns | 67.48 | 40,536 | 16,897 | 1.2259 | 82.72 | 123 % | 27ff5a6, 12-25 |
 | | 10 ns | 15.508 ns | 64.48 | 40,472 | 16,903 | 1.2259 | 79.05 | 117 % | 27ff5a6, 12-25 |
@@ -135,8 +135,9 @@ The select policy changes the rates a little because it changes when branches re
 | `RsdMatchedOldest` | 10 ns | `violInfo` -> `dcache/mshr` or `replayQ/headV` |
 | `Tage` | 9, 11 ns | `lsq/freshV` -> `prf/ready` |
 | `Tage` | 10 ns | `dcache/tags_ld` block RAM -> `prf/ready` |
-| `TageOldest` | 9, 10 ns | `prf/ready` -> `prf/ready` |
-| `TageOldest` | 11 ns | `dcache/tags_ld` block RAM -> `prf/ready` |
+| `TageOldest` | 9 ns | `lsq/retryFirst` -> `iq/entries_N_rdy1` (D-156; the issue loop is not in the 3,000 worst paths) |
+| `TageOldest` | 10 ns | `icache/lastA` -> TAGE base table address (D-156) |
+| `TageOldest` | 11 ns | `replayQ/uopV` -> `isV` (D-156) |
 | `TageOldestFirst` | 10 ns | `prf/ready` -> `prf/ready` |
 | `TageWidth3Alu3Slot` | 10 ns | `violInfo` -> `dcache/mshr` or `replayQ/headV` |
 | `TageWidth3Alu3Slot` | 9, 11 ns | `gh` / `icache` -> TAGE / `fetch` / `icache` |

@@ -349,6 +349,18 @@ D-153's front end only on the 3-wide configurations. Cycles unchanged.
 | | 11 ns | 13.560 ns | 73.75 | 32,117 | 14,276 | 85.56 | 127 % | `lsq/retryV` -> `prf/ready` |
 | `RsdMatched` | 10 ns | 13.312 ns | 75.12 | 29,340 | 13,113 | 72.46 | 108 % | `lsq/sq_5_committed` -> `lsq/wordRowR` |
 
+### `TageOldest` with ready bits in the IQ entries (D-155, D-156, 12-26)
+
+The IQ entries keep a ready bit per source, set by tag (the student's CAM, D-155); a late load sets `prf.ready` a cycle after it wakes the entries (D-156). Cycles unchanged.
+
+| Configuration | Target | Tmin | MHz | LUT | FF | Throughput | of RSD | Slowest path |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `TageOldest` | 9 ns | 13.682 ns | 73.09 | 31,895 | 14,293 | 84.80 | 126 % | `lsq/retryFirst` -> `iq/entries_11_rdy1` |
+| | 10 ns | 13.294 ns | 75.22 | 31,912 | 14,277 | 87.27 | 129 % | `icache/lastA` -> TAGE base table address |
+| | 11 ns | 13.432 ns | 74.45 | 31,876 | 14,266 | 86.38 | 128 % | `replayQ/uopV_9_0` -> `isV_2` |
+
+The issue loop (`iq` to `iq`, before D-155 `prf/ready` to `prf/ready`) is not in the 3,000 worst paths at any of the three targets. Mean Tmin 13.47 ns, from 13.42 ns after D-154: within the noise of D-146.
+
 ## How to repeat
 
 ```sh
