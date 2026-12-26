@@ -32,6 +32,7 @@ class PhysicalRegFile(
     val bypass: Boolean = true,
     val wakePorts: Int = 2
 )(implicit c: CoreConfig) extends Module {
+  val readySetPorts: Int = wakePorts + writePorts
   val io = IO(new Bundle {
     val read       = Vec(readPorts, new PrfReadPort)
     val write      = Vec(writePorts, new PrfWritePort)
@@ -40,6 +41,9 @@ class PhysicalRegFile(
     /** Set `ready` without writing data (wakeup by known latency, D-019). */
     val wake       = Input(Vec(wakePorts, Valid(UInt(c.prfIdxBits.W))))
     val readyMask  = Output(UInt(c.physRegs.W))
+    /** Every register that `ready` is set for in this cycle (`wake`, then `write`), for the IQ's own ready bits:
+      * `readyMask` in the next cycle is `readyMask & ~allocClear | readySet` (D-155). */
+    val readySet   = Output(Vec(wakePorts + writePorts, Valid(UInt(c.prfIdxBits.W))))
   })
 
   // LUT RAM with a live value table (D-118, as RSD), which a reset does not clear. A register keeps reading 0 from reset
@@ -96,6 +100,14 @@ class PhysicalRegFile(
     nextValid = Mux(wp.en && wp.addr =/= 0.U, nextValid | setMask, nextValid)
   }
   ready := nextReady | 1.U(c.physRegs.W) // p0 always ready
+  for ((s, i) <- io.wake.zipWithIndex) {
+    io.readySet(i).valid := s.valid && s.bits =/= 0.U
+    io.readySet(i).bits  := s.bits
+  }
+  for ((w, i) <- io.write.zipWithIndex) {
+    io.readySet(wakePorts + i).valid := w.en && w.addr =/= 0.U
+    io.readySet(wakePorts + i).bits  := w.addr
+  }
   valid := nextValid | 1.U(c.physRegs.W)
   io.readyMask := ready
 }

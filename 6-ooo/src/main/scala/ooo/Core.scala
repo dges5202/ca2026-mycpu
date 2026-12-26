@@ -136,7 +136,7 @@ class Core(
     bypass = false,
     wakePorts = nInt + 3                    // int lanes, load hit, mul, load response
   ))
-  val iq       = Module(new IssueQueue)
+  val iq       = Module(new IssueQueue(prf.readySetPorts))
   val replayQ  = Module(new ReplayQueue(nLanes))
   val alus     = Seq.fill(nInt)(Module(new IntAlu))
   io.fetched := frontend.io.fetched
@@ -458,6 +458,8 @@ class Core(
     serWait := false.B
   }
   iq.io.readyMask  := prf.io.readyMask
+  iq.io.readySet   := prf.io.readySet
+  iq.io.allocClear := prf.io.allocClear
   iq.io.robHeadTag := rob.io.headTag
 
   // Exception trap at ROB head (D-075)

@@ -52,7 +52,7 @@ class IqWake(implicit c: CoreConfig) extends Bundle {
   * RAM are written from `enq` alone, and the flush only keeps the valid bits clear and the free list where it was:
   * the entries written then are free and are written again when they are taken.
   */
-class IssueQueue(implicit c: CoreConfig) extends Module {
+class IssueQueue(val readySetPorts: Int = 1)(implicit c: CoreConfig) extends Module {
   require(
     c.selectPolicy == "rsdInterleaved" || c.selectPolicy == "oldestInterleaved" || c.selectPolicy == "oldestFirst",
     s"selectPolicy ${c.selectPolicy}: unknown (D-140)"
@@ -62,6 +62,10 @@ class IssueQueue(implicit c: CoreConfig) extends Module {
     val enq        = Input(Vec(c.renameWidth, Valid(new MicroOp)))
     val enqReady   = Output(Bool())
     val readyMask  = Input(UInt(c.physRegs.W))
+    /** The PRF's `readySet` and `allocClear` of this cycle (D-155): `readyMask` in the next cycle is
+      * `readyMask & ~allocClear | readySet`. `allocClear` is the prd of the uops of `enq` in the same cycle. */
+    val readySet   = Input(Vec(readySetPorts, Valid(UInt(c.prfIdxBits.W))))
+    val allocClear = Input(Vec(c.renameWidth, Valid(UInt(c.prfIdxBits.W))))
     /** `valid` in SC (with `wake`); `bits` in IS, a cycle later, read from the uop RAM at `RegNext(issueIdx)` (D-151). */
     val issue      = Output(Vec(c.issueWidth, Valid(new MicroOp)))
     /** The wakeup fields of `issue` (valid with it), from the entries and not from the uop RAM (D-142). */

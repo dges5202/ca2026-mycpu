@@ -2202,3 +2202,14 @@ Rules (see [`AGENTS.md`](AGENTS.md)):
 - Result: `CoreConfig.fetchWayCases`, true on `TageWidth3Alu3Slot` and the configurations built on it. Elsewhere `Fetch` takes the slots from the chosen line and the I$ checks the range of the chosen address, as before D-153 (the ports stay, unused). The `TageWidth3Alu3SlotOldest` netlist is the same as D-153's. `TageOldest`: `13.492 / 13.210 / 13.560 ns`, 85.99 / 87.83 / 85.56 (128 / 130 / 127 % of RSD); `RsdMatched` (10 ns): `13.312 ns`, 72.46 (108 %). Cycles unchanged; `verify-config.sh` passes on both, Spike agrees on 17 of 17 programs on `TageOldest`.
 - Proposed by / decided by: proposed by Claude; decided by the student.
 - Affects: `config/CoreConfig`, `frontend/Fetch`, `frontend/ICache`.
+
+## D-155: ready bits in the IQ entries, woken by tag (CAM)
+
+- Date: 2026-12-26
+- Status: Decided (in progress)
+- Area: issue queue wakeup, PRF
+- Context: the issue loop reads the PRF's 64-bit `readyMask` with two 64 to 1 multiplexers per entry, and writes the chosen `prd` back into it through a decode (about 3.0 ns and 5.9 ns of the 13.2 ns loop at 9 ns on `TageOldest`); the slowest path at 9 and 11 ns, `lsq/retryV` to `prf/ready`, also ends in that decode. D-009 chose a CAM; the RTL has a central scoreboard.
+- Options presented: Claude proposed (A) a ready bit per source in each entry, set by a tag compare against every register set ready, or (B) a dependency matrix with A for loads and complex ops. Cursor's review (12-26) corrected the proposal: the tags must include the PRF write ports (a divide has no wake port); the sample at `enq` must take the same cycle's `allocClear` and the same cycle's sets; the 9 ns ranking puts the LSQ path first.
+- Decision (student): A, with the review's corrections. 「CAM那邊我寫 其他的部分你寫好了」: the student writes the CAM in the IQ (D-086); Claude writes the rest.
+- Done by Claude: `PhysicalRegFile.readySet` (the wake ports, then the write ports, of the registers set ready in the cycle), and the IQ inputs `readySet` and `allocClear`, wired in `Core`. Next, once the CAM is in: the load response may set `prf.ready` a cycle later, with the `enq` sample also comparing against the last cycle's load response.
+- Affects: `exec/PhysicalRegFile`, `exec/IssueQueue` (inputs), `Core`, `IssueQueueSpec`.

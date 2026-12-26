@@ -29,6 +29,8 @@ class IssueQueueSpec extends AnyFlatSpec with ChiselSim {
     dut.io.robHeadTag.poke(0.U)
     dut.io.divReady.poke(true.B)
     dut.io.issueBlock.poke(false.B)
+    for (s <- dut.io.readySet) { s.valid.poke(false.B); s.bits.poke(0.U) }
+    for (a <- dut.io.allocClear) { a.valid.poke(false.B); a.bits.poke(0.U) }
   }
 
   "IssueQueue" should "issue ready younger op out of order and wake older op later" in {
